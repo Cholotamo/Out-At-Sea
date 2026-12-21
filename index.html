@@ -5012,7 +5012,7 @@ three/build/three.module.js:
   }
   var PHYS_DT = 1 / 60;
   var GRAB_REACH = 1.4;
-  var FLOOR_REACH$1 = 2.1;
+  var FLOOR_REACH = 2.1;
   var FLOOR_POINT_MAX_H = 0.45;
   var FLOOR_POINT_MIN_H = -0.55;
   var FLOOR_PROP_TOP_MAX_H = 0.4;
@@ -8561,7 +8561,7 @@ three/build/three.module.js:
   function pickProp(ndcX, ndcY) {
     if (!physicsState.ready) return null;
     raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
-    raycaster.far = FLOOR_REACH$1 + 0.3;
+    raycaster.far = FLOOR_REACH + 0.3;
     var groups = allInteractables().map(function(p) {
       return p.group;
     });
@@ -8571,7 +8571,7 @@ three/build/three.module.js:
     var prop = hit.object.userData.prop;
     if (!prop || !prop.body || prop.pocketedSide) return null;
     var dist = eyePos().distanceTo(hit.point);
-    var reach = floorReachAllowed(prop, hit.point) ? FLOOR_REACH$1 : GRAB_REACH;
+    var reach = floorReachAllowed(prop, hit.point) ? FLOOR_REACH : GRAB_REACH;
     if (dist > reach) return null;
     if (grabOccluded(dist)) return null;
     return {
@@ -10998,7 +10998,7 @@ three/build/three.module.js:
         grabOccluderCount: worldState.grabOccluders.length,
         reachLimits: {
           grab: GRAB_REACH,
-          floor: FLOOR_REACH$1,
+          floor: FLOOR_REACH,
           floorPointMaxH: FLOOR_POINT_MAX_H,
           floorPointMinH: FLOOR_POINT_MIN_H,
           floorPropTopMaxH: FLOOR_PROP_TOP_MAX_H,

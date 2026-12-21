@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { CLUTCH_MODES, GRAB_REACH } from "../config/interaction.js";
+import { CLUTCH_MODES, FLOOR_REACH, GRAB_REACH } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
