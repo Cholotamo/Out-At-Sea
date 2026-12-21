@@ -1,2 +1,29 @@
 # Out-At-Sea
-Live alone at sea on your little boat. 
+
+Live alone at sea on your little boat.
+
+A first-person physics prototype aboard a small retired harbour tug, built with Three.js and Rapier. Retro PS1-style rendering, two active hands, exact-point grabbing, pocketing, hinged hatch and cabin door, and Amnesia-inspired physical interaction.
+
+Open `index.html` in a browser, or enable GitHub Pages for this repository to play it from a link.
+
+## Phone controls
+
+- Joystick: walk
+- Drag: look
+- Double-tap an object: grab that exact point
+- Double-tap a held item: release that hand
+- Spread / pinch: pull in / push out
+- Pull a small item to your hip and keep spreading: pocket it
+- Pinch with that hand empty: pull it back out
+- Two-finger double-tap empty space: switch or select hand
+- Two-finger double-tap a held item: cycle rotate / window-wipe / table-wipe
+- Pull close, then push far quickly: throw
+
+## PC controls
+
+- WASD: walk
+- Mouse: look and grab
+- Scroll: pull in / push out, pocket and pull out
+- Q / E: switch or select hand
+- T: cycle grab mode
+- R + mouse: clutch
