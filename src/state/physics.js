@@ -1,0 +1,48 @@
+/**
+ * @module state/physics
+ * Rapier3D world handle, player kinematic sensor body, accumulator, and
+ * collision group bitmasks. Copied verbatim from `checkpoint/index.html`.
+ */
+
+/* Collision groups. Constrained interactables (the hatch
+   lid, future doors/drawers/valves) sit in their own group
+   whose filter deliberately excludes the player: a
+   kinematic capsule shoving a jointed lid in the solver
+   is a fight — the capsule cannot yield, the joint will
+   not break, and the lid buzzes. Static world and free
+   props still collide with both. Free props also keep
+   GRP_PLAYER out of their filter so shoving them with your
+   shins is manual (footprint blocking + capped push force)
+   instead of infinite-force capsule squeezing. */
+var GRP_WORLD = 1, GRP_PROP = 2, GRP_PLAYER = 4,
+    GRP_CONSTRAINED = 8;
+
+export function interactionGroups(membership, filter) {
+  return (membership << 16) | filter;
+}
+
+export var GROUPS_WORLD = interactionGroups(GRP_WORLD,
+  GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED);
+export var GROUPS_PROP = interactionGroups(GRP_PROP,
+  GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED);
+export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
+  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
+export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
+  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+
+/**
+ * @typedef {Object} PhysicsState
+ * @property {boolean} ready - True once Rapier WASM initialized and world is built
+ * @property {any} world - Rapier.World instance
+ * @property {any} playerBody - Kinematic capsule sensor mirroring the player
+ * @property {number} acc - Fixed-step physics accumulator (s)
+ */
+
+/** @type {PhysicsState} */
+export var physicsState = {
+  ready: false,
+  world: null,
+  playerBody: null,
+  acc: 0
+};

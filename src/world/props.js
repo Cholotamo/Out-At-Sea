@@ -1,0 +1,369 @@
+/**
+ * @module world/props
+ * Dynamic physics props (bucket, crate, wrench) with visual meshes, grab
+ * metadata, collision footprints, and spawn poses.
+ */
+
+import { THREE } from "../lib/three.js";
+import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
+import { sceneState } from "../state/scene.js";
+import { worldState } from "../state/world.js";
+import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
+import { box, part } from "./buildHelpers.js";
+
+export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
+  group.position.copy(spawn);
+  group.rotation.y = spawnYaw;
+  sceneState.scene.add(group);
+  tuning = tuning || {};
+  var prop = {
+    kind: "free",
+    // Hold class: "free" props keep the exact-point
+    // dangle (bucket, crate). "gripped-tool" props
+    // (the wrench; a key, knife or hammer later)
+    // carry a grip spec in tuning: the hand takes
+    // the handle grip zone and a capped orientation
+    // servo eases the tool to its natural held pose
+    // (see applyGripServo). Class convention: head
+    // toward local +X, flat face normal local +Y,
+    // handle along local X.
+    holdClass: tuning.holdClass || "free",
+    // Pocketable class data: small things only (the
+    // wrench; a key or bottle later). Bucket, crate
+    // and every constrained item stay unpocketable.
+    pocketable: !!tuning.pocketable,
+    pocketedSide: 0, pocketLocal: null,
+    pocketQuat: null, pocketYaw: 0,
+    // Two-handed class (the crate, and the fore
+    // hatch among constrained items): grabbing it
+    // takes BOTH hands — it does nothing while
+    // either hand is busy — and it is carried
+    // centred between them (see grabProp).
+    twoHanded: tuning.holdClass === "two-handed",
+    pairGrip: tuning.pairGrip || null,
+    grip: tuning.grip || null,
+    // Optional compound collider spec list
+    // ({half, at, rotY, massFrac}); null keeps the
+    // single cuboid from colliderHalf.
+    colliderSpecs: tuning.colliders || null,
+    // A bit more angular damping while held than the old
+    // flat 0.9 (slice 3 partial pose stabilisation),
+    // per-object: the bucket settles quicker in hand
+    // than the crate, both still dangle from the grab.
+    heldAngDamp: tuning.heldAngDamp || 1.1,
+    name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
+    mass: mass, cueMats: cueMats, body: null, colliders: [],
+    // Per-object tuning data: hand/torque/throw
+    // multipliers, gravity compensation fraction, walk
+    // load, release caps, bounding radius for the
+    // release collision grace.
+    tuning: tuning,
+    boundRadius: tuning.boundRadius || 0.45,
+    colliderHalf: tuning.colliderHalf || null,
+    colliderFriction: tuning.colliderFriction,
+    colliderRestitution: tuning.colliderRestitution,
+    // Capped body push (see applyPropBodyPush): visible
+    // half extents for the footprint, deck friction
+    // estimate, servo gain, force cap, and the fraction
+    // of walking speed a steady shove sustains.
+    pushHalf: tuning.pushHalf || { x: 0.3, y: 0.3, z: 0.3 },
+    pushMu: tuning.pushMu || 0.8,
+    pushGain: tuning.pushGain || 8,
+    pushMaxForce: tuning.pushMaxForce || 100,
+    pushSpeedFactor: tuning.pushSpeedFactor || 0.75,
+    pushHeight: tuning.pushHeight || 0.3,
+    bodyPushContact: false,
+    prevPos: spawn.clone(), currPos: spawn.clone(),
+    prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
+    currQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
+    sleepTimer: 0, restLinDamp: 0.02, restAngDamp: 0.08,
+    noPlayerUntil: 0, releaseGrace: false
+  };
+  group.traverse(function (o) { o.userData.prop = prop; });
+  worldState.props.push(prop);
+  return prop;
+}
+
+export function buildProps() {
+  (function buildBucket() {
+    var g = new THREE.Group();
+    var bucketMat = psxMaterial({ color: 0x9c3a28, side: THREE.DoubleSide });
+    var bucketInnerMat = psxMaterial({ color: 0x6e2a1e, side: THREE.DoubleSide });
+    var bucketDarkMat = psxMaterial({ color: 0x7c2f20 });
+    function bpart(geo, mat, x, y, z) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      g.add(m);
+      return m;
+    }
+    bpart(flatGeo(new THREE.CylinderGeometry(0.255, 0.195, 0.45, 12, 1, true)),
+      bucketMat, 0, 0, 0);                                   // outer wall
+    bpart(flatGeo(new THREE.CylinderGeometry(0.232, 0.178, 0.42, 12, 1, true)),
+      bucketInnerMat, 0, -0.008, 0);                         // inner wall
+    bpart(flatGeo(new THREE.CylinderGeometry(0.19, 0.19, 0.035, 12)),
+      bucketInnerMat, 0, -0.198, 0);                         // floor
+    var rim = bpart(flatGeo(new THREE.TorusGeometry(0.255, 0.023, 6, 18)),
+      bucketDarkMat, 0, 0.225, 0);
+    rim.rotation.x = Math.PI / 2;
+    var baseRing = bpart(flatGeo(new THREE.TorusGeometry(0.198, 0.02, 6, 16)),
+      bucketDarkMat, 0, -0.208, 0);
+    baseRing.rotation.x = Math.PI / 2;
+    // Carrying handle, standing up: grabbable like the rim.
+    bpart(flatGeo(new THREE.TorusGeometry(0.235, 0.016, 6, 18, Math.PI)),
+      bucketDarkMat, 0, 0.225, 0);
+    registerProp("bucket", g,
+      new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
+      [bucketMat, bucketInnerMat, bucketDarkMat],
+      { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
+        gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.2,
+        boundRadius: 0.42, releaseLinCap: 10, releaseAngCap: 12,
+        // Body push: light, shins it ahead at most of
+        // walking speed; cap still finite wedged in a
+        // corner. pushMu = mean(bucket 0.55, deck 0.85).
+        pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
+        pushMu: 0.7, pushGain: 8, pushMaxForce: 55,
+        pushSpeedFactor: 0.85,
+        // Low shin contact: slides ahead instead of
+        // tipping over its own base every shove.
+        pushHeight: 0.16 });
+  })();
+  (function buildCrate() {
+    var g = new THREE.Group();
+    var crateMat = psxMaterial({ map: sceneState.textures.deckTex, color: 0xd8c8a8 });
+    var battenMat = psxMaterial({ color: 0x77593a });
+    function cpart(w, h, d, mat, x, y, z) {
+      var m = new THREE.Mesh(flatGeo(new THREE.BoxGeometry(w, h, d, 2, 2, 2)), mat);
+      m.position.set(x, y, z);
+      g.add(m);
+      return m;
+    }
+    cpart(0.55, 0.55, 0.55, crateMat, 0, 0, 0);
+    [-0.255, 0.255].forEach(function (x) {
+      [-0.255, 0.255].forEach(function (z) {
+        cpart(0.075, 0.575, 0.075, battenMat, x, 0, z);      // corner posts
+      });
+    });
+    [-0.255, 0.255].forEach(function (y) {
+      [-0.26, 0.26].forEach(function (z) {
+        cpart(0.575, 0.075, 0.07, battenMat, 0, y, z);       // top/bottom rails
+      });
+      [-0.26, 0.26].forEach(function (x) {
+        cpart(0.07, 0.075, 0.575, battenMat, x, y, 0);
+      });
+    });
+    var crate = registerProp("crate", g,
+      new THREE.Vector3(-1.35, DECK_WORLD_Y + 0.275, 7.35), 0.35, 4.0,
+      [crateMat, battenMat],
+      { // Two-handed: both hands take it (primary at
+        // the exact tapped point, the other mirrored
+        // across), carried centred with no hip drift,
+        // stronger combined grip and gravity support,
+        // and a heavier walk load counted per hand —
+        // noticeably slower than the old one-hand
+        // carry. If either hand is busy, grabbing it
+        // does nothing at all.
+        holdClass: "two-handed",
+        pairGrip: { mirror: "point" },
+        handForceMul: 0.92, torqueMul: 0.9, throwMul: 1.08,
+        gravityComp: 0.55, walkLoad: 0.034, heldAngDamp: 1.05,
+        boundRadius: 0.5, releaseLinCap: 8.5, releaseAngCap: 9,
+        // Body push: a heavy shove — sustained speed well
+        // under walking pace, force capped so a crate
+        // wedged against the door barricades honestly
+        // instead of clipping through it. Footprint takes
+        // in the corner battens (0.575 across).
+        // pushMu = mean(crate 0.8, deck 0.85).
+        pushHalf: { x: 0.29, y: 0.29, z: 0.29 },
+        pushMu: 0.825, pushGain: 7, pushMaxForce: 120,
+        pushSpeedFactor: 0.72 });
+    crate.restAngDamp = 0.1;
+  })();
+  (function buildWrench() {
+    // Combination wrench, lying flat across the aft rope
+    // coil (world -2.25, 6.525; coil top ~2.22) inside
+    // the 1.4m grab reach. One extruded flat profile —
+    // open jaw at +X with its mouth angled 15 degrees
+    // like a real wrench, tapered handle, ring (box)
+    // end at -X with a 12-point hole — so the silhouette
+    // reads at 240p instead of a stack of boxes and
+    // torus chunks. Light steel faces, darker steel
+    // walls (extrude material groups) for edge contrast,
+    // polished jaw faces, a darker stamped grip panel
+    // on the handle. Origin near centre, length along
+    // local X (0.53m tip to tail), thickness local Y
+    // (0.042), width local Z. It is the first
+    // "gripped-tool" hold class prop: tap anywhere and
+    // the hand settles onto the handle grip zone, then
+    // the grip servo holds it head-forward like a tool
+    // in a fist (see applyGripServo).
+    var g = new THREE.Group();
+    var steelMat = psxMaterial({ color: 0xa7b0b5 });
+    var steelSideMat = psxMaterial({ color: 0x59636a });
+    var polishedMat = psxMaterial({ color: 0xd3dade });
+    var panelMat = psxMaterial({ color: 0x454e54 });
+    var grooveMat = psxMaterial({ color: 0x2f363b });
+    function wpart(geo, mat, x, y, z) {
+      var m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      g.add(m);
+      return m;
+    }
+    // Profile in shape space (x = length, y = width),
+    // sampled arcs so the facets stay PS1-chunky.
+    var jawC = { x: 0.185, y: 0 }, jawR = 0.084;
+    var mouthHalf = 0.031, throatR = 0.037;
+    var mouthAng = 15 * Math.PI / 180;
+    var d = { x: Math.cos(mouthAng), y: Math.sin(mouthAng) };
+    var n = { x: -Math.sin(mouthAng), y: Math.cos(mouthAng) };
+    var tipS = Math.sqrt(jawR * jawR - mouthHalf * mouthHalf);
+    var throatS = Math.sqrt(throatR * throatR - mouthHalf * mouthHalf);
+    function jawPt(along, across) {
+      return { x: jawC.x + d.x * along + n.x * across,
+               y: jawC.y + d.y * along + n.y * across };
+    }
+    var upperTip = jawPt(tipS, mouthHalf);
+    var lowerTip = jawPt(tipS, -mouthHalf);
+    var upperThroat = jawPt(throatS, mouthHalf);
+    var lowerThroat = jawPt(throatS, -mouthHalf);
+    var ringC = { x: -0.195, y: 0 }, ringR = 0.062;
+    var pts = [];
+    function arc(cx, cy, r, a0, a1, stepDeg) {
+      var steps = Math.max(2,
+        Math.round(Math.abs(a1 - a0) / (stepDeg * Math.PI / 180)));
+      for (var i = 0; i <= steps; i++) {
+        var a = a0 + (a1 - a0) * i / steps;
+        var p = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+        var last = pts[pts.length - 1];
+        if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.0001) {
+          pts.push(p);
+        }
+      }
+    }
+    function angOf(p, c) { return Math.atan2(p.y - c.y, p.x - c.x); }
+    var DEG = Math.PI / 180;
+    pts.push(upperTip);
+    // Jaw head outer arc, over the top to the handle blend.
+    arc(jawC.x, jawC.y, jawR, angOf(upperTip, jawC), 155 * DEG, 14);
+    pts.push({ x: -0.10, y: 0.030 });            // handle top edge
+    arc(ringC.x, ringC.y, ringR, 68 * DEG, 292 * DEG, 16); // ring end
+    pts.push({ x: -0.10, y: -0.030 });           // handle bottom edge
+    // Jaw head underside arc to the lower jaw tip.
+    arc(jawC.x, jawC.y, jawR, 205 * DEG,
+      angOf(lowerTip, jawC) + Math.PI * 2, 14);
+    pts.push(lowerThroat);                       // lower jaw face
+    // Throat arc the long way round the back of the mouth.
+    arc(jawC.x, jawC.y, throatR, angOf(lowerThroat, jawC),
+      angOf(upperThroat, jawC) - Math.PI * 2, 18);
+    var shape = new THREE.Shape();
+    shape.moveTo(pts[0].x, pts[0].y);
+    for (var pi = 1; pi < pts.length; pi++) {
+      shape.lineTo(pts[pi].x, pts[pi].y);
+    }
+    shape.closePath();
+    // 12-point box-end hole through the ring.
+    var hole = new THREE.Path();
+    for (var hi = 0; hi < 24; hi++) {
+      var ha = hi / 24 * Math.PI * 2;
+      var hr = (hi % 2 === 0) ? 0.036 : 0.0315;
+      var hx = ringC.x + Math.cos(ha) * hr;
+      var hy = ringC.y + Math.sin(ha) * hr;
+      if (hi === 0) hole.moveTo(hx, hy); else hole.lineTo(hx, hy);
+    }
+    hole.closePath();
+    shape.holes.push(hole);
+    var bodyGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.030, steps: 1, bevelEnabled: true,
+      bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 1
+    });
+    // Shape XY -> local XZ (width to Z), extrusion to
+    // thickness Y, centred on the origin.
+    bodyGeo.rotateX(Math.PI / 2);
+    bodyGeo.translate(0, 0.015, 0);
+    g.add(new THREE.Mesh(flatGeo(bodyGeo), [steelMat, steelSideMat]));
+    // Polished jaw faces, flush inside the mouth.
+    [mouthHalf, -mouthHalf].forEach(function (across) {
+      var c = jawPt(0.048, across + (across > 0 ? 0.0015 : -0.0015));
+      var face = wpart(
+        flatGeo(new THREE.BoxGeometry(0.082, 0.034, 0.005)),
+        polishedMat, c.x, 0, c.y);
+      face.rotation.y = -mouthAng;
+    });
+    // Stamped grip panel on both faces of the handle,
+    // with two groove lines — this is where the hand
+    // goes, and it should look like it.
+    [1, -1].forEach(function (s) {
+      // Panel stands 1.5mm proud; the handle collider
+      // is thickened to match, so nothing sinks into
+      // the coil when it rests flat.
+      wpart(flatGeo(new THREE.BoxGeometry(0.19, 0.005, 0.038)),
+        panelMat, -0.015, s * 0.020, 0);
+      [-0.095, 0.065].forEach(function (gx) {
+        wpart(flatGeo(new THREE.BoxGeometry(0.007, 0.002, 0.040)),
+          grooveMat, gx, s * 0.022, 0);
+      });
+      // Raised lip around the ring hole, both faces,
+      // flush with the ring collider thickness.
+      var lip = wpart(
+        flatGeo(new THREE.TorusGeometry(0.047, 0.0075, 6, 16)),
+        steelMat, ringC.x, s * 0.017, 0);
+      lip.rotation.x = Math.PI / 2;
+      lip.scale.set(1, 1, 0.55);
+    });
+    registerProp("wrench", g,
+      new THREE.Vector3(-2.22, 2.247, 6.54), 0.7, 0.45,
+      [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
+      { handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
+        // Gripped tool: stronger gravity compensation
+        // and angular damping than a free prop, so it
+        // rides steady in the fist instead of dangling.
+        gravityComp: 0.8, walkLoad: 0.02, heldAngDamp: 2.4,
+        holdClass: "gripped-tool", pocketable: true,
+        grip: {
+          // Handle grip zone along local X; a tap on
+          // the jaw or ring settles to the nearest end
+          // of it, a tap on the handle keeps its spot.
+          zoneMin: -0.13, zoneMax: 0.06, across: 0.02,
+          // Orientation servo, per kg: capped well
+          // under a bulwark knock, well over the
+          // gravity torque of the head.
+          servoKp: 3.4, servoKd: 0.6, servoCap: 1.15,
+          // Natural pose: head forward, tipped up a
+          // little, angled out from the body, flat
+          // face rolled slightly toward the hand side.
+          headPitch: 0.16, pitchFollow: 0.55,
+          outward: 0.20, roll: 0.12
+        },
+        boundRadius: 0.28, releaseLinCap: 10.5, releaseAngCap: 13,
+        // Compound collider matching the profile:
+        // handle, jaw back, two jaw prongs (mouth
+        // stays open), four segments around the ring
+        // hole. Flat bottoms (handle at y -0.023 for
+        // the grip panel, the rest -0.021), so it
+        // rests flat and stable on coil or deck.
+        colliders: [
+          { half: { x: 0.145, y: 0.023, z: 0.031 },
+            at: { x: -0.01, y: 0, z: 0 }, massFrac: 0.38 },
+          { half: { x: 0.052, y: 0.021, z: 0.062 },
+            at: { x: 0.138, y: 0, z: 0 }, massFrac: 0.16 },
+          { half: { x: 0.042, y: 0.021, z: 0.026 },
+            at: { x: 0.206, y: 0, z: 0.062 },
+            rotY: -mouthAng, massFrac: 0.11 },
+          { half: { x: 0.042, y: 0.021, z: 0.026 },
+            at: { x: 0.234, y: 0, z: -0.043 },
+            rotY: -mouthAng, massFrac: 0.11 },
+          { half: { x: 0.034, y: 0.021, z: 0.016 },
+            at: { x: -0.195, y: 0, z: 0.046 }, massFrac: 0.06 },
+          { half: { x: 0.034, y: 0.021, z: 0.016 },
+            at: { x: -0.195, y: 0, z: -0.046 }, massFrac: 0.06 },
+          { half: { x: 0.016, y: 0.021, z: 0.034 },
+            at: { x: -0.241, y: 0, z: 0 }, massFrac: 0.06 },
+          { half: { x: 0.016, y: 0.021, z: 0.030 },
+            at: { x: -0.149, y: 0, z: 0 }, massFrac: 0.06 }
+        ],
+        colliderFriction: 0.55, colliderRestitution: 0.08,
+        pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
+        pushMu: 0.7, pushGain: 8, pushMaxForce: 35,
+        pushSpeedFactor: 0.88, pushHeight: 0.05 });
+  })();
+
+}

@@ -1,0 +1,520 @@
+/**
+ * @module interaction/grab
+ * Line-of-sight picking, boat-mesh occlusion, floor reach exception, oblong
+ * touch-assist picking, one-handed & two-handed grab/release lifecycle.
+ */
+
+import { THREE } from "../lib/three.js";
+import { EYE } from "../config/boat.js";
+import {
+  FLOOR_POINT_MAX_H,
+  FLOOR_POINT_MIN_H,
+  FLOOR_PROP_TOP_MAX_H,
+  FLOOR_REACH,
+  FLOOR_REACH_HORIZ,
+  GRAB_REACH,
+  OBLONG_RX,
+  OBLONG_RY
+} from "../config/interaction.js";
+import { sceneState } from "../state/scene.js";
+import { player } from "../state/player.js";
+import { worldState } from "../state/world.js";
+import { handState } from "../state/hands.js";
+import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
+import { inputState } from "../state/input.js";
+import { allInteractables } from "../world/interactables.js";
+import { playerFeetY } from "../player/silhouette.js";
+import { restCollisionGroups } from "../physics/world.js";
+import { computeHandTarget } from "../physics/handPhysics.js";
+import { jointAngle } from "../physics/jointForces.js";
+import {
+  activeHeld,
+  anyHeld,
+  clampDepth,
+  freeHandSide,
+  handSideForTapX,
+  holdForProp,
+  holdList,
+  holdsForProp,
+  interactableCenter,
+  pocketAnimatingHold,
+  pocketAnimForProp,
+  setActiveHand,
+  syncPairFrom
+} from "./handHelpers.js";
+import { abortPocketScrubForHold } from "./pocket.js";
+import { dropPairTapCandidate } from "../input/touchGestures.js";
+
+var raycaster = null;
+
+export function buildGrabOccluders() {
+  raycaster = new THREE.Raycaster();
+  worldState.grabOccluders.length = 0;
+  sceneState.boat.traverse(function (o) {
+    if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
+  });
+}
+
+export function eyePos() {
+  return new THREE.Vector3(player.x, playerFeetY() + EYE, player.z);
+}
+export function lookDir() {
+  var cp = Math.cos(player.pitch);
+  return new THREE.Vector3(
+    -Math.sin(player.yaw) * cp, Math.sin(player.pitch),
+    -Math.cos(player.yaw) * cp);
+}
+// Floor reach eligibility for one tapped point (see the
+// constants by GRAB_REACH). Heights are measured from
+// the standing level under the player's feet, never
+// from the main deck in world terms: an item a storey
+// below an elevated player is far under FLOOR_POINT_MIN_H
+// relative to those feet, so it gets no floor reach.
+// horizOverride lets the grab cue pass its
+// bounding-sphere approximation of the nearest point's
+// horizontal distance; the cue calls this same function,
+// so the pulse obeys the identical rule.
+export function floorReachAllowed(prop, point, horizOverride) {
+  if (!prop || prop.kind !== "free") return false;
+  var feetY = playerFeetY();
+  var pointH = point.y - feetY;
+  if (pointH > FLOOR_POINT_MAX_H ||
+      pointH < FLOOR_POINT_MIN_H) return false;
+  var centre = interactableCenter(prop);
+  var topH = centre.y - feetY +
+    (prop.pushHalf ? prop.pushHalf.y : 0.3);
+  if (topH > FLOOR_PROP_TOP_MAX_H) return false;
+  var horiz = horizOverride != null ? horizOverride :
+    Math.hypot(point.x - player.x, point.z - player.z);
+  return horiz <= FLOOR_REACH_HORIZ;
+}
+// Solid boat geometry the grab ray must not pass
+// through: hull, deck, bulwarks, deckhouse, wheelhouse
+// and roofs — so no grabbing through a floor, a roof
+// edge or a cabin wall, elevated or not. Collected
+// once (the boat's static geometry is all built by
+// now); the flag cloth is excluded, a hand slips past
+// cloth. Interactables need no entry here: pickProp
+// already takes their nearest hit, so none can hide
+// behind another.
+
+// Is solid boat geometry in the way of the current
+// raycaster ray before hitDist? A 3cm grace keeps a
+// prop resting against a wall or on the deck grabbable
+// at its tapped face. The deck mesh gets one exception:
+// its fore-hatch opening is shader-cut, so a ray
+// through that rectangle (world x -1.02..1.02,
+// z -8.28..-6.57, the discardRect) is passing through
+// a real hole, not through floor.
+export function grabOccluded(hitDist) {
+  if (hitDist <= 0.03) return false;
+  raycaster.far = hitDist - 0.03;
+  var hits = raycaster.intersectObjects(worldState.grabOccluders, false);
+  for (var i = 0; i < hits.length; i++) {
+    var h = hits[i];
+    if (h.object === sceneState.deckMesh &&
+        h.point.x > -1.02 && h.point.x < 1.02 &&
+        h.point.z > -8.28 && h.point.z < -6.57) continue;
+    return true;
+  }
+  return false;
+}
+export function pickProp(ndcX, ndcY) {
+  if (!physicsState.ready) return null;
+  raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
+  raycaster.far = FLOOR_REACH + 0.3;
+  var groups = allInteractables().map(function (p) { return p.group; });
+  var hits = raycaster.intersectObjects(groups, true);
+  if (!hits.length) return null;
+  var hit = hits[0];
+  var prop = hit.object.userData.prop;
+  if (!prop || !prop.body || prop.pocketedSide) return null;
+  var dist = eyePos().distanceTo(hit.point);
+  // Normal reach for everything; the stretched floor
+  // reach only for a low point on a low-lying prop at
+  // the player's own standing level.
+  var reach = floorReachAllowed(prop, hit.point) ?
+    FLOOR_REACH : GRAB_REACH;
+  if (dist > reach) return null;
+  // No reaching through solid boat: a floor, roof edge
+  // or wall between eye and tapped point kills the
+  // grab whatever the reach says.
+  if (grabOccluded(dist)) return null;
+  return { prop: prop, point: hit.point.clone(), dist: dist,
+           floor: dist > GRAB_REACH };
+}
+// One hold object per hand. A two-handed item gets
+// two of these, linked as a pair (pairPartner):
+// the primary (pairPrimary) is the hand at the
+// exact tapped point, and
+// pairCentreLocal is the point between the grips
+// that rides the centre ray — the crate's centre
+// at grip height, the midpoint of the two hatch
+// grips. Each hand's target is that centre target
+// plus its own grip offset (computeHandTarget),
+// so the pair is carried centred with no hip
+// drift, and pinch/window/table/rotate move both
+// hands together (syncPairFrom at the funnels).
+export function makeHold(prop, local, mode, side, depth, quat) {
+  var now = performance.now();
+  return {
+    prop: prop, local: local, mode: mode, breakTimer: 0,
+    depth: depth, depthTarget: depth,
+    depthSamples: [{ t: now, d: depth, src: "grab" }],
+    // Rotate clutch state. targetQuat starts at the prop's
+    // current orientation and is re-synced every time a
+    // rotate begins, so rotation never snaps; the torque
+    // spring only acts while rotating (plus a short settle
+    // tail), never for the whole carry.
+    targetQuat: quat.clone(),
+    rotating: false, rotateSettleUntil: 0,
+    // Every new grab starts in rotate with the hand target
+    // back on the centre ray, whatever the last hold did.
+    clutchMode: "rotate", clutchEngaged: false,
+    offsetLat: 0, offsetVert: 0,
+    // This hand until released or passed across by a
+    // switch gesture. handBlend eases 0 -> side so a
+    // close grab drifts to that hip instead of
+    // snapping sideways; a mid-carry pass leaves
+    // handBlend put and it swings across from there.
+    // A pair never drifts (handDrift), so its blend
+    // is inert while paired.
+    handSide: side, handBlend: 0,
+    pairPartner: null, pairPrimary: true,
+    pairCentreLocal: null,
+    modeCueWakeUntil: 0,
+    // Hand-target velocity (per frame, see
+    // updateHeldTargetVelocity) feeding the joint
+    // velocity-servo, plus its smoothed desired speed.
+    prevTarget: null,
+    targetVel: new THREE.Vector3(),
+    servoOmega: 0, servoHold: 0,
+    // Gripped-tool state: servo strength ramps in
+    // over the first beat so a head grab settles
+    // into the fist instead of snapping; clutch
+    // rotations accumulate here so the servo target
+    // follows where the player turned the tool.
+    gripBlend: 0,
+    gripClutchQuat: new THREE.Quaternion(),
+    // Pocket overshoot bookkeeping (see
+    // setHeldDepthTarget): extra spread past the
+    // hip clamp, when the clamp was reached, and
+    // a guard after retrieval so the tail of the
+    // retrieving pinch cannot re-pocket it.
+    pocketOvershoot: 0, pocketClampSince: 0,
+    pocketLastSpreadT: 0, pocketGuardUntil: 0,
+    pocketDepthGuardUntil: 0
+  };
+}
+// Link two holds into a pair sharing one carry:
+// depth/mode/offsets from the primary, samples
+// and quaternions as shared references.
+export function linkPair(primary, secondary, centreLocal) {
+  primary.pairPartner = secondary;
+  secondary.pairPartner = primary;
+  primary.pairPrimary = true;
+  secondary.pairPrimary = false;
+  primary.pairCentreLocal = centreLocal.clone();
+  secondary.pairCentreLocal = centreLocal.clone();
+  syncPairFrom(primary);
+}
+export function grabProp(pick, mode, preferredSide) {
+  var prop = pick.prop, body = prop.body;
+  // Already held stays held — no stealing, no
+  // re-grip, no joining a second hand later.
+  if (holdsForProp(prop).length) return null;
+  if (prop.pocketedSide) return null;   // in a pocket
+  // Two-handed class (crate and fore hatch): both
+  // hands or nothing. One hand busy — bucket,
+  // wrench, anything — and the grab simply does
+  // not happen; nothing is stolen or dropped.
+  if (prop.twoHanded && anyHeld()) return null;
+  var side = freeHandSide(preferredSide);
+  if (side === null) return null;
+  body.wakeUp();
+  body.setAngularDamping(prop.heldAngDamp || 0.9);
+  body.setLinearDamping(prop.kind === "constrained" ? 0.05 : 0.1);
+  // A held free prop stops colliding with the player
+  // capsule. A constrained lid never meets the capsule
+  // in the solver, held or not (see the collision
+  // groups), and its soft body push pauses while held —
+  // the hand is the contact then. It still meets props
+  // and the boat, so a crate on the hatch lid genuinely
+  // holds it shut against both hands.
+  if (prop.kind !== "constrained") {
+    prop.colliders.forEach(function (c) { c.setCollisionGroups(GROUPS_PROP_HELD); });
+  } else {
+    // Explicit latch release on grab — for the hatch
+    // that is the one two-handed grab — so the hand
+    // pull that follows never fights the closed latch
+    // or the sticky open detent. They re-engage only
+    // when the item is left unheld near their limits.
+    prop.latchEngaged = false;
+    prop.openDetent = false;
+    prop.latchGraceUntil = 0;
+  }
+  prop.releaseGrace = false;
+  var t = body.translation(), r = body.rotation();
+  var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var invQ = quat.clone().invert();
+  var local = pick.point.clone()
+    .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+  if (prop.grip) {
+    // Gripped tool: the hand takes the handle, not
+    // wherever the tap landed. A tap along the
+    // handle keeps its spot; a tap on the jaw head
+    // or the ring tail settles to the nearest end
+    // of the grip zone, centred in the thickness.
+    // Free props keep the exact tapped point.
+    local.x = Math.max(prop.grip.zoneMin,
+      Math.min(prop.grip.zoneMax, local.x));
+    local.y = 0;
+    local.z = Math.max(-prop.grip.across,
+      Math.min(prop.grip.across, local.z));
+  }
+  // Natural grab distance, clamped to the usual
+  // 0.55-1.5m: a floor-reach grab (pick.dist up to
+  // 2.1m) starts at the 1.5m limit and the hand
+  // spring pulls the thing in to it — no teleport,
+  // never held beyond the normal limit.
+  var depth = clampDepth(pick.dist);
+  var hold = makeHold(prop, local, mode, side, depth, quat);
+  handState.hands[side] = hold;
+  handState.activeHand = side;   // the hand that just grabbed is active
+  prop.sleepTimer = 0;
+  if (prop.twoHanded) {
+    // The other hand takes the mirrored grip, by
+    // the item's pairGrip spec. Crate ("point"):
+    // opposite across its centre at the same
+    // height, widened to a real two-hand span when
+    // the tap landed near the middle; pair centre
+    // is the crate's centre at grip height. Hatch
+    // ("centreline"): mirrored across the lid's
+    // centreline at the same height and hinge
+    // distance — tap the handle and the second
+    // hand lands on the handle's other side —
+    // widened to minHalfSpan when the tap lands
+    // near the middle, so a centre tap still gets
+    // two distinct grips; pair centre is the
+    // midpoint of the two grips. Either way the
+    // centre rides the centre ray, carried
+    // centred, never at a hip, and depth is
+    // judged to it, clamped to 0.55-1.5m.
+    var mirror, centreLocal;
+    if (prop.pairGrip && prop.pairGrip.mirror === "centreline") {
+      var minHalf = prop.pairGrip.minHalfSpan || 0.26;
+      mirror = new THREE.Vector3(-local.x, local.y, local.z);
+      if (Math.abs(mirror.x) < minHalf) {
+        mirror.x = local.x > 0 ? -minHalf : minHalf;
+      }
+      centreLocal = local.clone().add(mirror)
+        .multiplyScalar(0.5);
+    } else {
+      mirror = new THREE.Vector3(-local.x, local.y, -local.z);
+      var span = Math.hypot(local.x, local.z);
+      if (span < 0.16) {
+        if (span > 0.02) {
+          var widen = 0.16 / span;
+          mirror.x = Math.max(-0.29, Math.min(0.29, mirror.x * widen));
+          mirror.z = Math.max(-0.29, Math.min(0.29, mirror.z * widen));
+        } else {
+          mirror.set(-0.26, local.y, 0);
+        }
+      }
+      centreLocal = new THREE.Vector3(0, local.y, 0);
+    }
+    var centreWorld = centreLocal.clone().applyQuaternion(quat)
+      .add(new THREE.Vector3(t.x, t.y, t.z));
+    hold.depth = hold.depthTarget =
+      clampDepth(eyePos().distanceTo(centreWorld));
+    hold.depthSamples = [{ t: performance.now(),
+      d: hold.depth, src: "grab" }];
+    var second = makeHold(prop, mirror, mode, -side,
+      hold.depth, quat);
+    handState.hands[-side] = second;
+    linkPair(hold, second, centreLocal);
+  }
+  return hold;
+}
+// Release one hold — or, with releasePair, both
+// holds of a two-handed item together. Explicit
+// releases (double-tap the item, throw) always
+// take the pair, and so does a grip-break:
+// double-tapping the crate or hatch drops it from
+// both hands, throwing throws with both, and
+// either hand slipping lets go outright — neither
+// can be carried one-handed.
+export function releaseGrab(throwing, hold, releasePair) {
+  hold = hold || activeHeld();
+  if (!hold || handState.hands[hold.handSide] !== hold) return;
+  // Still sliding out of the pocket: physics has
+  // not resumed yet, so there is nothing to drop.
+  // (respawnProp clears the animation first.)
+  if (pocketAnimatingHold(hold)) return;
+  var prop = hold.prop;
+  var releasing = [hold];
+  if (hold.pairPartner &&
+      (releasePair || prop.twoHanded)) {
+    releasing.push(hold.pairPartner);
+  }
+  // Velocity is kept as-is, subject only to per-object
+  // sanity caps: a plain release drops or throws with
+  // whatever motion the prop already has, never a
+  // solver-breaking fling from a snagged swing. Only the
+  // gesture throw below shapes it further, after release.
+  var tuning = prop.tuning || {};
+  var lv = prop.body.linvel();
+  var linCap = tuning.releaseLinCap || 11.5;
+  var linSpeed = Math.hypot(lv.x, lv.y, lv.z);
+  if (linSpeed > linCap) {
+    prop.body.setLinvel({ x: lv.x * linCap / linSpeed,
+      y: lv.y * linCap / linSpeed,
+      z: lv.z * linCap / linSpeed }, true);
+  }
+  var av = prop.body.angvel();
+  var angCap = tuning.releaseAngCap || 12;
+  var angSpeed = Math.hypot(av.x, av.y, av.z);
+  if (angSpeed > angCap) {
+    prop.body.setAngvel({ x: av.x * angCap / angSpeed,
+      y: av.y * angCap / angSpeed,
+      z: av.z * angCap / angSpeed }, true);
+  }
+  prop.body.resetForces(false);
+  prop.body.resetTorques(false);
+  prop.body.setAngularDamping(prop.restAngDamp);
+  prop.body.setLinearDamping(prop.restLinDamp);
+  if (prop.kind === "constrained") {
+    prop.colliders.forEach(function (c) {
+      c.setCollisionGroups(restCollisionGroups(prop));
+    });
+    // A throw keeps the brief latch grace so the
+    // impulse is not taxed by the detent it just
+    // escaped.
+    if (throwing) {
+      prop.latchGraceUntil = performance.now() + 700;
+    } else if (prop.latch) {
+      // Left near a limit, it clicks in immediately;
+      // left mid-swing, the state machine decides as
+      // it arrives. No auto-close from wide open.
+      var theta = jointAngle(prop);
+      if (theta < prop.latch.autoAngle) prop.latchEngaged = true;
+      if (theta > prop.joint.limits[1] - 0.16) {
+        prop.openDetent = true;
+      }
+    }
+  } else {
+    // Collision grace: a released free prop does not
+    // collide with the player capsule until it is fully
+    // outside it (stepPhysics checks every frame), so
+    // dropping or throwing at your own chest never pops
+    // it out of the capsule. It still meets the boat
+    // and other props throughout.
+    prop.colliders.forEach(function (c) {
+      c.setCollisionGroups(GROUPS_PROP_HELD);
+    });
+    prop.releaseGrace = true;
+    prop.noPlayerUntil = 0;
+  }
+  releasing.forEach(function (rel) {
+    if (handState.hands[rel.handSide] === rel) handState.hands[rel.handSide] = null;
+    rel.pairPartner = null;
+    rel.pairCentreLocal = null;
+    // A pair-tap sequence built around a released
+    // hold is void.
+    if (inputState.pairTapCandidate && inputState.pairTapCandidate.heldRef === rel) {
+      dropPairTapCandidate();
+    }
+    if (inputState.pairTapSeq && inputState.pairTapSeq.heldRef === rel) {
+      inputState.pairTapSeq = null;
+    }
+  });
+  if (!handState.hands[handState.activeHand] && anyHeld()) {
+    // Controls pass to the hand still holding, so
+    // pinch/clutch keep working on what remains.
+    handState.activeHand = handState.hands[-1] ? -1 : 1;
+  }
+}
+
+
+export function inOblong(ndcX, ndcY) {
+  var ex = ndcX / OBLONG_RX, ey = ndcY / OBLONG_RY;
+  return ex * ex + ey * ey <= 1;
+}
+export function oblongPick(ndcX, ndcY, excludeHeld) {
+  if (!inOblong(ndcX, ndcY)) return null;
+  var best = null, bestScore = Infinity;
+  for (var gx = -OBLONG_RX; gx <= OBLONG_RX; gx += 0.055) {
+    for (var gy = -OBLONG_RY; gy <= OBLONG_RY; gy += 0.07) {
+      if (!inOblong(gx, gy)) continue;
+      var pick = pickProp(gx, gy);
+      if (!pick) continue;
+      // The oblong reaches for a NEW grab: an item
+      // already in a hand is never its target, so
+      // tapping empty space beside a held bucket
+      // reaches past it instead of re-gripping it.
+      if (excludeHeld && holdForProp(pick.prop)) continue;
+      // A two-handed crate/hatch is never an
+      // oblong target while a hand is busy:
+      // reaching past it for something else is
+      // fine, grabbing it one-handed is not.
+      if (pick.prop.twoHanded && anyHeld()) continue;
+      // Nearest point on the thing to the tap, in
+      // oblong-normalised screen distance.
+      var sx = (gx - ndcX) / OBLONG_RX;
+      var sy = (gy - ndcY) / OBLONG_RY;
+      var score = sx * sx + sy * sy;
+      if (score < bestScore) { bestScore = score; best = pick; }
+    }
+  }
+  return best;
+}
+// Shared tap picking: exact ray first, then the small
+// forgiving ring (nearest ring hit to the tap wins, so
+// a fingertip off an edge still reads as that edge).
+// Returns {pick, exact} or null. The oblong is NOT
+// part of this: it is a grab-only reach (below), never
+// a way to release or cycle an item you did not tap.
+export function pickAtTap(ndcX, ndcY, ringPx) {
+  var pick = pickProp(ndcX, ndcY);
+  if (pick) return { pick: pick, exact: true };
+  ringPx = ringPx || 24;
+  var dx = ringPx / (window.innerWidth / 2),
+      dy = ringPx / (window.innerHeight / 2);
+  var offsets = [[dx, 0], [-dx, 0], [0, dy], [0, -dy],
+                 [dx * 0.7, dy * 0.7], [-dx * 0.7, dy * 0.7],
+                 [dx * 0.7, -dy * 0.7], [-dx * 0.7, -dy * 0.7]];
+  var best = null, bestScore = Infinity;
+  for (var i = 0; i < offsets.length; i++) {
+    var near = pickProp(ndcX + offsets[i][0], ndcY + offsets[i][1]);
+    if (!near) continue;
+    var score = offsets[i][0] * offsets[i][0] +
+                offsets[i][1] * offsets[i][1];
+    if (score < bestScore) { bestScore = score; best = near; }
+  }
+  return best ? { pick: best, exact: false } : null;
+}
+export function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
+  if (performance.now() < handState.grabCooldownUntil) return false;
+  if (!freeHandSide(handState.activeHand)) return false;   // both full
+  var found = forgiving ? pickAtTap(ndcX, ndcY) : null;
+  var pick = found ? found.pick : pickProp(ndcX, ndcY);
+  // A held item is never a grab target: no steal, no
+  // re-grip. (Double-tapping it releases it instead —
+  // that path reads the tap itself, in handleDoubleTap.)
+  if (pick && holdForProp(pick.prop)) pick = null;
+  if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
+  if (!pick) return false;
+  // Hand choice: with both hands free the tap side
+  // chooses and centre keeps the previous hand; with
+  // one hand free that hand takes it whatever side
+  // was tapped (freeHandSide inside grabProp). Desktop
+  // centre grabs pass no tap x and prefer whatever
+  // Q/E last selected.
+  var preferred = handState.activeHand;
+  if (tapClientX != null) {
+    var side = handSideForTapX(tapClientX);
+    if (side !== 0) preferred = side;
+  }
+  return !!grabProp(pick, mode, preferred);
+}
+

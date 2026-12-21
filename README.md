@@ -27,3 +27,18 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Q / E: switch or select hand
 - T: cycle grab mode
 - R + mouse: clutch
+
+## Development
+
+Source modules live under `src/` and compile into the single self-contained
+root `index.html` (Three.js, Rapier3D + WASM, CSS, and app JS inlined as
+classic scripts — no CDN, works via `file://` and GitHub Pages).
+
+```sh
+npm install
+npm run dev          # local Vite dev server
+npm run build        # rebuild self-contained ./index.html
+npm run test:parity  # Playwright parity check vs checkpoint/index.html
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.

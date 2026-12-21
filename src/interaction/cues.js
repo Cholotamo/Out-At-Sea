@@ -1,0 +1,221 @@
+/**
+ * @module interaction/cues
+ * Diegetic interaction feedback: 3D mode-cue ring/frame/diamond around a held
+ * item, screen-space grab reticles, and subtle in-reach prop pulse highlight.
+ */
+
+import { THREE } from "../lib/three.js";
+import { CLUTCH_MODES, GRAB_REACH } from "../config/interaction.js";
+import { runtimeState } from "../state/runtime.js";
+import { sceneState } from "../state/scene.js";
+import { player } from "../state/player.js";
+import { handState } from "../state/hands.js";
+import { physicsState } from "../state/physics.js";
+import { allInteractables } from "../world/interactables.js";
+import {
+  activeHeld,
+  anyHeld,
+  freeHandSide,
+  heldGrabWorld,
+  holdForProp,
+  holdList,
+  interactableCenter,
+  modeCueAlpha
+} from "./handHelpers.js";
+import { eyePos, floorReachAllowed, lookDir, pickProp } from "./grab.js";
+
+export function initModeCue() {
+  sceneState.modeCue = new THREE.Group();
+  sceneState.modeCue.rotation.order = "YXZ";   // yaw, then lay flat
+  sceneState.modeCue.visible = false;
+  sceneState.scene.add(sceneState.modeCue);
+  sceneState.modeCueParts = {};
+  sceneState.modeCueMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0,
+    depthWrite: false
+  });
+  (function buildModeCue() {
+    function addPart(mode, mesh) {
+      mesh.renderOrder = 10;
+      mesh.frustumCulled = false;
+      sceneState.modeCueParts[mode].add(mesh);
+    }
+    // Rotate: white circle.
+    sceneState.modeCueParts.rotate = new THREE.Group();
+    addPart("rotate", new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.018, 6, 28), sceneState.modeCueMat));
+    // Window: white rectangular frame.
+    sceneState.modeCueParts.window = new THREE.Group();
+    var winMat = sceneState.modeCueMat, half = 0.42, bar = 0.035;
+    [[0, half, half * 2 + bar, bar], [0, -half, half * 2 + bar, bar],
+     [half, 0, bar, half * 2 + bar], [-half, 0, bar, half * 2 + bar]
+    ].forEach(function (r) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], 0.02), winMat);
+      m.position.set(r[0], r[1], 0);
+      addPart("window", m);
+    });
+    // Table: white diamond frame (built in XY, laid flat
+    // when shown).
+    sceneState.modeCueParts.table = new THREE.Group();
+    var tabMat = sceneState.modeCueMat, diag = 0.5;
+    var edgeLen = Math.hypot(diag, diag);
+    [[diag / 2, diag / 2, -Math.PI / 4], [diag / 2, -diag / 2, Math.PI / 4],
+     [-diag / 2, -diag / 2, -Math.PI / 4], [-diag / 2, diag / 2, Math.PI / 4]
+    ].forEach(function (r) {
+      var m = new THREE.Mesh(
+        new THREE.BoxGeometry(edgeLen, 0.035, 0.02), tabMat);
+      m.position.set(r[0], r[1], 0);
+      m.rotation.z = r[2];
+      addPart("table", m);
+    });
+    CLUTCH_MODES.forEach(function (mode) {
+      sceneState.modeCueParts[mode].visible = false;
+      sceneState.modeCue.add(sceneState.modeCueParts[mode]);
+    });
+  })();
+}
+
+export function updateModeCue() {
+  var now = performance.now();
+  // The cue belongs to the hold whose mode just
+  // switched (that hold is active by construction);
+  // prefer the active hand if both are fading.
+  var cueHold = null, alpha = 0;
+  holdList().forEach(function (hold) {
+    var a = modeCueAlpha(hold, now);
+    if (a > alpha || (a === alpha && a > 0 &&
+        hold === activeHeld())) {
+      alpha = a; cueHold = hold;
+    }
+  });
+  if (!cueHold) {
+    sceneState.modeCue.visible = false;
+    sceneState.modeCueMat.opacity = 0;
+    return;
+  }
+  // No clutch pinning: alpha is purely the switch
+  // hold/fade schedule, even mid-clutch-drag.
+  sceneState.modeCueMat.opacity = 0.9 * alpha;
+  sceneState.modeCue.visible = alpha > 0.01;
+  if (!sceneState.modeCue.visible) return;
+  // Around the prop, or around the exact grab point on a
+  // constrained lid (its group origin is the hinge line).
+  sceneState.modeCue.position.copy(cueHold.prop.kind === "constrained" ?
+    heldGrabWorld(cueHold) : cueHold.prop.group.position);
+  CLUTCH_MODES.forEach(function (mode) {
+    sceneState.modeCueParts[mode].visible = mode === cueHold.clutchMode;
+  });
+  if (cueHold.clutchMode === "table") {
+    // Flat on the tabletop plane, aligned to your facing.
+    sceneState.modeCue.rotation.set(-Math.PI / 2, player.yaw, 0);
+  } else {
+    // Circle/rectangle face the camera like a pane.
+    sceneState.modeCue.quaternion.copy(sceneState.camera.quaternion);
+  }
+}
+
+
+export function initGrabReticles() {
+  sceneState.grabReticles = {
+    "-1": document.getElementById("grabReticleLeft"),
+    "1": document.getElementById("grabReticleRight")
+  };
+}
+
+export function updateGrabReticles() {
+  [-1, 1].forEach(function (side) {
+    var el = sceneState.grabReticles[side];
+    var hold = handState.hands[side];
+    if (!hold) { el.className = "grabReticle"; return; }
+    // Rendered grab point: the held prop's interpolated
+    // group transform applied to the grab's local point,
+    // so the reticle rides the surface exactly as drawn,
+    // on the point you chose.
+    var point = hold.local.clone()
+      .multiplyScalar(hold.prop.group.scale.x)
+      .applyQuaternion(hold.prop.group.quaternion)
+      .add(hold.prop.group.position);
+    var v = point.project(sceneState.camera);
+    if (v.z > 1 || v.z < -1 ||
+        Math.abs(v.x) > 1.08 || Math.abs(v.y) > 1.08) {
+      el.className = "grabReticle";
+      return;
+    }
+    el.style.left =
+      ((v.x * 0.5 + 0.5) * window.innerWidth) + "px";
+    el.style.top =
+      ((-v.y * 0.5 + 0.5) * window.innerHeight) + "px";
+    el.className = "grabReticle on";
+  });
+}
+
+export function updateGrabCue() {
+  var cueProp = null, centrePick = null;
+  // The pre-grab pulse lives while a hand is free to
+  // take the thing; both hands full, nothing pulses.
+  if (physicsState.ready && runtimeState.started && freeHandSide(handState.activeHand)) {
+    centrePick = pickProp(0, 0);
+    if (centrePick && !holdForProp(centrePick.prop) &&
+        !(centrePick.prop.twoHanded && anyHeld())) {
+      cueProp = centrePick.prop;
+    }
+    if (!cueProp && runtimeState.lastInputTouch) {
+      // Phone grabs by tapping the thing itself, so any
+      // interactable with part of it in reach and roughly
+      // in view earns the subtle pulse. Centre
+      // distance minus bounding radius, so a bucket rim
+      // at grab range cues even though its centre (well
+      // below eye level) is further than GRAB_REACH.
+      // Same reach rule as pickProp: a low-lying prop
+      // on the deck cues out to the floor reach, so
+      // the pulse never promises a grab the tap
+      // cannot make (or hides one it can). Nearest
+      // eligible thing wins the pulse.
+      var eye = eyePos(), dir = lookDir(), best = Infinity;
+      allInteractables().forEach(function (prop) {
+        if (holdForProp(prop) || prop.pocketedSide) return;
+        // No pulse for the crate/hatch while a hand
+        // is busy: the tap cannot take it.
+        if (prop.twoHanded && anyHeld()) return;
+        var centre = interactableCenter(prop);
+        var to = centre.clone().sub(eye);
+        var d = to.length() - (prop.boundRadius || 0.45);
+        var horiz = Math.max(0,
+          Math.hypot(centre.x - player.x,
+                     centre.z - player.z) -
+          (prop.boundRadius || 0.45));
+        var reach = floorReachAllowed(prop, centre, horiz) ?
+          FLOOR_REACH : GRAB_REACH;
+        if (d < reach && d < best &&
+            to.normalize().dot(dir) > 0.45) {
+          best = d; cueProp = prop;
+        }
+      });
+    }
+  }
+  // White emissive, in step with the mode cue: the held
+  // prop's glow fades out with the shape instead of
+  // staying lit for the whole carry. The pre-grab cue
+  // keeps its gentle pulse, also white.
+  var cueNow = performance.now();
+  allInteractables().forEach(function (prop) {
+    var e = 0;
+    if (prop.pocketedSide) {
+      prop.cueMats.forEach(function (mat) {
+        mat.uniforms.uEmissive.value.setRGB(0, 0, 0);
+      });
+      return;
+    }
+    var propHold = holdForProp(prop);
+    if (propHold) e = modeCueAlpha(propHold, cueNow);
+    if (cueProp === prop) {
+      e = Math.max(e, 0.45 + 0.15 * Math.sin(runtimeState.elapsed * 5));
+    }
+    prop.cueMats.forEach(function (mat) {
+      mat.uniforms.uEmissive.value.setRGB(0.11 * e, 0.11 * e, 0.11 * e);
+    });
+  });
+  updateModeCue();
+  updateGrabReticles();
+}
+

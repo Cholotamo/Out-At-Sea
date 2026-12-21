@@ -1,0 +1,70 @@
+/**
+ * @module config/interaction
+ * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
+ * touch gesture, and joystick tuning constants.
+ * Copied verbatim from `checkpoint/index.html`.
+ */
+
+export var PHYS_DT = 1 / 60;
+export var GRAB_REACH = 1.4;        // metres from the eye
+
+export var FLOOR_REACH = 2.1;            // eye-to-point activation
+export var FLOOR_POINT_MAX_H = 0.45;     // tapped point above feet
+export var FLOOR_POINT_MIN_H = -0.55;    // ...and no lower than this
+export var FLOOR_PROP_TOP_MAX_H = 0.40;  // whole prop top above feet
+export var FLOOR_REACH_HORIZ = 1.35;     // horizontal lean limit
+
+export var DEPTH_MIN = 0.55;
+export var DEPTH_MAX = 1.5;
+
+export var POCKET_OVERSHOOT = 0.55;       // m past the clamp to commit (~100px spread)
+export var POCKET_DWELL_MS = 200;         // at the clamp before commit seals
+export var POCKET_GAP_MS = 1200;          // pause restarts the dwell
+export var POCKET_RETRIEVE_PINCH = 0.40;  // empty-hand pinch / scroll-out to commit (~73px)
+export var POCKET_DEPTH_EPS = 0.02;       // actual hand depth within this of DEPTH_MIN
+export var POCKET_GRAB_EPS = 0.12;        // actual grab point within this of the hand target
+export var POCKET_RETRIEVE_GAP_MS = 900;  // kept for the test hook read-out
+export var POCKET_SETTLE_MS = 260;        // longest commit/abort settle
+export var POCKET_SCRUB_WHEEL_ABORT_MS = 550; // scroll stop = fingers lifted
+
+export var MODE_CUE_HOLD_MS = 1500;
+export var MODE_CUE_FADE_MS = 450;
+
+export var THROW_PUSH_MIN_SPEED = 3.2;  // m/s of depth increase
+export var THROW_SPEED_WINDOW_MS = 110; // trailing window it must sustain over
+export var THROW_WINDUP_MAX_GAP_MS = 500; // longest pull->push pause that still throws
+
+export var OBLONG_RX = 0.78;
+export var OBLONG_RY = 0.42;   // NDC radii
+
+export var ROTATE_SENS_TOUCH = 0.005;     // rad per px of drag
+export var ROTATE_SENS_DESKTOP = 0.0045;
+export var ROTATE_SETTLE_MS = 280;
+export var MOVE_SENS_TOUCH = 0.0032;      // metres of offset per px of wipe
+export var MOVE_SENS_DESKTOP = 0.0026;
+export var OFFSET_LAT_MAX = 0.8;          // lateral offset clamp, metres
+export var OFFSET_VERT_MIN = -0.6;
+export var OFFSET_VERT_MAX = 0.8;
+export var HAND_REACH_MAX = 1.8;          // depth+offsets combined ceiling
+
+export var MANIP_VIEW_MARGIN = 0.84;      // fraction of half-view tangent
+export var MANIP_LAT_TAN_MAX = Math.tan(38 * Math.PI / 180);
+export var MANIP_VERT_UP_TAN_MAX = Math.tan(34 * Math.PI / 180);
+export var MANIP_VERT_DOWN_TAN_MAX = Math.tan(40 * Math.PI / 180);
+export var MANIP_FLOOR_H = 0.18;          // target height floor, above feet
+export var MANIP_CEIL_H = 2.3;            // target height ceiling, above feet
+export var MANIP_CEIL_MIN_UP = 0.12;      // eff. up allowance when looking up
+export var MANIP_SOFT_KNEE = 0.72;        // resistance starts at this fraction
+export var MANIP_SOFT_MIN = 0.1;          // outward speed factor at the edge
+export var CLUTCH_MODES = ["rotate", "window", "table"];
+
+export var PINCH_K = 0.0055;        // metres of depth per px of finger travel
+export var PAIR_TAP_MOVE_PX = 30;     // per-finger travel still a tap
+export var PAIR_TAP_LAND_MS = 420;    // landing stagger between fingers
+export var PAIR_TAP_LIFT_MS = 420;    // lifting stagger between fingers
+export var PAIR_TAP_MAX_MS = 800;     // first finger down to last up
+export var PAIR_DOUBLE_GAP_MS = 900;  // first pair end to second pair start
+export var PAIR_TAP_GRACE_MS = 380;
+
+export var JOY_R = 42;
+export var JOY_IDLE_MS = 1000;

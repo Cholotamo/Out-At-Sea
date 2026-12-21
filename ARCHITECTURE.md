@@ -1,0 +1,147 @@
+# Out-At-Sea Architecture
+
+A first-person physics prototype aboard a small retired harbour tug, built with
+Three.js r186 and Rapier3D (WASM inlined).
+
+## Source vs. Built Artifact
+
+- **Edit only `src/`.** All gameplay, rendering, physics, input, and UI live in
+  small ES modules under `src/`.
+- **Local dev:** `npm run dev` serves `src/index.html` via Vite and streams
+  `/vendor/three.min.js` and `/vendor/rapier.min.js` from `vendor/`.
+- **Production build:** `npm run build` compiles `src/main.js` into a classic
+  IIFE bundle and writes a single self-contained `./index.html` at the repo root
+  with CSS, Three.js, Rapier3D (+ WASM), and app JS inlined as classic `<script>`
+  tags (no `type="module"`, no CDN, zero external requests). Works directly via
+  `file://`, GitHub Pages from `main:/`, and Muse app Space.
+- **Frozen baseline:** `checkpoint/index.html` is the untouched pre-refactor
+  single-file game kept for diffs and automated Playwright parity tests.
+- **Search hygiene:** `.ignore` and `.rgignore` exclude `./index.html`,
+  `checkpoint/`, `vendor/`, `node_modules/`, and `package-lock.json` so search
+  tools stay fast and focused on `src/`.
+
+## Directory Map
+
+```text
+src/
+  index.html                  HTML shell template (stage, reticles, joystick, start card, errorBox)
+  styles.css                  Retro monospace UI and joystick styles
+  main.js                     Boot sequence (exact init order) + per-frame animate() loop
+  startFlow.js                startPlay(lock) and #startBtn wiring
+  testHook.js                 window.__littleTugTest (inert unless ?test=1)
+
+  lib/
+    three.js                  Bridge to vendored globalThis.THREE (r186)
+    rapier.js                 Bridge to vendored globalThis.RAPIER (with inlined WASM)
+
+  config/
+    boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
+    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, gesture, joy
+
+  state/                      Shared mutable domain state objects (single source of truth)
+    runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
+    scene.js                  Renderer, scene, boat, camera, RT, lights, shadow/retro/cues, mats
+    player.js                 player pose, velocity, bob phase, supporting feetY
+    world.js                  colliders, props, constrainedInteractables, grabOccluders, HULL_STATIONS
+    physics.js                Rapier world/body/accumulator + collision group bitmasks
+    hands.js                  hands (-1/+1), activeHand, pockets, pocketAnims, timing guards
+    input.js                  keys, pointer/touch maps, twoTouch, pairTapCandidate, joystick refs
+
+  render/
+    renderer.js               WebGLRenderer, scene, scaled boat group, camera, 240p RT, resize
+    ps1Material.js            Custom Gouraud/snap shader, dynamic shadow map, std/flatGeo, shadow pass
+    retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
+    textures.js               Procedural canvas textures and shared PS1 materials
+
+  world/
+    buildHelpers.js           Geometry & collider helpers (box, cyl, tubeBetween, addCollider)
+    hull.js                   Water plane, lofted hull shell, deck (hatch cutout), bulwarks
+    superstructure.js         Wheelhouse, cabin, vestibule, funnel, mast/flag/rigging, gear, fenders
+    interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads
+    props.js                  Dynamic physics props (bucket, crate, wrench)
+
+  player/
+    silhouette.js             playerFeetY() + shadow-only silhouette rig
+    movement.js               Substepped movement, bulwark clamp, wall slide, walk factor, head bob
+
+  physics/
+    world.js                  Rapier init, static hull colliders, prop/joint bodies, stepPhysics()
+    jointForces.js            jointAngle(), jointOmega(), latch transitions, sticky limits
+    bodyPush.js               Soft torso-vs-lid torque push + capped shin push on free props
+    handPhysics.js            PD hand targets, depth chase, grip/joint servos, force application
+
+  interaction/
+    handHelpers.js            Dual-hand queries, freeHandSide(), setActiveHand(), pair sync, mode cues
+    grab.js                   Ray picking, occlusion, floor reach, oblong assist, grab/release
+    pocket.js                 Hip-pocket anchoring, gesture-scrubbed in/out anims, retrieval
+    throw.js                  Pull-push throw detector, launcher, scroll/pinch depth target
+    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, soft bounds, torque
+    cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
+
+  input/
+    keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, Enter/Space start
+    mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
+    touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/clutch split
+    pointerEvents.js          Stage pointerdown/move/up/cancel dispatch
+    joystick.js               Virtual left-thumb joystick with idle fade
+```
+
+## State Ownership
+
+All mutable cross-module state lives on plain exported objects in `src/state/`:
+
+| Module | Export | Owns |
+| --- | --- | --- |
+| `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
+| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/camera/RT, lights, shadow map, retro pass, `water`, `deckMesh`, `flagGroup`, `shadowBody`, cues, `textures`, `materials` |
+| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` |
+| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
+| `src/state/physics.js` | `physicsState` | `ready`, `world`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks) |
+| `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
+| `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystick`, `joyKnob`, `joyVec`, `joyFadeTimer` |
+
+## Boot Order (`src/main.js`)
+
+1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
+2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
+3. `buildWaterAndHull()`, `buildSuperstructure()`, `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFenders()`
+4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
+5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added)
+6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`)
+7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`
+8. `bindResize()` (runs `onResize()` immediately)
+9. `installTestHook()` (activates only when `?test=1`)
+10. Initial camera placement and first `animate()` frame
+
+## Per-Frame Loop (`animate()`)
+
+1. Clamp `dt <= 0.05`, advance `runtimeState.elapsed`
+2. `updatePlayer(dt)`
+3. `updateHandDepth(dt)`
+4. `updatePocketAnims(now)`
+5. `updateHeldTargetVelocity(dt)`
+6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps)
+7. `syncPropMeshes()`
+8. `updateGrabCue()`
+9. Flag sway (unless `reducedMotion`)
+10. `renderShadowMap()`
+11. Render `scene` -> 240p `rt`
+12. Render `finalScene` (retro upscale/dither pass) -> screen
+
+## Mechanic-to-File Lookup
+
+| Mechanic | Primary Files |
+| --- | --- |
+| Dual-hand state & switching / passing | `src/state/hands.js`, `src/interaction/handHelpers.js` |
+| Grabbing, occlusion, floor reach, oblong assist | `src/interaction/grab.js` |
+| Hip pocketing & retrieval scrub | `src/interaction/pocket.js` |
+| Pull-push throw gesture & depth target | `src/interaction/throw.js` |
+| Clutch modes (rotate / window / table) & bounds | `src/interaction/clutch.js` |
+| Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
+| Spring-damper physics hand & servos | `src/physics/handPhysics.js` |
+| Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
+| Body push vs hatch/door/props | `src/physics/bodyPush.js` |
+| Bucket, crate, wrench definitions | `src/world/props.js` |
+| Player movement, collisions, roof/hatch height | `src/player/movement.js`, `src/player/silhouette.js` |
+| Touch gestures & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
+| PS1 shaders, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js` |

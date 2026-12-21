@@ -1,0 +1,36 @@
+/**
+ * @module state/player
+ * Live first-person player pose, horizontal velocity, head-bob phase, and
+ * supporting surface height. Copied verbatim from `checkpoint/index.html`.
+ */
+
+import { DECK_WORLD_Y, START } from "../config/boat.js";
+
+/**
+ * @typedef {Object} PlayerState
+ * @property {number} x - World X position (m)
+ * @property {number} z - World Z position (m)
+ * @property {number} yaw - Look yaw (rad)
+ * @property {number} pitch - Look pitch (rad)
+ * @property {number} vx - Current X velocity (m/s)
+ * @property {number} vz - Current Z velocity (m/s)
+ * @property {number} bobPhase - Stride phase for head bob
+ * @property {number} bobAmp - Current bob amplitude
+ * @property {number} bobTimer - Sample-and-hold bob update timer
+ * @property {number} bobY - Current vertical bob offset (m)
+ * @property {number} feetY - World Y of the surface under the feet
+ */
+
+/** @type {PlayerState} */
+export var player = {
+  x: START.x, z: START.z, yaw: START.yaw, pitch: START.pitch,
+  vx: 0, vz: 0,
+  bobPhase: 0, bobAmp: 0, bobTimer: 0,
+  bobY: 0,
+  // World Y of the surface under the feet — the standing
+  // level. Today that is always the main deck; a future
+  // upper deck / wheelhouse roof sets this instead of
+  // moving the eye alone, so eye, shadow, capsule and
+  // floor reach all agree about which floor you are on.
+  feetY: DECK_WORLD_Y
+};

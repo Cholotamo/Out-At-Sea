@@ -1,0 +1,432 @@
+/**
+ * @module physics/bodyPush
+ * Soft player-vs-lid/door torque push and capped shin/torso push against free
+ * dynamic props (replacing infinite-force kinematic capsule collisions).
+ */
+
+import { THREE } from "../lib/three.js";
+import { RADIUS } from "../config/boat.js";
+import { PHYS_DT } from "../config/interaction.js";
+import { player } from "../state/player.js";
+import { worldState } from "../state/world.js";
+import { handState } from "../state/hands.js";
+import { physicsState } from "../state/physics.js";
+import { playerFeetY } from "../player/silhouette.js";
+import { holdForProp, holdsForProp } from "../interaction/handHelpers.js";
+import { jointAngle } from "./jointForces.js";
+
+export function colliderBoxSDF(spec, px, py, pz) {
+  var dx = Math.abs(px - spec.offset.x) - spec.hx;
+  var dy = Math.abs(py - spec.offset.y) - spec.hy;
+  var dz = Math.abs(pz - spec.offset.z) - spec.hz;
+  var ox = Math.max(dx, 0), oy = Math.max(dy, 0),
+      oz = Math.max(dz, 0);
+  return Math.hypot(ox, oy, oz) +
+    Math.min(Math.max(dx, Math.max(dy, dz)), 0);
+}
+// Where the torso capsule sits for the body push. Feet
+// are blocked by the full coaming footprint, so standing
+// fore or aft of the hatch your chest leans over the
+// coaming toward the lid: the capsule shifts up to
+// lean.amount toward the footprint, fading in as you
+// close the last stretch and fading out toward the
+// corners, so a shoulder brushing past abeam the hatch
+// (pz inside the footprint's z range) never leans and
+// barely nudges the lid. The closed lid stays clear of
+// the leaned capsule from every side, so a shut hatch
+// still registers no contact and takes no torque.
+export function bodyPushCapsulePos(item, cfg, px, pz) {
+  // Door flavour: chest lean toward the nearest point of
+  // the swinging slab, fading in over the last stretch,
+  // so the torso capsule reaches a door the segment
+  // blocker holds the feet clear of. Through a wall the
+  // slab is never within range, so this cannot push a
+  // door from inside the deckhouse.
+  if (cfg.leanDoor && item.body) {
+    var seg = doorSegmentEnds(item);
+    var abx = seg.bx - seg.ax, abz = seg.bz - seg.az;
+    var len2 = abx * abx + abz * abz || 1;
+    var u = Math.max(0, Math.min(1,
+      ((px - seg.ax) * abx + (pz - seg.az) * abz) / len2));
+    var cx = seg.ax + abx * u, cz = seg.az + abz * u;
+    var dx = cx - px, dz = cz - pz;
+    var dist = Math.hypot(dx, dz);
+    if (dist > 0.001 && dist < cfg.leanDoor.range) {
+      var near = Math.max(0, Math.min(1,
+        (cfg.leanDoor.range - dist) / 0.45));
+      var amt = cfg.leanDoor.amount * near;
+      return { x: px + dx / dist * amt, z: pz + dz / dist * amt };
+    }
+    return { x: px, z: pz };
+  }
+  var lean = cfg.lean;
+  if (!lean || (pz >= lean.minZ && pz <= lean.maxZ)) {
+    return { x: px, z: pz };
+  }
+  var distZ = pz < lean.minZ ? lean.minZ - pz : pz - lean.maxZ;
+  var nearZ = Math.max(0, Math.min(1, (0.8 - distZ) / 0.45));
+  var centred = Math.max(0, Math.min(1,
+    (lean.halfX + 0.36 - Math.abs(px)) / 0.36));
+  var amount = lean.amount * nearZ * centred;
+  return { x: px, z: pz + (pz < lean.minZ ? amount : -amount) };
+}
+// Hinge -> free-edge segment of a constrained item with a
+// player blocker (the cabin door), in world XZ. Shared by
+// the body-push lean and the player segment collision.
+export function doorSegmentEnds(item) {
+  var anchor = item.joint.anchor;
+  var len = item.playerBlocker ? item.playerBlocker.length : 0;
+  var ex = anchor.x + len, ez = anchor.z;
+  if (item.body) {
+    var r = item.body.rotation();
+    var v = new THREE.Vector3(len, 0, 0)
+      .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+    ex = anchor.x + v.x; ez = anchor.z + v.z;
+  }
+  return { ax: anchor.x, az: anchor.z, bx: ex, bz: ez };
+}
+export function applyBodyPush(item, px, pz, pvx, pvz) {
+  var cfg = item.bodyPush, body = item.body;
+  if (!cfg || !body) return;
+  var st = item.bodyPushState;
+  var target = 0;
+  if (holdForProp(item)) {
+    st.active = false; st.sign = 0; st.approach = 0;
+  } else {
+    var spec = item.colliderSpec, axis = item.joint.axis;
+    var t = body.translation(), r = body.rotation();
+    var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    var invQ = quat.clone().invert();
+    // Torso capsule segment (leaned over the coaming
+    // when standing fore/aft of it), world -> lid-local.
+    // Push direction below still keys off the feet (pz).
+    var cap = bodyPushCapsulePos(item, cfg, px, pz);
+    var a = new THREE.Vector3(cap.x, playerFeetY() + cfg.segBot, cap.z)
+      .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+    var b = new THREE.Vector3(cap.x, playerFeetY() + cfg.segTop, cap.z)
+      .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+    function sdfAt(u) {
+      return colliderBoxSDF(spec,
+        a.x + (b.x - a.x) * u,
+        a.y + (b.y - a.y) * u,
+        a.z + (b.z - a.z) * u);
+    }
+    var lo = 0, hi = 1, gr = (Math.sqrt(5) - 1) / 2;
+    var c = hi - gr * (hi - lo), d = lo + gr * (hi - lo);
+    var fc = sdfAt(c), fd = sdfAt(d);
+    for (var i = 0; i < 24; i++) {
+      if (fc < fd) {
+        hi = d; d = c; fd = fc; c = hi - gr * (hi - lo); fc = sdfAt(c);
+      } else {
+        lo = c; c = d; fc = fd; d = lo + gr * (hi - lo); fd = sdfAt(d);
+      }
+    }
+    var u = (lo + hi) / 2;
+    var p = new THREE.Vector3(
+      a.x + (b.x - a.x) * u,
+      a.y + (b.y - a.y) * u,
+      a.z + (b.z - a.z) * u);
+    var sdf = colliderBoxSDF(spec, p.x, p.y, p.z);
+    var pen = cfg.radius - sdf;
+    // Contact point + outward normal, lid-local. Outside
+    // the box it is the closest box point; inside, the
+    // nearest face (only its lever magnitude is used —
+    // direction comes from the latched side rule below).
+    var q = new THREE.Vector3(
+      Math.max(spec.offset.x - spec.hx,
+        Math.min(spec.offset.x + spec.hx, p.x)),
+      Math.max(spec.offset.y - spec.hy,
+        Math.min(spec.offset.y + spec.hy, p.y)),
+      Math.max(spec.offset.z - spec.hz,
+        Math.min(spec.offset.z + spec.hz, p.z)));
+    var nL;
+    if (sdf > 0) {
+      nL = p.clone().sub(q);
+      var nl = nL.length() || 1;
+      nL.multiplyScalar(1 / nl);
+    } else {
+      var dx = Math.abs(p.x - spec.offset.x) - spec.hx;
+      var dy = Math.abs(p.y - spec.offset.y) - spec.hy;
+      var dz = Math.abs(p.z - spec.offset.z) - spec.hz;
+      q.copy(p);
+      if (dx >= dy && dx >= dz) {
+        var sx = p.x >= spec.offset.x ? 1 : -1;
+        nL = new THREE.Vector3(sx, 0, 0);
+        q.x = spec.offset.x + sx * spec.hx;
+      } else if (dy >= dz) {
+        var sy = p.y >= spec.offset.y ? 1 : -1;
+        nL = new THREE.Vector3(0, sy, 0);
+        q.y = spec.offset.y + sy * spec.hy;
+      } else {
+        var sz = p.z >= spec.offset.z ? 1 : -1;
+        nL = new THREE.Vector3(0, 0, sz);
+        q.z = spec.offset.z + sz * spec.hz;
+      }
+    }
+    var n = nL.clone().applyQuaternion(quat);
+    var rv = q.clone().applyQuaternion(quat); // hinge -> contact
+    // Lever: tangential part of the contact force about
+    // the hinge axis, magnitude only.
+    var cx = rv.y * (-n.z) - rv.z * (-n.y);
+    var cy = rv.z * (-n.x) - rv.x * (-n.z);
+    var cz = rv.x * (-n.y) - rv.y * (-n.x);
+    var signedLever = cx * axis.x + cy * axis.y + cz * axis.z;
+    var lever = Math.abs(signedLever);
+    var contactS = -q.z; // distance along lid from hinge
+    var sideSign;
+    if (cfg.sideMode === "zSplit") {
+      // Door: which side of the doorway you stand on
+      // decides the shove — aft deck pushes it shut,
+      // vestibule shoulders it open.
+      sideSign = pz > item.joint.anchor.z + cfg.splitOffset ?
+        cfg.positiveSideSign : cfg.negativeSideSign;
+    } else if (pz > item.joint.anchor.z + cfg.hingeSideOffset) {
+      sideSign = cfg.hingeSideSign;
+    } else if (contactS > cfg.freeEdgeS) {
+      sideSign = cfg.freeEdgeSign;
+    } else {
+      sideSign = signedLever > 0 ? 1 : -1;
+    }
+    if (pen <= -0.035) { st.active = false; st.sign = 0; }
+    if (pen > cfg.deadzone && lever > 0.04) {
+      if (!st.active) { st.active = true; st.sign = sideSign; }
+      else if (pen < 0.025) { st.sign = sideSign; }
+    }
+    var theta = jointAngle(item);
+    var av = body.angvel();
+    var omega = av.x * axis.x + av.y * axis.y + av.z * axis.z;
+    var rAlong = rv.x * axis.x + rv.y * axis.y + rv.z * axis.z;
+    var rPerp = Math.sqrt(Math.max(0.000001,
+      rv.lengthSq() - rAlong * rAlong));
+    var signT = st.sign || sideSign;
+    // Push tangent: axis x r, signed, normalised.
+    var txv = (axis.y * rv.z - axis.z * rv.y) * signT / rPerp;
+    var tzv = (axis.x * rv.y - axis.y * rv.x) * signT / rPerp;
+    var raw = pvx * txv + pvz * tzv - omega * signT * rPerp;
+    raw = Math.max(-2.5, Math.min(2.5, raw));
+    var approachGoal = pen > -0.02 ? raw : 0;
+    st.approach += (approachGoal - st.approach) *
+      (1 - Math.exp(-PHYS_DT / 0.045));
+    if (pen > cfg.deadzone && st.active && st.sign !== 0 &&
+        lever > 0.04) {
+      var springF = cfg.kpF *
+        Math.min(pen - cfg.deadzone, cfg.penCap);
+      var damperF = Math.max(-cfg.damperCap,
+        Math.min(cfg.damperCap, cfg.kdF * st.approach));
+      var force = Math.max(0,
+        Math.min(cfg.maxForce, springF + damperF));
+      var mag = Math.min(
+        st.sign > 0 ? cfg.maxTorqueOpen : cfg.maxTorqueClose,
+        force * lever);
+      var omegaPush = omega * st.sign;
+      var fadeStart = st.sign < 0 ? 0.7 : 0.9;
+      var fadeEnd = st.sign < 0 ? 1.4 : 1.8;
+      if (omegaPush > fadeStart) {
+        mag *= Math.max(0,
+          1 - (omegaPush - fadeStart) / (fadeEnd - fadeStart));
+      }
+      var limits = item.joint.limits;
+      if (st.sign < 0) {
+        mag *= Math.max(0, Math.min(1, (theta - limits[0]) / 0.07));
+      } else {
+        mag *= Math.max(0, Math.min(1, (limits[1] - theta) / 0.07));
+      }
+      target = st.sign * mag;
+    }
+  }
+  st.torque += (target - st.torque) *
+    (1 - Math.exp(-PHYS_DT / 0.038));
+  if (target === 0 && Math.abs(st.torque) < 0.01) st.torque = 0;
+  if (st.torque !== 0) {
+    var ax = item.joint.axis;
+    body.addTorque({ x: ax.x * st.torque, y: ax.y * st.torque,
+                     z: ax.z * st.torque }, true);
+  }
+}
+/* ---------- Capped body push: torso/shins vs free props ----------
+   The player used to meet free props only through the
+   kinematic capsule mirrored into Rapier. That capsule
+   cannot yield, so walking a crate into the cabin door
+   gave the solver an infinite force to resolve: the
+   crate was squeezed through the slab it was barricading.
+   Amnesia's answer, clean-room: the character yields and
+   only ever applies a capped push. So the capsule is now
+   a sensor (no solver contact at all) and the body meets
+   free props the same way it meets a lid — manually:
+   - resolvePlayerCollision keeps the player circle a
+     radius clear of the prop's footprint, so a crate
+     blocks and slides you like a wall, the bob stops
+     when you are wedged, and a prop shoved into you
+     (door swing, thrown crate) pushes you aside instead
+     of being squeezed by an immovable capsule.
+   - applyPropBodyPush turns walking into the prop into
+     a capped force at the contact point: a velocity
+     servo toward a per-prop fraction of your intended
+     speed, plus deck-friction feedforward so a steady
+     shove actually slides the crate, hard-capped per
+     prop. Wedged against the door the force maxes out,
+     you stop, and crate and door stay put — nothing in
+     the chain can apply infinite force any more.
+   Held and freshly released (release-grace) props are
+   exempt from both halves, so grabbing and dropping at
+   your feet stay clean. The footprint is the prop's
+   oriented box clipped to body height and projected to
+   the deck plane — a convex polygon, exact for a yawed
+   crate's corners and a tipped bucket alike, and empty
+   for a prop wholly above your head or below deck in
+   the hold, so neither blocks you. */
+export function propFootprint(prop) {
+  if (!prop.body) return null;
+  var t = prop.body.translation(), r = prop.body.rotation();
+  var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var h = prop.pushHalf;
+  var corners = [];
+  [-1, 1].forEach(function (sx) {
+    [-1, 1].forEach(function (sy) {
+      [-1, 1].forEach(function (sz) {
+        corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z)
+          .applyQuaternion(quat)
+          .add(new THREE.Vector3(t.x, t.y, t.z)));
+      });
+    });
+  });
+  var yLo = playerFeetY() + 0.02, yHi = playerFeetY() + 1.7;
+  var minY = Infinity, maxY = -Infinity;
+  corners.forEach(function (c) {
+    minY = Math.min(minY, c.y); maxY = Math.max(maxY, c.y);
+  });
+  if (maxY < yLo || minY > yHi) return null;
+  var pts = [];
+  corners.forEach(function (c) {
+    if (c.y >= yLo && c.y <= yHi) pts.push({ x: c.x, z: c.z });
+  });
+  // Box edges (corner index bits x=4,y=2,z=1 in the loop
+  // order above): add where each edge crosses the body
+  // height band, so a prop straddling head or shin
+  // height still projects its true footprint there.
+  for (var i = 0; i < 8; i++) {
+    [1, 2, 4].forEach(function (bit) {
+      var j = i ^ bit;
+      if (j <= i) return;
+      var a = corners[i], b = corners[j];
+      [yLo, yHi].forEach(function (y) {
+        if ((a.y - y) * (b.y - y) < 0) {
+          var u = (y - a.y) / (b.y - a.y);
+          pts.push({ x: a.x + (b.x - a.x) * u,
+                     z: a.z + (b.z - a.z) * u });
+        }
+      });
+    });
+  }
+  if (pts.length < 3) return null;
+  // Convex hull (monotone chain) in the XZ plane.
+  pts.sort(function (a, b) { return a.x - b.x || a.z - b.z; });
+  function cross(o, a, b) {
+    return (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  }
+  var lower = [], upper = [], i2, p;
+  for (i2 = 0; i2 < pts.length; i2++) {
+    p = pts[i2];
+    while (lower.length >= 2 &&
+           cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  for (i2 = pts.length - 1; i2 >= 0; i2--) {
+    p = pts[i2];
+    while (upper.length >= 2 &&
+           cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop(); upper.pop();
+  var hull = lower.concat(upper);
+  if (hull.length < 3) return null;
+  return { hull: hull, minY: minY, maxY: maxY };
+}
+// Signed distance from the player axis to the prop
+// footprint: negative inside. Normal points from the
+// prop toward the player; (cx,cz) is the closest
+// footprint point, where the push force is applied.
+export function playerPropContact(prop, px, pz) {
+  var fp = propFootprint(prop);
+  if (!fp) return null;
+  var hull = fp.hull, inside = true;
+  var best = null;
+  for (var i = 0; i < hull.length; i++) {
+    var a = hull[i], b = hull[(i + 1) % hull.length];
+    var ex = b.x - a.x, ez = b.z - a.z;
+    var len2 = ex * ex + ez * ez || 1;
+    // Hull is CCW in (x,z): interior is left of each edge.
+    if (ex * (pz - a.z) - ez * (px - a.x) < 0) inside = false;
+    var u = Math.max(0, Math.min(1,
+      ((px - a.x) * ex + (pz - a.z) * ez) / len2));
+    var cx = a.x + ex * u, cz = a.z + ez * u;
+    var dx = px - cx, dz = pz - cz;
+    var d = Math.hypot(dx, dz);
+    if (!best || d < best.d) {
+      var len = Math.sqrt(len2);
+      best = { d: d, cx: cx, cz: cz,
+               // Outward edge normal (CCW hull).
+               enx: ez / len, enz: -ex / len, dx: dx, dz: dz };
+    }
+  }
+  if (inside) {
+    return { dist: -best.d, nx: best.enx, nz: best.enz,
+             cx: best.cx, cz: best.cz,
+             minY: fp.minY, maxY: fp.maxY };
+  }
+  var nd = best.d || 1;
+  return { dist: best.d,
+           nx: best.d > 1e-9 ? best.dx / nd : best.enx,
+           nz: best.d > 1e-9 ? best.dz / nd : best.enz,
+           cx: best.cx, cz: best.cz,
+           minY: fp.minY, maxY: fp.maxY };
+}
+export function applyPropBodyPush(prop, px, pz) {
+  prop.bodyPushContact = false;
+  if (!prop.body || prop.releaseGrace ||
+      prop.pocketedSide || holdForProp(prop)) return;
+  var contact = playerPropContact(prop, px, pz);
+  if (!contact || contact.dist - RADIUS > 0.07) return;
+  // Intended velocity into the prop (player.vx/vz is the
+  // smoothed input velocity; blocked by the crate it
+  // stays at walking intent, which is exactly the lean
+  // a real shove keeps applying). Tangential walking
+  // slides around the prop and pushes nothing.
+  var intended = -(player.vx * contact.nx +
+                   player.vz * contact.nz);
+  if (intended <= 0.03) return;
+  var target = intended * prop.pushSpeedFactor;
+  var lv = prop.body.linvel();
+  var vAlong = -(lv.x * contact.nx + lv.z * contact.nz);
+  var dv = target - vAlong;
+  // Friction feedforward, faded in with the speed
+  // deficit so it never launches a prop already moving
+  // at target speed, and a gentle lean stays under
+  // static friction and moves nothing.
+  var ff = prop.pushMu * prop.mass * 9.81 *
+    Math.max(0, Math.min(1, dv / 0.3)) *
+    Math.max(0, Math.min(1, intended / 0.4));
+  var force = Math.max(0, Math.min(prop.pushMaxForce,
+    prop.mass * prop.pushGain * dv + ff));
+  if (force <= 0.5) return;
+  var contactY = Math.max(contact.minY + 0.04,
+    Math.min(contact.maxY - 0.04,
+      playerFeetY() + prop.pushHeight));
+  if (!(contactY > contact.minY)) {
+    contactY = (contact.minY + contact.maxY) / 2;
+  }
+  // Rapier forces persist across steps: clear before
+  // applying, and stepPhysics clears again after the
+  // step, so a released contact never leaves a ghost
+  // force accelerating the prop.
+  prop.body.resetForces(true);
+  prop.body.resetTorques(true);
+  prop.body.addForceAtPoint(
+    { x: -contact.nx * force, y: 0, z: -contact.nz * force },
+    { x: contact.cx, y: contactY, z: contact.cz }, true);
+  prop.bodyPushContact = true;
+}
