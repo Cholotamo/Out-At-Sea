@@ -9,6 +9,7 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
+import { abortPocketScrub } from "../interaction/pocket.js";
 import { startPlay } from "../startFlow.js";
 
 export function initKeyboard() {
@@ -57,6 +58,12 @@ export function initKeyboard() {
     holdList().forEach(function (hold) {
       if (hold.mode === "desktop" && hold.clutchEngaged) {
         endClutch(hold);
+      }
+    });
+    [-1, 1].forEach(function (side) {
+      var anim = handState.pocketAnims[side];
+      if (anim && anim.phase === "scrub" && anim.source === "wheel") {
+        abortPocketScrub(anim, performance.now());
       }
     });
   });

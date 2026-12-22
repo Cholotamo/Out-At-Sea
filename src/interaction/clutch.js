@@ -43,6 +43,7 @@ import {
 } from "./handHelpers.js";
 import { handDrift } from "../physics/handPhysics.js";
 import { eyePos, lookDir } from "./grab.js";
+import { handoffPocketInNow, isPocketInAbortSettle } from "./pocket.js";
 
 export function beginRotate(hold) {
   hold = hold || activeHeld();
@@ -204,7 +205,14 @@ export function clampOffsets(hold) {
 }
 export function cycleClutchMode(hold) {
   hold = hold || activeHeld();
-  if (!hold || pocketAnimatingHold(hold)) return;
+  if (!hold) return;
+  if (pocketAnimatingHold(hold)) {
+    if (isPocketInAbortSettle(hold)) {
+      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
+    } else {
+      return;
+    }
+  }
   var next = CLUTCH_MODES[
     (CLUTCH_MODES.indexOf(hold.clutchMode) + 1) % CLUTCH_MODES.length];
   hold.clutchMode = next;
@@ -219,7 +227,14 @@ export function cycleClutchMode(hold) {
 }
 export function beginClutch(hold) {
   hold = hold || activeHeld();
-  if (!hold || pocketAnimatingHold(hold)) return;
+  if (!hold) return;
+  if (pocketAnimatingHold(hold)) {
+    if (isPocketInAbortSettle(hold)) {
+      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
+    } else {
+      return;
+    }
+  }
   hold.clutchEngaged = true;
   syncPairFrom(hold);
   // No wakeModeCue here: clutching never shows the cue.
@@ -238,7 +253,14 @@ export function endClutch(hold) {
 // the current mode decides what the same drag means.
 export function applyClutchDrag(dxPx, dyPx, input, hold) {
   hold = hold || activeHeld();
-  if (!hold || pocketAnimatingHold(hold)) return;
+  if (!hold) return;
+  if (pocketAnimatingHold(hold)) {
+    if (isPocketInAbortSettle(hold)) {
+      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
+    } else {
+      return;
+    }
+  }
   // Doing the motion never wakes/extends the cue; a
   // still-fading switch cue fades on schedule mid-drag.
   if (hold.clutchMode === "rotate") {

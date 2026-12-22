@@ -34,6 +34,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pocketable: !!tuning.pocketable,
     pocketedSide: 0, pocketLocal: null,
     pocketQuat: null, pocketYaw: 0,
+    pocketScale: 1, pocketRestoreGuardUntil: 0,
     // Two-handed class (the crate, and the fore
     // hatch among constrained items): grabbing it
     // takes BOTH hands — it does nothing while

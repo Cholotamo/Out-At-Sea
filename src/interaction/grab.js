@@ -42,7 +42,7 @@ import {
   setActiveHand,
   syncPairFrom
 } from "./handHelpers.js";
-import { abortPocketScrubForHold } from "./pocket.js";
+import { abortPocketScrubForHold, handoffPocketInNow } from "./pocket.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
 var raycaster = null;
@@ -363,7 +363,14 @@ export function releaseGrab(throwing, hold, releasePair) {
   // Still sliding out of the pocket: physics has
   // not resumed yet, so there is nothing to drop.
   // (respawnProp clears the animation first.)
-  if (pocketAnimatingHold(hold)) return;
+  if (pocketAnimatingHold(hold)) {
+    var pAnim = handState.pocketAnims[hold.handSide];
+    if (pAnim && pAnim.dir === "in" && pAnim.outcome !== "commit") {
+      handoffPocketInNow(pAnim, performance.now(), true);
+    } else {
+      return;
+    }
+  }
   var prop = hold.prop;
   var releasing = [hold];
   if (hold.pairPartner &&

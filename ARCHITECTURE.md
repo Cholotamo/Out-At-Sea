@@ -73,7 +73,7 @@ src/
   interaction/
     handHelpers.js            Dual-hand queries, freeHandSide(), setActiveHand(), pair sync, mode cues
     grab.js                   Ray picking, occlusion, floor reach, oblong assist, grab/release
-    pocket.js                 Hip-pocket anchoring, gesture-scrubbed in/out anims, retrieval
+    pocket.js                 Hip-pocket anchoring, critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-push throw detector, launcher, scroll/pinch depth target
     clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
@@ -97,7 +97,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` |
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks) |
-| `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
+| `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
 
 ## Boot Order (`src/main.js`)

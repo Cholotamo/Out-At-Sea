@@ -7,7 +7,7 @@
 import { THREE } from "../lib/three.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
-import { PHYS_DT } from "../config/interaction.js";
+import { PHYS_DT, POCKET_RESTORE_ANG_CAP, POCKET_RESTORE_LIN_CAP } from "../config/interaction.js";
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
@@ -317,6 +317,8 @@ export function respawnProp(prop) {
       handState.pocketAnims[side] = null;
     }
   });
+  prop.pocketScale = 1;
+  prop.pocketRestoreGuardUntil = 0;
   prop.group.scale.setScalar(1);
   prop.group.visible = true;
   if (prop.body) prop.body.setEnabled(true);
@@ -348,6 +350,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
   physicsState.acc += Math.min(frameDt, 0.1);
   var totalSteps = Math.min(3, Math.floor(physicsState.acc / PHYS_DT));
   var steps = 0;
+  var stepNow = performance.now();
   while (physicsState.acc >= PHYS_DT && steps < 3) {
     steps++;
     // Mirror the player, interpolated across substeps so the
@@ -415,6 +418,31 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       if (prop.bodyPushContact && prop.body) {
         prop.body.resetForces(false);
         prop.body.resetTorques(false);
+      }
+      if (prop.pocketRestoreGuardUntil) {
+        if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) &&
+            !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
+          var rlv = prop.body.linvel();
+          var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
+          if (rSpeed > POCKET_RESTORE_LIN_CAP) {
+            prop.body.setLinvel({
+              x: rlv.x * POCKET_RESTORE_LIN_CAP / rSpeed,
+              y: rlv.y * POCKET_RESTORE_LIN_CAP / rSpeed,
+              z: rlv.z * POCKET_RESTORE_LIN_CAP / rSpeed
+            }, true);
+          }
+          var rav = prop.body.angvel();
+          var rSpin = Math.hypot(rav.x, rav.y, rav.z);
+          if (rSpin > POCKET_RESTORE_ANG_CAP) {
+            prop.body.setAngvel({
+              x: rav.x * POCKET_RESTORE_ANG_CAP / rSpin,
+              y: rav.y * POCKET_RESTORE_ANG_CAP / rSpin,
+              z: rav.z * POCKET_RESTORE_ANG_CAP / rSpin
+            }, true);
+          }
+        } else if (stepNow >= prop.pocketRestoreGuardUntil || !holdForProp(prop)) {
+          prop.pocketRestoreGuardUntil = 0;
+        }
       }
     });
     allInteractables().forEach(function (prop) {

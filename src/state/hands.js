@@ -10,6 +10,7 @@
  * @property {number} activeHand - Currently active hand side (-1 or 1)
  * @property {{ "-1": any, "1": any }} pockets - Pocketed prop per side (-1 or 1)
  * @property {{ "-1": any, "1": any }} pocketAnims - Active pocket scrub/settle animation per side
+ * @property {number} pocketScaleLastT - Last timestamp used for residual pocket scale recovery
  * @property {number} pocketRetrieveGuardUntil - Timestamp guard preventing immediate re-pocket
  * @property {number} grabCooldownUntil - Timestamp preventing immediate accidental re-grab
  * @property {number} wheelDepthGuardUntil - Timestamp guarding wheel depth after throw
@@ -21,6 +22,7 @@ export var handState = {
   activeHand: 1,
   pockets: { "-1": null, "1": null },
   pocketAnims: { "-1": null, "1": null },
+  pocketScaleLastT: 0,
   pocketRetrieveGuardUntil: 0,
   grabCooldownUntil: 0,
   wheelDepthGuardUntil: 0

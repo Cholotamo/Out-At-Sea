@@ -17,6 +17,7 @@ import { handState } from "../state/hands.js";
 import { worldState } from "../state/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import { endClutch } from "./clutch.js";
+import { abortPocketScrub } from "./pocket.js";
 
 // Is this hold mid pocket scrub/settle? Clutch,
 // throw, release and hand-passing all wait until
@@ -131,6 +132,12 @@ export function setActiveHand(side) {
   // even when side is already the active (empty) hand,
   // so a repeat switch gesture still rescues that
   // state. Both hands full: no pass, just select.
+  if (side !== handState.activeHand) {
+    var oldAnim = handState.pocketAnims[handState.activeHand];
+    if (oldAnim && oldAnim.phase === "scrub") {
+      abortPocketScrub(oldAnim, performance.now());
+    }
+  }
   if (!handState.hands[side] && handState.hands[-side] && handState.pockets[side] &&
       handState.activeHand !== side) {
     // That hand is empty but its pocket is full:

@@ -28,6 +28,15 @@ export var POCKET_GRAB_EPS = 0.12;        // actual grab point within this of th
 export var POCKET_RETRIEVE_GAP_MS = 900;  // kept for the test hook read-out
 export var POCKET_SETTLE_MS = 260;        // longest commit/abort settle
 export var POCKET_SCRUB_WHEEL_ABORT_MS = 550; // scroll stop = fingers lifted
+export var POCKET_SCRUB_OMEGA = 28;       // critically-damped rad/s during active scrub
+export var POCKET_SETTLE_OMEGA = 26;      // critically-damped rad/s during commit/abort settle
+export var POCKET_START_OFF_TAU = 0.14;   // s to decay entry start-pose offset
+export var POCKET_SCALE_RECOVER_TAU = 0.045; // s to ease residual scale back to 1.0
+export var POCKET_RESTORE_GUARD_MS = 150; // ms depenetration velocity cap after restore
+export var POCKET_HANDOFF_LIN_CAP = 4.5;  // m/s cap on seeded handoff linear velocity
+export var POCKET_HANDOFF_ANG_CAP = 6.0;  // rad/s cap on seeded handoff angular velocity
+export var POCKET_RESTORE_LIN_CAP = 5.0;  // m/s cap during post-restore guard
+export var POCKET_RESTORE_ANG_CAP = 8.0;  // rad/s cap during post-restore guard
 
 export var MODE_CUE_HOLD_MS = 1500;
 export var MODE_CUE_FADE_MS = 450;

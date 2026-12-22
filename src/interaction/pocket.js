@@ -1,34 +1,41 @@
 /**
  * @module interaction/pocket
- * Hip-pocket spatial anchoring, gesture-scrubbed pocket-in/pocket-out
- * animations, settle commit/abort state machine, and retrieval detection.
+ * Hip-pocket spatial anchoring, unified critically-damped pocket-in/pocket-out
+ * spring animations, live hip tracking with start-offset decay, velocity-seeded
+ * physics handoff, interruptible abort settles, and retrieval detection.
  */
 
 import { THREE } from "../lib/three.js";
 import {
   DEPTH_MIN,
   POCKET_DWELL_MS,
+  POCKET_GAP_MS,
+  POCKET_HANDOFF_ANG_CAP,
+  POCKET_HANDOFF_LIN_CAP,
   POCKET_OVERSHOOT,
+  POCKET_RESTORE_GUARD_MS,
   POCKET_RETRIEVE_PINCH,
+  POCKET_SCALE_RECOVER_TAU,
+  POCKET_SCRUB_OMEGA,
   POCKET_SCRUB_WHEEL_ABORT_MS,
-  POCKET_SETTLE_MS
+  POCKET_SETTLE_OMEGA,
+  POCKET_START_OFF_TAU
 } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { player } from "../state/player.js";
+import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
-import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
+import { GROUPS_PROP_HELD } from "../state/physics.js";
 import { playerFeetY } from "../player/silhouette.js";
-import { restCollisionGroups, snapshotProp } from "../physics/world.js";
+import { snapshotProp } from "../physics/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   anyHeld,
-  clampDepth,
-  pocketAnimForProp,
-  pocketReadyAtHip
+  pocketAnimForProp
 } from "./handHelpers.js";
-import { makeHold, releaseGrab } from "./grab.js";
-import { clampOffsets, endClutch } from "./clutch.js";
+import { makeHold } from "./grab.js";
+import { endClutch } from "./clutch.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
 export function pocketRight() {
@@ -39,13 +46,14 @@ export function pocketForward() {
   return new THREE.Vector3(
     -Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 }
-// Where the pocket mouth sits: low at that hip,
-// closer to the body than the hip hand target.
+// Where the pocket mouth sits: tucked low at that hip,
+// closer to the body so visibility cutoff happens cleanly
+// out of sight near the bottom of the view.
 export function pocketAnchorWorld(side) {
   return new THREE.Vector3(player.x,
-    playerFeetY() + 1.10, player.z)
-    .addScaledVector(pocketRight(), side * 0.30)
-    .addScaledVector(pocketForward(), 0.36);
+    playerFeetY() + 0.96, player.z)
+    .addScaledVector(pocketRight(), side * 0.31)
+    .addScaledVector(pocketForward(), 0.28);
 }
 export function toPlayerLocal(point) {
   var delta = point.clone().sub(new THREE.Vector3(
@@ -62,23 +70,58 @@ export function fromPlayerLocal(local) {
     .addScaledVector(pocketRight(), local.right)
     .addScaledVector(pocketForward(), local.fwd);
 }
+function toPlayerLocalDelta(vec) {
+  return {
+    right: vec.dot(pocketRight()),
+    fwd: vec.dot(pocketForward()),
+    y: vec.y
+  };
+}
+function fromPlayerLocalDelta(local) {
+  return new THREE.Vector3(0, local.y, 0)
+    .addScaledVector(pocketRight(), local.right)
+    .addScaledVector(pocketForward(), local.fwd);
+}
 export function playerYawQuat() {
   return new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(0, 1, 0), player.yaw);
 }
-// The pose inside the pocket: a gripped tool tips
-// head-down into it, flat face turned toward the
-// player so the slide reads instead of going
-// edge-on; anything else keeps the pose it has.
+function clampVecMag(v, cap) {
+  var len = v.length();
+  if (len > cap && len > 0) v.multiplyScalar(cap / len);
+  return v;
+}
+function stepCritSpring(x, v, target, omega, dt) {
+  if (dt <= 0) return { x: x, v: v };
+  var dx = x - target;
+  var e = Math.exp(-omega * dt);
+  var c1 = dx;
+  var c2 = v + omega * dx;
+  var nx = target + (c1 + c2 * dt) * e;
+  var nv = (c2 - omega * (c1 + c2 * dt)) * e;
+  if (nx < 0) {
+    nx = 0;
+    if (nv < 0) nv = 0;
+  } else if (nx > 1) {
+    nx = 1;
+    if (nv > 0) nv = 0;
+  }
+  return { x: nx, v: nv };
+}
+// The pose inside the pocket: a gripped tool dips
+// naturally head-down with +Z aligned to +pocketRight()
+// so there is no ~180° twist around the shaft during
+// the slide; anything else keeps the pose it has.
 export function pocketPoseQuat(prop, side, fallback) {
   if (!prop.grip) return fallback.clone();
-  var xAxis = pocketForward().multiplyScalar(0.38)
-    .add(new THREE.Vector3(0, -0.92, 0))
-    .addScaledVector(pocketRight(), side * 0.14)
+  var fwd = pocketForward();
+  var right = pocketRight();
+  var xAxis = fwd.clone().multiplyScalar(0.28)
+    .add(new THREE.Vector3(0, -0.95, 0))
+    .addScaledVector(right, -side * 0.10)
     .normalize();
-  var zAxis = new THREE.Vector3().crossVectors(
-    xAxis, pocketForward().multiplyScalar(-1)).normalize();
-  var yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis);
+  var zAxis = new THREE.Vector3().crossVectors(xAxis, fwd).normalize();
+  var yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
 }
@@ -86,44 +129,63 @@ export function pocketSmooth(t) {
   t = Math.max(0, Math.min(1, t));
   return t * t * (3 - 2 * t);
 }
-// Pose the sliding mesh for this instant. The grab
-// point is what travels; the group origin follows
-// from it, grip offset and shrink included.
+function liveHipPose(anim) {
+  var prop = anim.prop;
+  var hipPoint = computeHandTarget(anim.hold);
+  var hipQuat;
+  if (prop.grip) {
+    hipQuat = gripPoseQuat(anim.hold);
+  } else if (anim.hipQuatRel) {
+    hipQuat = playerYawQuat().multiply(anim.hipQuatRel);
+  } else {
+    hipQuat = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      player.yaw - (prop.pocketYaw || 0))
+      .multiply(prop.pocketQuat || new THREE.Quaternion());
+  }
+  if (anim.startOffWeight > 0) {
+    if (anim.startPosOffLocal) {
+      hipPoint.addScaledVector(
+        fromPlayerLocalDelta(anim.startPosOffLocal),
+        anim.startOffWeight);
+    }
+    if (anim.startQuatOff) {
+      var offQ = new THREE.Quaternion().slerp(
+        anim.startQuatOff, anim.startOffWeight);
+      hipQuat.multiply(offQ).normalize();
+    }
+  }
+  return { point: hipPoint, quat: hipQuat };
+}
 // Pose the scrubbing/settling mesh at its shown
-// pocketedness: 0 at the hip hand pose, 1 inside
-// the pocket. The grab point travels the straight
-// line between the two and the pose slerps with
-// it, linearly in shownP, so reversing the gesture
-// retraces the exact same slide backwards — the
-// fingers are playing the animation, there is no
-// timed slide to fight. The slight shrink near
-// the pocket mouth (and growth leaving it) sells
-// the mouth; scale is restored on finish.
+// pocketedness: 0 at the live hip hand pose, 1 inside
+// the pocket. Tracks live pitch/yaw/wipe offsets with
+// smooth entry-offset decay, follows a subtle curved
+// arc between hip and pocket mouth, keeps a consistent
+// quaternion hemisphere, and shrinks smoothly into
+// the mouth.
 export function posePocketAnim(anim) {
   var prop = anim.prop, side = anim.side;
   var p = Math.max(0, Math.min(1, anim.shownP));
-  var hipPoint, hipQuat;
-  if (anim.dir === "in") {
-    hipPoint = fromPlayerLocal(anim.fromLocal);
-    hipQuat = playerYawQuat().multiply(anim.fromQuatRel);
-  } else {
-    hipPoint = computeHandTarget(anim.hold);
-    if (prop.grip) {
-      hipQuat = gripPoseQuat(anim.hold);
-    } else {
-      hipQuat = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        player.yaw - (prop.pocketYaw || 0))
-        .multiply(prop.pocketQuat ||
-          new THREE.Quaternion());
-    }
+  var hip = liveHipPose(anim);
+  var hipPoint = hip.point;
+  var hipQuat = hip.quat;
+  var targetQuat = pocketPoseQuat(prop, side, hipQuat);
+  if (anim.prevPocketQuat && anim.prevPocketQuat.dot(targetQuat) < 0) {
+    targetQuat.set(-targetQuat.x, -targetQuat.y, -targetQuat.z, -targetQuat.w);
   }
-  var grabPoint = hipPoint.lerp(
+  anim.prevPocketQuat = targetQuat.clone();
+  var grabPoint = hipPoint.clone().lerp(
     pocketAnchorWorld(side), p);
-  var quat = hipQuat.slerp(
-    pocketPoseQuat(prop, side, hipQuat), p);
-  var scale = 1 - 0.18 *
-    pocketSmooth((p - 0.55) / 0.45);
+  var arc = Math.sin(Math.PI * p);
+  grabPoint.addScaledVector(pocketRight(), side * 0.045 * arc)
+    .addScaledVector(pocketForward(), 0.04 * arc);
+  grabPoint.y -= 0.025 * arc;
+  var quat = hipQuat.clone().slerp(targetQuat, p);
+  var baseScale = 1 - 0.24 *
+    pocketSmooth((p - 0.50) / 0.50);
+  var scale = baseScale *
+    (1 + (anim.startScaleOff || 0) * (anim.startOffWeight || 0));
   prop.group.scale.setScalar(scale);
   prop.group.quaternion.copy(quat);
   prop.group.position.copy(grabPoint).sub(
@@ -132,14 +194,9 @@ export function posePocketAnim(anim) {
   prop.group.visible = true;
   return p;
 }
-// The only timed motion left: a short settle once
-// the gesture has decided — commit (full progress
-// reached, the shown slide catches up the last
-// lag) or abort (fingers lifted / scroll stopped
-// before commit, the slide undoes itself back to
-// the hand or back into the pocket). Duration
-// scales with how far it has to travel, so a
-// barely-started scrub settles almost at once.
+// Transition smoothly into a critically-damped settle
+// toward toP while preserving anim.shownVel so there is
+// never a velocity kink on scrub -> settle.
 export function beginPocketSettle(anim, toP, outcome, now) {
   anim.phase = "settle";
   anim.outcome = outcome;
@@ -148,31 +205,30 @@ export function beginPocketSettle(anim, toP, outcome, now) {
   anim.p = toP;
   var dist = Math.abs(toP - anim.shownP);
   anim.dur = runtimeState.reducedMotion ? 60 :
-    Math.round(70 + 190 * dist);
+    Math.round(90 + 170 * dist);
   anim.startT = now;
   anim.lastUpdateT = now;
-  if (dist < 0.01) {
+  if (dist < 0.006 && Math.abs(anim.shownVel || 0) < 0.05) {
     anim.shownP = toP;
+    anim.shownVel = 0;
     posePocketAnim(anim);
     finishPocketAnim(anim, now);
     return;
   }
   posePocketAnim(anim);
 }
-// Put the body back into physics in the hand, at
-// the pose on screen: held collision groups, zero
-// velocity, the grip servo settling it into the
-// fist. freshAnchor re-anchors the throw detector
-// at the hip, so no throw can fire without a new
-// pull-push (a reverse-to-the-hip cancel skips it:
-// that same motion continuing into a fast push is
-// an honest pull-push throw).
+// Put the body back into physics in the hand, at the
+// pose and rendered velocity on screen: held collision
+// groups, velocity-seeded handoff (safely capped),
+// full gripBlend so gripped tools never dip, and a
+// brief depenetration velocity guard.
 export function restoreHeldBody(anim, now, freshAnchor) {
   var prop = anim.prop, hold = anim.hold;
   prop.pocketedSide = 0;
   var quat = prop.group.quaternion.clone();
   var bodyPos = prop.group.position.clone();
   hold.targetQuat.copy(quat);
+  if (prop.grip) hold.gripBlend = 1;
   if (hold.carryYaw) {
     hold.carryYaw.relQuat
       .setFromAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw)
@@ -188,13 +244,18 @@ export function restoreHeldBody(anim, now, freshAnchor) {
   }
   hold.prevTarget = null;
   hold.targetVel.set(0, 0, 0);
+  var lin = anim.velLin ? clampVecMag(anim.velLin.clone(), POCKET_HANDOFF_LIN_CAP) :
+    new THREE.Vector3();
+  var ang = anim.velAng ? clampVecMag(anim.velAng.clone(), POCKET_HANDOFF_ANG_CAP) :
+    new THREE.Vector3();
+  prop.pocketRestoreGuardUntil = now + POCKET_RESTORE_GUARD_MS;
   prop.body.setEnabled(true);
   prop.body.setTranslation(
     { x: bodyPos.x, y: bodyPos.y, z: bodyPos.z }, true);
   prop.body.setRotation(
     { x: quat.x, y: quat.y, z: quat.z, w: quat.w }, true);
-  prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  prop.body.setLinvel({ x: lin.x, y: lin.y, z: lin.z }, true);
+  prop.body.setAngvel({ x: ang.x, y: ang.y, z: ang.z }, true);
   prop.body.setAngularDamping(prop.heldAngDamp || 0.9);
   prop.body.setLinearDamping(0.1);
   prop.colliders.forEach(function (c) {
@@ -211,14 +272,17 @@ export function finishPocketAnim(anim, now) {
   if (anim.dir === "in") {
     if (anim.outcome === "commit") {
       // Arrived: now it disappears into the pocket.
+      prop.pocketScale = 1;
       prop.group.scale.setScalar(1);
       prop.group.visible = false;
       return;
     }
     // Aborted: back in the hand at the hip, held
-    // exactly as before the scrub started.
+    // smoothly with continuous orientation and velocity.
     anim.shownP = 0;
+    anim.shownVel = 0;
     posePocketAnim(anim);
+    prop.pocketScale = 1;
     prop.group.scale.setScalar(1);
     if (handState.hands[side] === anim.hold) {
       anim.hold.depth = DEPTH_MIN;
@@ -227,10 +291,6 @@ export function finishPocketAnim(anim, now) {
       restoreHeldBody(anim, now,
         !anim.cancelledByReverse);
     } else {
-      // The hand went away mid-settle (guarded
-      // paths make this near-impossible): leave
-      // the thing live in the world, never a
-      // disabled body stranded at the hip.
       prop.body.setEnabled(true);
       snapshotProp(prop, true);
     }
@@ -244,24 +304,80 @@ export function finishPocketAnim(anim, now) {
     if (handState.hands[side] === anim.hold) handState.hands[side] = null;
     if (!handState.pockets[side]) handState.pockets[side] = prop;
     prop.pocketedSide = side;
+    prop.pocketScale = 1;
     prop.group.scale.setScalar(1);
     prop.group.visible = false;
     return;
   }
-  // Committed and arrived at the hip hand
-  // position: physics and the grip resume.
-  anim.hold.gripBlend = 0;
+  // Committed and arrived at the hip hand position:
+  // physics and the grip resume with full gripBlend
+  // so gripped tools never dip under gravity.
+  anim.hold.gripBlend = 1;
   anim.hold.pocketGuardUntil = now + 800;
+  prop.pocketScale = 1;
+  prop.group.scale.setScalar(1);
   restoreHeldBody(anim, now, true);
 }
-// Full progress reached going in (and the dwell
-// satisfied): the pocket takes the thing, the
-// hand comes away empty, and the shown slide
-// settles the last lag into the pocket.
-// Controls pass to the other hand if it is
-// holding, exactly as on a release; otherwise
-// the pocket side stays the active (empty) hand,
-// ready for the retrieval pinch.
+// Immediately hand a pocket-in scrub or abort settle back to
+// physics from its current rendered pose and residual scale
+// (no teleport to shownP = 0).
+export function handoffPocketInNow(anim, now, freshAnchor) {
+  if (!anim || anim.dir !== "in" || anim.outcome === "commit") return false;
+  var prop = anim.prop, side = anim.side, hold = anim.hold;
+  handState.pocketAnims[side] = null;
+  prop.pocketScale = prop.group.scale ? prop.group.scale.x : 1;
+  if (handState.hands[side] === hold) {
+    hold.depth = DEPTH_MIN;
+    hold.depthTarget = DEPTH_MIN;
+    hold.pocketOvershoot = 0;
+    hold.pocketClampSince = 0;
+    restoreHeldBody(anim, now, freshAnchor);
+  } else {
+    prop.body.setEnabled(true);
+    snapshotProp(prop, true);
+  }
+  return true;
+}
+export function isPocketInAbortSettle(hold) {
+  if (!hold) return false;
+  var anim = handState.pocketAnims[hold.handSide];
+  return !!(anim && anim.hold === hold &&
+    anim.dir === "in" && anim.phase === "settle" &&
+    anim.outcome === "abort");
+}
+// Catch an in-flight abort settle back into active scrub,
+// preserving shownP, shownVel, and startOffWeight.
+export function resumePocketScrubFromAbort(anim, pullTravel, source, now) {
+  if (!anim || anim.phase !== "settle" || anim.outcome !== "abort") return false;
+  anim.phase = "scrub";
+  anim.outcome = null;
+  anim.source = source;
+  anim.lastInputT = now;
+  anim.lastUpdateT = now;
+  if (anim.dir === "in") {
+    anim.p = Math.max(0, Math.min(1,
+      anim.shownP + pullTravel / POCKET_OVERSHOOT));
+    if (!anim.clampSince || now - anim.clampSince > POCKET_GAP_MS) {
+      anim.clampSince = now;
+    }
+    if (anim.hold) {
+      anim.hold.pocketOvershoot = anim.p * POCKET_OVERSHOOT;
+      anim.hold.pocketLastSpreadT = now;
+    }
+    if (anim.p >= 1 && now - anim.clampSince >= POCKET_DWELL_MS) {
+      commitPocketIn(anim, now);
+    }
+  } else {
+    anim.p = Math.max(0, Math.min(1,
+      anim.shownP + pullTravel / POCKET_RETRIEVE_PINCH));
+    if (anim.p <= 0) {
+      commitPocketOut(anim, now);
+    }
+  }
+  return true;
+}
+// Full progress reached going in (and the dwell satisfied):
+// commit is locked once sealed.
 export function commitPocketIn(anim, now) {
   if (!anim || anim.phase !== "scrub") return false;
   var hold = anim.hold, prop = anim.prop;
@@ -283,20 +399,11 @@ export function commitPocketIn(anim, now) {
   if (!handState.hands[handState.activeHand] && anyHeld()) {
     handState.activeHand = handState.hands[-1] ? -1 : 1;
   }
-  // The tail of the pocketing spread/scroll must
-  // not instantly pull it straight back out: the
-  // spread itself never counts toward retrieval,
-  // and this guard also swallows a rebound pinch
-  // or scroll reversal right after pocketing.
   handState.pocketRetrieveGuardUntil = now + 650;
   beginPocketSettle(anim, 1, "commit", now);
   return true;
 }
-// Full progress reached coming out: the thing is
-// the hand's, the shown slide settles to the hip
-// and physics resumes there (finishPocketAnim).
-// The guards stop the tail of the retrieving
-// pinch/scroll depth-ing or re-pocketing it.
+// Full progress reached coming out: commit is locked once sealed.
 export function commitPocketOut(anim, now) {
   if (!anim || anim.phase !== "scrub") return false;
   anim.hold.pocketGuardUntil = now + 800;
@@ -304,9 +411,8 @@ export function commitPocketOut(anim, now) {
   beginPocketSettle(anim, 0, "commit", now);
   return true;
 }
-// Stopping before commit undoes the whole thing:
-// the slide settles back to the hand (going in)
-// or back into the pocket (coming out).
+// Stopping before commit undoes the whole thing via a
+// velocity-preserving critically-damped abort settle.
 export function abortPocketScrub(anim, now) {
   if (!anim || anim.phase !== "scrub") return false;
   beginPocketSettle(anim,
@@ -319,21 +425,13 @@ export function abortPocketScrubForHold(hold, now) {
   if (!anim || anim.hold !== hold) return false;
   return abortPocketScrub(anim, now);
 }
-// Drive a scrub with signed depth-equivalent
-// travel: positive pulls in (spread / scroll in),
-// negative pushes away (pinch / scroll out).
-// Going in, pull travel past the hip is the
-// pocketing progress and pinch travel unwinds
-// it; unwinding past the hip cancels the scrub
-// on the spot and returns the leftover push
-// travel, so the same motion carries on pushing
-// the thing away from the hip (and can still
-// throw, pull-push as ever). Coming out, pinch
-// travel is the retrieval progress and spread
-// unwinds it back into the pocket; unwinding
-// fully cancels on the spot and the leftover
-// spread is discarded, as empty-hand spread
-// always is. Only full progress commits.
+// Drive a scrub with signed depth-equivalent travel:
+// positive pulls in (spread / scroll in), negative pushes
+// away (pinch / scroll out). Unwinding a pocket-in scrub
+// past the hip hands off seamlessly from the current
+// rendered pose and returns leftover outward travel so a
+// fast push carries straight on. Unwinding retrieval past
+// the pocket smoothly abort-settles back inside.
 export function drivePocketScrub(anim, pullTravel, source, now) {
   if (!anim || anim.phase !== "scrub") return 0;
   anim.source = source;
@@ -342,11 +440,7 @@ export function drivePocketScrub(anim, pullTravel, source, now) {
     var rawP = anim.p + pullTravel / POCKET_OVERSHOOT;
     if (rawP <= 0) {
       var leftover = -rawP * POCKET_OVERSHOOT;
-      anim.outcome = "abort";
-      anim.cancelledByReverse = true;
-      anim.shownP = 0;
-      posePocketAnim(anim);
-      finishPocketAnim(anim, now);
+      handoffPocketInNow(anim, now, false);
       return leftover;
     }
     anim.p = Math.min(1, rawP);
@@ -366,11 +460,7 @@ export function drivePocketScrub(anim, pullTravel, source, now) {
   var rawOut = anim.p +
     pullTravel / POCKET_RETRIEVE_PINCH;
   if (rawOut >= 1) {
-    anim.outcome = "abort";
-    anim.cancelledByReverse = true;
-    anim.shownP = 1;
-    posePocketAnim(anim);
-    finishPocketAnim(anim, now);
+    abortPocketScrub(anim, now);
     return 0;
   }
   anim.p = Math.max(0, rawOut);
@@ -386,93 +476,173 @@ export function updatePocketAnims(now) {
   [-1, 1].forEach(function (side) {
     var anim = handState.pocketAnims[side];
     if (!anim) return;
-    var dt = Math.max(0,
+    var rawDt = Math.max(0,
       (now - (anim.lastUpdateT || now)) / 1000);
     anim.lastUpdateT = now;
+    if (runtimeState.reducedMotion) {
+      anim.startOffWeight = 0;
+    } else if (anim.startOffWeight > 0) {
+      anim.startOffWeight *= Math.exp(-rawDt / POCKET_START_OFF_TAU);
+      if (anim.startOffWeight < 0.002) anim.startOffWeight = 0;
+    }
     if (anim.phase === "scrub") {
-      // Held at full progress, the dwell sealing
-      // the pocket commit elapses on its own.
       if (anim.dir === "in" && anim.p >= 1 &&
           now - anim.clampSince >= POCKET_DWELL_MS) {
         commitPocketIn(anim, now);
         return;
       }
-      // Desktop has no fingers to lift: stopping
-      // the scroll before commit is the abort.
-      // (Touch scrubs hold their position while
-      // the fingers stay down, however long, and
-      // abort on lift instead.)
       if (anim.source === "wheel" &&
           now - anim.lastInputT >
             POCKET_SCRUB_WHEEL_ABORT_MS) {
         abortPocketScrub(anim, now);
         return;
       }
-      // The shown slide chases the gesture with a
-      // short lag, like depth itself, so discrete
-      // wheel notches glide instead of jumping —
-      // but it is still the gesture's position,
-      // and reversing reverses it.
       if (runtimeState.reducedMotion) {
         anim.shownP = anim.p;
+        anim.shownVel = 0;
       } else {
-        var k = 1 - Math.exp(-dt / 0.06);
-        anim.shownP += (anim.p - anim.shownP) * k;
-        if (Math.abs(anim.p - anim.shownP) < 0.002) {
-          anim.shownP = anim.p;
+        var scrubStep = stepCritSpring(
+          anim.shownP, anim.shownVel || 0, anim.p,
+          POCKET_SCRUB_OMEGA, rawDt);
+        anim.shownP = scrubStep.x;
+        anim.shownVel = scrubStep.v;
+      }
+    } else {
+      var elapsed = now - anim.startT;
+      if (runtimeState.reducedMotion) {
+        var rt = anim.dur > 0 ? Math.max(0, Math.min(1,
+          elapsed / anim.dur)) : 1;
+        var re = 1 - Math.pow(1 - rt, 3);
+        anim.shownP = anim.settleFrom +
+          (anim.settleTo - anim.settleFrom) * re;
+        anim.shownVel = 0;
+      } else {
+        var settleStep = stepCritSpring(
+          anim.shownP, anim.shownVel || 0, anim.settleTo,
+          POCKET_SETTLE_OMEGA, rawDt);
+        anim.shownP = settleStep.x;
+        anim.shownVel = settleStep.v;
+      }
+    }
+    posePocketAnim(anim);
+    var prop = anim.prop;
+    if (rawDt > 0.001 && rawDt <= 0.08 && anim.prevPosePos && anim.prevPoseQuat) {
+      var instLin = prop.group.position.clone()
+        .sub(anim.prevPosePos).divideScalar(rawDt);
+      var dq = prop.group.quaternion.clone()
+        .multiply(anim.prevPoseQuat.clone().invert());
+      if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
+      var ang = 2 * Math.acos(Math.max(-1, Math.min(1, dq.w)));
+      var instAng = new THREE.Vector3();
+      if (ang > 0.0001) {
+        var s = Math.sqrt(Math.max(0, 1 - dq.w * dq.w));
+        if (s > 0.0001) {
+          instAng.set(dq.x / s, dq.y / s, dq.z / s)
+            .multiplyScalar(ang / rawDt);
         }
       }
-      posePocketAnim(anim);
-      return;
+      var vk = 1 - Math.exp(-rawDt / 0.025);
+      anim.velLin.lerp(instLin, vk);
+      anim.velAng.lerp(instAng, vk);
+    } else if (rawDt > 0.08) {
+      anim.velLin.set(0, 0, 0);
+      anim.velAng.set(0, 0, 0);
     }
-    var t = anim.dur > 0 ? Math.max(0, Math.min(1,
-      (now - anim.startT) / anim.dur)) : 1;
-    var e = 1 - Math.pow(1 - t, 3);
-    anim.shownP = anim.settleFrom +
-      (anim.settleTo - anim.settleFrom) * e;
-    posePocketAnim(anim);
-    if (t >= 1) {
-      anim.shownP = anim.settleTo;
-      posePocketAnim(anim);
-      finishPocketAnim(anim, now);
+    if (!anim.prevPosePos) anim.prevPosePos = new THREE.Vector3();
+    if (!anim.prevPoseQuat) anim.prevPoseQuat = new THREE.Quaternion();
+    anim.prevPosePos.copy(prop.group.position);
+    anim.prevPoseQuat.copy(prop.group.quaternion);
+    if (anim.phase === "settle") {
+      var err = Math.abs(anim.shownP - anim.settleTo);
+      var settleElapsed = now - anim.startT;
+      var done = (err < 0.004 && Math.abs(anim.shownVel || 0) < 0.04) ||
+        (runtimeState.reducedMotion && settleElapsed >= anim.dur) ||
+        (settleElapsed >= anim.dur && rawDt > 0.08) ||
+        (settleElapsed >= anim.dur + 180);
+      if (done) {
+        anim.shownP = anim.settleTo;
+        anim.shownVel = 0;
+        posePocketAnim(anim);
+        finishPocketAnim(anim, now);
+      }
+    }
+  });
+  // Ease any residual scale back to 1.0 after a mid-pocket handoff.
+  var scaleDt = handState.pocketScaleLastT ?
+    Math.max(0, Math.min(0.05, (now - handState.pocketScaleLastT) / 1000)) : 0;
+  handState.pocketScaleLastT = now;
+  worldState.props.forEach(function (prop) {
+    if (prop.pocketScale < 1 && !prop.pocketedSide && !pocketAnimForProp(prop)) {
+      if (runtimeState.reducedMotion || scaleDt === 0) {
+        prop.pocketScale = 1;
+      } else {
+        prop.pocketScale += (1 - prop.pocketScale) *
+          (1 - Math.exp(-scaleDt / POCKET_SCALE_RECOVER_TAU));
+        if (1 - prop.pocketScale < 0.002) prop.pocketScale = 1;
+      }
+      prop.group.scale.setScalar(prop.pocketScale);
     }
   });
 }
-// Begin pocketing: the first overspread past the
-// hip. The hold stays in the hand and the pocket
-// stays empty until commit; the body leaves
-// physics for the duration (no collision, no
-// falling overboard while half in a pocket) and
-// the mesh scrubs down toward the pocket mouth
-// with the gesture. The slide starts from the
-// pose on screen, in the player's frame, so it
-// never jumps and walking/turning carries it
-// with the hip. Grip point and pose are
-// remembered so retrieval hands it back gripped
-// properly.
+// Begin pocketing: ends any active clutch, snapshots the
+// initial pose offset from the live hip target so entry
+// never jumps, seeds initial velocity from the body, and
+// disables physics for the slide.
 export function startPocketInScrub(hold, initialPull,
     source, now, clampSince) {
   if (!hold || handState.hands[hold.handSide] !== hold) return null;
   var prop = hold.prop, side = hold.handSide;
   if (!prop.pocketable || hold.pairPartner ||
       handState.pockets[side] || handState.pocketAnims[side]) return null;
+  if (hold.clutchEngaged || hold.rotating) {
+    endClutch(hold);
+    hold.rotating = false;
+    hold.rotateSettleUntil = 0;
+  } else if (hold.rotateSettleUntil) {
+    hold.rotateSettleUntil = 0;
+  }
   prop.pocketLocal = hold.local.clone();
   var r = prop.body.rotation();
   prop.pocketQuat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
   prop.pocketYaw = player.yaw;
+  var lv = prop.body.linvel(), av = prop.body.angvel();
+  var initLin = clampVecMag(new THREE.Vector3(lv.x, lv.y, lv.z), POCKET_HANDOFF_LIN_CAP);
+  var initAng = clampVecMag(new THREE.Vector3(av.x, av.y, av.z), POCKET_HANDOFF_ANG_CAP);
   var fromGrab = hold.local.clone()
     .applyQuaternion(prop.group.quaternion)
     .add(prop.group.position);
+  var livePoint = computeHandTarget(hold);
+  var liveQuat = prop.grip ? gripPoseQuat(hold) : prop.group.quaternion.clone();
+  var startQuatOff = liveQuat.clone().invert()
+    .multiply(prop.group.quaternion).normalize();
+  if (startQuatOff.w < 0) {
+    startQuatOff.set(-startQuatOff.x, -startQuatOff.y,
+      -startQuatOff.z, -startQuatOff.w);
+  }
+  var curScale = prop.group.scale ? prop.group.scale.x : 1;
+  var startScaleOff = Math.max(-0.5, Math.min(0.5, curScale - 1));
+  prop.pocketScale = 1;
   var anim = {
     prop: prop, side: side, dir: "in", hold: hold,
     localGrip: hold.local.clone(),
     fromLocal: toPlayerLocal(fromGrab),
     fromQuatRel: playerYawQuat().invert()
       .multiply(prop.group.quaternion),
+    hipQuatRel: playerYawQuat().invert()
+      .multiply(prop.group.quaternion),
+    startPosOffLocal: toPlayerLocalDelta(fromGrab.clone().sub(livePoint)),
+    startQuatOff: startQuatOff,
+    startScaleOff: startScaleOff,
+    startOffWeight: runtimeState.reducedMotion ? 0 : 1,
+    prevPocketQuat: null,
+    prevPosePos: prop.group.position.clone(),
+    prevPoseQuat: prop.group.quaternion.clone(),
+    velLin: initLin,
+    velAng: initAng,
     phase: "scrub", outcome: null,
     p: Math.max(0, Math.min(1,
       initialPull / POCKET_OVERSHOOT)),
-    shownP: 0, source: source,
+    shownP: 0, shownVel: 0, source: source,
     lastInputT: now, lastUpdateT: now,
     clampSince: clampSince || now,
     startT: now, dur: 0, cancelledByReverse: false
@@ -506,14 +676,16 @@ export function pocketHeld(hold) {
     "direct", now, now - POCKET_DWELL_MS);
 }
 // The natural gripped pose for a tool in this hand,
-// mirroring applyGripServo's target with no clutch
-// offset: head forward and a little up, angled out
-// toward the hand, rolled slightly to its side.
+// mirroring applyGripServo's target verbatim (including
+// wipe offsets and player-yaw-frame clutch rotation).
 export function gripPoseQuat(hold) {
   var grip = hold.prop.grip;
-  var yaw = player.yaw - hold.handBlend * grip.outward;
+  var yaw = player.yaw
+    - hold.handBlend * grip.outward
+    - Math.max(-0.8, Math.min(0.8, hold.offsetLat || 0)) * 0.3;
   var pitch = Math.max(-1.0, Math.min(1.1,
-    player.pitch * grip.pitchFollow + grip.headPitch));
+    player.pitch * grip.pitchFollow + grip.headPitch
+    + (hold.offsetVert || 0) * 0.25));
   var cp = Math.cos(pitch);
   var headDir = new THREE.Vector3(
     -Math.sin(yaw) * cp, Math.sin(pitch),
@@ -526,31 +698,30 @@ export function gripPoseQuat(hold) {
     new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis));
   target.premultiply(new THREE.Quaternion().setFromAxisAngle(
     headDir, hold.handBlend * grip.roll));
+  if (hold.gripClutchQuat) {
+    var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0), player.yaw);
+    var worldClutch = qPlayerYaw.clone()
+      .multiply(hold.gripClutchQuat)
+      .multiply(qPlayerYaw.clone().invert());
+    target.premultiply(worldClutch);
+  }
   return target;
 }
-// Begin retrieval: the first pinch (scroll out)
-// with that hand empty. A provisional hold takes
-// the hand and the pocket empties for the
-// duration, so nothing can pass or grab into that
-// hand mid-scrub and the weight counts once, as
-// held; aborting puts the pocket and the empty
-// hand back exactly. pocketedSide stays set
-// until commit lands, so picking, respawn and
-// mesh sync leave the travelling mesh to the
-// scrub. Depth starts at the hip clamp with a
-// fresh detector anchor, so no throw can fire
-// without a new pull-push.
+// Begin retrieval: the first pinch (scroll out) with that
+// hand empty.
 export function startPocketOutScrub(side, mode, initialPinch,
     source, now) {
   var prop = handState.pockets[side];
   if (!prop || handState.hands[side] || !prop.body ||
       handState.pocketAnims[side]) return null;
   handState.pockets[side] = null;
+  prop.pocketScale = 1;
   var local = (prop.pocketLocal ||
     new THREE.Vector3()).clone();
   var hold = makeHold(prop, local, mode, side, DEPTH_MIN,
     prop.pocketQuat || new THREE.Quaternion());
-  hold.handBlend = side;   // already at that hip
+  hold.handBlend = side;
   hold.depthSamples = [{ t: now, d: DEPTH_MIN,
     src: "pocket" }];
   hold.pocketGuardUntil = now + 800;
@@ -558,20 +729,35 @@ export function startPocketOutScrub(side, mode, initialPinch,
   handState.activeHand = side;
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
+  var hipQuatRel = new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(0, 1, 0), -(prop.pocketYaw || 0))
+    .multiply(prop.pocketQuat || new THREE.Quaternion());
   var anim = {
     prop: prop, side: side, dir: "out", hold: hold,
     localGrip: local.clone(),
     fromLocal: null, fromQuatRel: null,
+    hipQuatRel: hipQuatRel,
+    startPosOffLocal: null,
+    startQuatOff: null,
+    startScaleOff: 0,
+    startOffWeight: 0,
+    prevPocketQuat: null,
+    prevPosePos: prop.group.position.clone(),
+    prevPoseQuat: prop.group.quaternion.clone(),
+    velLin: new THREE.Vector3(),
+    velAng: new THREE.Vector3(),
     phase: "scrub", outcome: null,
     p: 1 - Math.max(0, Math.min(1,
       initialPinch / POCKET_RETRIEVE_PINCH)),
-    shownP: 1, source: source,
+    shownP: 1, shownVel: 0, source: source,
     lastInputT: now, lastUpdateT: now,
     clampSince: now,
     startT: now, dur: 0, cancelledByReverse: false
   };
   handState.pocketAnims[side] = anim;
   posePocketAnim(anim);
+  anim.prevPosePos.copy(prop.group.position);
+  anim.prevPoseQuat.copy(prop.group.quaternion);
   if (anim.p <= 0) commitPocketOut(anim, now);
   return hold;
 }
@@ -589,31 +775,8 @@ export function resetPocketRetrieveState(state, side) {
   state.lastT = 0;
   state.travel = 0;
 }
-// Empty-hand retrieval, fed by pinch (touch) and
-// scroll-out (desktop) through one funnel. travel
-// is signed metres of depth-equivalent input:
-// negative pushes away (pinch, scroll out) and
-// begins the pull-out scrub, its size the first
-// slice of progress; from there the gesture
-// drives the scrub through setHeldDepthTarget on
-// the provisional hold, spread/scroll-in
-// unwinding it back into the pocket and lifting
-// the fingers (or stopping the scroll) aborting
-// it. Positive travel first earns no debt and
-// starts nothing. state is the caller's
-// accumulator, kept for the test hook's travel
-// read-out. Follows the active hand only: if the
-// active hand is holding something, pinch/scroll
-// acts on that held thing and never reaches into
-// a pocket; retrieval happens only when the
-// active hand is empty and that side's pocket is
-// full (the other hand holding something changes
-// nothing — double-switch still decides which
-// hand is active). The pocket-in guard resets
-// the count while it runs, so the tail of the
-// pocketing gesture cannot start an instant
-// retrieval. Returns the provisional hold, or
-// null.
+// Empty-hand retrieval, fed by pinch (touch) and scroll-out (desktop)
+// through one funnel.
 export function tryPocketRetrieve(travel, mode, now, state) {
   if (!state || !isFinite(travel) || travel === 0) {
     return null;
@@ -625,7 +788,6 @@ export function tryPocketRetrieve(travel, mode, now, state) {
     return null;
   }
   if (travel > 0) {
-    // Spread / scroll in first: no debt, no scrub.
     resetPocketRetrieveState(state, handState.activeHand);
     return null;
   }
@@ -636,4 +798,3 @@ export function tryPocketRetrieve(travel, mode, now, state) {
   return startPocketOutScrub(handState.activeHand, mode, -travel,
     mode === "desktop" ? "wheel" : "pinch", now);
 }
-

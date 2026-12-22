@@ -36,6 +36,8 @@ import { eyePos, lookDir, releaseGrab } from "./grab.js";
 import {
   abortPocketScrubForHold,
   drivePocketScrub,
+  handoffPocketInNow,
+  resumePocketScrubFromAbort,
   startPocketInScrub
 } from "./pocket.js";
 
@@ -215,6 +217,7 @@ export function throwHeld(gesture, hold) {
   hold = hold || activeHeld();
   if (!hold || pocketAnimatingHold(hold)) return false;
   var prop = hold.prop, body = prop.body;
+  prop.pocketRestoreGuardUntil = 0;
   var grabWorld = heldGrabWorld(hold);
   var lv = body.linvel(), av = body.angvel();
   // Camera forward with a slight upward arc. Pitch is
@@ -358,29 +361,60 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   // must not depth, throw or re-pocket anything.
   var scrubAnim = handState.pocketAnims[hold.handSide];
   if (scrubAnim && scrubAnim.hold === hold) {
-    if (scrubAnim.phase !== "scrub") return false;
-    var leftoverPush = drivePocketScrub(scrubAnim,
-      prev - rawNext, source, now);
-    if (leftoverPush <= 0) {
-      // Spreading into the pocket counts as
-      // holding the throw windup, not a pause —
-      // the same clamp-spread refresh as below.
-      // (Unwinding does not refresh it: a slow
-      // undo then a push is no throw.)
-      if (rawNext < prev && hold.depthSamples.length) {
-        var lastScrubSample =
-          hold.depthSamples[hold.depthSamples.length - 1];
-        if (Math.abs(lastScrubSample.d - prev) < 0.001 &&
-            now - lastScrubSample.t <=
-              THROW_WINDUP_MAX_GAP_MS) {
-          lastScrubSample.t = now;
+    if (scrubAnim.phase === "settle") {
+      if (scrubAnim.outcome === "commit") return false;
+      if (scrubAnim.outcome === "abort") {
+        if (scrubAnim.dir === "in") {
+          if (rawNext < prev) {
+            resumePocketScrubFromAbort(scrubAnim, prev - rawNext, source, now);
+            if (hold.depthSamples.length) {
+              var lastAbortSample =
+                hold.depthSamples[hold.depthSamples.length - 1];
+              if (Math.abs(lastAbortSample.d - prev) < 0.001 &&
+                  now - lastAbortSample.t <= THROW_WINDUP_MAX_GAP_MS) {
+                lastAbortSample.t = now;
+              }
+            }
+            return true;
+          }
+          if (rawNext > prev) {
+            handoffPocketInNow(scrubAnim, now, true);
+          } else {
+            return false;
+          }
+        } else {
+          if (rawNext > prev) {
+            resumePocketScrubFromAbort(scrubAnim, prev - rawNext, source, now);
+          }
+          return true;
         }
+      } else {
+        return false;
       }
-      return true;
+    } else {
+      var leftoverPush = drivePocketScrub(scrubAnim,
+        prev - rawNext, source, now);
+      if (leftoverPush <= 0) {
+        // Spreading into the pocket counts as
+        // holding the throw windup, not a pause —
+        // the same clamp-spread refresh as below.
+        // (Unwinding does not refresh it: a slow
+        // undo then a push is no throw.)
+        if (rawNext < prev && hold.depthSamples.length) {
+          var lastScrubSample =
+            hold.depthSamples[hold.depthSamples.length - 1];
+          if (Math.abs(lastScrubSample.d - prev) < 0.001 &&
+              now - lastScrubSample.t <=
+                THROW_WINDUP_MAX_GAP_MS) {
+            lastScrubSample.t = now;
+          }
+        }
+        return true;
+      }
+      rawNext = DEPTH_MIN + leftoverPush;
+      next = clampDepth(rawNext);
+      prev = hold.depthTarget;
     }
-    rawNext = DEPTH_MIN + leftoverPush;
-    next = clampDepth(rawNext);
-    prev = hold.depthTarget;
   }
   // Tail of the retrieving pinch/scroll, just
   // after it lands: no depth yet.
