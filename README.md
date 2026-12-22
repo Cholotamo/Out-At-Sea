@@ -40,6 +40,7 @@ npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
 npm run test:parity  # Playwright parity check vs checkpoint/index.html
+npm run test:door    # Playwright cabin door push & blocking checks
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.

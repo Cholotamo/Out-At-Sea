@@ -19,6 +19,7 @@ export function jointOmega(item) {
 export function applyJointForces(item) {
   var body = item.body;
   if (!body) return;
+  item.detentTorque = 0;
   var isHeld = !!holdForProp(item);
   if (!isHeld) {
     body.resetForces(true);
@@ -45,8 +46,10 @@ export function applyJointForces(item) {
     }
     if (item.latchEngaged && theta < item.latch.angle &&
         theta > -0.05) {
-      torque -= item.latch.torque * Math.cos(
+      var latchT = -item.latch.torque * Math.cos(
         Math.max(0, theta) / item.latch.angle * Math.PI / 2);
+      torque += latchT;
+      item.detentTorque += latchT;
     }
     // Engaged-latch spring (hatch only, via latch
     // data): stiff return to shut while latched.
@@ -64,9 +67,11 @@ export function applyJointForces(item) {
     if (item.openDetent && theta > openAngle) {
       var openSpan = Math.max(0.01,
         item.joint.limits[1] - openAngle);
-      torque += (item.latch.openTorque || 0) * Math.sin(
+      var openT = (item.latch.openTorque || 0) * Math.sin(
         Math.min(1, (theta - openAngle) / openSpan) *
         Math.PI / 2);
+      torque += openT;
+      item.detentTorque += openT;
     }
   }
   body.addTorque({ x: axis.x * torque, y: axis.y * torque,

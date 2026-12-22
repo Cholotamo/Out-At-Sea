@@ -67,7 +67,7 @@ src/
   physics/
     world.js                  Rapier init, static hull colliders, prop/joint bodies, stepPhysics()
     jointForces.js            jointAngle(), jointOmega(), latch transitions, sticky limits
-    bodyPush.js               Soft torso-vs-lid torque push + capped shin push on free props
+    bodyPush.js               Soft torso-vs-lid push, intent-based cabin door push + swing blocking, capped prop push
     handPhysics.js            PD hand targets, depth chase, grip/joint servos, force application
 
   interaction/
@@ -140,7 +140,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
 | Spring-damper physics hand & servos | `src/physics/handPhysics.js` |
 | Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
-| Body push vs hatch/door/props | `src/physics/bodyPush.js` |
+| Body push vs hatch/door/props & door swing blocking | `src/physics/bodyPush.js`, `src/physics/jointForces.js` |
 | Bucket, crate, wrench definitions | `src/world/props.js` |
 | Player movement, collisions, roof/hatch height | `src/player/movement.js`, `src/player/silhouette.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |

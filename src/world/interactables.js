@@ -43,6 +43,7 @@ export function defineConstrained(name, presetName, group, cfg) {
     // left unheld within the auto-latch angle it clicks
     // back in. openDetent is the sticky fully-open stop.
     latchEngaged: true, openDetent: false,
+    detentTorque: 0,
     latchGraceUntil: 0,
     jointFriction: cfg.jointFriction || 0,
     jointDamping: cfg.jointDamping || 0,
@@ -370,23 +371,31 @@ export function buildInteractables() {
                refLever: 0.55, capRatio: 2, maxOmega: 2.4 },
       colliderSpec: { hx: 0.44, hy: 0.935, hz: 0.035,
                       offset: new THREE.Vector3(0.44, 0.035, 0) },
-      // Soft body push, same machinery as the hatch: walk
-      // into the open door from the aft deck and your
-      // torso shoves it shut; from inside the vestibule
-      // you shoulder it open, latch and all. Sign comes
-      // from which side of the doorway you stand on
-      // (sideMode zSplit), and the chest lean reaches the
-      // capsule to the slab the segment blocker holds
-      // your feet clear of. Torque cap stays barricade-
-      // honest: shouldering a crate-blocked door strains,
-      // it does not bulldoze the crate.
-      bodyPush: { radius: 0.29, segBot: 0.35, segTop: 1.55,
-                  deadzone: 0.008, kpF: 650, kdF: 80,
-                  maxForce: 150, damperCap: 100, penCap: 0.2,
+      // Intent-based directional body push + passive swing
+      // blocking (see applyDoorBodyPush): walking into
+      // either face pushes the slab away from that face
+      // (vestibule shoulders it open, latch and all; port
+      // side shoulders an open door shut), while walking
+      // parallel through the doorway or standing still
+      // applies zero push. A swinging or auto-latching
+      // door meeting a stationary player is braked/held at
+      // the shoulder instead of shoving them through the
+      // doorway. Active torque cap stays barricade-honest:
+      // shouldering a crate-blocked door strains, it does
+      // not bulldoze the crate.
+      bodyPush: { mode: "doorIntent",
+                  segBot: 0.35, segTop: 1.55,
+                  contactMargin: 0.04,
+                  minIntent: 0.04,
+                  pushSpeedFactor: 0.85,
+                  pushGain: 90,
+                  maxForce: 150,
                   maxTorqueOpen: 28, maxTorqueClose: 28,
-                  sideMode: "zSplit", splitOffset: 0,
-                  positiveSideSign: -1, negativeSideSign: 1,
-                  leanDoor: { amount: 0.16, range: 0.9 } },
+                  blockMargin: 0.04,
+                  holdMargin: 0.015,
+                  blockMaxTorque: 240,
+                  blockHoldTorque: 26,
+                  minLever: 0.04 },
       playerBlocker: { length: 0.88, radius: 0.045 },
       centerOffset: new THREE.Vector3(0.44, 0.035, 0),
       cueMats: [doorMat, doorTrimMat, doorBrassMat],

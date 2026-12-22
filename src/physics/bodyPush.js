@@ -1,7 +1,8 @@
 /**
  * @module physics/bodyPush
- * Soft player-vs-lid/door torque push and capped shin/torso push against free
- * dynamic props (replacing infinite-force kinematic capsule collisions).
+ * Soft player-vs-lid torque push, intent-based directional cabin door push with
+ * passive swing blocking, and capped shin/torso push against free dynamic props
+ * (replacing infinite-force kinematic capsule collisions).
  */
 
 import { THREE } from "../lib/three.js";
@@ -13,7 +14,7 @@ import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { playerFeetY } from "../player/silhouette.js";
 import { holdForProp, holdsForProp } from "../interaction/handHelpers.js";
-import { jointAngle } from "./jointForces.js";
+import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function colliderBoxSDF(spec, px, py, pz) {
   var dx = Math.abs(px - spec.offset.x) - spec.hx;
@@ -36,29 +37,6 @@ export function colliderBoxSDF(spec, px, py, pz) {
 // the leaned capsule from every side, so a shut hatch
 // still registers no contact and takes no torque.
 export function bodyPushCapsulePos(item, cfg, px, pz) {
-  // Door flavour: chest lean toward the nearest point of
-  // the swinging slab, fading in over the last stretch,
-  // so the torso capsule reaches a door the segment
-  // blocker holds the feet clear of. Through a wall the
-  // slab is never within range, so this cannot push a
-  // door from inside the deckhouse.
-  if (cfg.leanDoor && item.body) {
-    var seg = doorSegmentEnds(item);
-    var abx = seg.bx - seg.ax, abz = seg.bz - seg.az;
-    var len2 = abx * abx + abz * abz || 1;
-    var u = Math.max(0, Math.min(1,
-      ((px - seg.ax) * abx + (pz - seg.az) * abz) / len2));
-    var cx = seg.ax + abx * u, cz = seg.az + abz * u;
-    var dx = cx - px, dz = cz - pz;
-    var dist = Math.hypot(dx, dz);
-    if (dist > 0.001 && dist < cfg.leanDoor.range) {
-      var near = Math.max(0, Math.min(1,
-        (cfg.leanDoor.range - dist) / 0.45));
-      var amt = cfg.leanDoor.amount * near;
-      return { x: px + dx / dist * amt, z: pz + dz / dist * amt };
-    }
-    return { x: px, z: pz };
-  }
   var lean = cfg.lean;
   if (!lean || (pz >= lean.minZ && pz <= lean.maxZ)) {
     return { x: px, z: pz };
@@ -85,9 +63,118 @@ export function doorSegmentEnds(item) {
   }
   return { ax: anchor.x, az: anchor.z, bx: ex, bz: ez };
 }
+function applyDoorBodyPush(item, px, pz) {
+  var cfg = item.bodyPush, body = item.body;
+  var st = item.bodyPushState;
+  st.active = false;
+  st.sign = 0;
+  st.approach = 0;
+  st.torque = 0;
+  if (holdForProp(item)) return;
+
+  var t = body.translation();
+  var spec = item.colliderSpec;
+  var feetY = playerFeetY();
+  var doorMinY = t.y + spec.offset.y - spec.hy;
+  var doorMaxY = t.y + spec.offset.y + spec.hy;
+  if (feetY + cfg.segTop < doorMinY || feetY + cfg.segBot > doorMaxY) return;
+
+  var seg = doorSegmentEnds(item);
+  var abx = seg.bx - seg.ax, abz = seg.bz - seg.az;
+  var len2 = abx * abx + abz * abz || 1;
+  var u = Math.max(0, Math.min(1,
+    ((px - seg.ax) * abx + (pz - seg.az) * abz) / len2));
+  var cx = seg.ax + abx * u, cz = seg.az + abz * u;
+  var dx = px - cx, dz = pz - cz;
+  var dist = Math.hypot(dx, dz);
+  var minDist = RADIUS + (item.playerBlocker ? item.playerBlocker.radius : 0.045);
+  var gap = dist - minDist;
+  var maxMargin = Math.max(cfg.contactMargin, cfg.blockMargin);
+  if (gap > maxMargin) return;
+
+  var nx, nz;
+  if (dist > 1e-6) {
+    nx = dx / dist;
+    nz = dz / dist;
+  } else {
+    var segLen = Math.sqrt(len2);
+    nx = -abz / segLen;
+    nz = abx / segLen;
+  }
+
+  var axis = item.joint.axis;
+  var rx = cx - seg.ax, rz = cz - seg.az;
+  var signedLever = (rx * nz - rz * nx) * axis.y;
+  var lever = Math.abs(signedLever);
+  if (lever <= cfg.minLever) return;
+  var pushSign = signedLever > 0 ? 1 : -1;
+  var theta = jointAngle(item);
+  var omega = jointOmega(item);
+  var limits = item.joint.limits;
+
+  var activeMag = 0;
+  if (gap <= cfg.contactMargin) {
+    var intended = -(player.vx * nx + player.vz * nz);
+    if (intended > cfg.minIntent) {
+      var vDoorAway = omega * signedLever;
+      var targetSpeed = intended * cfg.pushSpeedFactor;
+      var dv = targetSpeed - vDoorAway;
+      if (dv > 0) {
+        var force = Math.min(cfg.maxForce, cfg.pushGain * dv);
+        activeMag = Math.min(
+          pushSign > 0 ? cfg.maxTorqueOpen : cfg.maxTorqueClose,
+          force * lever);
+        if (pushSign < 0) {
+          activeMag *= Math.max(0, Math.min(1, (theta - limits[0]) / 0.05));
+        } else {
+          activeMag *= Math.max(0, Math.min(1, (limits[1] - theta) / 0.05));
+        }
+      }
+    }
+  }
+
+  var passiveMag = 0;
+  if (gap <= cfg.blockMargin) {
+    var vDoorInto = -omega * signedLever;
+    var vPlayerAway = Math.max(0, player.vx * nx + player.vz * nz);
+    var vRelInto = vDoorInto - vPlayerAway;
+    if (vRelInto > 0.005) {
+      var inertia = (item.servo && item.servo.inertia) || 3.6;
+      var omegaExcess = vRelInto / lever;
+      var brakeMag = Math.min(
+        cfg.blockMaxTorque,
+        inertia * omegaExcess / (1.5 * PHYS_DT));
+      passiveMag += brakeMag;
+    }
+    if (gap <= cfg.holdMargin) {
+      var detent = item.detentTorque || 0;
+      var detentInto = -detent * pushSign;
+      if (detentInto > 0) {
+        var canCreepInto = detent < 0
+          ? theta > limits[0] + 0.015
+          : theta < limits[1] - 0.015;
+        if (canCreepInto) {
+          passiveMag += Math.min(cfg.blockHoldTorque, detentInto);
+        }
+      }
+    }
+  }
+
+  var mag = Math.max(activeMag, passiveMag);
+  if (mag <= 0.01) return;
+  st.active = true;
+  st.sign = pushSign;
+  st.torque = pushSign * mag;
+  body.addTorque({ x: axis.x * st.torque, y: axis.y * st.torque,
+                   z: axis.z * st.torque }, true);
+}
 export function applyBodyPush(item, px, pz, pvx, pvz) {
   var cfg = item.bodyPush, body = item.body;
   if (!cfg || !body) return;
+  if (cfg.mode === "doorIntent") {
+    applyDoorBodyPush(item, px, pz);
+    return;
+  }
   var st = item.bodyPushState;
   var target = 0;
   if (holdForProp(item)) {
@@ -174,13 +261,7 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
     var lever = Math.abs(signedLever);
     var contactS = -q.z; // distance along lid from hinge
     var sideSign;
-    if (cfg.sideMode === "zSplit") {
-      // Door: which side of the doorway you stand on
-      // decides the shove — aft deck pushes it shut,
-      // vestibule shoulders it open.
-      sideSign = pz > item.joint.anchor.z + cfg.splitOffset ?
-        cfg.positiveSideSign : cfg.negativeSideSign;
-    } else if (pz > item.joint.anchor.z + cfg.hingeSideOffset) {
+    if (pz > item.joint.anchor.z + cfg.hingeSideOffset) {
       sideSign = cfg.hingeSideSign;
     } else if (contactS > cfg.freeEdgeS) {
       sideSign = cfg.freeEdgeSign;
