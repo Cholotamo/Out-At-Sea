@@ -43,7 +43,6 @@ function onResize() {
   sceneState.rt.setSize(rtW, RT_H);
   sceneState.SNAP.set(rtW / 2, RT_H / 2);
   sceneState.finalUniforms.uRtSize.value.set(rtW, RT_H);
-  sceneState.finalUniforms.uAspect.value = sceneState.camera.aspect;
 }
 
 export function bindResize() {

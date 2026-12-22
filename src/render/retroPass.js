@@ -11,8 +11,7 @@ import { sceneState } from "../state/scene.js";
 export function initRetroPass() {
   sceneState.finalUniforms = {
     uTex: { value: sceneState.rt.texture },
-    uRtSize: { value: new THREE.Vector2(320, RT_H) },
-    uAspect: { value: 1 }
+    uRtSize: { value: new THREE.Vector2(320, RT_H) }
   };
   sceneState.finalScene = new THREE.Scene();
   sceneState.finalCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -32,7 +31,6 @@ export function initRetroPass() {
       fragmentShader: [
         "uniform sampler2D uTex;",
         "uniform vec2 uRtSize;",
-        "uniform float uAspect;",
         "varying vec2 vUv;",
         "float bayer2(vec2 a) {",
         "  a = floor(a);",
@@ -43,9 +41,6 @@ export function initRetroPass() {
         "}",
         "void main() {",
         "  vec3 col = texture2D(uTex, vUv).rgb;",
-        "  vec2 p = vUv - 0.5;",
-        "  p.x *= uAspect;",
-        "  col *= 1.0 - 0.32 * smoothstep(0.45, 0.95, length(p));",
         "  float luma = dot(col, vec3(0.299, 0.587, 0.114));",
         "  col = mix(vec3(luma), col, 1.07);",
         "  float d = bayer4(floor(vUv * uRtSize)) - 0.5;",
