@@ -35,6 +35,11 @@ import {
 } from "../interaction/handHelpers.js";
 import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
+import {
+  boatLocalToWorldDir,
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld
+} from "./boatPhysics.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function applyGripServo(hold, body, r) {
@@ -375,19 +380,21 @@ export function updateHeldTargetVelocity(dt, hold) {
 export function applyJointServo(hold, prop, grabWorld) {
   var cfg = prop.servo;
   if (!cfg) return;
-  var axis = prop.joint.axis, anchor = prop.joint.anchor;
-  var rvx = grabWorld.x - anchor.x;
-  var rvy = grabWorld.y - anchor.y;
-  var rvz = grabWorld.z - anchor.z;
-  var tx = axis.y * rvz - axis.z * rvy;
-  var ty = axis.z * rvx - axis.x * rvz;
-  var tz = axis.x * rvy - axis.y * rvx;
+  var axisW = boatLocalToWorldDir(prop.joint.axis);
+  var anchorW = boatLocalToWorldPoint(prop.joint.anchor);
+  var rvx = grabWorld.x - anchorW.x;
+  var rvy = grabWorld.y - anchorW.y;
+  var rvz = grabWorld.z - anchorW.z;
+  var tx = axisW.y * rvz - axisW.z * rvy;
+  var ty = axisW.z * rvx - axisW.x * rvz;
+  var tz = axisW.x * rvy - axisW.y * rvx;
   var lever = Math.hypot(tx, ty, tz);
   var desiredRaw = 0;
   if (lever > 0.02) {
-    var tangentVel = (hold.targetVel.x * tx +
-                      hold.targetVel.y * ty +
-                      hold.targetVel.z * tz) / lever;
+    var vBoatServo = boatPointVelocityWorld(grabWorld);
+    var tangentVel = ((hold.targetVel.x - vBoatServo.x) * tx +
+                      (hold.targetVel.y - vBoatServo.y) * ty +
+                      (hold.targetVel.z - vBoatServo.z) * tz) / lever;
     var denom = Math.max(lever, cfg.refLever * 0.7);
     desiredRaw = Math.max(-cfg.maxOmega,
       Math.min(cfg.maxOmega, tangentVel / denom));
@@ -422,8 +429,8 @@ export function applyJointServo(hold, prop, grabWorld) {
   }
   if (torque !== 0) {
     prop.body.addTorque(
-      { x: axis.x * torque, y: axis.y * torque,
-        z: axis.z * torque }, true);
+      { x: axisW.x * torque, y: axisW.y * torque,
+        z: axisW.z * torque }, true);
   }
 }
 export function applyHandForce(hold) {
@@ -461,10 +468,11 @@ export function applyHandForce(hold) {
   }
   var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
   var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
-  // Velocity of the grab point itself, spin included.
-  var vpx = lv.x + av.y * rz - av.z * ry;
-  var vpy = lv.y + av.z * rx - av.x * rz;
-  var vpz = lv.z + av.x * ry - av.y * rx;
+  // Velocity of the grab point itself, spin included, damped relative to boat motion.
+  var vBoat = boatPointVelocityWorld(grabWorld);
+  var vpx = lv.x + av.y * rz - av.z * ry - vBoat.x;
+  var vpy = lv.y + av.z * rx - av.x * rz - vBoat.y;
+  var vpz = lv.z + av.x * ry - av.y * rx - vBoat.z;
   var m = prop.mass;
   // Free props: mass-scaled spring. Constrained: the
   // interactable's own hand cap, tuned against its

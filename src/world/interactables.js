@@ -106,7 +106,7 @@ export function buildInteractables() {
      aft of the lid's swing and stay clear of it. */
   (function buildForeHatch() {
     function wbox(w, h, d, mat, x, y, z) {
-      return part(sceneState.scene, boxGeo(w, h, d), mat, x, y, z);
+      return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
     }
     var coamingMat = std(0x6b5138);
     var holdMat = std(0x0b0d0d);       // near-black interior
@@ -289,7 +289,7 @@ export function buildInteractables() {
      so the doorway is passable exactly when the door is. */
   (function buildCabinDoor() {
     function wbox(w, h, d, mat, x, y, z) {
-      return part(sceneState.scene, boxGeo(w, h, d), mat, x, y, z);
+      return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
     }
     // Frame trim + threshold (static, world units).
     wbox(0.1, 2.02, 0.06, sceneState.materials.creamMat, -1.46, 2.69, 3.91);
@@ -356,7 +356,7 @@ export function buildInteractables() {
       // vertical hinge has no gravity argument, and the
       // detents only ever act near their own limits.
       latch: { angle: 0.16, torque: 17, autoAngle: 0.175,
-               openTorque: 7 },
+               openTorque: 10 },
       jointFriction: 2, jointDamping: 4,
       // Hand cap deliberately modest: hand + servo torque
       // at the handle stays under what a crate wedged in

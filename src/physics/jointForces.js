@@ -4,17 +4,25 @@
  * return forces, and sticky rest limits for hinged/prismatic fixtures.
  */
 
-import { worldState } from "../state/world.js";
-import { holdForProp, holdsForProp } from "../interaction/handHelpers.js";
+import { THREE } from "../lib/three.js";
+import { boatState } from "../state/boat.js";
+import { activeBoatQuat, boatLocalToWorldDir } from "./boatPhysics.js";
+import { holdForProp } from "../interaction/handHelpers.js";
 
 export function jointAngle(item) {
   var q = item.body.rotation(), axis = item.joint.axis;
+  var qRel = activeBoatQuat().clone().invert()
+    .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+  if (qRel.w < 0) qRel.set(-qRel.x, -qRel.y, -qRel.z, -qRel.w);
   return 2 * Math.atan2(
-    q.x * axis.x + q.y * axis.y + q.z * axis.z, q.w);
+    qRel.x * axis.x + qRel.y * axis.y + qRel.z * axis.z, qRel.w);
 }
 export function jointOmega(item) {
-  var av = item.body.angvel(), axis = item.joint.axis;
-  return av.x * axis.x + av.y * axis.y + av.z * axis.z;
+  var av = item.body.angvel(), bav = boatState.angVel;
+  var axisW = boatLocalToWorldDir(item.joint.axis);
+  return (av.x - bav.x) * axisW.x +
+    (av.y - bav.y) * axisW.y +
+    (av.z - bav.z) * axisW.z;
 }
 export function applyJointForces(item) {
   var body = item.body;
@@ -25,7 +33,7 @@ export function applyJointForces(item) {
     body.resetForces(true);
     body.resetTorques(true);
   }
-  var axis = item.joint.axis;
+  var axisW = boatLocalToWorldDir(item.joint.axis);
   var theta = jointAngle(item);
   var omega = jointOmega(item);
   var torque = -item.jointDamping * omega;
@@ -74,7 +82,7 @@ export function applyJointForces(item) {
       item.detentTorque += openT;
     }
   }
-  body.addTorque({ x: axis.x * torque, y: axis.y * torque,
-                   z: axis.z * torque }, true);
+  body.addTorque({ x: axisW.x * torque, y: axisW.y * torque,
+                   z: axisW.z * torque }, true);
 }
 

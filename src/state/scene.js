@@ -9,7 +9,9 @@ export var sceneState = {
   stage: null,
   renderer: null,
   scene: null,
+  boatRoot: null,
   boat: null,
+  boatWorldParts: null,
   camera: null,
   rt: null,
 
@@ -32,6 +34,7 @@ export var sceneState = {
   finalQuad: null,
 
   water: null,
+  waterMat: null,
   deckMesh: null,
   flagGroup: null,
   shadowBody: null,

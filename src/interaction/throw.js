@@ -20,6 +20,11 @@ import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { physicsState } from "../state/physics.js";
+import {
+  boatLocalToWorldDir,
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld
+} from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   activeHeld,
@@ -250,8 +255,8 @@ export function throwHeld(gesture, hold) {
     // carries enough angular impulse to beat gravity
     // and joint damping; grabbed near the hinge the
     // same gesture barely stirs it, as it should.
-    var axis = prop.joint.axis;
-    var anchor = prop.joint.anchor;
+    var axis = boatLocalToWorldDir(prop.joint.axis);
+    var anchor = boatLocalToWorldPoint(prop.joint.anchor);
     var rvx = grabWorld.x - anchor.x,
         rvy = grabWorld.y - anchor.y,
         rvz = grabWorld.z - anchor.z;
@@ -296,15 +301,25 @@ export function throwHeld(gesture, hold) {
     handState.wheelDepthGuardUntil = performance.now() + 500;
     return true;
   }
-  var vx = lv.x * 0.32 + dir.x * speed;
-  var vy = lv.y * 0.25 + dir.y * speed;
-  var vz = lv.z * 0.32 + dir.z * speed;
+  var vBoat = boatPointVelocityWorld(grabWorld);
+  var vx = (lv.x - vBoat.x) * 0.32 + dir.x * speed;
+  var vy = (lv.y - vBoat.y) * 0.25 + dir.y * speed;
+  var vz = (lv.z - vBoat.z) * 0.32 + dir.z * speed;
   var total = Math.hypot(vx, vy, vz);
   var throwLinCap = tuning.releaseLinCap || 11.5;
   if (total > throwLinCap) {
     vx *= throwLinCap / total;
     vy *= throwLinCap / total;
     vz *= throwLinCap / total;
+  }
+  vx += vBoat.x;
+  vy += vBoat.y;
+  vz += vBoat.z;
+  var worldTotal = Math.hypot(vx, vy, vz);
+  if (worldTotal > 16) {
+    vx *= 16 / worldTotal;
+    vy *= 16 / worldTotal;
+    vz *= 16 / worldTotal;
   }
   // Keep some existing spin, add a modest forward tumble.
   var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));

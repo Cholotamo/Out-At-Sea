@@ -27,7 +27,7 @@ import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { GROUPS_PROP_HELD } from "../state/physics.js";
-import { playerFeetY } from "../player/silhouette.js";
+import { playerFeetWorld } from "../player/silhouette.js";
 import { snapshotProp } from "../physics/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
@@ -50,14 +50,13 @@ export function pocketForward() {
 // closer to the body so visibility cutoff happens cleanly
 // out of sight near the bottom of the view.
 export function pocketAnchorWorld(side) {
-  return new THREE.Vector3(player.x,
-    playerFeetY() + 0.96, player.z)
+  var feet = playerFeetWorld();
+  return new THREE.Vector3(feet.x, feet.y + 0.96, feet.z)
     .addScaledVector(pocketRight(), side * 0.31)
     .addScaledVector(pocketForward(), 0.28);
 }
 export function toPlayerLocal(point) {
-  var delta = point.clone().sub(new THREE.Vector3(
-    player.x, playerFeetY(), player.z));
+  var delta = point.clone().sub(playerFeetWorld());
   return {
     right: delta.dot(pocketRight()),
     fwd: delta.dot(pocketForward()),
@@ -65,8 +64,8 @@ export function toPlayerLocal(point) {
   };
 }
 export function fromPlayerLocal(local) {
-  return new THREE.Vector3(player.x,
-    playerFeetY() + local.y, player.z)
+  var feet = playerFeetWorld();
+  return new THREE.Vector3(feet.x, feet.y + local.y, feet.z)
     .addScaledVector(pocketRight(), local.right)
     .addScaledVector(pocketForward(), local.fwd);
 }
@@ -193,6 +192,12 @@ export function posePocketAnim(anim) {
       .applyQuaternion(quat));
   prop.group.visible = true;
   return p;
+}
+export function poseActivePocketAnims() {
+  [-1, 1].forEach(function (side) {
+    var anim = handState.pocketAnims[side];
+    if (anim) posePocketAnim(anim);
+  });
 }
 // Transition smoothly into a critically-damped settle
 // toward toP while preserving anim.shownVel so there is

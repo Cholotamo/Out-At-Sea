@@ -23,15 +23,17 @@ import {
   POCKET_SCRUB_WHEEL_ABORT_MS,
   POCKET_SETTLE_MS
 } from "./config/interaction.js";
-import { EYE } from "./config/boat.js";
 import { sceneState } from "./state/scene.js";
 import { player } from "./state/player.js";
 import { worldState } from "./state/world.js";
 import { handState } from "./state/hands.js";
 import { physicsState } from "./state/physics.js";
 import { inputState } from "./state/input.js";
-import { playerFeetY, updateShadowBody } from "./player/silhouette.js";
+import { boatState } from "./state/boat.js";
+import { playerFeetWorld, playerFeetY, syncCameraAndShadow } from "./player/silhouette.js";
 import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js";
+import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
+import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { applyPropBodyPush, playerPropContact } from "./physics/bodyPush.js";
 import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
@@ -158,11 +160,17 @@ export function installTestHook() {
       playerFeetY: playerFeetY,
       setPlayerFeetY: function (y) {
         player.feetY = y;
-        sceneState.camera.position.set(player.x, playerFeetY() + EYE, player.z);
-        sceneState.camera.rotation.y = player.yaw;
-        sceneState.camera.rotation.x = player.pitch;
-        updateShadowBody();
+        syncCameraAndShadow();
       },
+      playerFeetWorld: playerFeetWorld,
+      boatState: boatState,
+      boatRoot: sceneState.boatRoot,
+      boatWorldParts: sceneState.boatWorldParts,
+      waveHeight: waveHeight,
+      setSeaCalm: setSeaCalm,
+      setBoatPose: setBoatPose,
+      syncBoatVisual: syncBoatVisual,
+      syncCameraAndShadow: syncCameraAndShadow,
       updateGrabCue: updateGrabCue,
       grabOccluderCount: worldState.grabOccluders.length,
       reachLimits: {

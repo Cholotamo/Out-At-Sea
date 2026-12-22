@@ -5,7 +5,6 @@
  * drives the per-frame `animate()` loop in the exact original boot order.
  */
 
-import { EYE } from "./config/boat.js";
 import { initRuntime, runtimeState, showError } from "./state/runtime.js";
 import { sceneState } from "./state/scene.js";
 import { player } from "./state/player.js";
@@ -23,12 +22,13 @@ import {
 } from "./world/superstructure.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
-import { buildShadowBody, playerFeetY } from "./player/silhouette.js";
+import { buildShadowBody, syncCameraAndShadow } from "./player/silhouette.js";
 import { updatePlayer } from "./player/movement.js";
+import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
-import { updatePocketAnims } from "./interaction/pocket.js";
+import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
   initGrabReticles,
   initModeCue,
@@ -55,10 +55,12 @@ function animate() {
     updatePocketAnims(now);
     updateHeldTargetVelocity(dt);
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
+    syncBoatVisual();
+    syncCameraAndShadow();
+    poseActivePocketAnims();
     syncPropMeshes();
     updateGrabCue();
     if (!runtimeState.reducedMotion) {
-      // Just the mast flag stirring — the water stays flat for now.
       sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
       sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
     }
@@ -93,7 +95,7 @@ function boot() {
   buildShadowBody();
   initModeCue();
   initGrabReticles();
-  // MUST run after all boat geometry/props are mounted on sceneState.boat.
+  // MUST run after all boat geometry/props are mounted on sceneState.boatRoot.
   buildGrabOccluders();
 
   initPhysics();
@@ -107,10 +109,8 @@ function boot() {
   bindResize();
   installTestHook();
 
-  // Place the camera for the very first frame, behind the start card.
-  sceneState.camera.position.set(player.x, playerFeetY() + EYE, player.z);
-  sceneState.camera.rotation.y = player.yaw;
-  sceneState.camera.rotation.x = player.pitch;
+  // Place the camera and shadow silhouette for the very first frame.
+  syncCameraAndShadow();
 
   runtimeState.lastT = performance.now();
   runtimeState.elapsed = 0;

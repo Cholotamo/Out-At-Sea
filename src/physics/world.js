@@ -8,10 +8,12 @@ import { THREE } from "../lib/three.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import { PHYS_DT, POCKET_RESTORE_ANG_CAP, POCKET_RESTORE_LIN_CAP } from "../config/interaction.js";
+import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config/sea.js";
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
+import { boatState } from "../state/boat.js";
 import {
   GROUPS_CONSTRAINED,
   GROUPS_PLAYER,
@@ -22,10 +24,21 @@ import {
 } from "../state/physics.js";
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
-import { playerFeetY } from "../player/silhouette.js";
+import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
+import {
+  activeBoatQuat,
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld,
+  boatWorldToLocalPoint,
+  initBoatPhysics,
+  snapshotBoat,
+  stepBoatBuoyancy,
+  updateBoatRenderPose
+} from "./boatPhysics.js";
+import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
@@ -36,27 +49,27 @@ export function restCollisionGroups(prop) {
 }
 
 
-function addStaticCuboid(hx, hy, hz, x, y, z, yaw) {
+function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction) {
   var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz)
     .setTranslation(x, y, z)
-    .setFriction(0.85).setRestitution(0.05)
+    .setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05)
     .setCollisionGroups(GROUPS_WORLD);
   if (yaw) {
     desc.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
   }
-  physicsState.world.createCollider(desc);
+  physicsState.world.createCollider(desc, physicsState.boatBody);
 }
 // Static box from local boat units (the visual build's units).
-function addStaticLocalBox(cx, cy, cz, w, h, d) {
+function addStaticLocalBox(cx, cy, cz, w, h, d, friction) {
   addStaticCuboid(w * BOAT_SCALE / 2, h * BOAT_SCALE / 2, d * BOAT_SCALE / 2,
-    cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE, 0);
+    cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE, 0, friction);
 }
-function addStaticLocalCylinder(cx, cy, cz, r, h) {
+function addStaticLocalCylinder(cx, cy, cz, r, h, friction) {
   var desc = globalThis.RAPIER.ColliderDesc.cylinder(h * BOAT_SCALE / 2, r * BOAT_SCALE)
     .setTranslation(cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE)
-    .setFriction(0.85).setRestitution(0.05)
+    .setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05)
     .setCollisionGroups(GROUPS_WORLD);
-  physicsState.world.createCollider(desc);
+  physicsState.world.createCollider(desc, physicsState.boatBody);
 }
 
 
@@ -64,27 +77,49 @@ function setupPhysics() {
   physicsState.world = new globalThis.RAPIER.World({ x: 0, y: -9.81, z: 0 });
   physicsState.world.timestep = PHYS_DT;
 
-  // Deck: subdivided flat boxes following the hull width, top
-  // exactly at the plank deck, edges tucked under the bulwarks
-  // so nothing slips into a gap. Rows crossing the fore-hatch
-  // hold are split either side of its opening (x ±1.02,
-  // z -8.28..-6.57, matching the deck mesh discard); the
-  // coaming walls and hold floor below close the rest, so a
-  // prop dropped in the locker stays in the locker.
-  for (var dz = -6.9; dz <= 7.12; dz += 0.15) {
-    var halfW = Math.max(0.15, deckHalfWidth(dz) - 0.12) * BOAT_SCALE;
-    var rowZ = dz * BOAT_SCALE, rowHz = 0.15 * BOAT_SCALE / 2 + 0.02;
-    if (rowZ + rowHz > -8.28 && rowZ - rowHz < -6.57 && halfW > 1.1) {
+  // Kinematic rigid body carrying all hull/deck/superstructure colliders and
+  // serving as the moving joint anchor for hinged fixtures (fore hatch, cabin door).
+  physicsState.boatBody = physicsState.world.createRigidBody(
+    globalThis.RAPIER.RigidBodyDesc.kinematicPositionBased()
+      .setTranslation(0, 0, 0)
+      .setRotation({ x: 0, y: 0, z: 0, w: 1 }));
+
+  // Merged deck strips (17 colliders, down from ~94) following the hull width,
+  // top flush at DECK_WORLD_Y, edges tucked under the bulwarks. Bands crossing
+  // the fore-hatch hold (x ±1.02, z -8.28..-6.57) split strictly port/starboard.
+  var deckBands = [
+    [-10.35, -9.65, false],
+    [-9.65,  -9.00, false],
+    [-9.00,  -8.28, false],
+    [-8.28,  -7.425, true],
+    [-7.425, -6.57, true],
+    [-6.57,  -5.00, false],
+    [-5.00,  -2.50, false],
+    [-2.50,   0.00, false],
+    [ 0.00,   2.50, false],
+    [ 2.50,   5.00, false],
+    [ 5.00,   6.75, false],
+    [ 6.75,   8.10, false],
+    [ 8.10,   9.20, false],
+    [ 9.20,  10.05, false],
+    [10.05,  10.70, false]
+  ];
+  deckBands.forEach(function (band) {
+    var z0 = band[0], z1 = band[1], splitHatch = band[2];
+    var zMid = (z0 + z1) / 2;
+    var rowHz = (z1 - z0) / 2 + (splitHatch ? 0.0 : 0.006);
+    var halfW = Math.max(0.15, deckHalfWidth(zMid / BOAT_SCALE) - 0.12) * BOAT_SCALE;
+    if (splitHatch && halfW > 1.1) {
       var segHx = (halfW - 1.02) / 2;
       addStaticCuboid(segHx, 0.12, rowHz,
-        -(1.02 + segHx), DECK_WORLD_Y - 0.12, rowZ, 0);
+        -(1.02 + segHx), DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
       addStaticCuboid(segHx, 0.12, rowHz,
-        1.02 + segHx, DECK_WORLD_Y - 0.12, rowZ, 0);
+        1.02 + segHx, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
     } else {
       addStaticCuboid(halfW, 0.12, rowHz,
-        0, DECK_WORLD_Y - 0.12, rowZ, 0);
+        0, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
     }
-  }
+  });
   // Bulwarks: segmented inner walls following the hull curve,
   // cap rail included in the height so props lean, not spill.
   [-1, 1].forEach(function (sign) {
@@ -143,12 +178,12 @@ function setupPhysics() {
   addStaticCuboid(0.1, 0.35, 0.99, 1.04, 1.75, -7.43, 0);
   addStaticCuboid(1.14, 0.35, 0.13, 0, 1.75, -8.35, 0);
   addStaticCuboid(1.14, 0.35, 0.09, 0, 1.75, -6.47, 0);
-  addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0); // hold floor
+  addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0, DECK_FRICTION); // hold floor
   addStaticLocalCylinder(-0.85, 3.42, 0.65, 0.39, 1.35);       // funnel
   [-1.08, 1.08].forEach(function (x) {
     addStaticLocalCylinder(x, 2.9, 2.05, 0.18, 0.65);          // vents
   });
-  addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36); // rope coil
+  addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36, ROPE_COIL_FRICTION); // rope coil
   addStaticLocalCylinder(-0.7, DECK_Y + 0.13, -6.22, 0.21, 0.26); // hawsepipe
 
   // Player capsule: kinematic mirror of the existing
@@ -180,23 +215,30 @@ function setupPhysics() {
         .setCanSleep(true));
     body.enableCcd(true);   // held/thrown props never tunnel the bulwark
     prop.body = body;
+    var combineRule = (prop.frictionCombineRule &&
+      globalThis.RAPIER.CoefficientCombineRule &&
+      globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
+      globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     if (prop.name === "bucket") {
       // Hollow compound: floor disc + ten wall segments.
-      prop.colliders.push(physicsState.world.createCollider(
-        globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21)
-          .setTranslation(0, -0.20, 0).setMass(0.35)
-          .setFriction(0.55).setRestitution(0.15)
-          .setCollisionGroups(GROUPS_PROP), body));
+      var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
+      var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21)
+        .setTranslation(0, -0.20, 0).setMass(0.35)
+        .setFriction(bFric).setRestitution(0.15)
+        .setCollisionGroups(GROUPS_PROP);
+      if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
+      prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
       var segs = 10, wallR = 0.23;
       for (var i = 0; i < segs; i++) {
         var ang = i / segs * Math.PI * 2;
-        prop.colliders.push(physicsState.world.createCollider(
-          globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078)
-            .setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR)
-            .setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) })
-            .setMass(0.85 / segs)
-            .setFriction(0.55).setRestitution(0.15)
-            .setCollisionGroups(GROUPS_PROP), body));
+        var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078)
+          .setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR)
+          .setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) })
+          .setMass(0.85 / segs)
+          .setFriction(bFric).setRestitution(0.15)
+          .setCollisionGroups(GROUPS_PROP);
+        if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
+        prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
       }
     } else if (prop.colliderSpecs) {
       // Compound boxes from the prop's tuning spec
@@ -213,6 +255,7 @@ function setupPhysics() {
           .setRestitution(prop.colliderRestitution != null ?
             prop.colliderRestitution : 0.05)
           .setCollisionGroups(GROUPS_PROP);
+        if (combineRule != null) desc.setFrictionCombineRule(combineRule);
         if (spec.rotY) {
           desc.setRotation({ x: 0,
             y: Math.sin(spec.rotY / 2), z: 0,
@@ -223,28 +266,25 @@ function setupPhysics() {
       });
     } else {
       var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
-      prop.colliders.push(physicsState.world.createCollider(
-        globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
-          .setMass(prop.mass)
-          .setFriction(prop.colliderFriction != null ?
-            prop.colliderFriction : 0.8)
-          .setRestitution(prop.colliderRestitution != null ?
-            prop.colliderRestitution : 0.05)
-          .setCollisionGroups(GROUPS_PROP), body));
+      var boxDesc = globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+        .setMass(prop.mass)
+        .setFriction(prop.colliderFriction != null ?
+          prop.colliderFriction : 0.8)
+        .setRestitution(prop.colliderRestitution != null ?
+          prop.colliderRestitution : 0.05)
+        .setCollisionGroups(GROUPS_PROP);
+      if (combineRule != null) boxDesc.setFrictionCombineRule(combineRule);
+      prop.colliders.push(physicsState.world.createCollider(boxDesc, body));
     }
     snapshotProp(prop, true);
   });
 
-  // Constrained interactables: dynamic body on a joint to a
-  // fixed anchor body at the hinge line. Limits are physical
-  // stops; gravity, latch torque and joint friction (in
-  // applyJointForces) do the rest. The lid never sleeps, so
-  // it can never freeze balanced near vertical.
+  // Constrained interactables: dynamic body jointed directly onto the moving
+  // kinematic boatBody at the boat-local hinge line. Limits are physical stops;
+  // gravity, latch torque and joint friction (in applyJointForces) do the rest.
   worldState.constrainedInteractables.forEach(function (item) {
     var anchor = item.joint.anchor, axis = item.joint.axis;
-    item.anchorBody = physicsState.world.createRigidBody(
-      globalThis.RAPIER.RigidBodyDesc.fixed()
-        .setTranslation(anchor.x, anchor.y, anchor.z));
+    item.anchorBody = physicsState.boatBody;
     var body = physicsState.world.createRigidBody(
       globalThis.RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(anchor.x, anchor.y, anchor.z)
@@ -260,19 +300,21 @@ function setupPhysics() {
         .setMass(item.mass)
         .setFriction(0.8).setRestitution(0.05)
         .setCollisionGroups(GROUPS_CONSTRAINED), body));
+    var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
     var axisObj = { x: axis.x, y: axis.y, z: axis.z };
     var zero = { x: 0, y: 0, z: 0 };
     var params = item.joint.type === "prismatic" ?
-      globalThis.RAPIER.JointData.prismatic(zero, zero, axisObj) :
-      globalThis.RAPIER.JointData.revolute(zero, zero, axisObj);
+      globalThis.RAPIER.JointData.prismatic(anchorObj, zero, axisObj) :
+      globalThis.RAPIER.JointData.revolute(anchorObj, zero, axisObj);
     item.jointHandle = physicsState.world.createImpulseJoint(
-      params, item.anchorBody, body, true);
+      params, physicsState.boatBody, body, true);
     if (item.jointHandle.setLimits) {
       item.jointHandle.setLimits(item.joint.limits[0],
         item.joint.limits[1]);
     }
     snapshotProp(item, true);
   });
+  initBoatPhysics();
   physicsState.ready = true;
 }
 
@@ -309,6 +351,60 @@ export function syncPropMeshes() {
 }
 
 
+function applyWaterForces(prop) {
+  prop.waterForceActive = false;
+  if (!prop.body || !prop.buoyancy || prop.pocketedSide ||
+      pocketAnimForProp(prop) || holdForProp(prop)) {
+    prop.inWater = false;
+    prop.overboardTimer = 0;
+    return;
+  }
+  var b = prop.buoyancy;
+  var body = prop.body;
+  var t = body.translation();
+  var tLocal = boatWorldToLocalPoint(t);
+  var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 &&
+    Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
+  var overboard = !insideHullXZ || tLocal.y < -1.2;
+  if (!overboard) {
+    prop.inWater = false;
+    prop.overboardTimer = 0;
+    return;
+  }
+  var waterY = waveHeight(t.x, t.z, boatState.waveTime);
+  var sub = waterY - (t.y - (b.draftOffset || 0));
+  if (sub > -0.05 || prop.inWater) {
+    prop.inWater = true;
+    prop.overboardTimer += PHYS_DT;
+    if (sub > 0) {
+      var lv = body.linvel();
+      var av = body.angvel();
+      var waterVy = waveVerticalVel(t.x, t.z, boatState.waveTime);
+      var m = prop.mass;
+      var fBuoy;
+      if (b.floats) {
+        fBuoy = Math.min(m * 9.81 * 2.5, m * 9.81 * (sub / (b.eqDraft || 0.15)));
+      } else {
+        fBuoy = m * 9.81 * (b.sinkBuoyancyFrac || 0.55);
+      }
+      var fx = -b.linDrag * m * lv.x;
+      var fy = fBuoy + b.linDrag * m * (waterVy - lv.y);
+      var fz = -b.linDrag * m * lv.z;
+      if (!prop.bodyPushContact) {
+        body.resetForces(true);
+        body.resetTorques(true);
+      }
+      body.addForce({ x: fx, y: fy, z: fz }, true);
+      body.addTorque({
+        x: -b.angDrag * m * av.x,
+        y: -b.angDrag * m * av.y,
+        z: -b.angDrag * m * av.z
+      }, true);
+      prop.waterForceActive = true;
+    }
+  }
+}
+
 export function respawnProp(prop) {
   // A respawn mid-slide cancels the slide outright.
   [-1, 1].forEach(function (side) {
@@ -329,12 +425,27 @@ export function respawnProp(prop) {
   var respawnHold = holdForProp(prop);
   if (respawnHold) releaseGrab(false, respawnHold, true);
   var body = prop.body;
+  var bp = boatState.pos;
+  var bq = boatState.quat;
+  var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z)
+    .applyQuaternion(bq).add(bp);
+  var spawnQuat = bq.clone().multiply(
+    new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2)));
+  var rx = spawnWorld.x - bp.x;
+  var ry = spawnWorld.y - bp.y;
+  var rz = spawnWorld.z - bp.z;
+  var blv = boatState.linVel;
+  var bav = boatState.angVel;
   body.setTranslation(
-    { x: prop.spawn.x, y: prop.spawn.y + 0.3, z: prop.spawn.z }, true);
+    { x: spawnWorld.x, y: spawnWorld.y, z: spawnWorld.z }, true);
   body.setRotation(
-    { x: 0, y: Math.sin(prop.spawnYaw / 2), z: 0, w: Math.cos(prop.spawnYaw / 2) }, true);
-  body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    { x: spawnQuat.x, y: spawnQuat.y, z: spawnQuat.z, w: spawnQuat.w }, true);
+  body.setLinvel({
+    x: blv.x + bav.y * rz - bav.z * ry,
+    y: blv.y + bav.z * rx - bav.x * rz,
+    z: blv.z + bav.x * ry - bav.y * rx
+  }, true);
+  body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
   body.wakeUp();
   prop.colliders.forEach(function (c) {
     c.setCollisionGroups(restCollisionGroups(prop));
@@ -342,6 +453,10 @@ export function respawnProp(prop) {
   prop.noPlayerUntil = 0;
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
+  prop.overboardTimer = 0;
+  prop.inWater = false;
+  prop.waterForceActive = false;
+  boatState.propPrevDeckVy.delete(prop);
   snapshotProp(prop, true);
 }
 
@@ -351,127 +466,135 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
   var totalSteps = Math.min(3, Math.floor(physicsState.acc / PHYS_DT));
   var steps = 0;
   var stepNow = performance.now();
-  while (physicsState.acc >= PHYS_DT && steps < 3) {
-    steps++;
-    // Mirror the player, interpolated across substeps so the
-    // capsule's implied velocity stays honest when a frame
-    // needs more than one step.
-    var f = totalSteps > 0 ? steps / totalSteps : 1;
-    var subPlayerX = prevPlayerX + (player.x - prevPlayerX) * f;
-    var subPlayerZ = prevPlayerZ + (player.z - prevPlayerZ) * f;
-    physicsState.playerBody.setNextKinematicTranslation({
-      x: subPlayerX,
-      y: playerFeetY() + 0.85,
-      z: subPlayerZ
-    });
-    // Each hand pulls its own item; a grip-break in
-    // one hand leaves the other holding (a crate
-    // drops from both). Reset each held body once
-    // first, so a pair's two hand springs add.
-    var resetDone = [];
-    holdList().forEach(function (hold) {
-      if (resetDone.indexOf(hold.prop) === -1) {
-        resetDone.push(hold.prop);
-        hold.prop.body.resetForces(true);
-        hold.prop.body.resetTorques(true);
-        var primary = (hold.pairPartner && !hold.pairPrimary) ?
-          hold.pairPartner : hold;
-        updateCarryYawState(primary);
-      }
-    });
-    holdList().forEach(applyHandForce);
-    worldState.constrainedInteractables.forEach(applyJointForces);
-    // Soft body push, after joint forces (which reset
-    // torques on unheld items) so its torque rides on
-    // top. Player velocity is the actual post-collision
-    // displacement this frame, so leaning into a blocker
-    // reads as standing, not as a perpetual shove.
-    var pvx = frameDt > 0 ? (player.x - prevPlayerX) / frameDt : 0;
-    var pvz = frameDt > 0 ? (player.z - prevPlayerZ) / frameDt : 0;
-    worldState.constrainedInteractables.forEach(function (item) {
-      applyBodyPush(item, subPlayerX, subPlayerZ, pvx, pvz);
-    });
-    // Capped body push on free props, same substep
-    // position. Uses intended velocity (player.vx/vz),
-    // not post-collision displacement: wedged against
-    // a crate you are still leaning on it with full
-    // walking intent, and the force cap is what keeps
-    // that lean honest.
-    worldState.props.forEach(function (prop) {
-      applyPropBodyPush(prop, subPlayerX, subPlayerZ);
-    });
-    physicsState.world.step();
-    holdList().forEach(function (hold) {
-      hold.prop.body.resetForces(false);
-      hold.prop.body.resetTorques(false);
-    });
-    worldState.constrainedInteractables.forEach(function (item) {
-      if (item.body) {
-        item.body.resetForces(false);
-        item.body.resetTorques(false);
-      }
-    });
-    // Body-push force is per-substep only (see
-    // applyPropBodyPush): clear it so contact ending
-    // never leaves a ghost force on the prop.
-    worldState.props.forEach(function (prop) {
-      if (prop.bodyPushContact && prop.body) {
-        prop.body.resetForces(false);
-        prop.body.resetTorques(false);
-      }
-      if (prop.pocketRestoreGuardUntil) {
-        if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) &&
-            !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
-          var rlv = prop.body.linvel();
-          var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
-          if (rSpeed > POCKET_RESTORE_LIN_CAP) {
-            prop.body.setLinvel({
-              x: rlv.x * POCKET_RESTORE_LIN_CAP / rSpeed,
-              y: rlv.y * POCKET_RESTORE_LIN_CAP / rSpeed,
-              z: rlv.z * POCKET_RESTORE_LIN_CAP / rSpeed
-            }, true);
-          }
-          var rav = prop.body.angvel();
-          var rSpin = Math.hypot(rav.x, rav.y, rav.z);
-          if (rSpin > POCKET_RESTORE_ANG_CAP) {
-            prop.body.setAngvel({
-              x: rav.x * POCKET_RESTORE_ANG_CAP / rSpin,
-              y: rav.y * POCKET_RESTORE_ANG_CAP / rSpin,
-              z: rav.z * POCKET_RESTORE_ANG_CAP / rSpin
-            }, true);
-          }
-        } else if (stepNow >= prop.pocketRestoreGuardUntil || !holdForProp(prop)) {
-          prop.pocketRestoreGuardUntil = 0;
+  boatState.inPhysicsStep = true;
+  try {
+    while (physicsState.acc >= PHYS_DT && steps < 3) {
+      steps++;
+      stepBoatBuoyancy(PHYS_DT);
+      // Mirror the player, interpolated across substeps and transformed into
+      // world space through the live boat pose.
+      var f = totalSteps > 0 ? steps / totalSteps : 1;
+      var subPlayerX = prevPlayerX + (player.x - prevPlayerX) * f;
+      var subPlayerZ = prevPlayerZ + (player.z - prevPlayerZ) * f;
+      var capCenterW = boatLocalToWorldPoint({
+        x: subPlayerX,
+        y: playerFeetY() + 0.85,
+        z: subPlayerZ
+      });
+      physicsState.playerBody.setNextKinematicTranslation({
+        x: capCenterW.x,
+        y: capCenterW.y,
+        z: capCenterW.z
+      });
+      // Each hand pulls its own item; a grip-break in
+      // one hand leaves the other holding (a crate
+      // drops from both). Reset each held body once
+      // first, so a pair's two hand springs add.
+      var resetDone = [];
+      holdList().forEach(function (hold) {
+        if (resetDone.indexOf(hold.prop) === -1) {
+          resetDone.push(hold.prop);
+          hold.prop.body.resetForces(true);
+          hold.prop.body.resetTorques(true);
+          var primary = (hold.pairPartner && !hold.pairPrimary) ?
+            hold.pairPartner : hold;
+          updateCarryYawState(primary);
         }
-      }
-    });
-    allInteractables().forEach(function (prop) {
-      if (!prop.pocketedSide && !pocketAnimForProp(prop)) {
-        snapshotProp(prop, false);
-      }
-    });
-    physicsState.acc -= PHYS_DT;
+      });
+      holdList().forEach(applyHandForce);
+      worldState.constrainedInteractables.forEach(applyJointForces);
+      // Soft body push, after joint forces (which reset
+      // torques on unheld items) so its torque rides on
+      // top. Player velocity is the actual post-collision
+      // displacement this frame, so leaning into a blocker
+      // reads as standing, not as a perpetual shove.
+      var pvx = frameDt > 0 ? (player.x - prevPlayerX) / frameDt : 0;
+      var pvz = frameDt > 0 ? (player.z - prevPlayerZ) / frameDt : 0;
+      worldState.constrainedInteractables.forEach(function (item) {
+        applyBodyPush(item, subPlayerX, subPlayerZ, pvx, pvz);
+      });
+      // Capped body push on free props, same substep
+      // position. Uses intended velocity (player.vx/vz),
+      // not post-collision displacement: wedged against
+      // a crate you are still leaning on it with full
+      // walking intent, and the force cap is what keeps
+      // that lean honest.
+      worldState.props.forEach(function (prop) {
+        applyPropBodyPush(prop, subPlayerX, subPlayerZ);
+        applyWaterForces(prop);
+      });
+      physicsState.world.step();
+      holdList().forEach(function (hold) {
+        hold.prop.body.resetForces(false);
+        hold.prop.body.resetTorques(false);
+      });
+      worldState.constrainedInteractables.forEach(function (item) {
+        if (item.body) {
+          item.body.resetForces(false);
+          item.body.resetTorques(false);
+        }
+      });
+      // Body-push and water forces are per-substep only: clear them so
+      // contact ending never leaves a ghost force on the prop.
+      worldState.props.forEach(function (prop) {
+        if ((prop.bodyPushContact || prop.waterForceActive) && prop.body) {
+          prop.body.resetForces(false);
+          prop.body.resetTorques(false);
+        }
+        if (prop.pocketRestoreGuardUntil) {
+          if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) &&
+              !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
+            var rlv = prop.body.linvel();
+            var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
+            if (rSpeed > POCKET_RESTORE_LIN_CAP) {
+              prop.body.setLinvel({
+                x: rlv.x * POCKET_RESTORE_LIN_CAP / rSpeed,
+                y: rlv.y * POCKET_RESTORE_LIN_CAP / rSpeed,
+                z: rlv.z * POCKET_RESTORE_LIN_CAP / rSpeed
+              }, true);
+            }
+            var rav = prop.body.angvel();
+            var rSpin = Math.hypot(rav.x, rav.y, rav.z);
+            if (rSpin > POCKET_RESTORE_ANG_CAP) {
+              prop.body.setAngvel({
+                x: rav.x * POCKET_RESTORE_ANG_CAP / rSpin,
+                y: rav.y * POCKET_RESTORE_ANG_CAP / rSpin,
+                z: rav.z * POCKET_RESTORE_ANG_CAP / rSpin
+              }, true);
+            }
+          } else if (stepNow >= prop.pocketRestoreGuardUntil || !holdForProp(prop)) {
+            prop.pocketRestoreGuardUntil = 0;
+          }
+        }
+      });
+      snapshotBoat(false);
+      allInteractables().forEach(function (prop) {
+        if (!prop.pocketedSide && !pocketAnimForProp(prop)) {
+          snapshotProp(prop, false);
+        }
+      });
+      physicsState.acc -= PHYS_DT;
+    }
+  } finally {
+    boatState.inPhysicsStep = false;
   }
   if (physicsState.acc >= PHYS_DT) physicsState.acc = 0;   // drop backlog, never spiral
+  updateBoatRenderPose();
 
   // Housekeeping: overboard respawn, speed caps, manual sleep
-  // (Rapier's own sleep is reluctant with CCD bodies; a still
-  // boat should cost nothing).
+  // (keep props awake while the boat rocks; sleep only on a calm sea).
+  var pFeetW = playerFeetWorld();
   worldState.props.forEach(function (prop) {
     if (prop.pocketedSide || pocketAnimForProp(prop)) return;
     // Collision grace: restore player collision only
     // once a released prop is fully outside the player
-    // capsule — centre further than capsule radius plus
-    // the prop's bounding radius from the capsule
-    // segment. No timer: a prop dropped at your chest
-    // stays non-colliding until it (or you) moves clear,
-    // so it can never pop out of the capsule.
+    // capsule in world space.
     if (prop.releaseGrace && !holdForProp(prop)) {
       var gt = prop.body.translation();
-      var segY = Math.max(playerFeetY() + 0.3,
-        Math.min(playerFeetY() + 1.4, gt.y));
-      var gDist = Math.hypot(gt.x - player.x,
-        gt.y - segY, gt.z - player.z);
+      var segY = Math.max(pFeetW.y + 0.3,
+        Math.min(pFeetW.y + 1.4, gt.y));
+      var gDist = Math.hypot(gt.x - pFeetW.x,
+        gt.y - segY, gt.z - pFeetW.z);
       if (gDist > 0.26 + prop.boundRadius + 0.02) {
         prop.colliders.forEach(function (c) {
           c.setCollisionGroups(GROUPS_PROP);
@@ -480,9 +603,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       }
     }
     var body = prop.body, t = body.translation();
-    if (!isFinite(t.x + t.y + t.z) || t.y < 0.05 ||
-        Math.hypot(t.x, t.z) > 40) {
-      respawnProp(prop);   // thrown overboard: back on deck
+    if (!isFinite(t.x + t.y + t.z) || t.y < -15 ||
+        Math.hypot(t.x, t.z) > 45 ||
+        (prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay)) {
+      respawnProp(prop);   // lost overboard: back on moving deck
       return;
     }
     var lv = body.linvel(), speed = Math.hypot(lv.x, lv.y, lv.z);
@@ -497,7 +621,12 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
     // A wedged prop under a steady body push is still,
     // but it is being leaned on: don't sleep it out
     // from under the force.
-    if (prop.bodyPushContact) { prop.sleepTimer = 0; return; }
+    if (prop.bodyPushContact || prop.inWater) { prop.sleepTimer = 0; return; }
+    if (!boatState.seaCalm) {
+      if (body.isSleeping()) body.wakeUp();
+      prop.sleepTimer = 0;
+      return;
+    }
     if (speed < 0.03 && spin < 0.06 && !body.isSleeping()) {
       prop.sleepTimer += frameDt;
       if (prop.sleepTimer > 0.8) body.sleep();

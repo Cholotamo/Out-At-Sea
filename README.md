@@ -2,7 +2,7 @@
 
 Live alone at sea on your little boat.
 
-A first-person physics prototype aboard a small retired harbour tug, built with Three.js and Rapier. Retro PS1-style rendering, two active hands, exact-point grabbing, pocketing, hinged hatch and cabin door, and Amnesia-inspired physical interaction.
+A first-person physics prototype aboard a small retired harbour tug, built with Three.js and Rapier. Retro PS1-style rendering, a buoyancy-driven rocking hull on animated coastal swells, two active hands, exact-point grabbing, pocketing, hinged hatch and cabin door, and Amnesia-inspired physical interaction.
 
 Open `index.html` in a browser, or enable GitHub Pages for this repository to play it from a link.
 
@@ -39,10 +39,12 @@ classic scripts — no CDN, works via `file://` and GitHub Pages).
 npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
-npm run test:parity  # Playwright parity check vs checkpoint/index.html
+npm run test:parity  # Playwright build, offline file://, smoke & API check
+npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck & overboard checks
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks
+npm run test:touch   # Playwright mobile touch gesture checks
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.

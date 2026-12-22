@@ -4,18 +4,27 @@
  * carried-item walk speed scaling, roof/hatch elevation, and head bob.
  */
 
-import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, DECK_WORLD_Y, EYE, RADIUS, WALK } from "../config/boat.js";
+import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
+import {
+  FOOTING_DEADZONE_G,
+  FOOTING_DRIFT_GAIN,
+  FOOTING_DRIFT_MAX,
+  WALK_LATERAL_SLIP,
+  WALK_SLOPE_GAIN,
+  WALK_SLOPE_MAX
+} from "../config/sea.js";
 import { runtimeState } from "../state/runtime.js";
-import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
+import { boatState } from "../state/boat.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import { holdForProp, holdList } from "../interaction/handHelpers.js";
+import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { doorSegmentEnds, playerPropContact } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
-import { playerFeetY, updateShadowBody } from "./silhouette.js";
+import { syncCameraAndShadow } from "./silhouette.js";
 
 export function clampToBulwarks() {
   // Stay inside the hull outline at this point along
@@ -159,13 +168,38 @@ export function updatePlayer(dt) {
   var mag = Math.min(1, Math.hypot(ix, iz));
   var speed = WALK * mag * heldWalkFactor();
 
-  var sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  // forward = (-sin, -cos), right = (cos, -sin)
+  var localYaw = player.yaw - boatState.yaw;
+  var sin = Math.sin(localYaw), cos = Math.cos(localYaw);
+  // forward = (-sin, -cos), right = (cos, -sin) in boat-local XZ
   var tx = 0, tz = 0;
+  var gSlope = 0, gx = 0, gz = 0;
+  if (!boatState.seaCalm) {
+    var gLocal = boatWorldToLocalDir({ x: 0, y: -9.81, z: 0 });
+    gx = gLocal.x;
+    gz = gLocal.z;
+    gSlope = Math.hypot(gx, gz);
+  }
   if (mag > 0.001) {
-    var nx = ix / Math.hypot(ix, iz), nz = iz / Math.hypot(ix, iz);
-    tx = (cos * nx - sin * nz) * speed;
-    tz = (-sin * nx - cos * nz) * speed;
+    var inputLen = Math.hypot(ix, iz);
+    var nx = ix / inputLen, nz = iz / inputLen;
+    var baseDirX = cos * nx - sin * nz;
+    var baseDirZ = -sin * nx - cos * nz;
+    if (!boatState.seaCalm && gSlope > 1e-4) {
+      var downDot = (baseDirX * gx + baseDirZ * gz) / 9.81;
+      var slopeBias = Math.max(-WALK_SLOPE_MAX,
+        Math.min(WALK_SLOPE_MAX, downDot * WALK_SLOPE_GAIN));
+      var slopeMul = 1 + slopeBias;
+      tx = baseDirX * speed * slopeMul + gx * WALK_LATERAL_SLIP;
+      tz = baseDirZ * speed * slopeMul + gz * WALK_LATERAL_SLIP;
+    } else {
+      tx = baseDirX * speed;
+      tz = baseDirZ * speed;
+    }
+  } else if (!boatState.seaCalm && gSlope > FOOTING_DEADZONE_G) {
+    var driftSpeed = Math.min(FOOTING_DRIFT_MAX,
+      (gSlope - FOOTING_DEADZONE_G) * FOOTING_DRIFT_GAIN);
+    tx = (gx / gSlope) * driftSpeed;
+    tz = (gz / gSlope) * driftSpeed;
   }
   // Smooth acceleration / deceleration
   var k = 1 - Math.exp(-11 * dt);
@@ -206,15 +240,6 @@ export function updatePlayer(dt) {
     }
   }
 
-  // Vertical bob only: no lateral sway, no roll.
-  sceneState.camera.position.set(
-    player.x,
-    playerFeetY() + EYE + player.bobY,
-    player.z
-  );
-  sceneState.camera.rotation.y = player.yaw;
-  sceneState.camera.rotation.x = player.pitch;
-  sceneState.camera.rotation.z = 0;
-  updateShadowBody();
+  syncCameraAndShadow();
 }
 

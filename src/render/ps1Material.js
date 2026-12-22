@@ -5,13 +5,24 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
+import { BOAT_SCALE, SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
+import { SEA_WAVES } from "../config/sea.js";
 import { sceneState } from "../state/scene.js";
 import { updateModeCue } from "../interaction/cues.js";
 
 var PSX_VERT = [
   "uniform vec2 uSnap;",
   "uniform vec3 uLightDir;",
+  "#ifdef USE_DISCARD_RECT",
+  "uniform float uDiscardScale;",
+  "varying vec2 vDiscardPos;",
+  "#endif",
+  "#ifdef USE_WAVES",
+  "uniform float uWaveTime;",
+  "uniform float uWaveAmpScale;",
+  "uniform vec4 uWaveVec[4];",
+  "uniform float uWavePhase[4];",
+  "#endif",
   "varying float vDiff;",
   "varying vec3 vWorldPos;",
   "varying vec3 vWorldNormal;",
@@ -22,10 +33,32 @@ var PSX_VERT = [
   // Unsnapped world position/normal for the shadow lookup:
   // shadows must not wobble with the vertex-snap grid.
   "  vec4 worldPos = modelMatrix * vec4(position, 1.0);",
+  "  vec3 worldNormal = normalize(mat3(modelMatrix) * normal);",
+  "#ifdef USE_DISCARD_RECT",
+  // Boat-local world-unit XZ so the hatch cutout moves with the rocking deck.
+  "  vDiscardPos = position.xz * uDiscardScale;",
+  "#endif",
+  "#ifdef USE_WAVES",
+  "  float wh = 0.0;",
+  "  float dhdx = 0.0;",
+  "  float dhdz = 0.0;",
+  "  vec2 wxz = worldPos.xz;",
+  "  for (int i = 0; i < 4; i++) {",
+  "    vec4 wv = uWaveVec[i];",
+  "    float ph = dot(wxz, wv.xy) - wv.z * uWaveTime + uWavePhase[i];",
+  "    float a = wv.w * uWaveAmpScale;",
+  "    wh += a * sin(ph);",
+  "    float c = a * cos(ph);",
+  "    dhdx += c * wv.x;",
+  "    dhdz += c * wv.y;",
+  "  }",
+  "  worldPos.y += wh;",
+  "  worldNormal = normalize(vec3(-dhdx, 1.0, -dhdz));",
+  "#endif",
   "  vWorldPos = worldPos.xyz;",
-  "  vWorldNormal = normalize(mat3(modelMatrix) * normal);",
+  "  vWorldNormal = worldNormal;",
   "  vDiff = max(dot(vWorldNormal, uLightDir), 0.0);",
-  "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+  "  vec4 mv = viewMatrix * worldPos;",
   "  vDepth = -mv.z;",
   "  vec4 clip = projectionMatrix * mv;",
   "  clip.xy = floor(clip.xy / clip.w * uSnap + 0.5) / uSnap * clip.w;",
@@ -52,6 +85,7 @@ var PSX_FRAG = [
   "uniform vec3 uFogColor;",
   "#ifdef USE_DISCARD_RECT",
   "uniform vec4 uDiscardRect;",
+  "varying vec2 vDiscardPos;",
   "#endif",
   "uniform float uFogNear;",
   "uniform float uFogFar;",
@@ -80,11 +114,9 @@ var PSX_FRAG = [
   "}",
   "void main() {",
   "#ifdef USE_DISCARD_RECT",
-  // The fore-hatch opening cut through the plank deck:
-  // fragments inside the hold rectangle are dropped so
-  // the dark locker below shows through.
-  "  if (vWorldPos.x > uDiscardRect.x && vWorldPos.x < uDiscardRect.y &&",
-  "      vWorldPos.z > uDiscardRect.z && vWorldPos.z < uDiscardRect.w) discard;",
+  // The fore-hatch opening cut through the plank deck (boat-local world units).
+  "  if (vDiscardPos.x > uDiscardRect.x && vDiscardPos.x < uDiscardRect.y &&",
+  "      vDiscardPos.y > uDiscardRect.z && vDiscardPos.y < uDiscardRect.w) discard;",
   "#endif",
   "  vec3 base = uColor;",
   "  #ifdef USE_MAP",
@@ -199,12 +231,20 @@ export function psxMaterial(opts) {
       uDiscardRect: { value: opts.discardRect ?
         new THREE.Vector4(opts.discardRect[0], opts.discardRect[1],
           opts.discardRect[2], opts.discardRect[3]) :
-        new THREE.Vector4(0, 0, 0, 0) }
+        new THREE.Vector4(0, 0, 0, 0) },
+      uDiscardScale: { value: opts.discardScale != null ? opts.discardScale : BOAT_SCALE },
+      uWaveTime: { value: 0 },
+      uWaveAmpScale: { value: 1 },
+      uWaveVec: { value: SEA_WAVES.map(function (w) {
+        return new THREE.Vector4(w.dx * w.k, w.dz * w.k, w.omega, w.amp);
+      }) },
+      uWavePhase: { value: SEA_WAVES.map(function (w) { return w.phase; }) }
     },
     defines: (function () {
       var d = {};
       if (opts.map) d.USE_MAP = 1;
       if (opts.discardRect) d.USE_DISCARD_RECT = 1;
+      if (opts.waves) d.USE_WAVES = 1;
       return d;
     })(),
     vertexShader: PSX_VERT,

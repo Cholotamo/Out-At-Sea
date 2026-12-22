@@ -9,11 +9,16 @@ import { DECK_WORLD_Y, EYE } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { flatGeo } from "../render/ps1Material.js";
+import { boatLocalToWorldPoint } from "../physics/boatPhysics.js";
 
 export function playerFeetY() {
   return player.feetY != null ? player.feetY : DECK_WORLD_Y;
 }
 
+export function playerFeetWorld(out) {
+  return boatLocalToWorldPoint(
+    { x: player.x, y: playerFeetY(), z: player.z }, out);
+}
 
 export function buildShadowBody() {
   sceneState.shadowBody = new THREE.Group();
@@ -48,23 +53,40 @@ export function buildShadowBody() {
   var head = shadowPart(
     flatGeo(new THREE.SphereGeometry(0.13, 10, 8)), 0, 1.62, 0);
   head.scale.set(0.9, 1.05, 0.95);   // crown at about 1.75m
-  sceneState.shadowBody.position.set(player.x, playerFeetY(), player.z);
-  sceneState.shadowBody.rotation.y = player.yaw;
-
-  // Keep the silhouette under the player, facing the camera yaw
-  // (pitch never tilts it), with a faint follow of the steppy
-  // bob so the shadow feels attached while walking. The bob
-  // follow moves it at most ~4mm up, so the column base (5cm
-  // below deck) stays buried and the shadow never detaches
-  // from the feet mid-stride.
+  updateShadowBody();
 }
 
 export function updateShadowBody() {
+  if (!sceneState.shadowBody) return;
+  var feet = playerFeetWorld();
   sceneState.shadowBody.position.set(
-    player.x,
-    playerFeetY() + player.bobY * 0.4,
-    player.z
+    feet.x,
+    feet.y + player.bobY * 0.4,
+    feet.z
   );
   sceneState.shadowBody.rotation.y = player.yaw;
+}
+
+export function syncCameraAndShadow() {
+  var feet = playerFeetWorld();
+  if (sceneState.camera) {
+    // Strictly level comfort-stabilized horizon (0% roll/pitch tilt from boat).
+    sceneState.camera.position.set(
+      feet.x,
+      feet.y + EYE + player.bobY,
+      feet.z
+    );
+    sceneState.camera.rotation.y = player.yaw;
+    sceneState.camera.rotation.x = player.pitch;
+    sceneState.camera.rotation.z = 0;
+  }
+  if (sceneState.shadowBody) {
+    sceneState.shadowBody.position.set(
+      feet.x,
+      feet.y + player.bobY * 0.4,
+      feet.z
+    );
+    sceneState.shadowBody.rotation.y = player.yaw;
+  }
 }
 

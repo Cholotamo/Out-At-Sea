@@ -93,6 +93,7 @@ async function run() {
       const origCrateRot = crate.body.rotation();
 
       t.startPlay(false);
+      t.setSeaCalm(true);
 
       function pressKey(key, down) {
         window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key }));

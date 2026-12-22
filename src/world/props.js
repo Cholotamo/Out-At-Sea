@@ -62,6 +62,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     boundRadius: tuning.boundRadius || 0.45,
     colliderHalf: tuning.colliderHalf || null,
     colliderFriction: tuning.colliderFriction,
+    frictionCombineRule: tuning.frictionCombineRule || null,
     colliderRestitution: tuning.colliderRestitution,
     // Capped body push (see applyPropBodyPush): visible
     // half extents for the footprint, deck friction
@@ -74,6 +75,10 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pushSpeedFactor: tuning.pushSpeedFactor || 0.75,
     pushHeight: tuning.pushHeight || 0.3,
     bodyPushContact: false,
+    buoyancy: tuning.buoyancy || null,
+    overboardTimer: 0,
+    inWater: false,
+    waterForceActive: false,
     prevPos: spawn.clone(), currPos: spawn.clone(),
     prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
     currQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
@@ -121,12 +126,14 @@ export function buildProps() {
         // Body push: light, shins it ahead at most of
         // walking speed; cap still finite wedged in a
         // corner. pushMu = mean(bucket 0.55, deck 0.85).
+        colliderFriction: 0.05,
         pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
-        pushMu: 0.7, pushGain: 8, pushMaxForce: 55,
+        pushMu: 0.12, pushGain: 8, pushMaxForce: 55,
         pushSpeedFactor: 0.85,
         // Low shin contact: slides ahead instead of
         // tipping over its own base every shove.
-        pushHeight: 0.16 });
+        pushHeight: 0.16,
+        buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.5, angDrag: 4.0 } });
   })();
   (function buildCrate() {
     var g = new THREE.Group();
@@ -174,9 +181,12 @@ export function buildProps() {
         // instead of clipping through it. Footprint takes
         // in the corner battens (0.575 across).
         // pushMu = mean(crate 0.8, deck 0.85).
+        colliderFriction: 0.825,
+        frictionCombineRule: "Max",
         pushHalf: { x: 0.29, y: 0.29, z: 0.29 },
         pushMu: 0.825, pushGain: 7, pushMaxForce: 120,
-        pushSpeedFactor: 0.72 });
+        pushSpeedFactor: 0.72,
+        buoyancy: { floats: true, respawnDelay: 4.8, draftOffset: 0.05, eqDraft: 0.18, linDrag: 4.0, angDrag: 4.5 } });
     crate.restAngDamp = 0.1;
   })();
   (function buildWrench() {
@@ -361,10 +371,11 @@ export function buildProps() {
           { half: { x: 0.016, y: 0.021, z: 0.030 },
             at: { x: -0.149, y: 0, z: 0 }, massFrac: 0.06 }
         ],
-        colliderFriction: 0.55, colliderRestitution: 0.08,
+        colliderFriction: 0.04, colliderRestitution: 0.08,
         pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
-        pushMu: 0.7, pushGain: 8, pushMaxForce: 35,
-        pushSpeedFactor: 0.88, pushHeight: 0.05 });
+        pushMu: 0.12, pushGain: 8, pushMaxForce: 35,
+        pushSpeedFactor: 0.88, pushHeight: 0.05,
+        buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 } });
   })();
 
 }

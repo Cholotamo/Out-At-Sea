@@ -23,8 +23,9 @@ import { handState } from "../state/hands.js";
 import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
 import { inputState } from "../state/input.js";
 import { allInteractables } from "../world/interactables.js";
-import { playerFeetY } from "../player/silhouette.js";
+import { playerFeetWorld } from "../player/silhouette.js";
 import { restCollisionGroups } from "../physics/world.js";
+import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import { jointAngle } from "../physics/jointForces.js";
 import {
@@ -50,13 +51,14 @@ var raycaster = null;
 export function buildGrabOccluders() {
   raycaster = new THREE.Raycaster();
   worldState.grabOccluders.length = 0;
-  sceneState.boat.traverse(function (o) {
+  sceneState.boatRoot.traverse(function (o) {
     if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
   });
 }
 
 export function eyePos() {
-  return new THREE.Vector3(player.x, playerFeetY() + EYE, player.z);
+  var feet = playerFeetWorld();
+  return new THREE.Vector3(feet.x, feet.y + EYE, feet.z);
 }
 export function lookDir() {
   var cp = Math.cos(player.pitch);
@@ -66,26 +68,19 @@ export function lookDir() {
 }
 // Floor reach eligibility for one tapped point (see the
 // constants by GRAB_REACH). Heights are measured from
-// the standing level under the player's feet, never
-// from the main deck in world terms: an item a storey
-// below an elevated player is far under FLOOR_POINT_MIN_H
-// relative to those feet, so it gets no floor reach.
-// horizOverride lets the grab cue pass its
-// bounding-sphere approximation of the nearest point's
-// horizontal distance; the cue calls this same function,
-// so the pulse obeys the identical rule.
+// the standing level under the player's feet in world space.
 export function floorReachAllowed(prop, point, horizOverride) {
   if (!prop || prop.kind !== "free") return false;
-  var feetY = playerFeetY();
-  var pointH = point.y - feetY;
+  var feet = playerFeetWorld();
+  var pointH = point.y - feet.y;
   if (pointH > FLOOR_POINT_MAX_H ||
       pointH < FLOOR_POINT_MIN_H) return false;
   var centre = interactableCenter(prop);
-  var topH = centre.y - feetY +
+  var topH = centre.y - feet.y +
     (prop.pushHalf ? prop.pushHalf.y : 0.3);
   if (topH > FLOOR_PROP_TOP_MAX_H) return false;
   var horiz = horizOverride != null ? horizOverride :
-    Math.hypot(point.x - player.x, point.z - player.z);
+    Math.hypot(point.x - feet.x, point.z - feet.z);
   return horiz <= FLOOR_REACH_HORIZ;
 }
 // Solid boat geometry the grab ray must not pass
@@ -112,9 +107,11 @@ export function grabOccluded(hitDist) {
   var hits = raycaster.intersectObjects(worldState.grabOccluders, false);
   for (var i = 0; i < hits.length; i++) {
     var h = hits[i];
-    if (h.object === sceneState.deckMesh &&
-        h.point.x > -1.02 && h.point.x < 1.02 &&
-        h.point.z > -8.28 && h.point.z < -6.57) continue;
+    if (h.object === sceneState.deckMesh) {
+      var lp = boatWorldToLocalPoint(h.point);
+      if (lp.x > -1.02 && lp.x < 1.02 &&
+          lp.z > -8.28 && lp.z < -6.57) continue;
+    }
     return true;
   }
   return false;

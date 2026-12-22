@@ -37,44 +37,48 @@ src/
   config/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
     interaction.js            Physics step, reach/depth, pocketing, throw, clutch, carry-yaw, gesture, joy
+    sea.js                    Coastal swell wave spectrum, hydrostatic/mooring/weight-shift/sea-legs/wet-deck tuning
 
   state/                      Shared mutable domain state objects (single source of truth)
     runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
-    scene.js                  Renderer, scene, boat, camera, RT, lights, shadow/retro/cues, mats
-    player.js                 player pose, velocity, bob phase, supporting feetY
+    scene.js                  Renderer, scene, boatRoot/boat/boatWorldParts, camera, RT, lights, shadow/retro/cues, waterMat, mats
+    boat.js                   Dynamic 6-DOF boat pose, interpolation snapshots, velocities, waveTime, seaCalm, buoyancyPoints
+    player.js                 Boat-local player pose, velocity, bob phase, supporting feetY
     world.js                  colliders, props, constrainedInteractables, grabOccluders, HULL_STATIONS
-    physics.js                Rapier world/body/accumulator + collision group bitmasks
+    physics.js                Rapier world/boatBody/playerBody/accumulator + collision group bitmasks
     hands.js                  hands (-1/+1), activeHand, pockets, pocketAnims, timing guards
     input.js                  keys, pointer/touch maps, twoTouch, pairTapCandidate, joystick refs
 
   render/
-    renderer.js               WebGLRenderer, scene, scaled boat group, camera, 240p RT, resize
-    ps1Material.js            Custom Gouraud/snap shader, dynamic shadow map, std/flatGeo, shadow pass
+    renderer.js               WebGLRenderer, scene, unified boatRoot (scaled boat + unscaled boatWorldParts), camera, 240p RT, resize
+    ps1Material.js            Custom Gouraud/snap shader, boat-local hatch discard, GPU wave vertex shader, dynamic shadow map
     retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
     textures.js               Procedural canvas textures and shared PS1 materials
 
   world/
     buildHelpers.js           Geometry & collider helpers (box, cyl, tubeBetween, addCollider)
-    hull.js                   Water plane, lofted hull shell, deck (hatch cutout), bulwarks
+    hull.js                   Animated wave water plane, lofted hull shell, deck (hatch cutout), bulwarks
     superstructure.js         Wheelhouse, cabin, vestibule, funnel, mast/flag/rigging, gear, fenders
-    interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads
-    props.js                  Dynamic physics props (bucket, crate, wrench)
+    interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
+    props.js                  Dynamic physics props (bucket, crate, wrench) with wet-deck friction and buoyancy metadata
 
   player/
-    silhouette.js             playerFeetY() + shadow-only silhouette rig
-    movement.js               Substepped movement, bulwark clamp, wall slide, walk factor, head bob
+    silhouette.js             playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow-only silhouette rig
+    movement.js               Substepped boat-local movement, sea-legs slope bias/deadzone drift, bulwark clamp, wall slide, head bob
 
   physics/
-    world.js                  Rapier init, static hull colliders, prop/joint bodies, stepPhysics()
-    jointForces.js            jointAngle(), jointOmega(), latch transitions, sticky limits
-    bodyPush.js               Soft torso-vs-lid push, intent-based cabin door push + swing blocking, capped prop push
-    handPhysics.js            PD hand targets, depth chase, carry-yaw stabilization, grip/joint servos, force application
+    world.js                  Rapier init, kinematic boatBody w/ merged deck strips, prop/joint bodies, overboard water forces, stepPhysics()
+    waves.js                  Analytical 4-component coastal swell height/velocity/slope matching the water vertex shader
+    boatPhysics.js            6-DOF buoyancy, wave forcing, hydrodynamic damping, mooring, payload heel, pose interp & frame transforms
+    jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
+    bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, capped prop push
+    handPhysics.js            PD hand targets, depth chase, carry-yaw stabilization, boat-relative damping & joint servos
 
   interaction/
     handHelpers.js            Dual-hand queries, freeHandSide(), setActiveHand(), pair sync, mode cues
-    grab.js                   Ray picking, occlusion, floor reach, oblong assist, grab/release
+    grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, grab/release
     pocket.js                 Hip-pocket anchoring, critically-damped spring anims, live tracking, interruptible aborts, retrieval
-    throw.js                  Pull-push throw detector, launcher, scroll/pinch depth target
+    throw.js                  Pull-push throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
 
@@ -93,10 +97,11 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Module | Export | Owns |
 | --- | --- | --- |
 | `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
-| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/camera/RT, lights, shadow map, retro pass, `water`, `deckMesh`, `flagGroup`, `shadowBody`, cues, `textures`, `materials` |
-| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` |
+| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, cues, `textures`, `materials` |
+| `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
+| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (boat-local deck coordinates; transformed via `playerFeetWorld()`) |
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
-| `src/state/physics.js` | `physicsState` | `ready`, `world`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks) |
+| `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
 
@@ -106,12 +111,12 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
 3. `buildWaterAndHull()`, `buildSuperstructure()`, `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFenders()`
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
-5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added)
-6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`)
+5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`)
+6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
 7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`
 8. `bindResize()` (runs `onResize()` immediately)
 9. `installTestHook()` (activates only when `?test=1`)
-10. Initial camera placement and first `animate()` frame
+10. Initial `syncCameraAndShadow()` placement and first `animate()` frame
 
 ## Per-Frame Loop (`animate()`)
 
@@ -120,13 +125,16 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 3. `updateHandDepth(dt)`
 4. `updatePocketAnims(now)`
 5. `updateHeldTargetVelocity(dt)`
-6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps)
-7. `syncPropMeshes()`
-8. `updateGrabCue()`
-9. Flag sway (unless `reducedMotion`)
-10. `renderShadowMap()`
-11. Render `scene` -> 240p `rt`
-12. Render `finalScene` (retro upscale/dither pass) -> screen
+6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps; runs `stepBoatBuoyancy()` and `applyWaterForces()` inside `boatState.inPhysicsStep`)
+7. `syncBoatVisual()` (interpolates `sceneState.boatRoot` and updates water shader `uWaveTime` / `uWaveAmpScale`)
+8. `syncCameraAndShadow()` (strictly level 0% camera horizon anchored to interpolated boat pose)
+9. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
+10. `syncPropMeshes()`
+11. `updateGrabCue()`
+12. Flag sway (unless `reducedMotion`)
+13. `renderShadowMap()`
+14. Render `scene` -> 240p `rt`
+15. Render `finalScene` (retro upscale/dither pass) -> screen
 
 ## Mechanic-to-File Lookup
 
@@ -135,14 +143,16 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Dual-hand state & switching / passing | `src/state/hands.js`, `src/interaction/handHelpers.js` |
 | Grabbing, occlusion, floor reach, oblong assist | `src/interaction/grab.js` |
 | Hip pocketing & retrieval scrub | `src/interaction/pocket.js` |
-| Pull-push throw gesture & depth target | `src/interaction/throw.js` |
+| Pull-push throw gesture & boat-velocity launch | `src/interaction/throw.js` |
 | Clutch modes (rotate / window / table), player-yaw tool clutch & bounds | `src/interaction/clutch.js` |
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
 | Spring-damper physics hand, carry-yaw stabilization & servos | `src/physics/handPhysics.js`, `src/physics/world.js` |
 | Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
 | Body push vs hatch/door/props & door swing blocking | `src/physics/bodyPush.js`, `src/physics/jointForces.js` |
-| Bucket, crate, wrench definitions | `src/world/props.js` |
-| Player movement, collisions, roof/hatch height | `src/player/movement.js`, `src/player/silhouette.js` |
+| Bucket, crate, wrench definitions, wet-deck friction & buoyancy | `src/world/props.js`, `src/config/sea.js` |
+| 6-DOF boat buoyancy, mooring, weight-shift heel & coordinate frames | `src/physics/boatPhysics.js`, `src/physics/waves.js`, `src/state/boat.js`, `src/config/sea.js` |
+| Overboard float/sink buoyancy & moving-deck respawn | `src/physics/world.js`, `src/world/props.js` |
+| Player sea-legs footing, slope bias/drift & level camera | `src/player/movement.js`, `src/player/silhouette.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
-| PS1 shaders, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js` |
+| PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |

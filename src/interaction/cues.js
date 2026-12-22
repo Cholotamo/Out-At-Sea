@@ -11,6 +11,7 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
+import { playerFeetWorld } from "../player/silhouette.js";
 import { allInteractables } from "../world/interactables.js";
 import {
   activeHeld,
@@ -172,6 +173,7 @@ export function updateGrabCue() {
       // cannot make (or hides one it can). Nearest
       // eligible thing wins the pulse.
       var eye = eyePos(), dir = lookDir(), best = Infinity;
+      var feetW = playerFeetWorld();
       allInteractables().forEach(function (prop) {
         if (holdForProp(prop) || prop.pocketedSide) return;
         // No pulse for the crate/hatch while a hand
@@ -181,8 +183,8 @@ export function updateGrabCue() {
         var to = centre.clone().sub(eye);
         var d = to.length() - (prop.boundRadius || 0.45);
         var horiz = Math.max(0,
-          Math.hypot(centre.x - player.x,
-                     centre.z - player.z) -
+          Math.hypot(centre.x - feetW.x,
+                     centre.z - feetW.z) -
           (prop.boundRadius || 0.45));
         var reach = floorReachAllowed(prop, centre, horiz) ?
           FLOOR_REACH : GRAB_REACH;

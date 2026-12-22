@@ -27,7 +27,7 @@ export var START = { x: 1.4 * BOAT_SCALE, z: 6.3 * BOAT_SCALE, yaw: 0.18, pitch:
 export var RT_H = 240; // PS1-style vertical resolution
 
 export var SHADOW_MAP_SIZE = 1024;
-export var SHADOW_EXTENT = 10.5;               // ortho half-extent, metres
+export var SHADOW_EXTENT = 12.0;               // ortho half-extent, metres
 export var SHADOW_DISTANCE = 30;               // sun camera back-off
 
 export var BOB_GAIT = 2.0;     // metres per full gait cycle (1.0 m/footfall,

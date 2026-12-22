@@ -28,9 +28,10 @@ export function deckHalfWidth(z) {
 }
 
 export function buildWaterAndHull() {
+  sceneState.waterMat = psxMaterial({ map: sceneState.textures.waterTex, waves: true });
   sceneState.water = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240, 48, 48),
-    psxMaterial({ map: sceneState.textures.waterTex })
+    new THREE.PlaneGeometry(240, 240, 64, 64),
+    sceneState.waterMat
   );
   sceneState.water.rotation.x = -Math.PI / 2;
   sceneState.water.position.y = 0;

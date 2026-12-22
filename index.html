@@ -4877,23 +4877,6 @@ three/build/three.module.js:
     <script>
 (function() {
   "use strict";
-  var BOAT_SCALE = 1.5;
-  var DECK_Y = 1.12;
-  var DECK_WORLD_Y = DECK_Y * BOAT_SCALE;
-  var EYE = 1.65;
-  var RADIUS = 0.3;
-  var WALK = 2.025;
-  var START = { x: 1.4 * BOAT_SCALE, z: 6.3 * BOAT_SCALE, yaw: 0.18, pitch: 0 };
-  var RT_H = 240;
-  var SHADOW_MAP_SIZE = 1024;
-  var SHADOW_EXTENT = 10.5;
-  var SHADOW_DISTANCE = 30;
-  var BOB_GAIT = 2;
-  var BOB_DIP = 0.042;
-  var BOB_RISE = 0.01;
-  var BOB_HZ = 13;
-  var PITCH_UP = 1.45;
-  var PITCH_DOWN = -55 * Math.PI / 180;
   const THREE = globalThis.THREE;
   function hasThree() {
     return typeof globalThis.THREE !== "undefined";
@@ -4937,7 +4920,9 @@ three/build/three.module.js:
     stage: null,
     renderer: null,
     scene: null,
+    boatRoot: null,
     boat: null,
+    boatWorldParts: null,
     camera: null,
     rt: null,
     SNAP: null,
@@ -4956,6 +4941,7 @@ three/build/three.module.js:
     finalCam: null,
     finalQuad: null,
     water: null,
+    waterMat: null,
     deckMesh: null,
     flagGroup: null,
     shadowBody: null,
@@ -4966,6 +4952,23 @@ three/build/three.module.js:
     textures: {},
     materials: {}
   };
+  var BOAT_SCALE = 1.5;
+  var DECK_Y = 1.12;
+  var DECK_WORLD_Y = DECK_Y * BOAT_SCALE;
+  var EYE = 1.65;
+  var RADIUS = 0.3;
+  var WALK = 2.025;
+  var START = { x: 1.4 * BOAT_SCALE, z: 6.3 * BOAT_SCALE, yaw: 0.18, pitch: 0 };
+  var RT_H = 240;
+  var SHADOW_MAP_SIZE = 1024;
+  var SHADOW_EXTENT = 12;
+  var SHADOW_DISTANCE = 30;
+  var BOB_GAIT = 2;
+  var BOB_DIP = 0.042;
+  var BOB_RISE = 0.01;
+  var BOB_HZ = 13;
+  var PITCH_UP = 1.45;
+  var PITCH_DOWN = -55 * Math.PI / 180;
   var player = {
     x: START.x,
     z: START.z,
@@ -4992,9 +4995,13 @@ three/build/three.module.js:
     sceneState.renderer.setClearColor(12831684, 1);
     sceneState.stage.appendChild(sceneState.renderer.domElement);
     sceneState.scene = new THREE.Scene();
+    sceneState.boatRoot = new THREE.Group();
+    sceneState.scene.add(sceneState.boatRoot);
     sceneState.boat = new THREE.Group();
     sceneState.boat.scale.setScalar(BOAT_SCALE);
-    sceneState.scene.add(sceneState.boat);
+    sceneState.boatRoot.add(sceneState.boat);
+    sceneState.boatWorldParts = new THREE.Group();
+    sceneState.boatRoot.add(sceneState.boatWorldParts);
     sceneState.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 60);
     sceneState.camera.rotation.order = "YXZ";
     sceneState.rt = new THREE.WebGLRenderTarget(320, RT_H, {
@@ -5022,6 +5029,54 @@ three/build/three.module.js:
     });
     onResize();
   }
+  var SEA_WAVES = [
+    { dx: 0.92, dz: 0.39, k: 0.17, omega: 0.84, amp: 0.2, phase: 0 },
+    { dx: 0.8, dz: -0.6, k: 0.21, omega: 1.02, amp: 0.14, phase: 1.3 },
+    { dx: -0.26, dz: 0.965, k: 0.16, omega: 0.68, amp: 0.18, phase: 2.7 },
+    { dx: -0.95, dz: -0.31, k: 0.24, omega: 0.76, amp: 0.08, phase: 4.1 }
+  ];
+  var BOAT_MASS = 7500;
+  var BOAT_I_PITCH = 42e4;
+  var BOAT_I_YAW = 32e4;
+  var BOAT_I_ROLL = 15e4;
+  var BOAT_BUOYANCY_STATIONS = [
+    { z: -8.5, weight: 0.72 },
+    { z: -5, weight: 1.05 },
+    { z: -1.5, weight: 1.18 },
+    { z: 2, weight: 1.18 },
+    { z: 5.5, weight: 1.05 },
+    { z: 9.2, weight: 0.82 }
+  ];
+  var BOAT_BUOYANCY_X_FRAC = 0.72;
+  var BOAT_HEAVE_K = 24e3;
+  var BOAT_ROLL_K = 115e3;
+  var BOAT_PITCH_K = 67e4;
+  var BOAT_SUBMERGE_MIN = -1.5;
+  var BOAT_SUBMERGE_MAX = 2;
+  var BOAT_HEAVE_C = 13500;
+  var BOAT_ROLL_C = 58e3;
+  var BOAT_PITCH_C = 34e4;
+  var MOOR_K_XZ = 16e3;
+  var MOOR_C_XZ = 14e3;
+  var MOOR_C_YAW = 14e4;
+  var WAVE_SURGE_GAIN = 2400;
+  var MAX_BOAT_ROLL = 20 * Math.PI / 180;
+  var MAX_BOAT_PITCH = 12 * Math.PI / 180;
+  var MAX_BOAT_LINVEL = 4;
+  var MAX_BOAT_ANGVEL = 1.5;
+  var PLAYER_WEIGHT_KG = 80;
+  var CARGO_WEIGHT_GAIN = 3;
+  var LANDING_IMPULSE_GAIN = 1.2;
+  var WALK_SLOPE_GAIN = 1.6;
+  var WALK_SLOPE_MAX = 0.25;
+  var WALK_LATERAL_SLIP = 0.16;
+  var FOOTING_DEADZONE_DEG = 4.2;
+  var FOOTING_DEADZONE_G = 9.81 * Math.sin(FOOTING_DEADZONE_DEG * Math.PI / 180);
+  var FOOTING_DRIFT_GAIN = 0.45;
+  var FOOTING_DRIFT_MAX = 0.45;
+  var DECK_FRICTION = 0.18;
+  var STRUCTURE_FRICTION = 0.55;
+  var ROPE_COIL_FRICTION = 0.75;
   var PHYS_DT = 1 / 60;
   var GRAB_REACH = 1.4;
   var FLOOR_REACH = 2.1;
@@ -5145,6 +5200,7 @@ three/build/three.module.js:
   var physicsState = {
     ready: false,
     world: null,
+    boatBody: null,
     playerBody: null,
     acc: 0
   };
@@ -5154,6 +5210,27 @@ three/build/three.module.js:
     constrainedInteractables: [],
     grabOccluders: [],
     HULL_STATIONS: []
+  };
+  var boatState = {
+    pos: new THREE.Vector3(),
+    quat: new THREE.Quaternion(),
+    prevPos: new THREE.Vector3(),
+    currPos: new THREE.Vector3(),
+    prevQuat: new THREE.Quaternion(),
+    currQuat: new THREE.Quaternion(),
+    renderPos: new THREE.Vector3(),
+    renderQuat: new THREE.Quaternion(),
+    linVel: new THREE.Vector3(),
+    angVel: new THREE.Vector3(),
+    waveTime: 0,
+    seaCalm: false,
+    manualPoseLock: false,
+    inPhysicsStep: false,
+    roll: 0,
+    pitch: 0,
+    yaw: 0,
+    buoyancyPoints: [],
+    propPrevDeckVy: /* @__PURE__ */ new WeakMap()
   };
   function addCollider(cx, cz, w, d) {
     worldState.colliders.push({
@@ -5218,9 +5295,10 @@ three/build/three.module.js:
     return 2.6;
   }
   function buildWaterAndHull() {
+    sceneState.waterMat = psxMaterial({ map: sceneState.textures.waterTex, waves: true });
     sceneState.water = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 240, 48, 48),
-      psxMaterial({ map: sceneState.textures.waterTex })
+      new THREE.PlaneGeometry(240, 240, 64, 64),
+      sceneState.waterMat
     );
     sceneState.water.rotation.x = -Math.PI / 2;
     sceneState.water.position.y = 0;
@@ -5359,6 +5437,463 @@ three/build/three.module.js:
       }
     })();
     tubeBetween(new THREE.Vector3(0, 0.7, -7.02), new THREE.Vector3(0, 2.28, -6.84), 0.09, sceneState.materials.blackMat);
+  }
+  function waveHeight(x, z, t) {
+    if (boatState.seaCalm) return 0;
+    var time = t != null ? t : boatState.waveTime;
+    var h = 0;
+    for (var i = 0; i < SEA_WAVES.length; i++) {
+      var w = SEA_WAVES[i];
+      var phase = (w.dx * x + w.dz * z) * w.k - w.omega * time + w.phase;
+      h += w.amp * Math.sin(phase);
+    }
+    return h;
+  }
+  function waveVerticalVel(x, z, t) {
+    if (boatState.seaCalm) return 0;
+    var time = t != null ? t : boatState.waveTime;
+    var v = 0;
+    for (var i = 0; i < SEA_WAVES.length; i++) {
+      var w = SEA_WAVES[i];
+      var phase = (w.dx * x + w.dz * z) * w.k - w.omega * time + w.phase;
+      v -= w.amp * w.omega * Math.cos(phase);
+    }
+    return v;
+  }
+  function waveSlope(x, z, t) {
+    if (boatState.seaCalm) return { dhdx: 0, dhdz: 0 };
+    var time = t != null ? t : boatState.waveTime;
+    var dhdx = 0;
+    var dhdz = 0;
+    for (var i = 0; i < SEA_WAVES.length; i++) {
+      var w = SEA_WAVES[i];
+      var phase = (w.dx * x + w.dz * z) * w.k - w.omega * time + w.phase;
+      var c = w.amp * w.k * Math.cos(phase);
+      dhdx += c * w.dx;
+      dhdz += c * w.dz;
+    }
+    return { dhdx, dhdz };
+  }
+  var _invQuat = new THREE.Quaternion();
+  var _tmpVec = new THREE.Vector3();
+  var _tmpVec2 = new THREE.Vector3();
+  var _tmpWorldPt = new THREE.Vector3();
+  var _tmpLocalTau = new THREE.Vector3();
+  var _tmpBuoyTau = new THREE.Vector3();
+  var _tmpPayloadTau = new THREE.Vector3();
+  var _tmpLocalAngVel = new THREE.Vector3();
+  var _tmpStepQuat = new THREE.Quaternion();
+  var _tmpEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  var _rollStiffScale = 1;
+  var _pitchStiffScale = 1;
+  function activeBoatPos() {
+    return boatState.inPhysicsStep ? boatState.pos : boatState.renderPos;
+  }
+  function activeBoatQuat() {
+    return boatState.inPhysicsStep ? boatState.quat : boatState.renderQuat;
+  }
+  function boatLocalToWorldPoint(localVec, out) {
+    out = out || new THREE.Vector3();
+    return out.set(localVec.x, localVec.y, localVec.z).applyQuaternion(activeBoatQuat()).add(activeBoatPos());
+  }
+  function boatWorldToLocalPoint(worldVec, out) {
+    out = out || new THREE.Vector3();
+    _invQuat.copy(activeBoatQuat()).invert();
+    return out.set(worldVec.x, worldVec.y, worldVec.z).sub(activeBoatPos()).applyQuaternion(_invQuat);
+  }
+  function boatLocalToWorldDir(localDir, out) {
+    out = out || new THREE.Vector3();
+    return out.set(localDir.x, localDir.y, localDir.z).applyQuaternion(activeBoatQuat());
+  }
+  function boatWorldToLocalDir(worldDir, out) {
+    out = out || new THREE.Vector3();
+    _invQuat.copy(activeBoatQuat()).invert();
+    return out.set(worldDir.x, worldDir.y, worldDir.z).applyQuaternion(_invQuat);
+  }
+  function boatPointVelocityWorld(worldPoint, out) {
+    out = out || new THREE.Vector3();
+    var bp = activeBoatPos();
+    var rx = worldPoint.x - bp.x;
+    var ry = worldPoint.y - bp.y;
+    var rz = worldPoint.z - bp.z;
+    var av = boatState.angVel;
+    var lv = boatState.linVel;
+    return out.set(
+      lv.x + av.y * rz - av.z * ry,
+      lv.y + av.z * rx - av.x * rz,
+      lv.z + av.x * ry - av.y * rx
+    );
+  }
+  function propIsHeld(prop) {
+    return !!(handState.hands[-1] && handState.hands[-1].prop === prop || handState.hands[1] && handState.hands[1].prop === prop);
+  }
+  function syncBoatAnglesFromQuat() {
+    _tmpEuler.setFromQuaternion(boatState.quat, "YXZ");
+    boatState.pitch = _tmpEuler.x;
+    boatState.yaw = _tmpEuler.y;
+    boatState.roll = _tmpEuler.z;
+  }
+  function initBoatPhysics() {
+    boatState.pos.set(0, 0, 0);
+    boatState.quat.identity();
+    boatState.prevPos.set(0, 0, 0);
+    boatState.currPos.set(0, 0, 0);
+    boatState.prevQuat.identity();
+    boatState.currQuat.identity();
+    boatState.renderPos.set(0, 0, 0);
+    boatState.renderQuat.identity();
+    boatState.linVel.set(0, 0, 0);
+    boatState.angVel.set(0, 0, 0);
+    boatState.waveTime = 0;
+    boatState.seaCalm = !!runtimeState.reducedMotion;
+    boatState.manualPoseLock = false;
+    boatState.inPhysicsStep = false;
+    boatState.roll = 0;
+    boatState.pitch = 0;
+    boatState.yaw = 0;
+    boatState.propPrevDeckVy = /* @__PURE__ */ new WeakMap();
+    var pts = [];
+    var totalWeight = 0;
+    for (var i = 0; i < BOAT_BUOYANCY_STATIONS.length; i++) {
+      var st = BOAT_BUOYANCY_STATIONS[i];
+      var halfW = deckHalfWidthWorld(st.z);
+      var xAbs = halfW * BOAT_BUOYANCY_X_FRAC;
+      var w = st.weight * halfW;
+      totalWeight += w * 2;
+      pts.push({ x: -xAbs, y: 0, z: st.z, weight: w, k: 0 });
+      pts.push({ x: xAbs, y: 0, z: st.z, weight: w, k: 0 });
+    }
+    var rawRollK = 0;
+    var rawPitchK = 0;
+    for (var j = 0; j < pts.length; j++) {
+      var p = pts[j];
+      p.k = BOAT_HEAVE_K * (p.weight / totalWeight);
+      rawRollK += p.k * p.x * p.x;
+      rawPitchK += p.k * p.z * p.z;
+    }
+    _rollStiffScale = rawRollK > 0 ? BOAT_ROLL_K / rawRollK : 1;
+    _pitchStiffScale = rawPitchK > 0 ? BOAT_PITCH_K / rawPitchK : 1;
+    boatState.buoyancyPoints = pts;
+    snapshotBoat(true);
+  }
+  function stepBoatBuoyancy(dt) {
+    var body = physicsState.boatBody;
+    if (!body) return;
+    if (boatState.manualPoseLock) {
+      body.setNextKinematicTranslation({ x: boatState.pos.x, y: boatState.pos.y, z: boatState.pos.z });
+      body.setNextKinematicRotation({ x: boatState.quat.x, y: boatState.quat.y, z: boatState.quat.z, w: boatState.quat.w });
+      return;
+    }
+    if (boatState.seaCalm) {
+      boatState.pos.set(0, 0, 0);
+      boatState.quat.identity();
+      boatState.linVel.set(0, 0, 0);
+      boatState.angVel.set(0, 0, 0);
+      boatState.roll = 0;
+      boatState.pitch = 0;
+      boatState.yaw = 0;
+      body.setNextKinematicTranslation({ x: 0, y: 0, z: 0 });
+      body.setNextKinematicRotation({ x: 0, y: 0, z: 0, w: 1 });
+      return;
+    }
+    boatState.waveTime += dt;
+    var t = boatState.waveTime;
+    var bp = boatState.pos;
+    var bq = boatState.quat;
+    var lv = boatState.linVel;
+    var av = boatState.angVel;
+    var fx = 0, fy = 0, fz = 0;
+    var buoyTauX = 0, buoyTauY = 0, buoyTauZ = 0;
+    var pts = boatState.buoyancyPoints;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      _tmpVec.set(p.x, p.y, p.z).applyQuaternion(bq);
+      var wx = bp.x + _tmpVec.x;
+      var wy = bp.y + _tmpVec.y;
+      var wz = bp.z + _tmpVec.z;
+      var waterY = waveHeight(wx, wz, t);
+      var sub = waterY - wy;
+      if (sub < BOAT_SUBMERGE_MIN) sub = BOAT_SUBMERGE_MIN;
+      else if (sub > BOAT_SUBMERGE_MAX) sub = BOAT_SUBMERGE_MAX;
+      var fiBuoy = p.k * sub;
+      var waterVy = waveVerticalVel(wx, wz, t);
+      fy += fiBuoy + BOAT_HEAVE_C / pts.length * (waterVy - lv.y);
+      buoyTauX += -_tmpVec.z * fiBuoy;
+      buoyTauZ += _tmpVec.x * fiBuoy;
+    }
+    var slope = waveSlope(bp.x, bp.z, t);
+    fx += -slope.dhdx * WAVE_SURGE_GAIN - MOOR_K_XZ * bp.x - MOOR_C_XZ * lv.x;
+    fz += -slope.dhdz * WAVE_SURGE_GAIN - MOOR_K_XZ * bp.z - MOOR_C_XZ * lv.z;
+    _invQuat.copy(bq).invert();
+    _tmpBuoyTau.set(buoyTauX, buoyTauY, buoyTauZ).applyQuaternion(_invQuat);
+    _tmpLocalAngVel.copy(av).applyQuaternion(_invQuat);
+    var payTauX = 0, payTauZ = 0;
+    var pFeetY = player.feetY != null ? player.feetY : DECK_WORLD_Y;
+    _tmpVec.set(player.x, pFeetY, player.z).applyQuaternion(bq);
+    var playerWeight = PLAYER_WEIGHT_KG * 9.81;
+    [-1, 1].forEach(function(side) {
+      var h = handState.hands[side];
+      if (h && h.prop && h.prop.kind === "free") {
+        var frac = h.pairPartner ? 0.5 : 1;
+        playerWeight += h.prop.mass * frac * CARGO_WEIGHT_GAIN * 9.81;
+      }
+    });
+    payTauX += -_tmpVec.z * -playerWeight;
+    payTauZ += _tmpVec.x * -playerWeight;
+    var props = worldState.props;
+    for (var pi = 0; pi < props.length; pi++) {
+      var prop = props[pi];
+      if (!prop.body || prop.pocketedSide || prop.inWater || propIsHeld(prop)) {
+        boatState.propPrevDeckVy.delete(prop);
+        continue;
+      }
+      var pt = prop.body.translation();
+      _tmpVec2.set(pt.x, pt.y, pt.z).sub(bp).applyQuaternion(_invQuat);
+      var halfW = deckHalfWidthWorld(_tmpVec2.z);
+      if (Math.abs(_tmpVec2.x) <= halfW && _tmpVec2.y >= DECK_WORLD_Y - 0.5) {
+        _tmpVec.set(pt.x, pt.y, pt.z).sub(bp);
+        var pw = prop.mass * CARGO_WEIGHT_GAIN * 9.81;
+        payTauX += -_tmpVec.z * -pw;
+        payTauZ += _tmpVec.x * -pw;
+        var plv = prop.body.linvel();
+        var bptv = boatPointVelocityWorld(pt, _tmpWorldPt);
+        var relVyLocal = _tmpVec.set(plv.x - bptv.x, plv.y - bptv.y, plv.z - bptv.z).applyQuaternion(_invQuat).y;
+        var prevVy = boatState.propPrevDeckVy.get(prop);
+        if (prevVy != null && prevVy < -1.2 && relVyLocal > -0.25 && _tmpVec2.y >= DECK_WORLD_Y - 0.1 && _tmpVec2.y <= DECK_WORLD_Y + 1.2) {
+          var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
+          lv.y -= Math.min(0.08, impactJ / BOAT_MASS);
+          _tmpLocalAngVel.x += -_tmpVec2.z * -impactJ / BOAT_I_PITCH;
+          _tmpLocalAngVel.z += _tmpVec2.x * -impactJ / BOAT_I_ROLL;
+        }
+        boatState.propPrevDeckVy.set(prop, relVyLocal);
+      } else {
+        boatState.propPrevDeckVy.delete(prop);
+      }
+    }
+    _tmpPayloadTau.set(payTauX, 0, payTauZ).applyQuaternion(_invQuat);
+    _tmpEuler.setFromQuaternion(bq, "YXZ");
+    _tmpLocalTau.set(
+      _tmpBuoyTau.x * _pitchStiffScale - BOAT_PITCH_C * _tmpLocalAngVel.x + _tmpPayloadTau.x,
+      -18e4 * _tmpEuler.y - MOOR_C_YAW * _tmpLocalAngVel.y,
+      _tmpBuoyTau.z * _rollStiffScale - BOAT_ROLL_C * _tmpLocalAngVel.z + _tmpPayloadTau.z
+    );
+    lv.x += fx / BOAT_MASS * dt;
+    lv.y += fy / BOAT_MASS * dt;
+    lv.z += fz / BOAT_MASS * dt;
+    var linSpeed = lv.length();
+    if (linSpeed > MAX_BOAT_LINVEL) lv.multiplyScalar(MAX_BOAT_LINVEL / linSpeed);
+    _tmpLocalAngVel.x += _tmpLocalTau.x / BOAT_I_PITCH * dt;
+    _tmpLocalAngVel.y += _tmpLocalTau.y / BOAT_I_YAW * dt;
+    _tmpLocalAngVel.z += _tmpLocalTau.z / BOAT_I_ROLL * dt;
+    var angSpeed = _tmpLocalAngVel.length();
+    if (angSpeed > MAX_BOAT_ANGVEL) _tmpLocalAngVel.multiplyScalar(MAX_BOAT_ANGVEL / angSpeed);
+    av.copy(_tmpLocalAngVel).applyQuaternion(bq);
+    bp.addScaledVector(lv, dt);
+    var wLen = av.length();
+    if (wLen > 1e-6) {
+      var halfAng = 0.5 * wLen * dt;
+      var s = Math.sin(halfAng) / wLen;
+      _tmpStepQuat.set(av.x * s, av.y * s, av.z * s, Math.cos(halfAng));
+      bq.premultiply(_tmpStepQuat).normalize();
+    }
+    _tmpEuler.setFromQuaternion(bq, "YXZ");
+    var clamped = false;
+    if (_tmpEuler.z > MAX_BOAT_ROLL) {
+      _tmpEuler.z = MAX_BOAT_ROLL;
+      clamped = true;
+    } else if (_tmpEuler.z < -MAX_BOAT_ROLL) {
+      _tmpEuler.z = -MAX_BOAT_ROLL;
+      clamped = true;
+    }
+    if (_tmpEuler.x > MAX_BOAT_PITCH) {
+      _tmpEuler.x = MAX_BOAT_PITCH;
+      clamped = true;
+    } else if (_tmpEuler.x < -MAX_BOAT_PITCH) {
+      _tmpEuler.x = -MAX_BOAT_PITCH;
+      clamped = true;
+    }
+    if (clamped) bq.setFromEuler(_tmpEuler);
+    boatState.pitch = _tmpEuler.x;
+    boatState.yaw = _tmpEuler.y;
+    boatState.roll = _tmpEuler.z;
+    body.setNextKinematicTranslation({ x: bp.x, y: bp.y, z: bp.z });
+    body.setNextKinematicRotation({ x: bq.x, y: bq.y, z: bq.z, w: bq.w });
+  }
+  function snapshotBoat(both) {
+    if (both) {
+      boatState.prevPos.copy(boatState.pos);
+      boatState.prevQuat.copy(boatState.quat);
+    } else {
+      boatState.prevPos.copy(boatState.currPos);
+      boatState.prevQuat.copy(boatState.currQuat);
+    }
+    boatState.currPos.copy(boatState.pos);
+    boatState.currQuat.copy(boatState.quat);
+  }
+  function updateBoatRenderPose() {
+    var alpha = physicsState.ready ? Math.max(0, Math.min(1, physicsState.acc / PHYS_DT)) : 1;
+    boatState.renderPos.lerpVectors(boatState.prevPos, boatState.currPos, alpha);
+    boatState.renderQuat.copy(boatState.prevQuat).slerp(boatState.currQuat, alpha);
+  }
+  function syncBoatVisual() {
+    updateBoatRenderPose();
+    if (sceneState.boatRoot) {
+      sceneState.boatRoot.position.copy(boatState.renderPos);
+      sceneState.boatRoot.quaternion.copy(boatState.renderQuat);
+      sceneState.boatRoot.updateMatrixWorld(true);
+    }
+    if (sceneState.waterMat && sceneState.waterMat.uniforms) {
+      sceneState.waterMat.uniforms.uWaveTime.value = boatState.waveTime;
+      sceneState.waterMat.uniforms.uWaveAmpScale.value = boatState.seaCalm ? 0 : 1;
+    }
+  }
+  function setSeaCalm(flag) {
+    boatState.seaCalm = !!flag;
+    if (boatState.seaCalm) {
+      boatState.manualPoseLock = false;
+      boatState.pos.set(0, 0, 0);
+      boatState.quat.identity();
+      boatState.linVel.set(0, 0, 0);
+      boatState.angVel.set(0, 0, 0);
+      boatState.roll = 0;
+      boatState.pitch = 0;
+      boatState.yaw = 0;
+      if (physicsState.boatBody) {
+        physicsState.boatBody.setTranslation({ x: 0, y: 0, z: 0 }, true);
+        physicsState.boatBody.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+        physicsState.boatBody.setNextKinematicTranslation({ x: 0, y: 0, z: 0 });
+        physicsState.boatBody.setNextKinematicRotation({ x: 0, y: 0, z: 0, w: 1 });
+      }
+      snapshotBoat(true);
+      syncBoatVisual();
+    } else if (sceneState.waterMat && sceneState.waterMat.uniforms) {
+      sceneState.waterMat.uniforms.uWaveAmpScale.value = 1;
+    }
+  }
+  function setBoatPose(pos, eulerXYZ, linVel, angVel, lock) {
+    if (pos === null) {
+      boatState.manualPoseLock = false;
+      return;
+    }
+    boatState.manualPoseLock = lock !== false;
+    if (pos) {
+      boatState.pos.set(pos.x || 0, pos.y || 0, pos.z || 0);
+    }
+    if (eulerXYZ) {
+      var ex = eulerXYZ.x || 0;
+      var ey = eulerXYZ.y || 0;
+      var ez = eulerXYZ.z || 0;
+      _tmpEuler.set(ex, ey, ez, "YXZ");
+      boatState.quat.setFromEuler(_tmpEuler);
+      syncBoatAnglesFromQuat();
+    }
+    if (linVel) {
+      boatState.linVel.set(linVel.x || 0, linVel.y || 0, linVel.z || 0);
+    } else {
+      boatState.linVel.set(0, 0, 0);
+    }
+    if (angVel) {
+      boatState.angVel.set(angVel.x || 0, angVel.y || 0, angVel.z || 0);
+    } else {
+      boatState.angVel.set(0, 0, 0);
+    }
+    if (physicsState.boatBody) {
+      var bp = boatState.pos, bq = boatState.quat;
+      physicsState.boatBody.setTranslation({ x: bp.x, y: bp.y, z: bp.z }, true);
+      physicsState.boatBody.setRotation({ x: bq.x, y: bq.y, z: bq.z, w: bq.w }, true);
+      physicsState.boatBody.setNextKinematicTranslation({ x: bp.x, y: bp.y, z: bp.z });
+      physicsState.boatBody.setNextKinematicRotation({ x: bq.x, y: bq.y, z: bq.z, w: bq.w });
+    }
+    snapshotBoat(true);
+    syncBoatVisual();
+  }
+  function playerFeetY() {
+    return player.feetY != null ? player.feetY : DECK_WORLD_Y;
+  }
+  function playerFeetWorld(out) {
+    return boatLocalToWorldPoint(
+      { x: player.x, y: playerFeetY(), z: player.z },
+      out
+    );
+  }
+  function buildShadowBody() {
+    sceneState.shadowBody = new THREE.Group();
+    sceneState.shadowBody.visible = false;
+    sceneState.scene.add(sceneState.shadowBody);
+    var shadowBodyMat = new THREE.MeshBasicMaterial({ color: 0 });
+    function shadowPart(geo, x, y, z) {
+      var m = new THREE.Mesh(geo, shadowBodyMat);
+      m.position.set(x, y, z);
+      m.frustumCulled = false;
+      sceneState.shadowBody.add(m);
+      return m;
+    }
+    var column = shadowPart(
+      flatGeo(new THREE.CylinderGeometry(0.2, 0.245, 1.47, 10)),
+      0,
+      0.685,
+      0
+    );
+    column.scale.set(1.15, 1, 0.72);
+    var shoulderCap = shadowPart(
+      flatGeo(new THREE.SphereGeometry(0.21, 10, 7)),
+      0,
+      1.42,
+      0
+    );
+    shoulderCap.scale.set(1.15, 0.55, 0.72);
+    var baseFlare = shadowPart(
+      flatGeo(new THREE.SphereGeometry(0.25, 10, 7)),
+      0,
+      0.05,
+      0
+    );
+    baseFlare.scale.set(1.12, 0.32, 0.74);
+    shadowPart(
+      flatGeo(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8)),
+      0,
+      1.5,
+      0
+    );
+    var head = shadowPart(
+      flatGeo(new THREE.SphereGeometry(0.13, 10, 8)),
+      0,
+      1.62,
+      0
+    );
+    head.scale.set(0.9, 1.05, 0.95);
+    updateShadowBody();
+  }
+  function updateShadowBody() {
+    if (!sceneState.shadowBody) return;
+    var feet = playerFeetWorld();
+    sceneState.shadowBody.position.set(
+      feet.x,
+      feet.y + player.bobY * 0.4,
+      feet.z
+    );
+    sceneState.shadowBody.rotation.y = player.yaw;
+  }
+  function syncCameraAndShadow() {
+    var feet = playerFeetWorld();
+    if (sceneState.camera) {
+      sceneState.camera.position.set(
+        feet.x,
+        feet.y + EYE + player.bobY,
+        feet.z
+      );
+      sceneState.camera.rotation.y = player.yaw;
+      sceneState.camera.rotation.x = player.pitch;
+      sceneState.camera.rotation.z = 0;
+    }
+    if (sceneState.shadowBody) {
+      sceneState.shadowBody.position.set(
+        feet.x,
+        feet.y + player.bobY * 0.4,
+        feet.z
+      );
+      sceneState.shadowBody.rotation.y = player.yaw;
+    }
   }
   function buildSuperstructure() {
     function windowPanel(w, h, x, y, z, rotY) {
@@ -5851,7 +6386,7 @@ three/build/three.module.js:
   function buildInteractables() {
     (function buildForeHatch() {
       function wbox(w, h, d, mat, x, y, z) {
-        return part(sceneState.scene, boxGeo(w, h, d), mat, x, y, z);
+        return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
       }
       var coamingMat = std(7033144);
       var holdMat = std(724237);
@@ -6037,7 +6572,7 @@ three/build/three.module.js:
     })();
     (function buildCabinDoor() {
       function wbox(w, h, d, mat, x, y, z) {
-        return part(sceneState.scene, boxGeo(w, h, d), mat, x, y, z);
+        return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
       }
       wbox(0.1, 2.02, 0.06, sceneState.materials.creamMat, -1.46, 2.69, 3.91);
       wbox(0.1, 2.02, 0.06, sceneState.materials.creamMat, -0.4, 2.69, 3.91);
@@ -6118,7 +6653,7 @@ three/build/three.module.js:
           angle: 0.16,
           torque: 17,
           autoAngle: 0.175,
-          openTorque: 7
+          openTorque: 10
         },
         jointFriction: 2,
         jointDamping: 4,
@@ -6280,66 +6815,6 @@ three/build/three.module.js:
     joyVec: { x: 0, z: 0, mag: 0 },
     joyFadeTimer: null
   };
-  function playerFeetY() {
-    return player.feetY != null ? player.feetY : DECK_WORLD_Y;
-  }
-  function buildShadowBody() {
-    sceneState.shadowBody = new THREE.Group();
-    sceneState.shadowBody.visible = false;
-    sceneState.scene.add(sceneState.shadowBody);
-    var shadowBodyMat = new THREE.MeshBasicMaterial({ color: 0 });
-    function shadowPart(geo, x, y, z) {
-      var m = new THREE.Mesh(geo, shadowBodyMat);
-      m.position.set(x, y, z);
-      m.frustumCulled = false;
-      sceneState.shadowBody.add(m);
-      return m;
-    }
-    var column = shadowPart(
-      flatGeo(new THREE.CylinderGeometry(0.2, 0.245, 1.47, 10)),
-      0,
-      0.685,
-      0
-    );
-    column.scale.set(1.15, 1, 0.72);
-    var shoulderCap = shadowPart(
-      flatGeo(new THREE.SphereGeometry(0.21, 10, 7)),
-      0,
-      1.42,
-      0
-    );
-    shoulderCap.scale.set(1.15, 0.55, 0.72);
-    var baseFlare = shadowPart(
-      flatGeo(new THREE.SphereGeometry(0.25, 10, 7)),
-      0,
-      0.05,
-      0
-    );
-    baseFlare.scale.set(1.12, 0.32, 0.74);
-    shadowPart(
-      flatGeo(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8)),
-      0,
-      1.5,
-      0
-    );
-    var head = shadowPart(
-      flatGeo(new THREE.SphereGeometry(0.13, 10, 8)),
-      0,
-      1.62,
-      0
-    );
-    head.scale.set(0.9, 1.05, 0.95);
-    sceneState.shadowBody.position.set(player.x, playerFeetY(), player.z);
-    sceneState.shadowBody.rotation.y = player.yaw;
-  }
-  function updateShadowBody() {
-    sceneState.shadowBody.position.set(
-      player.x,
-      playerFeetY() + player.bobY * 0.4,
-      player.z
-    );
-    sceneState.shadowBody.rotation.y = player.yaw;
-  }
   function hasRapier() {
     return typeof globalThis.RAPIER !== "undefined";
   }
@@ -6456,8 +6931,8 @@ three/build/three.module.js:
     var massScale = Math.max(0.62, Math.min(1.12, Math.sqrt(1.5 / prop.mass)));
     var speed = (4.7 + 3.6 * gesture.strength) * massScale * (tuning.throwMul || 1);
     if (prop.kind === "constrained") {
-      var axis = prop.joint.axis;
-      var anchor = prop.joint.anchor;
+      var axis = boatLocalToWorldDir(prop.joint.axis);
+      var anchor = boatLocalToWorldPoint(prop.joint.anchor);
       var rvx = grabWorld.x - anchor.x, rvy = grabWorld.y - anchor.y, rvz = grabWorld.z - anchor.z;
       var tx = axis.y * rvz - axis.z * rvy;
       var ty = axis.z * rvx - axis.x * rvz;
@@ -6503,15 +6978,25 @@ three/build/three.module.js:
       handState.wheelDepthGuardUntil = performance.now() + 500;
       return true;
     }
-    var vx = lv.x * 0.32 + dir.x * speed;
-    var vy = lv.y * 0.25 + dir.y * speed;
-    var vz = lv.z * 0.32 + dir.z * speed;
+    var vBoat = boatPointVelocityWorld(grabWorld);
+    var vx = (lv.x - vBoat.x) * 0.32 + dir.x * speed;
+    var vy = (lv.y - vBoat.y) * 0.25 + dir.y * speed;
+    var vz = (lv.z - vBoat.z) * 0.32 + dir.z * speed;
     var total = Math.hypot(vx, vy, vz);
     var throwLinCap = tuning.releaseLinCap || 11.5;
     if (total > throwLinCap) {
       vx *= throwLinCap / total;
       vy *= throwLinCap / total;
       vz *= throwLinCap / total;
+    }
+    vx += vBoat.x;
+    vy += vBoat.y;
+    vz += vBoat.z;
+    var worldTotal = Math.hypot(vx, vy, vz);
+    if (worldTotal > 16) {
+      vx *= 16 / worldTotal;
+      vy *= 16 / worldTotal;
+      vz *= 16 / worldTotal;
     }
     var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
     var spin = (0.7 + 1.5 * gesture.strength) * (prop.mass > 2 ? 0.55 : 1);
@@ -7268,18 +7753,11 @@ three/build/three.module.js:
     );
   }
   function pocketAnchorWorld(side) {
-    return new THREE.Vector3(
-      player.x,
-      playerFeetY() + 0.96,
-      player.z
-    ).addScaledVector(pocketRight(), side * 0.31).addScaledVector(pocketForward(), 0.28);
+    var feet = playerFeetWorld();
+    return new THREE.Vector3(feet.x, feet.y + 0.96, feet.z).addScaledVector(pocketRight(), side * 0.31).addScaledVector(pocketForward(), 0.28);
   }
   function toPlayerLocal(point) {
-    var delta = point.clone().sub(new THREE.Vector3(
-      player.x,
-      playerFeetY(),
-      player.z
-    ));
+    var delta = point.clone().sub(playerFeetWorld());
     return {
       right: delta.dot(pocketRight()),
       fwd: delta.dot(pocketForward()),
@@ -7398,6 +7876,12 @@ three/build/three.module.js:
     );
     prop.group.visible = true;
     return p;
+  }
+  function poseActivePocketAnims() {
+    [-1, 1].forEach(function(side) {
+      var anim = handState.pocketAnims[side];
+      if (anim) posePocketAnim(anim);
+    });
   }
   function beginPocketSettle(anim, toP, outcome, now) {
     anim.phase = "settle";
@@ -8266,14 +8750,17 @@ three/build/three.module.js:
   }
   function jointAngle(item) {
     var q = item.body.rotation(), axis = item.joint.axis;
+    var qRel = activeBoatQuat().clone().invert().multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+    if (qRel.w < 0) qRel.set(-qRel.x, -qRel.y, -qRel.z, -qRel.w);
     return 2 * Math.atan2(
-      q.x * axis.x + q.y * axis.y + q.z * axis.z,
-      q.w
+      qRel.x * axis.x + qRel.y * axis.y + qRel.z * axis.z,
+      qRel.w
     );
   }
   function jointOmega(item) {
-    var av = item.body.angvel(), axis = item.joint.axis;
-    return av.x * axis.x + av.y * axis.y + av.z * axis.z;
+    var av = item.body.angvel(), bav = boatState.angVel;
+    var axisW = boatLocalToWorldDir(item.joint.axis);
+    return (av.x - bav.x) * axisW.x + (av.y - bav.y) * axisW.y + (av.z - bav.z) * axisW.z;
   }
   function applyJointForces(item) {
     var body = item.body;
@@ -8284,7 +8771,7 @@ three/build/three.module.js:
       body.resetForces(true);
       body.resetTorques(true);
     }
-    var axis = item.joint.axis;
+    var axisW = boatLocalToWorldDir(item.joint.axis);
     var theta = jointAngle(item);
     var omega = jointOmega(item);
     var torque = -item.jointDamping * omega;
@@ -8331,9 +8818,9 @@ three/build/three.module.js:
       }
     }
     body.addTorque({
-      x: axis.x * torque,
-      y: axis.y * torque,
-      z: axis.z * torque
+      x: axisW.x * torque,
+      y: axisW.y * torque,
+      z: axisW.z * torque
     }, true);
   }
   function colliderBoxSDF(spec, px, py, pz) {
@@ -8363,7 +8850,8 @@ three/build/three.module.js:
     var ex = anchor.x + len, ez = anchor.z;
     if (item.body) {
       var r = item.body.rotation();
-      var v = new THREE.Vector3(len, 0, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+      var qRel = activeBoatQuat().clone().invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+      var v = new THREE.Vector3(len, 0, 0).applyQuaternion(qRel);
       ex = anchor.x + v.x;
       ez = anchor.z + v.z;
     }
@@ -8377,7 +8865,7 @@ three/build/three.module.js:
     st.approach = 0;
     st.torque = 0;
     if (holdForProp(item)) return;
-    var t = body.translation();
+    var t = boatWorldToLocalPoint(body.translation());
     var spec = item.colliderSpec;
     var feetY = playerFeetY();
     var doorMinY = t.y + spec.offset.y - spec.hy;
@@ -8466,10 +8954,11 @@ three/build/three.module.js:
     st.active = true;
     st.sign = pushSign;
     st.torque = pushSign * mag;
+    var axisW = boatLocalToWorldDir(axis);
     body.addTorque({
-      x: axis.x * st.torque,
-      y: axis.y * st.torque,
-      z: axis.z * st.torque
+      x: axisW.x * st.torque,
+      y: axisW.y * st.torque,
+      z: axisW.z * st.torque
     }, true);
   }
   function applyBodyPush(item, px, pz, pvx, pvz) {
@@ -8495,12 +8984,13 @@ three/build/three.module.js:
         );
       };
       var spec = item.colliderSpec, axis = item.joint.axis;
-      var t = body.translation(), r = body.rotation();
-      var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+      var t = boatWorldToLocalPoint(body.translation());
+      var r = body.rotation();
+      var quat = activeBoatQuat().clone().invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
       var invQ = quat.clone().invert();
       var cap = bodyPushCapsulePos(item, cfg, px, pz);
-      var a = new THREE.Vector3(cap.x, playerFeetY() + cfg.segBot, cap.z).sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-      var b = new THREE.Vector3(cap.x, playerFeetY() + cfg.segTop, cap.z).sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+      var a = new THREE.Vector3(cap.x, playerFeetY() + cfg.segBot, cap.z).sub(t).applyQuaternion(invQ);
+      var b = new THREE.Vector3(cap.x, playerFeetY() + cfg.segTop, cap.z).sub(t).applyQuaternion(invQ);
       var lo = 0, hi = 1, gr = (Math.sqrt(5) - 1) / 2;
       var c = hi - gr * (hi - lo), d = lo + gr * (hi - lo);
       var fc = sdfAt(c), fd = sdfAt(d);
@@ -8594,8 +9084,7 @@ three/build/three.module.js:
         }
       }
       var theta = jointAngle(item);
-      var av = body.angvel();
-      var omega = av.x * axis.x + av.y * axis.y + av.z * axis.z;
+      var omega = jointOmega(item);
       var rAlong = rv.x * axis.x + rv.y * axis.y + rv.z * axis.z;
       var rPerp = Math.sqrt(Math.max(
         1e-6,
@@ -8643,24 +9132,25 @@ three/build/three.module.js:
     st.torque += (target - st.torque) * (1 - Math.exp(-PHYS_DT / 0.038));
     if (target === 0 && Math.abs(st.torque) < 0.01) st.torque = 0;
     if (st.torque !== 0) {
-      var ax = item.joint.axis;
+      var axW = boatLocalToWorldDir(item.joint.axis);
       body.addTorque({
-        x: ax.x * st.torque,
-        y: ax.y * st.torque,
-        z: ax.z * st.torque
+        x: axW.x * st.torque,
+        y: axW.y * st.torque,
+        z: axW.z * st.torque
       }, true);
     }
   }
   function propFootprint(prop) {
     if (!prop.body) return null;
-    var t = prop.body.translation(), r = prop.body.rotation();
-    var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    var t = boatWorldToLocalPoint(prop.body.translation());
+    var r = prop.body.rotation();
+    var quat = activeBoatQuat().clone().invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     var h = prop.pushHalf;
     var corners = [];
     [-1, 1].forEach(function(sx) {
       [-1, 1].forEach(function(sy) {
         [-1, 1].forEach(function(sz) {
-          corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z).applyQuaternion(quat).add(new THREE.Vector3(t.x, t.y, t.z)));
+          corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z).applyQuaternion(quat).add(t));
         });
       });
     });
@@ -8780,8 +9270,15 @@ three/build/three.module.js:
     var intended = -(player.vx * contact.nx + player.vz * contact.nz);
     if (intended <= 0.03) return;
     var target = intended * prop.pushSpeedFactor;
+    var tW = prop.body.translation();
     var lv = prop.body.linvel();
-    var vAlong = -(lv.x * contact.nx + lv.z * contact.nz);
+    var bptv = boatPointVelocityWorld(tW);
+    var vRelLocal = boatWorldToLocalDir({
+      x: lv.x - bptv.x,
+      y: lv.y - bptv.y,
+      z: lv.z - bptv.z
+    });
+    var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
     var dv = target - vAlong;
     var ff = prop.pushMu * prop.mass * 9.81 * Math.max(0, Math.min(1, dv / 0.3)) * Math.max(0, Math.min(1, intended / 0.4));
     var force = Math.max(0, Math.min(
@@ -8799,11 +9296,13 @@ three/build/three.module.js:
     if (!(contactY > contact.minY)) {
       contactY = (contact.minY + contact.maxY) / 2;
     }
+    var fWorld = boatLocalToWorldDir({ x: -contact.nx * force, y: 0, z: -contact.nz * force });
+    var pWorld = boatLocalToWorldPoint({ x: contact.cx, y: contactY, z: contact.cz });
     prop.body.resetForces(true);
     prop.body.resetTorques(true);
     prop.body.addForceAtPoint(
-      { x: -contact.nx * force, y: 0, z: -contact.nz * force },
-      { x: contact.cx, y: contactY, z: contact.cz },
+      { x: fWorld.x, y: fWorld.y, z: fWorld.z },
+      { x: pWorld.x, y: pWorld.y, z: pWorld.z },
       true
     );
     prop.bodyPushContact = true;
@@ -8811,14 +9310,14 @@ three/build/three.module.js:
   function restCollisionGroups(prop) {
     return prop.kind === "constrained" ? GROUPS_CONSTRAINED : GROUPS_PROP;
   }
-  function addStaticCuboid(hx, hy, hz, x, y, z, yaw) {
-    var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.85).setRestitution(0.05).setCollisionGroups(GROUPS_WORLD);
+  function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction) {
+    var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05).setCollisionGroups(GROUPS_WORLD);
     if (yaw) {
       desc.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
     }
-    physicsState.world.createCollider(desc);
+    physicsState.world.createCollider(desc, physicsState.boatBody);
   }
-  function addStaticLocalBox(cx, cy, cz, w, h, d) {
+  function addStaticLocalBox(cx, cy, cz, w, h, d, friction) {
     addStaticCuboid(
       w * BOAT_SCALE / 2,
       h * BOAT_SCALE / 2,
@@ -8826,20 +9325,43 @@ three/build/three.module.js:
       cx * BOAT_SCALE,
       cy * BOAT_SCALE,
       cz * BOAT_SCALE,
-      0
+      0,
+      friction
     );
   }
-  function addStaticLocalCylinder(cx, cy, cz, r, h) {
-    var desc = globalThis.RAPIER.ColliderDesc.cylinder(h * BOAT_SCALE / 2, r * BOAT_SCALE).setTranslation(cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE).setFriction(0.85).setRestitution(0.05).setCollisionGroups(GROUPS_WORLD);
-    physicsState.world.createCollider(desc);
+  function addStaticLocalCylinder(cx, cy, cz, r, h, friction) {
+    var desc = globalThis.RAPIER.ColliderDesc.cylinder(h * BOAT_SCALE / 2, r * BOAT_SCALE).setTranslation(cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE).setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05).setCollisionGroups(GROUPS_WORLD);
+    physicsState.world.createCollider(desc, physicsState.boatBody);
   }
   function setupPhysics() {
     physicsState.world = new globalThis.RAPIER.World({ x: 0, y: -9.81, z: 0 });
     physicsState.world.timestep = PHYS_DT;
-    for (var dz = -6.9; dz <= 7.12; dz += 0.15) {
-      var halfW = Math.max(0.15, deckHalfWidth(dz) - 0.12) * BOAT_SCALE;
-      var rowZ = dz * BOAT_SCALE, rowHz = 0.15 * BOAT_SCALE / 2 + 0.02;
-      if (rowZ + rowHz > -8.28 && rowZ - rowHz < -6.57 && halfW > 1.1) {
+    physicsState.boatBody = physicsState.world.createRigidBody(
+      globalThis.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0, 0).setRotation({ x: 0, y: 0, z: 0, w: 1 })
+    );
+    var deckBands = [
+      [-10.35, -9.65, false],
+      [-9.65, -9, false],
+      [-9, -8.28, false],
+      [-8.28, -7.425, true],
+      [-7.425, -6.57, true],
+      [-6.57, -5, false],
+      [-5, -2.5, false],
+      [-2.5, 0, false],
+      [0, 2.5, false],
+      [2.5, 5, false],
+      [5, 6.75, false],
+      [6.75, 8.1, false],
+      [8.1, 9.2, false],
+      [9.2, 10.05, false],
+      [10.05, 10.7, false]
+    ];
+    deckBands.forEach(function(band) {
+      var z0 = band[0], z1 = band[1], splitHatch = band[2];
+      var zMid = (z0 + z1) / 2;
+      var rowHz = (z1 - z0) / 2 + (splitHatch ? 0 : 6e-3);
+      var halfW = Math.max(0.15, deckHalfWidth(zMid / BOAT_SCALE) - 0.12) * BOAT_SCALE;
+      if (splitHatch && halfW > 1.1) {
         var segHx = (halfW - 1.02) / 2;
         addStaticCuboid(
           segHx,
@@ -8847,8 +9369,9 @@ three/build/three.module.js:
           rowHz,
           -(1.02 + segHx),
           DECK_WORLD_Y - 0.12,
-          rowZ,
-          0
+          zMid,
+          0,
+          DECK_FRICTION
         );
         addStaticCuboid(
           segHx,
@@ -8856,8 +9379,9 @@ three/build/three.module.js:
           rowHz,
           1.02 + segHx,
           DECK_WORLD_Y - 0.12,
-          rowZ,
-          0
+          zMid,
+          0,
+          DECK_FRICTION
         );
       } else {
         addStaticCuboid(
@@ -8866,11 +9390,12 @@ three/build/three.module.js:
           rowHz,
           0,
           DECK_WORLD_Y - 0.12,
-          rowZ,
-          0
+          zMid,
+          0,
+          DECK_FRICTION
         );
       }
-    }
+    });
     [-1, 1].forEach(function(sign) {
       for (var i = 0; i < worldState.HULL_STATIONS.length - 1; i++) {
         var a = worldState.HULL_STATIONS[i], b = worldState.HULL_STATIONS[i + 1];
@@ -8924,12 +9449,12 @@ three/build/three.module.js:
     addStaticCuboid(0.1, 0.35, 0.99, 1.04, 1.75, -7.43, 0);
     addStaticCuboid(1.14, 0.35, 0.13, 0, 1.75, -8.35, 0);
     addStaticCuboid(1.14, 0.35, 0.09, 0, 1.75, -6.47, 0);
-    addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0);
+    addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0, DECK_FRICTION);
     addStaticLocalCylinder(-0.85, 3.42, 0.65, 0.39, 1.35);
     [-1.08, 1.08].forEach(function(x) {
       addStaticLocalCylinder(x, 2.9, 2.05, 0.18, 0.65);
     });
-    addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36);
+    addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36, ROPE_COIL_FRICTION);
     addStaticLocalCylinder(-0.7, DECK_Y + 0.13, -6.22, 0.21, 0.26);
     physicsState.playerBody = physicsState.world.createRigidBody(
       globalThis.RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.x, playerFeetY() + 0.85, player.z)
@@ -8944,22 +9469,23 @@ three/build/three.module.js:
       );
       body.enableCcd(true);
       prop.body = body;
+      var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
       if (prop.name === "bucket") {
-        prop.colliders.push(physicsState.world.createCollider(
-          globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(0.55).setRestitution(0.15).setCollisionGroups(GROUPS_PROP),
-          body
-        ));
+        var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
+        var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
+        if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
+        prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
         var segs = 10, wallR = 0.23;
         for (var i = 0; i < segs; i++) {
           var ang = i / segs * Math.PI * 2;
-          prop.colliders.push(physicsState.world.createCollider(
-            globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078).setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR).setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) }).setMass(0.85 / segs).setFriction(0.55).setRestitution(0.15).setCollisionGroups(GROUPS_PROP),
-            body
-          ));
+          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078).setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR).setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) }).setMass(0.85 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
+          if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
+          prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
         }
       } else if (prop.colliderSpecs) {
         prop.colliderSpecs.forEach(function(spec) {
           var desc = globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z).setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP);
+          if (combineRule != null) desc.setFrictionCombineRule(combineRule);
           if (spec.rotY) {
             desc.setRotation({
               x: 0,
@@ -8974,18 +9500,15 @@ three/build/three.module.js:
         });
       } else {
         var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
-        prop.colliders.push(physicsState.world.createCollider(
-          globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setMass(prop.mass).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP),
-          body
-        ));
+        var boxDesc = globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setMass(prop.mass).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP);
+        if (combineRule != null) boxDesc.setFrictionCombineRule(combineRule);
+        prop.colliders.push(physicsState.world.createCollider(boxDesc, body));
       }
       snapshotProp(prop, true);
     });
     worldState.constrainedInteractables.forEach(function(item) {
       var anchor = item.joint.anchor, axis = item.joint.axis;
-      item.anchorBody = physicsState.world.createRigidBody(
-        globalThis.RAPIER.RigidBodyDesc.fixed().setTranslation(anchor.x, anchor.y, anchor.z)
-      );
+      item.anchorBody = physicsState.boatBody;
       var body = physicsState.world.createRigidBody(
         globalThis.RAPIER.RigidBodyDesc.dynamic().setTranslation(anchor.x, anchor.y, anchor.z).setLinearDamping(item.restLinDamp).setAngularDamping(item.restAngDamp).setCanSleep(false)
       );
@@ -8996,12 +9519,13 @@ three/build/three.module.js:
         globalThis.RAPIER.ColliderDesc.cuboid(spec.hx, spec.hy, spec.hz).setTranslation(spec.offset.x, spec.offset.y, spec.offset.z).setMass(item.mass).setFriction(0.8).setRestitution(0.05).setCollisionGroups(GROUPS_CONSTRAINED),
         body
       ));
+      var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
       var axisObj = { x: axis.x, y: axis.y, z: axis.z };
       var zero = { x: 0, y: 0, z: 0 };
-      var params = item.joint.type === "prismatic" ? globalThis.RAPIER.JointData.prismatic(zero, zero, axisObj) : globalThis.RAPIER.JointData.revolute(zero, zero, axisObj);
+      var params = item.joint.type === "prismatic" ? globalThis.RAPIER.JointData.prismatic(anchorObj, zero, axisObj) : globalThis.RAPIER.JointData.revolute(anchorObj, zero, axisObj);
       item.jointHandle = physicsState.world.createImpulseJoint(
         params,
-        item.anchorBody,
+        physicsState.boatBody,
         body,
         true
       );
@@ -9013,6 +9537,7 @@ three/build/three.module.js:
       }
       snapshotProp(item, true);
     });
+    initBoatPhysics();
     physicsState.ready = true;
   }
   function initPhysics() {
@@ -9045,6 +9570,57 @@ three/build/three.module.js:
       prop.group.quaternion.copy(prop.prevQuat).slerp(prop.currQuat, alpha);
     });
   }
+  function applyWaterForces(prop) {
+    prop.waterForceActive = false;
+    if (!prop.body || !prop.buoyancy || prop.pocketedSide || pocketAnimForProp(prop) || holdForProp(prop)) {
+      prop.inWater = false;
+      prop.overboardTimer = 0;
+      return;
+    }
+    var b = prop.buoyancy;
+    var body = prop.body;
+    var t = body.translation();
+    var tLocal = boatWorldToLocalPoint(t);
+    var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 && Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
+    var overboard = !insideHullXZ || tLocal.y < -1.2;
+    if (!overboard) {
+      prop.inWater = false;
+      prop.overboardTimer = 0;
+      return;
+    }
+    var waterY = waveHeight(t.x, t.z, boatState.waveTime);
+    var sub = waterY - (t.y - (b.draftOffset || 0));
+    if (sub > -0.05 || prop.inWater) {
+      prop.inWater = true;
+      prop.overboardTimer += PHYS_DT;
+      if (sub > 0) {
+        var lv = body.linvel();
+        var av = body.angvel();
+        var waterVy = waveVerticalVel(t.x, t.z, boatState.waveTime);
+        var m = prop.mass;
+        var fBuoy;
+        if (b.floats) {
+          fBuoy = Math.min(m * 9.81 * 2.5, m * 9.81 * (sub / (b.eqDraft || 0.15)));
+        } else {
+          fBuoy = m * 9.81 * (b.sinkBuoyancyFrac || 0.55);
+        }
+        var fx = -b.linDrag * m * lv.x;
+        var fy = fBuoy + b.linDrag * m * (waterVy - lv.y);
+        var fz = -b.linDrag * m * lv.z;
+        if (!prop.bodyPushContact) {
+          body.resetForces(true);
+          body.resetTorques(true);
+        }
+        body.addForce({ x: fx, y: fy, z: fz }, true);
+        body.addTorque({
+          x: -b.angDrag * m * av.x,
+          y: -b.angDrag * m * av.y,
+          z: -b.angDrag * m * av.z
+        }, true);
+        prop.waterForceActive = true;
+      }
+    }
+  }
   function respawnProp(prop) {
     [-1, 1].forEach(function(side) {
       if (handState.pocketAnims[side] && handState.pocketAnims[side].prop === prop) {
@@ -9063,16 +9639,31 @@ three/build/three.module.js:
     var respawnHold = holdForProp(prop);
     if (respawnHold) releaseGrab(false, respawnHold, true);
     var body = prop.body;
+    var bp = boatState.pos;
+    var bq = boatState.quat;
+    var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z).applyQuaternion(bq).add(bp);
+    var spawnQuat = bq.clone().multiply(
+      new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2))
+    );
+    var rx = spawnWorld.x - bp.x;
+    var ry = spawnWorld.y - bp.y;
+    var rz = spawnWorld.z - bp.z;
+    var blv = boatState.linVel;
+    var bav = boatState.angVel;
     body.setTranslation(
-      { x: prop.spawn.x, y: prop.spawn.y + 0.3, z: prop.spawn.z },
+      { x: spawnWorld.x, y: spawnWorld.y, z: spawnWorld.z },
       true
     );
     body.setRotation(
-      { x: 0, y: Math.sin(prop.spawnYaw / 2), z: 0, w: Math.cos(prop.spawnYaw / 2) },
+      { x: spawnQuat.x, y: spawnQuat.y, z: spawnQuat.z, w: spawnQuat.w },
       true
     );
-    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    body.setLinvel({
+      x: blv.x + bav.y * rz - bav.z * ry,
+      y: blv.y + bav.z * rx - bav.x * rz,
+      z: blv.z + bav.x * ry - bav.y * rx
+    }, true);
+    body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
     body.wakeUp();
     prop.colliders.forEach(function(c) {
       c.setCollisionGroups(restCollisionGroups(prop));
@@ -9080,6 +9671,10 @@ three/build/three.module.js:
     prop.noPlayerUntil = 0;
     prop.releaseGrace = false;
     prop.sleepTimer = 0;
+    prop.overboardTimer = 0;
+    prop.inWater = false;
+    prop.waterForceActive = false;
+    boatState.propPrevDeckVy.delete(prop);
     snapshotProp(prop, true);
   }
   function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
@@ -9088,97 +9683,112 @@ three/build/three.module.js:
     var totalSteps = Math.min(3, Math.floor(physicsState.acc / PHYS_DT));
     var steps = 0;
     var stepNow = performance.now();
-    while (physicsState.acc >= PHYS_DT && steps < 3) {
-      steps++;
-      var f = totalSteps > 0 ? steps / totalSteps : 1;
-      var subPlayerX = prevPlayerX + (player.x - prevPlayerX) * f;
-      var subPlayerZ = prevPlayerZ + (player.z - prevPlayerZ) * f;
-      physicsState.playerBody.setNextKinematicTranslation({
-        x: subPlayerX,
-        y: playerFeetY() + 0.85,
-        z: subPlayerZ
-      });
-      var resetDone = [];
-      holdList().forEach(function(hold) {
-        if (resetDone.indexOf(hold.prop) === -1) {
-          resetDone.push(hold.prop);
-          hold.prop.body.resetForces(true);
-          hold.prop.body.resetTorques(true);
-          var primary = hold.pairPartner && !hold.pairPrimary ? hold.pairPartner : hold;
-          updateCarryYawState(primary);
-        }
-      });
-      holdList().forEach(applyHandForce);
-      worldState.constrainedInteractables.forEach(applyJointForces);
-      var pvx = frameDt > 0 ? (player.x - prevPlayerX) / frameDt : 0;
-      var pvz = frameDt > 0 ? (player.z - prevPlayerZ) / frameDt : 0;
-      worldState.constrainedInteractables.forEach(function(item) {
-        applyBodyPush(item, subPlayerX, subPlayerZ, pvx, pvz);
-      });
-      worldState.props.forEach(function(prop) {
-        applyPropBodyPush(prop, subPlayerX, subPlayerZ);
-      });
-      physicsState.world.step();
-      holdList().forEach(function(hold) {
-        hold.prop.body.resetForces(false);
-        hold.prop.body.resetTorques(false);
-      });
-      worldState.constrainedInteractables.forEach(function(item) {
-        if (item.body) {
-          item.body.resetForces(false);
-          item.body.resetTorques(false);
-        }
-      });
-      worldState.props.forEach(function(prop) {
-        if (prop.bodyPushContact && prop.body) {
-          prop.body.resetForces(false);
-          prop.body.resetTorques(false);
-        }
-        if (prop.pocketRestoreGuardUntil) {
-          if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) && !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
-            var rlv = prop.body.linvel();
-            var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
-            if (rSpeed > POCKET_RESTORE_LIN_CAP) {
-              prop.body.setLinvel({
-                x: rlv.x * POCKET_RESTORE_LIN_CAP / rSpeed,
-                y: rlv.y * POCKET_RESTORE_LIN_CAP / rSpeed,
-                z: rlv.z * POCKET_RESTORE_LIN_CAP / rSpeed
-              }, true);
-            }
-            var rav = prop.body.angvel();
-            var rSpin = Math.hypot(rav.x, rav.y, rav.z);
-            if (rSpin > POCKET_RESTORE_ANG_CAP) {
-              prop.body.setAngvel({
-                x: rav.x * POCKET_RESTORE_ANG_CAP / rSpin,
-                y: rav.y * POCKET_RESTORE_ANG_CAP / rSpin,
-                z: rav.z * POCKET_RESTORE_ANG_CAP / rSpin
-              }, true);
-            }
-          } else if (stepNow >= prop.pocketRestoreGuardUntil || !holdForProp(prop)) {
-            prop.pocketRestoreGuardUntil = 0;
+    boatState.inPhysicsStep = true;
+    try {
+      while (physicsState.acc >= PHYS_DT && steps < 3) {
+        steps++;
+        stepBoatBuoyancy(PHYS_DT);
+        var f = totalSteps > 0 ? steps / totalSteps : 1;
+        var subPlayerX = prevPlayerX + (player.x - prevPlayerX) * f;
+        var subPlayerZ = prevPlayerZ + (player.z - prevPlayerZ) * f;
+        var capCenterW = boatLocalToWorldPoint({
+          x: subPlayerX,
+          y: playerFeetY() + 0.85,
+          z: subPlayerZ
+        });
+        physicsState.playerBody.setNextKinematicTranslation({
+          x: capCenterW.x,
+          y: capCenterW.y,
+          z: capCenterW.z
+        });
+        var resetDone = [];
+        holdList().forEach(function(hold) {
+          if (resetDone.indexOf(hold.prop) === -1) {
+            resetDone.push(hold.prop);
+            hold.prop.body.resetForces(true);
+            hold.prop.body.resetTorques(true);
+            var primary = hold.pairPartner && !hold.pairPrimary ? hold.pairPartner : hold;
+            updateCarryYawState(primary);
           }
-        }
-      });
-      allInteractables().forEach(function(prop) {
-        if (!prop.pocketedSide && !pocketAnimForProp(prop)) {
-          snapshotProp(prop, false);
-        }
-      });
-      physicsState.acc -= PHYS_DT;
+        });
+        holdList().forEach(applyHandForce);
+        worldState.constrainedInteractables.forEach(applyJointForces);
+        var pvx = frameDt > 0 ? (player.x - prevPlayerX) / frameDt : 0;
+        var pvz = frameDt > 0 ? (player.z - prevPlayerZ) / frameDt : 0;
+        worldState.constrainedInteractables.forEach(function(item) {
+          applyBodyPush(item, subPlayerX, subPlayerZ, pvx, pvz);
+        });
+        worldState.props.forEach(function(prop) {
+          applyPropBodyPush(prop, subPlayerX, subPlayerZ);
+          applyWaterForces(prop);
+        });
+        physicsState.world.step();
+        holdList().forEach(function(hold) {
+          hold.prop.body.resetForces(false);
+          hold.prop.body.resetTorques(false);
+        });
+        worldState.constrainedInteractables.forEach(function(item) {
+          if (item.body) {
+            item.body.resetForces(false);
+            item.body.resetTorques(false);
+          }
+        });
+        worldState.props.forEach(function(prop) {
+          if ((prop.bodyPushContact || prop.waterForceActive) && prop.body) {
+            prop.body.resetForces(false);
+            prop.body.resetTorques(false);
+          }
+          if (prop.pocketRestoreGuardUntil) {
+            if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) && !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
+              var rlv = prop.body.linvel();
+              var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
+              if (rSpeed > POCKET_RESTORE_LIN_CAP) {
+                prop.body.setLinvel({
+                  x: rlv.x * POCKET_RESTORE_LIN_CAP / rSpeed,
+                  y: rlv.y * POCKET_RESTORE_LIN_CAP / rSpeed,
+                  z: rlv.z * POCKET_RESTORE_LIN_CAP / rSpeed
+                }, true);
+              }
+              var rav = prop.body.angvel();
+              var rSpin = Math.hypot(rav.x, rav.y, rav.z);
+              if (rSpin > POCKET_RESTORE_ANG_CAP) {
+                prop.body.setAngvel({
+                  x: rav.x * POCKET_RESTORE_ANG_CAP / rSpin,
+                  y: rav.y * POCKET_RESTORE_ANG_CAP / rSpin,
+                  z: rav.z * POCKET_RESTORE_ANG_CAP / rSpin
+                }, true);
+              }
+            } else if (stepNow >= prop.pocketRestoreGuardUntil || !holdForProp(prop)) {
+              prop.pocketRestoreGuardUntil = 0;
+            }
+          }
+        });
+        snapshotBoat(false);
+        allInteractables().forEach(function(prop) {
+          if (!prop.pocketedSide && !pocketAnimForProp(prop)) {
+            snapshotProp(prop, false);
+          }
+        });
+        physicsState.acc -= PHYS_DT;
+      }
+    } finally {
+      boatState.inPhysicsStep = false;
     }
     if (physicsState.acc >= PHYS_DT) physicsState.acc = 0;
+    updateBoatRenderPose();
+    var pFeetW = playerFeetWorld();
     worldState.props.forEach(function(prop) {
       if (prop.pocketedSide || pocketAnimForProp(prop)) return;
       if (prop.releaseGrace && !holdForProp(prop)) {
         var gt = prop.body.translation();
         var segY = Math.max(
-          playerFeetY() + 0.3,
-          Math.min(playerFeetY() + 1.4, gt.y)
+          pFeetW.y + 0.3,
+          Math.min(pFeetW.y + 1.4, gt.y)
         );
         var gDist = Math.hypot(
-          gt.x - player.x,
+          gt.x - pFeetW.x,
           gt.y - segY,
-          gt.z - player.z
+          gt.z - pFeetW.z
         );
         if (gDist > 0.26 + prop.boundRadius + 0.02) {
           prop.colliders.forEach(function(c) {
@@ -9188,7 +9798,7 @@ three/build/three.module.js:
         }
       }
       var body = prop.body, t = body.translation();
-      if (!isFinite(t.x + t.y + t.z) || t.y < 0.05 || Math.hypot(t.x, t.z) > 40) {
+      if (!isFinite(t.x + t.y + t.z) || t.y < -15 || Math.hypot(t.x, t.z) > 45 || prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay) {
         respawnProp(prop);
         return;
       }
@@ -9204,7 +9814,12 @@ three/build/three.module.js:
         prop.sleepTimer = 0;
         return;
       }
-      if (prop.bodyPushContact) {
+      if (prop.bodyPushContact || prop.inWater) {
+        prop.sleepTimer = 0;
+        return;
+      }
+      if (!boatState.seaCalm) {
+        if (body.isSleeping()) body.wakeUp();
         prop.sleepTimer = 0;
         return;
       }
@@ -9220,12 +9835,13 @@ three/build/three.module.js:
   function buildGrabOccluders() {
     raycaster = new THREE.Raycaster();
     worldState.grabOccluders.length = 0;
-    sceneState.boat.traverse(function(o) {
+    sceneState.boatRoot.traverse(function(o) {
       if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
     });
   }
   function eyePos() {
-    return new THREE.Vector3(player.x, playerFeetY() + EYE, player.z);
+    var feet = playerFeetWorld();
+    return new THREE.Vector3(feet.x, feet.y + EYE, feet.z);
   }
   function lookDir() {
     var cp = Math.cos(player.pitch);
@@ -9237,13 +9853,13 @@ three/build/three.module.js:
   }
   function floorReachAllowed(prop, point, horizOverride) {
     if (!prop || prop.kind !== "free") return false;
-    var feetY = playerFeetY();
-    var pointH = point.y - feetY;
+    var feet = playerFeetWorld();
+    var pointH = point.y - feet.y;
     if (pointH > FLOOR_POINT_MAX_H || pointH < FLOOR_POINT_MIN_H) return false;
     var centre = interactableCenter(prop);
-    var topH = centre.y - feetY + (prop.pushHalf ? prop.pushHalf.y : 0.3);
+    var topH = centre.y - feet.y + (prop.pushHalf ? prop.pushHalf.y : 0.3);
     if (topH > FLOOR_PROP_TOP_MAX_H) return false;
-    var horiz = horizOverride != null ? horizOverride : Math.hypot(point.x - player.x, point.z - player.z);
+    var horiz = horizOverride != null ? horizOverride : Math.hypot(point.x - feet.x, point.z - feet.z);
     return horiz <= FLOOR_REACH_HORIZ;
   }
   function grabOccluded(hitDist) {
@@ -9252,7 +9868,10 @@ three/build/three.module.js:
     var hits = raycaster.intersectObjects(worldState.grabOccluders, false);
     for (var i = 0; i < hits.length; i++) {
       var h = hits[i];
-      if (h.object === sceneState.deckMesh && h.point.x > -1.02 && h.point.x < 1.02 && h.point.z > -8.28 && h.point.z < -6.57) continue;
+      if (h.object === sceneState.deckMesh) {
+        var lp = boatWorldToLocalPoint(h.point);
+        if (lp.x > -1.02 && lp.x < 1.02 && lp.z > -8.28 && lp.z < -6.57) continue;
+      }
       return true;
     }
     return false;
@@ -9873,17 +10492,19 @@ three/build/three.module.js:
   function applyJointServo(hold, prop, grabWorld) {
     var cfg = prop.servo;
     if (!cfg) return;
-    var axis = prop.joint.axis, anchor = prop.joint.anchor;
-    var rvx = grabWorld.x - anchor.x;
-    var rvy = grabWorld.y - anchor.y;
-    var rvz = grabWorld.z - anchor.z;
-    var tx = axis.y * rvz - axis.z * rvy;
-    var ty = axis.z * rvx - axis.x * rvz;
-    var tz = axis.x * rvy - axis.y * rvx;
+    var axisW = boatLocalToWorldDir(prop.joint.axis);
+    var anchorW = boatLocalToWorldPoint(prop.joint.anchor);
+    var rvx = grabWorld.x - anchorW.x;
+    var rvy = grabWorld.y - anchorW.y;
+    var rvz = grabWorld.z - anchorW.z;
+    var tx = axisW.y * rvz - axisW.z * rvy;
+    var ty = axisW.z * rvx - axisW.x * rvz;
+    var tz = axisW.x * rvy - axisW.y * rvx;
     var lever = Math.hypot(tx, ty, tz);
     var desiredRaw = 0;
     if (lever > 0.02) {
-      var tangentVel = (hold.targetVel.x * tx + hold.targetVel.y * ty + hold.targetVel.z * tz) / lever;
+      var vBoatServo = boatPointVelocityWorld(grabWorld);
+      var tangentVel = ((hold.targetVel.x - vBoatServo.x) * tx + (hold.targetVel.y - vBoatServo.y) * ty + (hold.targetVel.z - vBoatServo.z) * tz) / lever;
       var denom = Math.max(lever, cfg.refLever * 0.7);
       desiredRaw = Math.max(
         -cfg.maxOmega,
@@ -9920,9 +10541,9 @@ three/build/three.module.js:
     if (torque !== 0) {
       prop.body.addTorque(
         {
-          x: axis.x * torque,
-          y: axis.y * torque,
-          z: axis.z * torque
+          x: axisW.x * torque,
+          y: axisW.y * torque,
+          z: axisW.z * torque
         },
         true
       );
@@ -9954,9 +10575,10 @@ three/build/three.module.js:
     }
     var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
     var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
-    var vpx = lv.x + av.y * rz - av.z * ry;
-    var vpy = lv.y + av.z * rx - av.x * rz;
-    var vpz = lv.z + av.x * ry - av.y * rx;
+    var vBoat = boatPointVelocityWorld(grabWorld);
+    var vpx = lv.x + av.y * rz - av.z * ry - vBoat.x;
+    var vpy = lv.y + av.z * rx - av.x * rz - vBoat.y;
+    var vpz = lv.z + av.x * ry - av.y * rx - vBoat.z;
     var m = prop.mass;
     var handMul = prop.tuning && prop.tuning.handForceMul || 1;
     if (hold.pairPartner && prop.tuning && prop.tuning.pairForceMul) {
@@ -10244,6 +10866,7 @@ three/build/three.module.js:
       }
       if (!cueProp && runtimeState.lastInputTouch) {
         var eye = eyePos(), dir = lookDir(), best = Infinity;
+        var feetW = playerFeetWorld();
         allInteractables().forEach(function(prop) {
           if (holdForProp(prop) || prop.pocketedSide) return;
           if (prop.twoHanded && anyHeld()) return;
@@ -10253,8 +10876,8 @@ three/build/three.module.js:
           var horiz = Math.max(
             0,
             Math.hypot(
-              centre.x - player.x,
-              centre.z - player.z
+              centre.x - feetW.x,
+              centre.z - feetW.z
             ) - (prop.boundRadius || 0.45)
           );
           var reach = floorReachAllowed(prop, centre, horiz) ? FLOOR_REACH : GRAB_REACH;
@@ -10289,6 +10912,16 @@ three/build/three.module.js:
   var PSX_VERT = [
     "uniform vec2 uSnap;",
     "uniform vec3 uLightDir;",
+    "#ifdef USE_DISCARD_RECT",
+    "uniform float uDiscardScale;",
+    "varying vec2 vDiscardPos;",
+    "#endif",
+    "#ifdef USE_WAVES",
+    "uniform float uWaveTime;",
+    "uniform float uWaveAmpScale;",
+    "uniform vec4 uWaveVec[4];",
+    "uniform float uWavePhase[4];",
+    "#endif",
     "varying float vDiff;",
     "varying vec3 vWorldPos;",
     "varying vec3 vWorldNormal;",
@@ -10299,10 +10932,32 @@ three/build/three.module.js:
     // Unsnapped world position/normal for the shadow lookup:
     // shadows must not wobble with the vertex-snap grid.
     "  vec4 worldPos = modelMatrix * vec4(position, 1.0);",
+    "  vec3 worldNormal = normalize(mat3(modelMatrix) * normal);",
+    "#ifdef USE_DISCARD_RECT",
+    // Boat-local world-unit XZ so the hatch cutout moves with the rocking deck.
+    "  vDiscardPos = position.xz * uDiscardScale;",
+    "#endif",
+    "#ifdef USE_WAVES",
+    "  float wh = 0.0;",
+    "  float dhdx = 0.0;",
+    "  float dhdz = 0.0;",
+    "  vec2 wxz = worldPos.xz;",
+    "  for (int i = 0; i < 4; i++) {",
+    "    vec4 wv = uWaveVec[i];",
+    "    float ph = dot(wxz, wv.xy) - wv.z * uWaveTime + uWavePhase[i];",
+    "    float a = wv.w * uWaveAmpScale;",
+    "    wh += a * sin(ph);",
+    "    float c = a * cos(ph);",
+    "    dhdx += c * wv.x;",
+    "    dhdz += c * wv.y;",
+    "  }",
+    "  worldPos.y += wh;",
+    "  worldNormal = normalize(vec3(-dhdx, 1.0, -dhdz));",
+    "#endif",
     "  vWorldPos = worldPos.xyz;",
-    "  vWorldNormal = normalize(mat3(modelMatrix) * normal);",
+    "  vWorldNormal = worldNormal;",
     "  vDiff = max(dot(vWorldNormal, uLightDir), 0.0);",
-    "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+    "  vec4 mv = viewMatrix * worldPos;",
     "  vDepth = -mv.z;",
     "  vec4 clip = projectionMatrix * mv;",
     "  clip.xy = floor(clip.xy / clip.w * uSnap + 0.5) / uSnap * clip.w;",
@@ -10328,6 +10983,7 @@ three/build/three.module.js:
     "uniform vec3 uFogColor;",
     "#ifdef USE_DISCARD_RECT",
     "uniform vec4 uDiscardRect;",
+    "varying vec2 vDiscardPos;",
     "#endif",
     "uniform float uFogNear;",
     "uniform float uFogFar;",
@@ -10356,11 +11012,9 @@ three/build/three.module.js:
     "}",
     "void main() {",
     "#ifdef USE_DISCARD_RECT",
-    // The fore-hatch opening cut through the plank deck:
-    // fragments inside the hold rectangle are dropped so
-    // the dark locker below shows through.
-    "  if (vWorldPos.x > uDiscardRect.x && vWorldPos.x < uDiscardRect.y &&",
-    "      vWorldPos.z > uDiscardRect.z && vWorldPos.z < uDiscardRect.w) discard;",
+    // The fore-hatch opening cut through the plank deck (boat-local world units).
+    "  if (vDiscardPos.x > uDiscardRect.x && vDiscardPos.x < uDiscardRect.y &&",
+    "      vDiscardPos.y > uDiscardRect.z && vDiscardPos.y < uDiscardRect.w) discard;",
     "#endif",
     "  vec3 base = uColor;",
     "  #ifdef USE_MAP",
@@ -10471,12 +11125,22 @@ three/build/three.module.js:
           opts.discardRect[1],
           opts.discardRect[2],
           opts.discardRect[3]
-        ) : new THREE.Vector4(0, 0, 0, 0) }
+        ) : new THREE.Vector4(0, 0, 0, 0) },
+        uDiscardScale: { value: opts.discardScale != null ? opts.discardScale : BOAT_SCALE },
+        uWaveTime: { value: 0 },
+        uWaveAmpScale: { value: 1 },
+        uWaveVec: { value: SEA_WAVES.map(function(w) {
+          return new THREE.Vector4(w.dx * w.k, w.dz * w.k, w.omega, w.amp);
+        }) },
+        uWavePhase: { value: SEA_WAVES.map(function(w) {
+          return w.phase;
+        }) }
       },
       defines: (function() {
         var d = {};
         if (opts.map) d.USE_MAP = 1;
         if (opts.discardRect) d.USE_DISCARD_RECT = 1;
+        if (opts.waves) d.USE_WAVES = 1;
         return d;
       })(),
       vertexShader: PSX_VERT,
@@ -10751,6 +11415,7 @@ three/build/three.module.js:
       boundRadius: tuning.boundRadius || 0.45,
       colliderHalf: tuning.colliderHalf || null,
       colliderFriction: tuning.colliderFriction,
+      frictionCombineRule: tuning.frictionCombineRule || null,
       colliderRestitution: tuning.colliderRestitution,
       // Capped body push (see applyPropBodyPush): visible
       // half extents for the footprint, deck friction
@@ -10763,6 +11428,10 @@ three/build/three.module.js:
       pushSpeedFactor: tuning.pushSpeedFactor || 0.75,
       pushHeight: tuning.pushHeight || 0.3,
       bodyPushContact: false,
+      buoyancy: tuning.buoyancy || null,
+      overboardTimer: 0,
+      inWater: false,
+      waterForceActive: false,
       prevPos: spawn.clone(),
       currPos: spawn.clone(),
       prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
@@ -10855,14 +11524,16 @@ three/build/three.module.js:
           // Body push: light, shins it ahead at most of
           // walking speed; cap still finite wedged in a
           // corner. pushMu = mean(bucket 0.55, deck 0.85).
+          colliderFriction: 0.05,
           pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
-          pushMu: 0.7,
+          pushMu: 0.12,
           pushGain: 8,
           pushMaxForce: 55,
           pushSpeedFactor: 0.85,
           // Low shin contact: slides ahead instead of
           // tipping over its own base every shove.
-          pushHeight: 0.16
+          pushHeight: 0.16,
+          buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.5, angDrag: 4 }
         }
       );
     })();
@@ -10923,11 +11594,14 @@ three/build/three.module.js:
           // instead of clipping through it. Footprint takes
           // in the corner battens (0.575 across).
           // pushMu = mean(crate 0.8, deck 0.85).
+          colliderFriction: 0.825,
+          frictionCombineRule: "Max",
           pushHalf: { x: 0.29, y: 0.29, z: 0.29 },
           pushMu: 0.825,
           pushGain: 7,
           pushMaxForce: 120,
-          pushSpeedFactor: 0.72
+          pushSpeedFactor: 0.72,
+          buoyancy: { floats: true, respawnDelay: 4.8, draftOffset: 0.05, eqDraft: 0.18, linDrag: 4, angDrag: 4.5 }
         }
       );
       crate.restAngDamp = 0.1;
@@ -11163,14 +11837,15 @@ three/build/three.module.js:
               massFrac: 0.06
             }
           ],
-          colliderFriction: 0.55,
+          colliderFriction: 0.04,
           colliderRestitution: 0.08,
           pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
-          pushMu: 0.7,
+          pushMu: 0.12,
           pushGain: 8,
           pushMaxForce: 35,
           pushSpeedFactor: 0.88,
-          pushHeight: 0.05
+          pushHeight: 0.05,
+          buoyancy: { floats: false, respawnDelay: 2, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5 }
         }
       );
     })();
@@ -11411,12 +12086,41 @@ three/build/three.module.js:
     var iz = ka.z + inputState.joyVec.z;
     var mag = Math.min(1, Math.hypot(ix, iz));
     var speed = WALK * mag * heldWalkFactor();
-    var sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    var localYaw = player.yaw - boatState.yaw;
+    var sin = Math.sin(localYaw), cos = Math.cos(localYaw);
     var tx = 0, tz = 0;
+    var gSlope = 0, gx = 0, gz = 0;
+    if (!boatState.seaCalm) {
+      var gLocal = boatWorldToLocalDir({ x: 0, y: -9.81, z: 0 });
+      gx = gLocal.x;
+      gz = gLocal.z;
+      gSlope = Math.hypot(gx, gz);
+    }
     if (mag > 1e-3) {
-      var nx = ix / Math.hypot(ix, iz), nz = iz / Math.hypot(ix, iz);
-      tx = (cos * nx - sin * nz) * speed;
-      tz = (-sin * nx - cos * nz) * speed;
+      var inputLen = Math.hypot(ix, iz);
+      var nx = ix / inputLen, nz = iz / inputLen;
+      var baseDirX = cos * nx - sin * nz;
+      var baseDirZ = -sin * nx - cos * nz;
+      if (!boatState.seaCalm && gSlope > 1e-4) {
+        var downDot = (baseDirX * gx + baseDirZ * gz) / 9.81;
+        var slopeBias = Math.max(
+          -WALK_SLOPE_MAX,
+          Math.min(WALK_SLOPE_MAX, downDot * WALK_SLOPE_GAIN)
+        );
+        var slopeMul = 1 + slopeBias;
+        tx = baseDirX * speed * slopeMul + gx * WALK_LATERAL_SLIP;
+        tz = baseDirZ * speed * slopeMul + gz * WALK_LATERAL_SLIP;
+      } else {
+        tx = baseDirX * speed;
+        tz = baseDirZ * speed;
+      }
+    } else if (!boatState.seaCalm && gSlope > FOOTING_DEADZONE_G) {
+      var driftSpeed = Math.min(
+        FOOTING_DRIFT_MAX,
+        (gSlope - FOOTING_DEADZONE_G) * FOOTING_DRIFT_GAIN
+      );
+      tx = gx / gSlope * driftSpeed;
+      tz = gz / gSlope * driftSpeed;
     }
     var k = 1 - Math.exp(-11 * dt);
     player.vx += (tx - player.vx) * k;
@@ -11444,15 +12148,7 @@ three/build/three.module.js:
         player.bobY = (BOB_RISE - (BOB_RISE + BOB_DIP) * dip) * amp;
       }
     }
-    sceneState.camera.position.set(
-      player.x,
-      playerFeetY() + EYE + player.bobY,
-      player.z
-    );
-    sceneState.camera.rotation.y = player.yaw;
-    sceneState.camera.rotation.x = player.pitch;
-    sceneState.camera.rotation.z = 0;
-    updateShadowBody();
+    syncCameraAndShadow();
   }
   function endStagePointer(e, cancelled) {
     var wasMultiTouch = e.pointerType === "touch" && nonZoneTouchIds().length > 1;
@@ -11840,11 +12536,17 @@ three/build/three.module.js:
         playerFeetY,
         setPlayerFeetY: function(y) {
           player.feetY = y;
-          sceneState.camera.position.set(player.x, playerFeetY() + EYE, player.z);
-          sceneState.camera.rotation.y = player.yaw;
-          sceneState.camera.rotation.x = player.pitch;
-          updateShadowBody();
+          syncCameraAndShadow();
         },
+        playerFeetWorld,
+        boatState,
+        boatRoot: sceneState.boatRoot,
+        boatWorldParts: sceneState.boatWorldParts,
+        waveHeight,
+        setSeaCalm,
+        setBoatPose,
+        syncBoatVisual,
+        syncCameraAndShadow,
         updateGrabCue,
         grabOccluderCount: worldState.grabOccluders.length,
         reachLimits: {
@@ -11892,6 +12594,9 @@ three/build/three.module.js:
       updatePocketAnims(now);
       updateHeldTargetVelocity(dt);
       stepPhysics(dt, prevPlayerX, prevPlayerZ);
+      syncBoatVisual();
+      syncCameraAndShadow();
+      poseActivePocketAnims();
       syncPropMeshes();
       updateGrabCue();
       if (!runtimeState.reducedMotion) {
@@ -11934,9 +12639,7 @@ three/build/three.module.js:
     initJoystick();
     bindResize();
     installTestHook();
-    sceneState.camera.position.set(player.x, playerFeetY() + EYE, player.z);
-    sceneState.camera.rotation.y = player.yaw;
-    sceneState.camera.rotation.x = player.pitch;
+    syncCameraAndShadow();
     runtimeState.lastT = performance.now();
     runtimeState.elapsed = 0;
     animate();

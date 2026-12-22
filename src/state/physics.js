@@ -1,7 +1,7 @@
 /**
  * @module state/physics
- * Rapier3D world handle, player kinematic sensor body, accumulator, and
- * collision group bitmasks. Copied verbatim from `checkpoint/index.html`.
+ * Rapier3D world handle, kinematic boat body, player kinematic sensor body,
+ * accumulator, and collision group bitmasks.
  */
 
 /* Collision groups. Constrained interactables (the hatch
@@ -9,7 +9,7 @@
    whose filter deliberately excludes the player: a
    kinematic capsule shoving a jointed lid in the solver
    is a fight — the capsule cannot yield, the joint will
-   not break, and the lid buzzes. Static world and free
+   not break, and the lid buzzes. Boat hull/deck and free
    props still collide with both. Free props also keep
    GRP_PLAYER out of their filter so shoving them with your
    shins is manual (footprint blocking + capped push force)
@@ -35,6 +35,7 @@ export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
  * @typedef {Object} PhysicsState
  * @property {boolean} ready - True once Rapier WASM initialized and world is built
  * @property {any} world - Rapier.World instance
+ * @property {any} boatBody - Kinematic rigid body carrying all tugboat colliders and joint anchors
  * @property {any} playerBody - Kinematic capsule sensor mirroring the player
  * @property {number} acc - Fixed-step physics accumulator (s)
  */
@@ -43,6 +44,7 @@ export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
 export var physicsState = {
   ready: false,
   world: null,
+  boatBody: null,
   playerBody: null,
   acc: 0
 };

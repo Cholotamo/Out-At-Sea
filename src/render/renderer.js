@@ -17,11 +17,16 @@ export function initRenderer() {
   sceneState.stage.appendChild(sceneState.renderer.domElement);
 
   sceneState.scene = new THREE.Scene();
-  // Everything belonging to the tug lives in here, uniformly scaled
-  // about the waterline; the flat water plane stays in the scene.
+  // Unified boat transform root (world-space metres, driven by boatPhysics).
+  // Local-unit hull/superstructure sits inside `boat` (scaled BOAT_SCALE);
+  // world-unit static fixtures (hatch coaming, door frame) sit inside `boatWorldParts`.
+  sceneState.boatRoot = new THREE.Group();
+  sceneState.scene.add(sceneState.boatRoot);
   sceneState.boat = new THREE.Group();
   sceneState.boat.scale.setScalar(BOAT_SCALE);
-  sceneState.scene.add(sceneState.boat);
+  sceneState.boatRoot.add(sceneState.boat);
+  sceneState.boatWorldParts = new THREE.Group();
+  sceneState.boatRoot.add(sceneState.boatWorldParts);
   sceneState.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 60);
   sceneState.camera.rotation.order = "YXZ";
 

@@ -14,6 +14,14 @@ import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { playerFeetY } from "../player/silhouette.js";
 import { holdForProp, holdsForProp } from "../interaction/handHelpers.js";
+import {
+  activeBoatQuat,
+  boatLocalToWorldDir,
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld,
+  boatWorldToLocalDir,
+  boatWorldToLocalPoint
+} from "./boatPhysics.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function colliderBoxSDF(spec, px, py, pz) {
@@ -57,8 +65,9 @@ export function doorSegmentEnds(item) {
   var ex = anchor.x + len, ez = anchor.z;
   if (item.body) {
     var r = item.body.rotation();
-    var v = new THREE.Vector3(len, 0, 0)
-      .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+    var qRel = activeBoatQuat().clone().invert()
+      .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+    var v = new THREE.Vector3(len, 0, 0).applyQuaternion(qRel);
     ex = anchor.x + v.x; ez = anchor.z + v.z;
   }
   return { ax: anchor.x, az: anchor.z, bx: ex, bz: ez };
@@ -72,7 +81,7 @@ function applyDoorBodyPush(item, px, pz) {
   st.torque = 0;
   if (holdForProp(item)) return;
 
-  var t = body.translation();
+  var t = boatWorldToLocalPoint(body.translation());
   var spec = item.colliderSpec;
   var feetY = playerFeetY();
   var doorMinY = t.y + spec.offset.y - spec.hy;
@@ -165,8 +174,9 @@ function applyDoorBodyPush(item, px, pz) {
   st.active = true;
   st.sign = pushSign;
   st.torque = pushSign * mag;
-  body.addTorque({ x: axis.x * st.torque, y: axis.y * st.torque,
-                   z: axis.z * st.torque }, true);
+  var axisW = boatLocalToWorldDir(axis);
+  body.addTorque({ x: axisW.x * st.torque, y: axisW.y * st.torque,
+                   z: axisW.z * st.torque }, true);
 }
 export function applyBodyPush(item, px, pz, pvx, pvz) {
   var cfg = item.bodyPush, body = item.body;
@@ -181,17 +191,19 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
     st.active = false; st.sign = 0; st.approach = 0;
   } else {
     var spec = item.colliderSpec, axis = item.joint.axis;
-    var t = body.translation(), r = body.rotation();
-    var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    var t = boatWorldToLocalPoint(body.translation());
+    var r = body.rotation();
+    var quat = activeBoatQuat().clone().invert()
+      .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     var invQ = quat.clone().invert();
     // Torso capsule segment (leaned over the coaming
-    // when standing fore/aft of it), world -> lid-local.
+    // when standing fore/aft of it), boat-local -> lid-local.
     // Push direction below still keys off the feet (pz).
     var cap = bodyPushCapsulePos(item, cfg, px, pz);
     var a = new THREE.Vector3(cap.x, playerFeetY() + cfg.segBot, cap.z)
-      .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+      .sub(t).applyQuaternion(invQ);
     var b = new THREE.Vector3(cap.x, playerFeetY() + cfg.segTop, cap.z)
-      .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
+      .sub(t).applyQuaternion(invQ);
     function sdfAt(u) {
       return colliderBoxSDF(spec,
         a.x + (b.x - a.x) * u,
@@ -274,8 +286,7 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
       else if (pen < 0.025) { st.sign = sideSign; }
     }
     var theta = jointAngle(item);
-    var av = body.angvel();
-    var omega = av.x * axis.x + av.y * axis.y + av.z * axis.z;
+    var omega = jointOmega(item);
     var rAlong = rv.x * axis.x + rv.y * axis.y + rv.z * axis.z;
     var rPerp = Math.sqrt(Math.max(0.000001,
       rv.lengthSq() - rAlong * rAlong));
@@ -319,9 +330,9 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
     (1 - Math.exp(-PHYS_DT / 0.038));
   if (target === 0 && Math.abs(st.torque) < 0.01) st.torque = 0;
   if (st.torque !== 0) {
-    var ax = item.joint.axis;
-    body.addTorque({ x: ax.x * st.torque, y: ax.y * st.torque,
-                     z: ax.z * st.torque }, true);
+    var axW = boatLocalToWorldDir(item.joint.axis);
+    body.addTorque({ x: axW.x * st.torque, y: axW.y * st.torque,
+                     z: axW.z * st.torque }, true);
   }
 }
 /* ---------- Capped body push: torso/shins vs free props ----------
@@ -358,8 +369,10 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
    the hold, so neither blocks you. */
 export function propFootprint(prop) {
   if (!prop.body) return null;
-  var t = prop.body.translation(), r = prop.body.rotation();
-  var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var t = boatWorldToLocalPoint(prop.body.translation());
+  var r = prop.body.rotation();
+  var quat = activeBoatQuat().clone().invert()
+    .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
   var h = prop.pushHalf;
   var corners = [];
   [-1, 1].forEach(function (sx) {
@@ -367,7 +380,7 @@ export function propFootprint(prop) {
       [-1, 1].forEach(function (sz) {
         corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z)
           .applyQuaternion(quat)
-          .add(new THREE.Vector3(t.x, t.y, t.z)));
+          .add(t));
       });
     });
   });
@@ -481,8 +494,15 @@ export function applyPropBodyPush(prop, px, pz) {
                    player.vz * contact.nz);
   if (intended <= 0.03) return;
   var target = intended * prop.pushSpeedFactor;
+  var tW = prop.body.translation();
   var lv = prop.body.linvel();
-  var vAlong = -(lv.x * contact.nx + lv.z * contact.nz);
+  var bptv = boatPointVelocityWorld(tW);
+  var vRelLocal = boatWorldToLocalDir({
+    x: lv.x - bptv.x,
+    y: lv.y - bptv.y,
+    z: lv.z - bptv.z
+  });
+  var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
   var dv = target - vAlong;
   // Friction feedforward, faded in with the speed
   // deficit so it never launches a prop already moving
@@ -500,6 +520,8 @@ export function applyPropBodyPush(prop, px, pz) {
   if (!(contactY > contact.minY)) {
     contactY = (contact.minY + contact.maxY) / 2;
   }
+  var fWorld = boatLocalToWorldDir({ x: -contact.nx * force, y: 0, z: -contact.nz * force });
+  var pWorld = boatLocalToWorldPoint({ x: contact.cx, y: contactY, z: contact.cz });
   // Rapier forces persist across steps: clear before
   // applying, and stepPhysics clears again after the
   // step, so a released contact never leaves a ghost
@@ -507,7 +529,7 @@ export function applyPropBodyPush(prop, px, pz) {
   prop.body.resetForces(true);
   prop.body.resetTorques(true);
   prop.body.addForceAtPoint(
-    { x: -contact.nx * force, y: 0, z: -contact.nz * force },
-    { x: contact.cx, y: contactY, z: contact.cz }, true);
+    { x: fWorld.x, y: fWorld.y, z: fWorld.z },
+    { x: pWorld.x, y: pWorld.y, z: pWorld.z }, true);
   prop.bodyPushContact = true;
 }
