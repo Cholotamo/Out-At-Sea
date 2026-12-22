@@ -36,6 +36,7 @@ import {
   handSideForTapX,
   holdForProp,
   holdList,
+  holdMinDepth,
   holdsForProp,
   interactableCenter,
   pocketAnimatingHold,
@@ -149,12 +150,13 @@ export function pickProp(ndcX, ndcY) {
 // so the pair is carried centred with no hip
 // drift, and pinch/window/table/rotate move both
 // hands together (syncPairFrom at the funnels).
-export function makeHold(prop, local, mode, side, depth, quat) {
+export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
   var now = performance.now();
+  var targetD = depthTarget != null ? depthTarget : depth;
   return {
     prop: prop, local: local, mode: mode, breakTimer: 0,
-    depth: depth, depthTarget: depth,
-    depthSamples: [{ t: now, d: depth, src: "grab" }],
+    depth: depth, depthTarget: targetD,
+    depthSamples: [{ t: now, d: targetD, src: "grab" }],
     // Rotate clutch state. targetQuat starts at the prop's
     // current orientation and is re-synced every time a
     // rotate begins, so rotation never snaps; the torque
@@ -283,13 +285,15 @@ export function grabProp(pick, mode, preferredSide) {
     local.z = Math.max(-prop.grip.across,
       Math.min(prop.grip.across, local.z));
   }
-  // Natural grab distance, clamped to the usual
-  // 0.55-1.5m: a floor-reach grab (pick.dist up to
-  // 2.1m) starts at the 1.5m limit and the hand
-  // spring pulls the thing in to it — no teleport,
-  // never held beyond the normal limit.
-  var depth = clampDepth(pick.dist);
-  var hold = makeHold(prop, local, mode, side, depth, quat);
+  // Natural grab distance: free props picked beyond max depth
+  // start at their real grab distance and glide smoothly inward
+  // to depthTarget (<= maxDepth), while throw samples anchor at
+  // depthTarget so reel-in never counts as a pull-in windup.
+  // Constrained fixtures clamp both straight to [0.55, 1.50].
+  var targetDepth = clampDepth(pick.dist, prop);
+  var initDepth = (prop.kind === "free" && isFinite(pick.dist)) ?
+    Math.max(holdMinDepth(prop), pick.dist) : targetDepth;
+  var hold = makeHold(prop, local, mode, side, initDepth, quat, targetDepth);
   handState.hands[side] = hold;
   handState.activeHand = side;   // the hand that just grabbed is active
   prop.sleepTimer = 0;
@@ -307,10 +311,7 @@ export function grabProp(pick, mode, preferredSide) {
     // widened to minHalfSpan when the tap lands
     // near the middle, so a centre tap still gets
     // two distinct grips; pair centre is the
-    // midpoint of the two grips. Either way the
-    // centre rides the centre ray, carried
-    // centred, never at a hip, and depth is
-    // judged to it, clamped to 0.55-1.5m.
+    // midpoint of the two grips.
     var mirror, centreLocal;
     if (prop.pairGrip && prop.pairGrip.mirror === "centreline") {
       var minHalf = prop.pairGrip.minHalfSpan || 0.26;
@@ -336,12 +337,15 @@ export function grabProp(pick, mode, preferredSide) {
     }
     var centreWorld = centreLocal.clone().applyQuaternion(quat)
       .add(new THREE.Vector3(t.x, t.y, t.z));
-    hold.depth = hold.depthTarget =
-      clampDepth(eyePos().distanceTo(centreWorld));
+    var centreDist = eyePos().distanceTo(centreWorld);
+    var pairTarget = clampDepth(centreDist, prop);
+    hold.depth = prop.kind === "free" ?
+      Math.max(holdMinDepth(prop), centreDist) : pairTarget;
+    hold.depthTarget = pairTarget;
     hold.depthSamples = [{ t: performance.now(),
-      d: hold.depth, src: "grab" }];
+      d: pairTarget, src: "grab" }];
     var second = makeHold(prop, mirror, mode, -side,
-      hold.depth, quat);
+      hold.depth, quat, hold.depthTarget);
     handState.hands[-side] = second;
     linkPair(hold, second, centreLocal);
   }

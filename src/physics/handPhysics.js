@@ -15,9 +15,16 @@ import {
   CARRY_YAW_PAIR_SERVO_MUL,
   CARRY_YAW_STALL_SPEED,
   CARRY_YAW_STALL_TIME,
+  CONSTRAINED_DEPTH_MIN,
+  CONSTRAINED_HAND_REACH_MAX,
   DEPTH_MAX,
   DEPTH_MIN,
+  FREE_BREAK_DIST,
+  FREE_STRAIN_DIST,
   HAND_REACH_MAX,
+  HIP_DRIFT_LAT,
+  HIP_DRIFT_START,
+  HIP_DRIFT_VERT,
   PHYS_DT,
   POCKET_DEPTH_EPS
 } from "../config/interaction.js";
@@ -29,6 +36,8 @@ import {
   activeHeld,
   clampDepth,
   holdList,
+  holdMaxDepth,
+  holdMinDepth,
   holdsForProp,
   pocketAnimatingHold,
   syncPairFrom
@@ -233,17 +242,18 @@ export function updateHandDepth(dt, hold) {
   if (Math.abs(hold.depthTarget - hold.depth) < 0.0005) {
     hold.depth = hold.depthTarget;
   }
-  hold.depth = clampDepth(hold.depth);
+  var minD = holdMinDepth(hold.prop);
+  hold.depth = Math.max(minD, hold.depth);
   // The pocket dwell clock starts when the ACTUAL
   // depth reaches the hip clamp, not when the
   // target first pins there — the thing must have
   // sat at the hip, not merely been aimed at it.
-  if (hold.depthTarget <= DEPTH_MIN + 0.001 &&
-      hold.depth <= DEPTH_MIN + POCKET_DEPTH_EPS) {
+  if (hold.depthTarget <= minD + 0.001 &&
+      hold.depth <= minD + POCKET_DEPTH_EPS) {
     if (!hold.pocketClampSince) {
       hold.pocketClampSince = performance.now();
     }
-  } else if (hold.depthTarget > DEPTH_MIN + 0.001) {
+  } else if (hold.depthTarget > minD + 0.001) {
     hold.pocketClampSince = 0;
   }
   // Hand blend chases the active side (~0.5s swing), so a
@@ -268,34 +278,39 @@ export function updateHandDepth(dt, hold) {
 // tilts the window plane) and vertical along world up —
 // plus the active-hand drift: far away the item rides
 // the centre ray (aiming stays honest), and as depth
-// pulls in from 1.15m to 0.55m it eases toward the
-// active hand's side and down to the hip (0.28m over,
-// 0.18m down), clearing the centre of the screen. The
+// pulls in toward the close stop it eases toward the
+// active hand's side and down to the hip (tighter for
+// free props so close tools stay clearly framed). The
 // drift and the clutch offsets share one allowed area
 // (manipulationLimits): the hip position itself is
 // always inside it, and a wipe can only use whatever
 // room the drift has not already taken on that side.
-// Hinged door and hatch get half drift strength, so
-// the angled pull does not drag them into their
-// frames. Throw ignores all of this and launches pure
-// camera direction, as before. The area and the
-// combined reach are re-clamped here too (without
-// mutating the stored offsets), since look, depth or
-// aspect can change between the stored clamp and the
-// target being read.
+// Hinged door and hatch keep the original 1.15m->0.55m
+// ramp at half drift strength, so the angled pull does
+// not drag them into their frames. Throw ignores all of
+// this and launches pure camera direction, as before.
 export function handDrift(hold) {
   hold = hold || activeHeld();
   if (!hold) return { lat: 0, vert: 0 };
   // Two hands carry centred: no hip drift for a
   // pair, however close it is pulled in.
   if (hold.pairPartner) return { lat: 0, vert: 0 };
-  var t = (1.15 - hold.depth) / (1.15 - DEPTH_MIN);
+  if (hold.prop.kind === "constrained") {
+    var ct = (1.15 - hold.depth) / (1.15 - CONSTRAINED_DEPTH_MIN);
+    ct = Math.max(0, Math.min(1, ct));
+    var cSmooth = ct * ct * (3 - 2 * ct);
+    return {
+      lat: hold.handBlend * 0.28 * cSmooth * 0.5,
+      vert: -0.18 * cSmooth * 0.5
+    };
+  }
+  var minD = holdMinDepth(hold.prop);
+  var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
   t = Math.max(0, Math.min(1, t));
   var smooth = t * t * (3 - 2 * t);
-  var strength = hold.prop.kind === "constrained" ? 0.5 : 1;
   return {
-    lat: hold.handBlend * 0.28 * smooth * strength,
-    vert: -0.18 * smooth * strength
+    lat: hold.handBlend * HIP_DRIFT_LAT * smooth,
+    vert: HIP_DRIFT_VERT * smooth
   };
 }
 export function computeHandTarget(hold) {
@@ -307,7 +322,9 @@ export function computeHandTarget(hold) {
   var effVert = Math.max(-lim.down, Math.min(lim.up,
     hold.offsetVert + lim.drift.vert));
   var off2 = effLat * effLat + effVert * effVert;
-  var allowed2 = HAND_REACH_MAX * HAND_REACH_MAX -
+  var reachMax = hold.prop.kind === "constrained" ?
+    CONSTRAINED_HAND_REACH_MAX : HAND_REACH_MAX;
+  var allowed2 = reachMax * reachMax -
                  hold.depth * hold.depth;
   if (off2 > allowed2 && off2 > 0) {
     var offScale = Math.sqrt(Math.max(0, allowed2) / off2);
@@ -457,8 +474,8 @@ export function applyHandForce(hold) {
   // hand slipping drops a two-handed crate/hatch
   // outright (releaseGrab).
   var constrained = prop.kind === "constrained";
-  var breakDist = constrained ? 1.7 : 1.8;
-  var strainDist = constrained ? 1.12 : 1.0;
+  var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
+  var strainDist = constrained ? 1.12 : FREE_STRAIN_DIST;
   var strainTime = constrained ? 0.45 : 0.3;
   if (dist > breakDist) { releaseGrab(false, hold); return; }
   if (dist > strainDist) {

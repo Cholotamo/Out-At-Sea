@@ -6,6 +6,8 @@
 
 import { THREE } from "../lib/three.js";
 import {
+  CONSTRAINED_DEPTH_MAX,
+  CONSTRAINED_DEPTH_MIN,
   DEPTH_MAX,
   DEPTH_MIN,
   MODE_CUE_FADE_MS,
@@ -36,8 +38,18 @@ export function pocketAnimForProp(prop) {
   }
   return null;
 }
-export function clampDepth(d) {
-  return Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, d));
+export function holdMinDepth(prop) {
+  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MIN;
+  if (prop && prop.tuning && prop.tuning.minDepth != null) return prop.tuning.minDepth;
+  return DEPTH_MIN;
+}
+export function holdMaxDepth(prop) {
+  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MAX;
+  if (prop && prop.tuning && prop.tuning.maxDepth != null) return prop.tuning.maxDepth;
+  return DEPTH_MAX;
+}
+export function clampDepth(d, prop) {
+  return Math.max(holdMinDepth(prop), Math.min(holdMaxDepth(prop), d));
 }
 // Has the held thing ACTUALLY arrived at the hip?
 // depthTarget alone says only where it is headed:
@@ -51,10 +63,12 @@ export function clampDepth(d) {
 // along the look ray — looking down at your hip
 // must not count against you).
 export function pocketReadyAtHip(hold) {
-  if (!hold || hold.depthTarget > DEPTH_MIN + 0.001) {
+  if (!hold) return false;
+  var minD = holdMinDepth(hold.prop);
+  if (hold.depthTarget > minD + 0.001) {
     return false;
   }
-  if (hold.depth > DEPTH_MIN + POCKET_DEPTH_EPS) {
+  if (hold.depth > minD + POCKET_DEPTH_EPS) {
     return false;
   }
   var grab = hold.local.clone()

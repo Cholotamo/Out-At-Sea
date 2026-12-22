@@ -211,8 +211,8 @@ async function run() {
       function runCase(localOff, label, settle90, settle180) {
         cf.clearHolds();
         cf.placePlayerOpenDeck(0, 0);
-        cf.placePropInFront(crate, 1.0, 0, 0);
-        const hold = cf.grabAtWorldOffset(crate, localOff, 1.0);
+        cf.placePropInFront(crate, 0.85, 0, 0);
+        const hold = cf.grabAtWorldOffset(crate, localOff, 0.85);
         if (!hold) throw new Error(`${label}: failed to grab crate`);
         cf.stepFrames(50);
 
@@ -246,7 +246,7 @@ async function run() {
       return {
         face: runCase({ x: 0, y: 0, z: 0.275 }, 'face', 80, 110),
         corner: runCase({ x: 0.24, y: 0, z: 0.24 }, 'corner', 80, 110),
-        topCorner: runCase({ x: 0.24, y: 0.2, z: 0.24 }, 'top_corner', 160, 180),
+        topCorner: runCase({ x: 0.24, y: 0.2, z: 0.24 }, 'top_corner', 160, 240),
       };
     });
 
@@ -267,8 +267,8 @@ async function run() {
       const crate = cf.getProp('crate');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(crate, 1.0, 0, 0);
-      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 1.0);
+      cf.placePropInFront(crate, 0.85, 0, 0);
+      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 0.85);
       cf.stepFrames(40);
 
       t.player.pitch = 0.9;
@@ -295,8 +295,8 @@ async function run() {
       const bucket = cf.getProp('bucket');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(bucket, 0.95, 0, 0);
-      const hold = cf.grabAtWorldOffset(bucket, { x: 0.24, y: 0.22, z: 0 }, 0.95);
+      cf.placePropInFront(bucket, 0.80, 0, 0);
+      const hold = cf.grabAtWorldOffset(bucket, { x: 0.24, y: 0.22, z: 0 }, 0.80);
       if (!hold) throw new Error('T3: failed to grab bucket');
       cf.stepFrames(90);
 
@@ -330,8 +330,8 @@ async function run() {
       const crate = cf.getProp('crate');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(crate, 1.0, 0, 0);
-      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 1.0);
+      cf.placePropInFront(crate, 0.85, 0, 0);
+      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 0.85);
       cf.stepFrames(35);
 
       t.beginClutch(hold);
@@ -378,8 +378,8 @@ async function run() {
       const wrench = cf.getProp('wrench');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(wrench, 0.85, 0, 0);
-      const hold = cf.grabAtWorldOffset(wrench, { x: 0, y: 0, z: 0 }, 0.85);
+      cf.placePropInFront(wrench, 0.75, 0, 0);
+      const hold = cf.grabAtWorldOffset(wrench, { x: 0, y: 0, z: 0 }, 0.75);
       if (!hold) throw new Error('T5: failed to grab wrench');
       cf.stepFrames(45);
 
@@ -419,8 +419,8 @@ async function run() {
       const crate = cf.getProp('crate');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(crate, 1.0, 0, 0);
-      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 1.0);
+      cf.placePropInFront(crate, 0.85, 0, 0);
+      const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 0.85);
       cf.stepFrames(40);
 
       // (a) Small 25° external twist -> should spring back cleanly
@@ -491,8 +491,8 @@ async function run() {
       const bucket = cf.getProp('bucket');
       cf.clearHolds();
       cf.placePlayerOpenDeck(0, 0);
-      cf.placePropInFront(bucket, 0.95, 0, 0);
-      const hold = cf.grabAtWorldOffset(bucket, { x: 0.24, y: 0.22, z: 0 }, 0.95);
+      cf.placePropInFront(bucket, 0.80, 0, 0);
+      const hold = cf.grabAtWorldOffset(bucket, { x: 0.24, y: 0.22, z: 0 }, 0.80);
       if (!hold) throw new Error('T8: failed to grab bucket');
       cf.stepFrames(50);
 

@@ -9,6 +9,11 @@ import { THREE } from "../lib/three.js";
 import { EYE } from "../config/boat.js";
 import {
   CLUTCH_MODES,
+  CONSTRAINED_HAND_REACH_MAX,
+  CONSTRAINED_MANIP_CEIL_H,
+  CONSTRAINED_OFFSET_LAT_MAX,
+  CONSTRAINED_OFFSET_VERT_MAX,
+  CONSTRAINED_OFFSET_VERT_MIN,
   HAND_REACH_MAX,
   MANIP_CEIL_H,
   MANIP_CEIL_MIN_UP,
@@ -108,10 +113,15 @@ export function manipulationLimits(hold) {
   hold = hold || activeHeld();
   var drift = handDrift(hold);
   if (!hold) return { lat: 0, up: 0, down: 0, drift: drift };
-  var depth = clampDepth(hold.depth);
+  var constrained = hold.prop.kind === "constrained";
+  var offLatMax = constrained ? CONSTRAINED_OFFSET_LAT_MAX : OFFSET_LAT_MAX;
+  var offVertMin = constrained ? CONSTRAINED_OFFSET_VERT_MIN : OFFSET_VERT_MIN;
+  var offVertMax = constrained ? CONSTRAINED_OFFSET_VERT_MAX : OFFSET_VERT_MAX;
+  var ceilH = constrained ? CONSTRAINED_MANIP_CEIL_H : MANIP_CEIL_H;
+  var depth = clampDepth(hold.depth, hold.prop);
   var tanV = Math.tan(sceneState.camera.fov * Math.PI / 360);
   var tanH = tanV * sceneState.camera.aspect;
-  var lat = Math.min(OFFSET_LAT_MAX, depth * Math.min(
+  var lat = Math.min(offLatMax, depth * Math.min(
     tanH * MANIP_VIEW_MARGIN, MANIP_LAT_TAN_MAX));
   // The hip carry is always inside the area.
   lat = Math.max(lat, Math.abs(drift.lat));
@@ -120,14 +130,14 @@ export function manipulationLimits(hold) {
     MANIP_VERT_UP_TAN_MAX);
   var denomUp = cosP - tUp * sinP;
   var up = denomUp > 0.05 ? tUp * depth / denomUp :
-    OFFSET_VERT_MAX;
+    offVertMax;
   var tDown = Math.min(tanV * MANIP_VIEW_MARGIN,
     MANIP_VERT_DOWN_TAN_MAX);
   var denomDown = cosP + tDown * sinP;
   var down = denomDown > 0.05 ? tDown * depth / denomDown :
-    -OFFSET_VERT_MIN;
-  up = Math.min(OFFSET_VERT_MAX, up);
-  down = Math.min(-OFFSET_VERT_MIN, down);
+    -offVertMin;
+  up = Math.min(offVertMax, up);
+  down = Math.min(-offVertMin, down);
   down = Math.max(down, Math.abs(Math.min(drift.vert, 0)));
   // Absolute height bounds, from the feet you stand
   // on. The centre ray itself is never below the
@@ -139,7 +149,7 @@ export function manipulationLimits(hold) {
   // instead of dragging the target back down.
   var centreH = EYE + depth * sinP;
   up = Math.min(up, Math.max(MANIP_CEIL_MIN_UP,
-    MANIP_CEIL_H - centreH));
+    ceilH - centreH));
   down = Math.min(down, Math.max(0, centreH - MANIP_FLOOR_H));
   return { lat: lat, up: up, down: down, drift: drift };
 }
@@ -172,16 +182,9 @@ export function softManipMove(eff, delta, limPos, limNeg) {
   return eff;
 }
 // Keep the stored offsets inside the allowed area and
-// the combined reach (depth with offsets) inside
-// HAND_REACH_MAX, so the target can never leave grip
-// range, swing behind the player, or leave the view:
-// depth alone is already clamped 0.55-1.5m along the
-// look ray, and offsets only shrink to fit. Runs on
-// every wipe drag and every frame as depth and hip
-// drift move (updateHandDepth), so pulling close,
-// passing hand to hand, looking down at a lowered
-// item or rotating the phone all ease the offset in
-// gradually with the motion that shrank the area.
+// the combined reach (depth with offsets) inside the
+// item's reach ceiling, so the target can never leave
+// grip range, swing behind the player, or leave the view.
 export function clampOffsets(hold) {
   hold = hold || activeHeld();
   if (!hold) return;
@@ -191,8 +194,10 @@ export function clampOffsets(hold) {
   var effVert = Math.max(-lim.down, Math.min(lim.up,
     hold.offsetVert + lim.drift.vert));
   var off2 = effLat * effLat + effVert * effVert;
-  var depth = clampDepth(hold.depth);
-  var allowed2 = HAND_REACH_MAX * HAND_REACH_MAX -
+  var depth = clampDepth(hold.depth, hold.prop);
+  var reachMax = hold.prop.kind === "constrained" ?
+    CONSTRAINED_HAND_REACH_MAX : HAND_REACH_MAX;
+  var allowed2 = reachMax * reachMax -
                  depth * depth;
   if (off2 > allowed2 && off2 > 0) {
     var scale = Math.sqrt(Math.max(0, allowed2) / off2);
@@ -288,7 +293,7 @@ export function applyClutchDrag(dxPx, dyPx, input, hold) {
     // clampOffsets in updateHandDepth eases the
     // lateral offset in as the depth follows, so a
     // sideways-then-in table wipe stays in view.
-    var nextDepth = clampDepth(hold.depthTarget - dyPx * sens);
+    var nextDepth = clampDepth(hold.depthTarget - dyPx * sens, hold.prop);
     if (nextDepth !== hold.depthTarget) {
       hold.depthTarget = nextDepth;
       // Re-anchor the throw detector at the new depth:

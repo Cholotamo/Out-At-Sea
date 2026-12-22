@@ -36,7 +36,7 @@ src/
 
   config/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
-    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
+    interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
 
   state/                      Shared mutable domain state objects (single source of truth)
@@ -60,7 +60,7 @@ src/
     hull.js                   Animated wave water plane, lofted hull shell, deck (hatch cutout), bulwarks
     superstructure.js         Wheelhouse, cabin, vestibule, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench) with calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow rig
@@ -72,14 +72,14 @@ src/
     boatPhysics.js            6-DOF buoyancy, wave forcing, hydrodynamic damping, mooring, payload heel, pose interp & frame transforms
     jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
     bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, mass/momentum-tiered prop push & knockback
-    handPhysics.js            PD hand targets, depth chase, carry-yaw stabilization, boat-relative damping & joint servos
+    handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 
   interaction/
-    handHelpers.js            Dual-hand queries, freeHandSide(), setActiveHand(), pair sync, mode cues
-    grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, grab/release
-    pocket.js                 Hip-pocket anchoring, critically-damped spring anims, live tracking, interruptible aborts, retrieval
-    throw.js                  Pull-push throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
-    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, soft bounds, torque
+    handHelpers.js            Dual-hand queries, prop-aware depth bounds, freeHandSide(), setActiveHand(), pair sync, mode cues
+    grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, smooth far-grab reel-in, grab/release
+    pocket.js                 Close hip-pocket anchoring, critically-damped spring anims, live tracking, interruptible aborts, retrieval
+    throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
+    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
 
   input/

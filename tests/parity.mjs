@@ -398,9 +398,21 @@ async function main() {
       assert.ok(Number.isFinite(res.hatchState.angle) && Number.isFinite(res.hatchState.omega), `${label}: hatch joint NaN`);
     };
 
+    const expectedReachLimits = {
+      grab: 1.4,
+      floor: 2.1,
+      floorPointMaxH: 0.45,
+      floorPointMinH: -0.55,
+      floorPropTopMaxH: 0.4,
+      floorHoriz: 1.35,
+      depthMin: 0.36,
+      depthMax: 0.95,
+    };
+
     assertApiSuperset(builtRun.result.apiKeys, cpRun.result.apiKeys, 'built index.html (HTTP)');
     console.log(`[PASS] API key superset (${builtRun.result.apiKeys.length} keys >= ${cpRun.result.apiKeys.length} checkpoint keys)`);
     assertBehavioralRun(builtRun.result, 'built index.html (HTTP)');
+    compareApprox(builtRun.result.initial.reachLimits, expectedReachLimits, 'built reachLimits', 1e-4);
     console.log('[PASS] HTTP behavioral smoke (move/clamp, 1H grab/step, clutch, pocket/retrieve, throw, 2H crate, fore hatch)');
 
     // 2. file:// boot & behavioral smoke (zero external network requests)
@@ -409,6 +421,7 @@ async function main() {
     assertCleanRun(fileRun, 'built index.html (file://)');
     assertApiSuperset(fileRun.result.apiKeys, cpRun.result.apiKeys, 'built index.html (file://)');
     assertBehavioralRun(fileRun.result, 'built index.html (file://)');
+    compareApprox(fileRun.result.initial.reachLimits, expectedReachLimits, 'file:// reachLimits', 1e-4);
     console.log('[PASS] file:// offline boot & smoke (0 network requests, 0 errors)');
 
     // 3. Vite dev server smoke check
@@ -424,6 +437,7 @@ async function main() {
     assertCleanRun(devRun, 'Vite dev server');
     assertApiSuperset(devRun.result.apiKeys, cpRun.result.apiKeys, 'Vite dev server');
     assertBehavioralRun(devRun.result, 'Vite dev server');
+    compareApprox(devRun.result.initial.reachLimits, expectedReachLimits, 'Vite dev reachLimits', 1e-4);
     console.log(`[PASS] Vite dev server smoke (${viteOrigin}/?test=1)`);
 
     console.log('\nALL PARITY & SMOKE CHECKS PASSED!');

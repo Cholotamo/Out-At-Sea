@@ -133,7 +133,7 @@ async function run() {
         emit(p.elB, 'pointerup', p.idB, p.bx, p.by);
       };
 
-      const resetSceneHold = (propName = 'wrench', mode = 'rotate', depth = 1.0) => {
+      const resetSceneHold = (propName = 'wrench', mode = 'rotate', depth = 0.85) => {
         const t = window.__littleTugTest;
         t.startPlay(false);
         document.body.classList.add('touch');
@@ -221,7 +221,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       const d0 = hold.depthTarget;
       const t0 = performance.now();
       const pair = h.startTouchPair([150, 320], [240, 320]);
@@ -240,7 +240,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       const pair = h.startTouchPair([150, 320], [230, 320]);
       await h.movePairSteps(pair, 150, 320, 254, 320, 4, 8);
       const tt = t.getTwoTouch();
@@ -254,7 +254,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'window', 1.0);
+      const hold = h.resetSceneHold('wrench', 'window', 0.85);
       const d0 = hold.depthTarget;
       const pair = h.startTouchPair([150, 320], [250, 320]);
       // Move B straight down by 60px (distance grows ~16.6px, < 18px; minFinger = 0)
@@ -272,7 +272,7 @@ async function run() {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
       // Rotate mode
-      const holdR = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const holdR = h.resetSceneHold('wrench', 'rotate', 0.85);
       const dR0 = holdR.depthTarget;
       const t0 = performance.now();
       let pair = h.startTouchPair([150, 300], [230, 300]);
@@ -285,7 +285,7 @@ async function run() {
       if (Math.abs(holdR.depthTarget - dR0) > 1e-6) throw new Error('rotate clutch must not change depth');
       h.endPair(pair);
       // Window mode
-      const holdW = h.resetSceneHold('wrench', 'window', 1.0);
+      const holdW = h.resetSceneHold('wrench', 'window', 0.85);
       const dW0 = holdW.depthTarget;
       pair = h.startTouchPair([150, 300], [230, 300]);
       await h.movePairSteps(pair, 180, 280, 260, 280, 4, 6);
@@ -294,8 +294,8 @@ async function run() {
       if (!(holdW.offsetLat > 0 && holdW.offsetVert > 0)) throw new Error(`expected window offset change: (${holdW.offsetLat}, ${holdW.offsetVert})`);
       if (Math.abs(holdW.depthTarget - dW0) > 1e-6) throw new Error('window clutch must not change depth');
       h.endPair(pair);
-      // Table mode
-      const holdT = h.resetSceneHold('wrench', 'table', 1.0);
+      // Table mode (start at 0.75m so pushing out has room toward 0.95m)
+      const holdT = h.resetSceneHold('wrench', 'table', 0.75);
       const dT0 = holdT.depthTarget;
       pair = h.startTouchPair([150, 300], [230, 300]);
       await h.movePairSteps(pair, 175, 265, 255, 265, 4, 6);
@@ -310,7 +310,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       const pair = h.startTouchPair([140, 320], [240, 320]);
       // Rotate 90 degrees about midpoint (190, 320) keeping distance = 100
       for (let i = 1; i <= 10; i++) {
@@ -336,7 +336,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'window', 1.0);
+      const hold = h.resetSceneHold('wrench', 'window', 0.85);
       const d0 = hold.depthTarget;
       const pair = h.startTouchPair([100, 320], [180, 320]);
       const steps = 28;
@@ -356,24 +356,24 @@ async function run() {
     });
     pass('6. Long sloppy parallel drag stays locked in clutch');
 
-    // 7. Fast pull-close + flick-push throw stays in pinch and throws prop
+    // 7. Fast pull-close + full-range flick-push throw stays in pinch and throws prop
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.15);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.92);
       const pair = h.startTouchPair([160, 320], [230, 320]);
-      // Pull close (spread) smoothly with slight rightward drift
+      // Pull close (spread ~120px: 0.92 -> 0.36m) smoothly with slight rightward drift
       for (let i = 1; i <= 8; i++) {
         const f = i / 8;
-        h.movePairTo(pair, 160 - 45 * f + 6 * f, 320, 230 + 45 * f + 6 * f, 320);
+        h.movePairTo(pair, 160 - 60 * f + 6 * f, 320, 230 + 60 * f + 6 * f, 320);
         await h.sleep(14);
       }
-      // Flick push far (pinch fast)
+      // Flick push far (pinch fast ~130px across full 0.59m range in ~72ms -> >6.5 m/s)
       for (let i = 1; i <= 6; i++) {
         const f = i / 6;
-        h.movePairTo(pair, 121 + 68 * f, 320, 281 - 68 * f, 320);
+        h.movePairTo(pair, 106 + 65 * f, 320, 296 - 65 * f, 320);
         if (t.getHeld() === null) break;
-        await h.sleep(14);
+        await h.sleep(12);
       }
       if (t.getHeld() !== null) throw new Error(`expected fast pull-push to throw prop (still held, mode=${JSON.stringify(t.getTwoTouch())})`);
       if (hold.clutchEngaged) throw new Error('throw must never engage clutch');
@@ -385,7 +385,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'window', 1.1);
+      const hold = h.resetSceneHold('wrench', 'window', 0.90);
       const pair = h.startTouchPair([150, 320], [230, 320]);
       await h.movePairSteps(pair, 120, 320, 260, 320, 5, 10);
       let tt = t.getTwoTouch();
@@ -408,7 +408,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       const pair = h.startTouchPair([140, 320], [220, 320]);
       await h.movePairSteps(pair, 175, 320, 255, 320, 5, 10);
       let tt = t.getTwoTouch();
@@ -430,7 +430,7 @@ async function run() {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
       // 10a: clutch -> sustained drag -> sharp 45px pinch without pause
-      const holdA = h.resetSceneHold('wrench', 'window', 1.0);
+      const holdA = h.resetSceneHold('wrench', 'window', 0.85);
       let pair = h.startTouchPair([100, 320], [180, 320]);
       await h.movePairSteps(pair, 160, 320, 240, 320, 6, 12);
       if (t.getTwoTouch()?.mode !== 'clutch') throw new Error('10a: expected clutch');
@@ -449,7 +449,7 @@ async function run() {
       h.endPair(pair);
 
       // 10b: pinch -> sustained spread -> sharp 42px parallel drag without pause
-      const holdB = h.resetSceneHold('wrench', 'window', 1.0);
+      const holdB = h.resetSceneHold('wrench', 'window', 0.85);
       pair = h.startTouchPair([160, 320], [220, 320]);
       await h.movePairSteps(pair, 120, 320, 260, 320, 6, 12);
       if (t.getTwoTouch()?.mode !== 'pinch') throw new Error('10b: expected pinch');
@@ -497,7 +497,7 @@ async function run() {
       const t = window.__littleTugTest;
 
       // 12a: pair double-tap on held item cycles clutch mode
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       for (let i = 0; i < 12; i++) t.stepPhysics(1 / 60, t.player.x, t.player.z);
       const pos = hold.prop.body.translation();
       const targetPt = t.eyePos().clone().set(pos.x, pos.y, pos.z);
@@ -532,7 +532,7 @@ async function run() {
       if (t.getActiveHand() !== -1) throw new Error(`12c: expected bridged joystick double-tap to select hand -1, got ${t.getActiveHand()}`);
 
       // 12d: gesture that classified then pause-reopened (mode === null) must NEVER trigger pair tap on lift
-      const holdD = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const holdD = h.resetSceneHold('wrench', 'rotate', 0.85);
       const posD = holdD.prop.body.translation();
       const [dx, dy] = h.projectWorld(t.eyePos().clone().set(posD.x, posD.y, posD.z));
       const p1 = h.startTouchPair([dx - 20, dy], [dx + 20, dy]);
@@ -553,7 +553,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      h.resetSceneHold('wrench', 'rotate', 1.0);
+      h.resetSceneHold('wrench', 'rotate', 0.85);
       const jr = h.joyZone.getBoundingClientRect();
       if (jr.width === 0 || jr.height === 0) throw new Error('joystickZone must be laid out');
       // Two touches on #stage just 2px right of joystickZone right edge (old 8px halo blocked these!)
@@ -573,7 +573,7 @@ async function run() {
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
-      const hold = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       if (!t.pocketHeld(hold)) throw new Error('failed to pocket wrench');
       const pa = t.getPocketAnims()['1'];
       if (pa) t.updatePocketAnims(pa.startT + pa.dur + 50);
@@ -596,7 +596,7 @@ async function run() {
       h.endPair(pair);
 
       // 14c: direct pinch on empty hand with full pocket retrieves immediately
-      const hold2 = h.resetSceneHold('wrench', 'rotate', 1.0);
+      const hold2 = h.resetSceneHold('wrench', 'rotate', 0.85);
       t.pocketHeld(hold2);
       const pa2 = t.getPocketAnims()['1'];
       if (pa2) t.updatePocketAnims(pa2.startT + pa2.dur + 50);

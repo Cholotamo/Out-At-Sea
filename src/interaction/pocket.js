@@ -32,6 +32,7 @@ import { snapshotProp } from "../physics/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   anyHeld,
+  holdMinDepth,
   pocketAnimForProp
 } from "./handHelpers.js";
 import { makeHold } from "./grab.js";
@@ -46,14 +47,13 @@ export function pocketForward() {
   return new THREE.Vector3(
     -Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 }
-// Where the pocket mouth sits: tucked low at that hip,
-// closer to the body so visibility cutoff happens cleanly
-// out of sight near the bottom of the view.
+// Where the pocket mouth sits: close at that hip,
+// closer to the camera than the hip hand target.
 export function pocketAnchorWorld(side) {
   var feet = playerFeetWorld();
-  return new THREE.Vector3(feet.x, feet.y + 0.96, feet.z)
-    .addScaledVector(pocketRight(), side * 0.31)
-    .addScaledVector(pocketForward(), 0.28);
+  return new THREE.Vector3(feet.x, feet.y + 1.24, feet.z)
+    .addScaledVector(pocketRight(), side * 0.20)
+    .addScaledVector(pocketForward(), 0.22);
 }
 export function toPlayerLocal(point) {
   var delta = point.clone().sub(playerFeetWorld());
@@ -244,7 +244,7 @@ export function restoreHeldBody(anim, now, freshAnchor) {
     hold.carryYaw.stallTimer = 0;
   }
   if (freshAnchor) {
-    hold.depthSamples = [{ t: now, d: DEPTH_MIN,
+    hold.depthSamples = [{ t: now, d: holdMinDepth(prop),
       src: "pocket" }];
   }
   hold.prevTarget = null;
@@ -290,8 +290,9 @@ export function finishPocketAnim(anim, now) {
     prop.pocketScale = 1;
     prop.group.scale.setScalar(1);
     if (handState.hands[side] === anim.hold) {
-      anim.hold.depth = DEPTH_MIN;
-      anim.hold.depthTarget = DEPTH_MIN;
+      var minD = holdMinDepth(prop);
+      anim.hold.depth = minD;
+      anim.hold.depthTarget = minD;
       anim.hold.pocketOvershoot = 0;
       restoreHeldBody(anim, now,
         !anim.cancelledByReverse);
@@ -332,8 +333,9 @@ export function handoffPocketInNow(anim, now, freshAnchor) {
   handState.pocketAnims[side] = null;
   prop.pocketScale = prop.group.scale ? prop.group.scale.x : 1;
   if (handState.hands[side] === hold) {
-    hold.depth = DEPTH_MIN;
-    hold.depthTarget = DEPTH_MIN;
+    var minD = holdMinDepth(prop);
+    hold.depth = minD;
+    hold.depthTarget = minD;
     hold.pocketOvershoot = 0;
     hold.pocketClampSince = 0;
     restoreHeldBody(anim, now, freshAnchor);
@@ -724,10 +726,11 @@ export function startPocketOutScrub(side, mode, initialPinch,
   prop.pocketScale = 1;
   var local = (prop.pocketLocal ||
     new THREE.Vector3()).clone();
-  var hold = makeHold(prop, local, mode, side, DEPTH_MIN,
+  var minD = holdMinDepth(prop);
+  var hold = makeHold(prop, local, mode, side, minD,
     prop.pocketQuat || new THREE.Quaternion());
   hold.handBlend = side;
-  hold.depthSamples = [{ t: now, d: DEPTH_MIN,
+  hold.depthSamples = [{ t: now, d: minD,
     src: "pocket" }];
   hold.pocketGuardUntil = now + 800;
   handState.hands[side] = hold;

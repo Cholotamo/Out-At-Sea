@@ -126,6 +126,7 @@ export function buildProps() {
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
       { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
+        minDepth: 0.44,
         gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.55,
         boundRadius: 0.42, releaseLinCap: 10, releaseAngCap: 12,
         // Body push: light, shins it ahead at most of
@@ -182,6 +183,7 @@ export function buildProps() {
         holdClass: "two-handed",
         pairGrip: { mirror: "point" },
         handForceMul: 0.92, torqueMul: 0.9, throwMul: 1.08,
+        minDepth: 0.50,
         gravityComp: 0.55, walkLoad: 0.034, heldAngDamp: 1.05,
         boundRadius: 0.5, releaseLinCap: 8.5, releaseAngCap: 9,
         // Body push: a heavy shove — sustained speed well

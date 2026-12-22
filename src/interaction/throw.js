@@ -12,6 +12,7 @@ import {
   POCKET_GAP_MS,
   POCKET_OVERSHOOT,
   THROW_PUSH_MIN_SPEED,
+  THROW_PUSH_RANGE_FRAC,
   THROW_SPEED_WINDOW_MS,
   THROW_WINDUP_MAX_GAP_MS
 } from "../config/interaction.js";
@@ -32,6 +33,8 @@ import {
   clampDepth,
   heldGrabWorld,
   holdList,
+  holdMaxDepth,
+  holdMinDepth,
   holdsForProp,
   pocketAnimatingHold,
   pocketAnimForProp,
@@ -47,8 +50,12 @@ import {
   startPocketInScrub
 } from "./pocket.js";
 
-export function evaluateThrowGesture(samples) {
+export function evaluateThrowGesture(samples, minDepth, maxDepth) {
   if (!samples || samples.length < 3) return null;
+  var minD = minDepth != null ? minDepth : DEPTH_MIN;
+  var maxD = maxDepth != null ? maxDepth : DEPTH_MAX;
+  var span = Math.max(0.2, maxD - minD);
+  var minPushTravel = span * THROW_PUSH_RANGE_FRAC;
   var cur = samples[samples.length - 1];
   var prev = samples[samples.length - 2];
   if (cur.d <= prev.d) return null;   // only while pushing out
@@ -65,7 +72,7 @@ export function evaluateThrowGesture(samples) {
   }
   if (troughIdx === samples.length - 1 || troughIdx === 0) return null;
   var pushTravel = cur.d - troughD;
-  if (pushTravel < 0.34) return null;
+  if (pushTravel < minPushTravel) return null;
   /* Windup expiry. A pause shows up as a gap between
      depth samples: fingers held still (or no scrolling)
      produce no samples, so more than
@@ -107,8 +114,11 @@ export function evaluateThrowGesture(samples) {
   }
   if (peakIdx < 0) return null;
   var pullTravel = peakD - troughD;
-  if (!(pullTravel >= 0.28 ||
-        (pullTravel >= 0.18 && troughD <= 0.80))) return null;
+  var minPullFull = Math.max(0.14, span * 0.30);
+  var minPullClose = Math.max(0.10, span * 0.20);
+  var closeBand = minD + span * 0.25;
+  if (!(pullTravel >= minPullFull ||
+        (pullTravel >= minPullClose && troughD <= closeBand))) return null;
   // No speed gate on the pull: winding in slowly and then
   // thrusting out is still a throw. The pull leg is travel
   // (above) plus the short gap below; the speed gate sits
@@ -158,17 +168,11 @@ export function evaluateThrowGesture(samples) {
     }
   }
   /* Pinch-speed threshold. The push must be increasing
-     depth at THROW_PUSH_MIN_SPEED or better, measured as
-     the slope from an anchor sample about
+     depth at THROW_PUSH_MIN_SPEED or better across
+     ~THROW_PUSH_RANGE_FRAC of the item's depth range,
+     measured as the slope from an anchor sample about
      THROW_SPEED_WINDOW_MS back to now — a sustained rate
-     over a short window, never one sample's jump. A push
-     that starts gently then flicks still counts once its
-     trailing window is genuinely fast; a medium push
-     never does, however far it travels. Wheel input is
-     held to the same depth rate: notches are discrete
-     ~0.18m steps, so only a fast scroll flick (notches
-     well under 100ms apart) sustains the rate, while
-     ordinary scroll placement does not. */
+     over a short window, never one sample's jump. */
   var pushSamples = samples.length - pushStartIdx;
   if (pushSamples < (cur.src === "wheel" ? 2 : 3)) return null;
   // No single step may account for most of the push travel:
@@ -183,9 +187,12 @@ export function evaluateThrowGesture(samples) {
   var anchorIdx = -1, anchorErr = Infinity;
   for (i = pushStartIdx; i < samples.length - 1; i++) {
     var spanMs = cur.t - samples[i].t;
-    if (spanMs < 40) continue;   // too short to read a rate from
+    if (spanMs < 30) continue;   // too short to read a rate from
     var err = Math.abs(spanMs - THROW_SPEED_WINDOW_MS);
     if (err < anchorErr) { anchorErr = err; anchorIdx = i; }
+  }
+  if (anchorIdx < 0 && cur.t - samples[pushBeginIdx].t >= 25) {
+    anchorIdx = pushBeginIdx;
   }
   if (anchorIdx < 0) return null;
   var velocity = (cur.d - samples[anchorIdx].d) /
@@ -195,8 +202,9 @@ export function evaluateThrowGesture(samples) {
   // soft throw, a fast thrust is a strong one, and extra
   // push travel adds a little on top.
   var velScore = Math.max(0, Math.min(1,
-    (velocity - THROW_PUSH_MIN_SPEED) / 1.5));
-  var travelScore = Math.max(0, Math.min(1, (pushTravel - 0.34) / 0.5));
+    (velocity - THROW_PUSH_MIN_SPEED) / 2.0));
+  var travelScore = Math.max(0, Math.min(1,
+    (pushTravel - minPushTravel) / Math.max(0.05, span - minPushTravel)));
   return {
     strength: Math.min(1, 0.06 + 0.94 * (0.72 * velScore + 0.28 * travelScore)),
     pushVelocity: velocity,
@@ -365,7 +373,9 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   hold = hold || activeHeld();
   if (!hold) return false;
   var now = nowOverride != null ? nowOverride : performance.now();
-  var next = clampDepth(rawNext);
+  var minD = holdMinDepth(hold.prop);
+  var maxD = holdMaxDepth(hold.prop);
+  var next = clampDepth(rawNext, hold.prop);
   var prev = hold.depthTarget;
   // Mid pocket scrub, depth input IS the scrub:
   // depthTarget stays at the hip clamp and the
@@ -431,8 +441,8 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
         }
         return true;
       }
-      rawNext = DEPTH_MIN + leftoverPush;
-      next = clampDepth(rawNext);
+      rawNext = minD + leftoverPush;
+      next = clampDepth(rawNext, hold.prop);
       prev = hold.depthTarget;
     }
   }
@@ -455,7 +465,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   // unpocketable thing, or the retrieval guard)
   // just stops at the hip; nothing lies in wait.
   if (rawNext < prev) {
-    if (prev <= DEPTH_MIN + 0.001 &&
+    if (prev <= minD + 0.001 &&
         pocketReadyAtHip(hold)) {
       if (!hold.pocketClampSince ||
           now - hold.pocketLastSpreadT > POCKET_GAP_MS) {
@@ -468,7 +478,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
         return true;
       }
       hold.pocketOvershoot = 0;
-    } else if (next <= DEPTH_MIN + 0.001) {
+    } else if (next <= minD + 0.001) {
       // Heading for (or overspreading toward) the
       // hip, but the thing has not actually arrived:
       // this motion's excess past the clamp does not
@@ -490,7 +500,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
     // must not refresh the trough's timestamp and revive
     // an expired windup, so that case records a fresh
     // sample and lets the detector see the pause.
-    if (rawNext < prev && prev <= DEPTH_MIN + 0.001 &&
+    if (rawNext < prev && prev <= minD + 0.001 &&
         hold.depthSamples.length) {
       var last = hold.depthSamples[hold.depthSamples.length - 1];
       if (Math.abs(last.d - prev) < 0.001 &&
@@ -512,7 +522,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   if (hold.depthSamples.length > 320) {
     hold.depthSamples.splice(0, hold.depthSamples.length - 320);
   }
-  var gesture = evaluateThrowGesture(hold.depthSamples);
+  var gesture = evaluateThrowGesture(hold.depthSamples, minD, maxD);
   if (gesture) return throwHeld(gesture, hold);
   return false;
 }

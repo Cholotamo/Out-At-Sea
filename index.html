@@ -5087,8 +5087,10 @@ three/build/three.module.js:
   var FLOOR_POINT_MIN_H = -0.55;
   var FLOOR_PROP_TOP_MAX_H = 0.4;
   var FLOOR_REACH_HORIZ = 1.35;
-  var DEPTH_MIN = 0.55;
-  var DEPTH_MAX = 1.5;
+  var DEPTH_MIN = 0.36;
+  var DEPTH_MAX = 0.95;
+  var CONSTRAINED_DEPTH_MIN = 0.55;
+  var CONSTRAINED_DEPTH_MAX = 1.5;
   var POCKET_OVERSHOOT = 0.55;
   var POCKET_DWELL_MS = 200;
   var POCKET_GAP_MS = 1200;
@@ -5109,8 +5111,9 @@ three/build/three.module.js:
   var POCKET_RESTORE_ANG_CAP = 8;
   var MODE_CUE_HOLD_MS = 1500;
   var MODE_CUE_FADE_MS = 450;
-  var THROW_PUSH_MIN_SPEED = 3.2;
-  var THROW_SPEED_WINDOW_MS = 110;
+  var THROW_PUSH_MIN_SPEED = 5.2;
+  var THROW_SPEED_WINDOW_MS = 95;
+  var THROW_PUSH_RANGE_FRAC = 0.82;
   var THROW_WINDUP_MAX_GAP_MS = 500;
   var OBLONG_RX = 0.78;
   var OBLONG_RY = 0.42;
@@ -5127,15 +5130,26 @@ three/build/three.module.js:
   var CARRY_YAW_STALL_TIME = 0.16;
   var MOVE_SENS_TOUCH = 32e-4;
   var MOVE_SENS_DESKTOP = 26e-4;
-  var OFFSET_LAT_MAX = 0.8;
-  var OFFSET_VERT_MAX = 0.8;
-  var HAND_REACH_MAX = 1.8;
+  var OFFSET_LAT_MAX = 0.55;
+  var OFFSET_VERT_MIN = -0.45;
+  var OFFSET_VERT_MAX = 0.55;
+  var HAND_REACH_MAX = 1.1;
+  var CONSTRAINED_OFFSET_LAT_MAX = 0.8;
+  var CONSTRAINED_OFFSET_VERT_MIN = -0.6;
+  var CONSTRAINED_OFFSET_VERT_MAX = 0.8;
+  var CONSTRAINED_HAND_REACH_MAX = 1.8;
+  var HIP_DRIFT_START = 0.75;
+  var HIP_DRIFT_LAT = 0.18;
+  var HIP_DRIFT_VERT = -0.13;
+  var FREE_STRAIN_DIST = 0.75;
+  var FREE_BREAK_DIST = 1.35;
   var MANIP_VIEW_MARGIN = 0.84;
   var MANIP_LAT_TAN_MAX = Math.tan(38 * Math.PI / 180);
   var MANIP_VERT_UP_TAN_MAX = Math.tan(34 * Math.PI / 180);
   var MANIP_VERT_DOWN_TAN_MAX = Math.tan(40 * Math.PI / 180);
   var MANIP_FLOOR_H = 0.18;
-  var MANIP_CEIL_H = 2.3;
+  var MANIP_CEIL_H = 2.05;
+  var CONSTRAINED_MANIP_CEIL_H = 2.3;
   var MANIP_CEIL_MIN_UP = 0.12;
   var MANIP_SOFT_KNEE = 0.72;
   var MANIP_SOFT_MIN = 0.1;
@@ -6864,8 +6878,12 @@ three/build/three.module.js:
   function getRapier() {
     return globalThis.RAPIER;
   }
-  function evaluateThrowGesture(samples) {
+  function evaluateThrowGesture(samples, minDepth, maxDepth) {
     if (!samples || samples.length < 3) return null;
+    var minD = minDepth != null ? minDepth : DEPTH_MIN;
+    var maxD = maxDepth != null ? maxDepth : DEPTH_MAX;
+    var span = Math.max(0.2, maxD - minD);
+    var minPushTravel = span * THROW_PUSH_RANGE_FRAC;
     var cur = samples[samples.length - 1];
     var prev = samples[samples.length - 2];
     if (cur.d <= prev.d) return null;
@@ -6881,7 +6899,7 @@ three/build/three.module.js:
     }
     if (troughIdx === samples.length - 1 || troughIdx === 0) return null;
     var pushTravel = cur.d - troughD;
-    if (pushTravel < 0.34) return null;
+    if (pushTravel < minPushTravel) return null;
     var windupAnchorIdx = -1;
     for (i = 1; i < samples.length; i++) {
       if (samples[i].t - samples[i - 1].t > THROW_WINDUP_MAX_GAP_MS) {
@@ -6900,7 +6918,10 @@ three/build/three.module.js:
     }
     if (peakIdx < 0) return null;
     var pullTravel = peakD - troughD;
-    if (!(pullTravel >= 0.28 || pullTravel >= 0.18 && troughD <= 0.8)) return null;
+    var minPullFull = Math.max(0.14, span * 0.3);
+    var minPullClose = Math.max(0.1, span * 0.2);
+    var closeBand = minD + span * 0.25;
+    if (!(pullTravel >= minPullFull || pullTravel >= minPullClose && troughD <= closeBand)) return null;
     var pushStartIdx = -1, pushBeginIdx = -1;
     for (i = troughIdx + 1; i < samples.length; i++) {
       if (pushBeginIdx < 0 && samples[i].d > troughD + 8e-3) {
@@ -6934,21 +6955,27 @@ three/build/three.module.js:
     var anchorIdx = -1, anchorErr = Infinity;
     for (i = pushStartIdx; i < samples.length - 1; i++) {
       var spanMs = cur.t - samples[i].t;
-      if (spanMs < 40) continue;
+      if (spanMs < 30) continue;
       var err = Math.abs(spanMs - THROW_SPEED_WINDOW_MS);
       if (err < anchorErr) {
         anchorErr = err;
         anchorIdx = i;
       }
     }
+    if (anchorIdx < 0 && cur.t - samples[pushBeginIdx].t >= 25) {
+      anchorIdx = pushBeginIdx;
+    }
     if (anchorIdx < 0) return null;
     var velocity = (cur.d - samples[anchorIdx].d) / ((cur.t - samples[anchorIdx].t) / 1e3);
     if (velocity < THROW_PUSH_MIN_SPEED) return null;
     var velScore = Math.max(0, Math.min(
       1,
-      (velocity - THROW_PUSH_MIN_SPEED) / 1.5
+      (velocity - THROW_PUSH_MIN_SPEED) / 2
     ));
-    var travelScore = Math.max(0, Math.min(1, (pushTravel - 0.34) / 0.5));
+    var travelScore = Math.max(0, Math.min(
+      1,
+      (pushTravel - minPushTravel) / Math.max(0.05, span - minPushTravel)
+    ));
     return {
       strength: Math.min(1, 0.06 + 0.94 * (0.72 * velScore + 0.28 * travelScore)),
       pushVelocity: velocity,
@@ -7069,7 +7096,9 @@ three/build/three.module.js:
     hold = hold || activeHeld();
     if (!hold) return false;
     var now = nowOverride != null ? nowOverride : performance.now();
-    var next = clampDepth(rawNext);
+    var minD = holdMinDepth(hold.prop);
+    var maxD = holdMaxDepth(hold.prop);
+    var next = clampDepth(rawNext, hold.prop);
     var prev = hold.depthTarget;
     var scrubAnim = handState.pocketAnims[hold.handSide];
     if (scrubAnim && scrubAnim.hold === hold) {
@@ -7117,14 +7146,14 @@ three/build/three.module.js:
           }
           return true;
         }
-        rawNext = DEPTH_MIN + leftoverPush;
-        next = clampDepth(rawNext);
+        rawNext = minD + leftoverPush;
+        next = clampDepth(rawNext, hold.prop);
         prev = hold.depthTarget;
       }
     }
     if (now < (hold.pocketDepthGuardUntil || 0)) return false;
     if (rawNext < prev) {
-      if (prev <= DEPTH_MIN + 1e-3 && pocketReadyAtHip(hold)) {
+      if (prev <= minD + 1e-3 && pocketReadyAtHip(hold)) {
         if (!hold.pocketClampSince || now - hold.pocketLastSpreadT > POCKET_GAP_MS) {
           hold.pocketClampSince = now;
         }
@@ -7139,7 +7168,7 @@ three/build/three.module.js:
           return true;
         }
         hold.pocketOvershoot = 0;
-      } else if (next <= DEPTH_MIN + 1e-3) {
+      } else if (next <= minD + 1e-3) {
         hold.pocketLastSpreadT = now;
         hold.pocketOvershoot = 0;
       }
@@ -7148,7 +7177,7 @@ three/build/three.module.js:
       hold.pocketClampSince = 0;
     }
     if (Math.abs(next - prev) < 1e-6) {
-      if (rawNext < prev && prev <= DEPTH_MIN + 1e-3 && hold.depthSamples.length) {
+      if (rawNext < prev && prev <= minD + 1e-3 && hold.depthSamples.length) {
         var last = hold.depthSamples[hold.depthSamples.length - 1];
         if (Math.abs(last.d - prev) < 1e-3 && now - last.t <= THROW_WINDUP_MAX_GAP_MS) last.t = now;
         else hold.depthSamples.push({ t: now, d: prev, src: source });
@@ -7164,7 +7193,7 @@ three/build/three.module.js:
     if (hold.depthSamples.length > 320) {
       hold.depthSamples.splice(0, hold.depthSamples.length - 320);
     }
-    var gesture = evaluateThrowGesture(hold.depthSamples);
+    var gesture = evaluateThrowGesture(hold.depthSamples, minD, maxD);
     if (gesture) return throwHeld(gesture, hold);
     return false;
   }
@@ -7800,7 +7829,7 @@ three/build/three.module.js:
   }
   function pocketAnchorWorld(side) {
     var feet = playerFeetWorld();
-    return new THREE.Vector3(feet.x, feet.y + 0.96, feet.z).addScaledVector(pocketRight(), side * 0.31).addScaledVector(pocketForward(), 0.28);
+    return new THREE.Vector3(feet.x, feet.y + 1.24, feet.z).addScaledVector(pocketRight(), side * 0.2).addScaledVector(pocketForward(), 0.22);
   }
   function toPlayerLocal(point) {
     var delta = point.clone().sub(playerFeetWorld());
@@ -7965,7 +7994,7 @@ three/build/three.module.js:
     if (freshAnchor) {
       hold.depthSamples = [{
         t: now,
-        d: DEPTH_MIN,
+        d: holdMinDepth(prop),
         src: "pocket"
       }];
     }
@@ -8011,8 +8040,9 @@ three/build/three.module.js:
       prop.pocketScale = 1;
       prop.group.scale.setScalar(1);
       if (handState.hands[side] === anim.hold) {
-        anim.hold.depth = DEPTH_MIN;
-        anim.hold.depthTarget = DEPTH_MIN;
+        var minD = holdMinDepth(prop);
+        anim.hold.depth = minD;
+        anim.hold.depthTarget = minD;
         anim.hold.pocketOvershoot = 0;
         restoreHeldBody(
           anim,
@@ -8046,8 +8076,9 @@ three/build/three.module.js:
     handState.pocketAnims[side] = null;
     prop.pocketScale = prop.group.scale ? prop.group.scale.x : 1;
     if (handState.hands[side] === hold) {
-      hold.depth = DEPTH_MIN;
-      hold.depthTarget = DEPTH_MIN;
+      var minD = holdMinDepth(prop);
+      hold.depth = minD;
+      hold.depthTarget = minD;
       hold.pocketOvershoot = 0;
       hold.pocketClampSince = 0;
       restoreHeldBody(anim, now, freshAnchor);
@@ -8424,18 +8455,19 @@ three/build/three.module.js:
     handState.pockets[side] = null;
     prop.pocketScale = 1;
     var local = (prop.pocketLocal || new THREE.Vector3()).clone();
+    var minD = holdMinDepth(prop);
     var hold = makeHold(
       prop,
       local,
       mode,
       side,
-      DEPTH_MIN,
+      minD,
       prop.pocketQuat || new THREE.Quaternion()
     );
     hold.handBlend = side;
     hold.depthSamples = [{
       t: now,
-      d: DEPTH_MIN,
+      d: minD,
       src: "pocket"
     }];
     hold.pocketGuardUntil = now + 800;
@@ -8572,10 +8604,15 @@ three/build/three.module.js:
     hold = hold || activeHeld();
     var drift = handDrift(hold);
     if (!hold) return { lat: 0, up: 0, down: 0, drift };
-    var depth = clampDepth(hold.depth);
+    var constrained = hold.prop.kind === "constrained";
+    var offLatMax = constrained ? CONSTRAINED_OFFSET_LAT_MAX : OFFSET_LAT_MAX;
+    var offVertMin = constrained ? CONSTRAINED_OFFSET_VERT_MIN : OFFSET_VERT_MIN;
+    var offVertMax = constrained ? CONSTRAINED_OFFSET_VERT_MAX : OFFSET_VERT_MAX;
+    var ceilH = constrained ? CONSTRAINED_MANIP_CEIL_H : MANIP_CEIL_H;
+    var depth = clampDepth(hold.depth, hold.prop);
     var tanV = Math.tan(sceneState.camera.fov * Math.PI / 360);
     var tanH = tanV * sceneState.camera.aspect;
-    var lat = Math.min(OFFSET_LAT_MAX, depth * Math.min(
+    var lat = Math.min(offLatMax, depth * Math.min(
       tanH * MANIP_VIEW_MARGIN,
       MANIP_LAT_TAN_MAX
     ));
@@ -8586,20 +8623,20 @@ three/build/three.module.js:
       MANIP_VERT_UP_TAN_MAX
     );
     var denomUp = cosP - tUp * sinP;
-    var up = denomUp > 0.05 ? tUp * depth / denomUp : OFFSET_VERT_MAX;
+    var up = denomUp > 0.05 ? tUp * depth / denomUp : offVertMax;
     var tDown = Math.min(
       tanV * MANIP_VIEW_MARGIN,
       MANIP_VERT_DOWN_TAN_MAX
     );
     var denomDown = cosP + tDown * sinP;
-    var down = denomDown > 0.05 ? tDown * depth / denomDown : 0.6;
-    up = Math.min(OFFSET_VERT_MAX, up);
-    down = Math.min(0.6, down);
+    var down = denomDown > 0.05 ? tDown * depth / denomDown : -offVertMin;
+    up = Math.min(offVertMax, up);
+    down = Math.min(-offVertMin, down);
     down = Math.max(down, Math.abs(Math.min(drift.vert, 0)));
     var centreH = EYE + depth * sinP;
     up = Math.min(up, Math.max(
       MANIP_CEIL_MIN_UP,
-      MANIP_CEIL_H - centreH
+      ceilH - centreH
     ));
     down = Math.min(down, Math.max(0, centreH - MANIP_FLOOR_H));
     return { lat, up, down, drift };
@@ -8640,8 +8677,9 @@ three/build/three.module.js:
       hold.offsetVert + lim.drift.vert
     ));
     var off2 = effLat * effLat + effVert * effVert;
-    var depth = clampDepth(hold.depth);
-    var allowed2 = HAND_REACH_MAX * HAND_REACH_MAX - depth * depth;
+    var depth = clampDepth(hold.depth, hold.prop);
+    var reachMax = hold.prop.kind === "constrained" ? CONSTRAINED_HAND_REACH_MAX : HAND_REACH_MAX;
+    var allowed2 = reachMax * reachMax - depth * depth;
     if (off2 > allowed2 && off2 > 0) {
       var scale = Math.sqrt(Math.max(0, allowed2) / off2);
       effLat *= scale;
@@ -8724,7 +8762,7 @@ three/build/three.module.js:
         lim.down
       ) - lim.drift.vert;
     } else {
-      var nextDepth = clampDepth(hold.depthTarget - dyPx * sens);
+      var nextDepth = clampDepth(hold.depthTarget - dyPx * sens, hold.prop);
       if (nextDepth !== hold.depthTarget) {
         hold.depthTarget = nextDepth;
         hold.depthSamples = [{
@@ -10055,16 +10093,17 @@ three/build/three.module.js:
       floor: dist > GRAB_REACH
     };
   }
-  function makeHold(prop, local, mode, side, depth, quat) {
+  function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     var now = performance.now();
+    var targetD = depthTarget != null ? depthTarget : depth;
     return {
       prop,
       local,
       mode,
       breakTimer: 0,
       depth,
-      depthTarget: depth,
-      depthSamples: [{ t: now, d: depth, src: "grab" }],
+      depthTarget: targetD,
+      depthSamples: [{ t: now, d: targetD, src: "grab" }],
       // Rotate clutch state. targetQuat starts at the prop's
       // current orientation and is re-synced every time a
       // rotate begins, so rotation never snaps; the torque
@@ -10177,8 +10216,9 @@ three/build/three.module.js:
         Math.min(prop.grip.across, local.z)
       );
     }
-    var depth = clampDepth(pick.dist);
-    var hold = makeHold(prop, local, mode, side, depth, quat);
+    var targetDepth = clampDepth(pick.dist, prop);
+    var initDepth = prop.kind === "free" && isFinite(pick.dist) ? Math.max(holdMinDepth(prop), pick.dist) : targetDepth;
+    var hold = makeHold(prop, local, mode, side, initDepth, quat, targetDepth);
     handState.hands[side] = hold;
     handState.activeHand = side;
     prop.sleepTimer = 0;
@@ -10206,10 +10246,13 @@ three/build/three.module.js:
         centreLocal = new THREE.Vector3(0, local.y, 0);
       }
       var centreWorld = centreLocal.clone().applyQuaternion(quat).add(new THREE.Vector3(t.x, t.y, t.z));
-      hold.depth = hold.depthTarget = clampDepth(eyePos().distanceTo(centreWorld));
+      var centreDist = eyePos().distanceTo(centreWorld);
+      var pairTarget = clampDepth(centreDist, prop);
+      hold.depth = prop.kind === "free" ? Math.max(holdMinDepth(prop), centreDist) : pairTarget;
+      hold.depthTarget = pairTarget;
       hold.depthSamples = [{
         t: performance.now(),
-        d: hold.depth,
+        d: pairTarget,
         src: "grab"
       }];
       var second = makeHold(
@@ -10218,7 +10261,8 @@ three/build/three.module.js:
         mode,
         -side,
         hold.depth,
-        quat
+        quat,
+        hold.depthTarget
       );
       handState.hands[-side] = second;
       linkPair(hold, second, centreLocal);
@@ -10551,12 +10595,13 @@ three/build/three.module.js:
     if (Math.abs(hold.depthTarget - hold.depth) < 5e-4) {
       hold.depth = hold.depthTarget;
     }
-    hold.depth = clampDepth(hold.depth);
-    if (hold.depthTarget <= DEPTH_MIN + 1e-3 && hold.depth <= DEPTH_MIN + POCKET_DEPTH_EPS) {
+    var minD = holdMinDepth(hold.prop);
+    hold.depth = Math.max(minD, hold.depth);
+    if (hold.depthTarget <= minD + 1e-3 && hold.depth <= minD + POCKET_DEPTH_EPS) {
       if (!hold.pocketClampSince) {
         hold.pocketClampSince = performance.now();
       }
-    } else if (hold.depthTarget > DEPTH_MIN + 1e-3) {
+    } else if (hold.depthTarget > minD + 1e-3) {
       hold.pocketClampSince = 0;
     }
     var hk = 1 - Math.exp(-dt / 0.16);
@@ -10570,13 +10615,22 @@ three/build/three.module.js:
     hold = hold || activeHeld();
     if (!hold) return { lat: 0, vert: 0 };
     if (hold.pairPartner) return { lat: 0, vert: 0 };
-    var t = (1.15 - hold.depth) / (1.15 - DEPTH_MIN);
+    if (hold.prop.kind === "constrained") {
+      var ct = (1.15 - hold.depth) / (1.15 - CONSTRAINED_DEPTH_MIN);
+      ct = Math.max(0, Math.min(1, ct));
+      var cSmooth = ct * ct * (3 - 2 * ct);
+      return {
+        lat: hold.handBlend * 0.28 * cSmooth * 0.5,
+        vert: -0.18 * cSmooth * 0.5
+      };
+    }
+    var minD = holdMinDepth(hold.prop);
+    var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
     t = Math.max(0, Math.min(1, t));
     var smooth = t * t * (3 - 2 * t);
-    var strength = hold.prop.kind === "constrained" ? 0.5 : 1;
     return {
-      lat: hold.handBlend * 0.28 * smooth * strength,
-      vert: -0.18 * smooth * strength
+      lat: hold.handBlend * HIP_DRIFT_LAT * smooth,
+      vert: HIP_DRIFT_VERT * smooth
     };
   }
   function computeHandTarget(hold) {
@@ -10592,7 +10646,8 @@ three/build/three.module.js:
       hold.offsetVert + lim.drift.vert
     ));
     var off2 = effLat * effLat + effVert * effVert;
-    var allowed2 = HAND_REACH_MAX * HAND_REACH_MAX - hold.depth * hold.depth;
+    var reachMax = hold.prop.kind === "constrained" ? CONSTRAINED_HAND_REACH_MAX : HAND_REACH_MAX;
+    var allowed2 = reachMax * reachMax - hold.depth * hold.depth;
     if (off2 > allowed2 && off2 > 0) {
       var offScale = Math.sqrt(Math.max(0, allowed2) / off2);
       effLat *= offScale;
@@ -10722,8 +10777,8 @@ three/build/three.module.js:
     var target = computeHandTarget(hold);
     var dist = target.distanceTo(grabWorld);
     var constrained = prop.kind === "constrained";
-    var breakDist = constrained ? 1.7 : 1.8;
-    var strainDist = constrained ? 1.12 : 1;
+    var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
+    var strainDist = constrained ? 1.12 : FREE_STRAIN_DIST;
     var strainTime = constrained ? 0.45 : 0.3;
     if (dist > breakDist) {
       releaseGrab(false, hold);
@@ -10791,14 +10846,26 @@ three/build/three.module.js:
     }
     return null;
   }
-  function clampDepth(d) {
-    return Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, d));
+  function holdMinDepth(prop) {
+    if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MIN;
+    if (prop && prop.tuning && prop.tuning.minDepth != null) return prop.tuning.minDepth;
+    return DEPTH_MIN;
+  }
+  function holdMaxDepth(prop) {
+    if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MAX;
+    if (prop && prop.tuning && prop.tuning.maxDepth != null) return prop.tuning.maxDepth;
+    return DEPTH_MAX;
+  }
+  function clampDepth(d, prop) {
+    return Math.max(holdMinDepth(prop), Math.min(holdMaxDepth(prop), d));
   }
   function pocketReadyAtHip(hold) {
-    if (!hold || hold.depthTarget > DEPTH_MIN + 1e-3) {
+    if (!hold) return false;
+    var minD = holdMinDepth(hold.prop);
+    if (hold.depthTarget > minD + 1e-3) {
       return false;
     }
-    if (hold.depth > DEPTH_MIN + POCKET_DEPTH_EPS) {
+    if (hold.depth > minD + POCKET_DEPTH_EPS) {
       return false;
     }
     var grab = hold.local.clone().applyQuaternion(hold.prop.group.quaternion).add(hold.prop.group.position);
@@ -11686,6 +11753,7 @@ three/build/three.module.js:
           handForceMul: 1,
           torqueMul: 1,
           throwMul: 1.05,
+          minDepth: 0.44,
           gravityComp: 0.35,
           walkLoad: 0.018,
           heldAngDamp: 1.55,
@@ -11757,6 +11825,7 @@ three/build/three.module.js:
           handForceMul: 0.92,
           torqueMul: 0.9,
           throwMul: 1.08,
+          minDepth: 0.5,
           gravityComp: 0.55,
           walkLoad: 0.034,
           heldAngDamp: 1.05,

@@ -13,7 +13,8 @@
     "test:door": "node tests/cabinDoor.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:carry": "node tests/carryFacing.mjs",
-    "test:pocket": "node tests/pocketSmoothness.mjs"
+    "test:pocket": "node tests/pocketSmoothness.mjs",
+    "test:manip": "node tests/manipulationLimits.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.50.0",
