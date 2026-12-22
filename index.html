@@ -4976,6 +4976,8 @@ three/build/three.module.js:
     pitch: START.pitch,
     vx: 0,
     vz: 0,
+    knockVx: 0,
+    knockVz: 0,
     bobPhase: 0,
     bobAmp: 0,
     bobTimer: 0,
@@ -5167,6 +5169,13 @@ three/build/three.module.js:
   var JOY_TAP_MAX_MOVE_PX = 18;
   var JOY_TAP_MAX_MS = 420;
   var JOY_EDGE_MARGIN = 10;
+  var PROP_TINY_MAX_MASS = 0.75;
+  var PROP_LIGHT_MAX_MASS = 2.5;
+  var PROP_HEAVY_YIELD_MASS = 15;
+  var PLAYER_BRACE_MOMENTUM = 10;
+  var PLAYER_KNOCKBACK_GAIN = 2.5;
+  var PLAYER_KNOCKBACK_MAX_SPEED = 3.5;
+  var PLAYER_IMPACT_COOLDOWN_S = 0.18;
   var handState = {
     hands: { "-1": null, "1": null },
     activeHand: 1,
@@ -9293,14 +9302,24 @@ three/build/three.module.js:
       maxY: fp.maxY
     };
   }
+  function propPushWeight(prop) {
+    return prop.pushWeight != null ? prop.pushWeight : prop.mass;
+  }
+  function propPushTier(prop) {
+    if (prop.pushTier) return prop.pushTier;
+    var w = propPushWeight(prop);
+    if (w < PROP_TINY_MAX_MASS) return "tiny";
+    if (w < PROP_LIGHT_MAX_MASS) return "light";
+    return "heavy";
+  }
   function applyPropBodyPush(prop, px, pz) {
+    if (prop.impactKnockCooldown > 0) {
+      prop.impactKnockCooldown = Math.max(0, prop.impactKnockCooldown - PHYS_DT);
+    }
     prop.bodyPushContact = false;
     if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop)) return;
     var contact = playerPropContact(prop, px, pz);
     if (!contact || contact.dist - RADIUS > 0.07) return;
-    var intended = -(player.vx * contact.nx + player.vz * contact.nz);
-    if (intended <= 0.03) return;
-    var target = intended * prop.pushSpeedFactor;
     var tW = prop.body.translation();
     var lv = prop.body.linvel();
     var bptv = boatPointVelocityWorld(tW);
@@ -9309,14 +9328,32 @@ three/build/three.module.js:
       y: lv.y - bptv.y,
       z: lv.z - bptv.z
     });
-    var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
-    var dv = target - vAlong;
-    var ff = prop.pushMu * prop.mass * 9.81 * Math.max(0, Math.min(1, dv / 0.3)) * Math.max(0, Math.min(1, intended / 0.4));
-    var force = Math.max(0, Math.min(
-      prop.pushMaxForce,
-      prop.mass * prop.pushGain * dv + ff
-    ));
-    if (force <= 0.5) return;
+    var pen = Math.max(0, RADIUS - contact.dist);
+    var vPropTowardPlayer = vRelLocal.x * contact.nx + vRelLocal.z * contact.nz;
+    var intended = -(player.vx * contact.nx + player.vz * contact.nz);
+    var playerAway = Math.max(0, -intended);
+    var vImpact = Math.max(0, vPropTowardPlayer - playerAway);
+    var weight = propPushWeight(prop);
+    var tier = propPushTier(prop);
+    if (contact.dist - RADIUS <= 0.03 && prop.impactKnockCooldown <= 0) {
+      var momentum = weight * vImpact;
+      if (momentum > PLAYER_BRACE_MOMENTUM) {
+        var excess = momentum - PLAYER_BRACE_MOMENTUM;
+        var knockSpeed = Math.min(
+          PLAYER_KNOCKBACK_MAX_SPEED,
+          PLAYER_KNOCKBACK_GAIN * excess / (weight + PLAYER_WEIGHT_KG)
+        );
+        player.knockVx += contact.nx * knockSpeed;
+        player.knockVz += contact.nz * knockSpeed;
+        var kMag = Math.hypot(player.knockVx, player.knockVz);
+        if (kMag > PLAYER_KNOCKBACK_MAX_SPEED) {
+          var kScale = PLAYER_KNOCKBACK_MAX_SPEED / kMag;
+          player.knockVx *= kScale;
+          player.knockVz *= kScale;
+        }
+        prop.impactKnockCooldown = PLAYER_IMPACT_COOLDOWN_S;
+      }
+    }
     var contactY = Math.max(
       contact.minY + 0.04,
       Math.min(
@@ -9327,7 +9364,59 @@ three/build/three.module.js:
     if (!(contactY > contact.minY)) {
       contactY = (contact.minY + contact.maxY) / 2;
     }
-    var fWorld = boatLocalToWorldDir({ x: -contact.nx * force, y: 0, z: -contact.nz * force });
+    var fx = 0, fz = 0;
+    if (tier === "tiny") {
+      var walkSpd = Math.hypot(player.vx, player.vz);
+      if (contact.dist < RADIUS + 0.02 && walkSpd > 0.1) {
+        var wx = player.vx / walkSpd, wz = player.vz / walkSpd;
+        var dirX = 0.7 * wx + 0.3 * -contact.nx;
+        var dirZ = 0.7 * wz + 0.3 * -contact.nz;
+        var dirLen = Math.hypot(dirX, dirZ) || 1;
+        dirX /= dirLen;
+        dirZ /= dirLen;
+        var vAlongDir = vRelLocal.x * dirX + vRelLocal.z * dirZ;
+        var dvTiny = Math.max(0, 0.35 * walkSpd - vAlongDir);
+        var scootCap = Math.min(prop.pushMaxForce, 6);
+        var tinyForce = Math.min(
+          scootCap,
+          prop.mass * 5 * dvTiny + prop.pushMu * prop.mass * 9.81 * Math.min(1, dvTiny / 0.25)
+        );
+        if (tinyForce <= 0.2) return;
+        fx = dirX * tinyForce;
+        fz = dirZ * tinyForce;
+      } else if (pen > 0 && vPropTowardPlayer > 0.05) {
+        var tinyStop = Math.min(
+          prop.pushMaxForce,
+          prop.mass * (260 * pen + 22 * vPropTowardPlayer)
+        );
+        if (tinyStop <= 0.2) return;
+        fx = -contact.nx * tinyStop;
+        fz = -contact.nz * tinyStop;
+      } else {
+        return;
+      }
+    } else {
+      var activeForce = 0;
+      if (intended > 0.03) {
+        var target = intended * prop.pushSpeedFactor;
+        var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
+        var dv = target - vAlong;
+        var ff = prop.pushMu * prop.mass * 9.81 * Math.max(0, Math.min(1, dv / 0.3)) * Math.max(0, Math.min(1, intended / 0.4));
+        activeForce = Math.max(0, Math.min(
+          prop.pushMaxForce,
+          prop.mass * prop.pushGain * dv + ff
+        ));
+      }
+      var passiveForce = pen > 0 ? Math.min(
+        prop.pushMaxForce,
+        prop.mass * (260 * pen + 22 * Math.max(0, vPropTowardPlayer))
+      ) : 0;
+      var force = Math.max(activeForce, passiveForce);
+      if (force <= 0.5) return;
+      fx = -contact.nx * force;
+      fz = -contact.nz * force;
+    }
+    var fWorld = boatLocalToWorldDir({ x: fx, y: 0, z: fz });
     var pWorld = boatLocalToWorldPoint({ x: contact.cx, y: contactY, z: contact.cz });
     prop.body.resetForces(true);
     prop.body.resetTorques(true);
@@ -9709,6 +9798,7 @@ three/build/three.module.js:
     prop.noPlayerUntil = 0;
     prop.releaseGrace = false;
     prop.sleepTimer = 0;
+    prop.impactKnockCooldown = 0;
     prop.overboardTimer = 0;
     prop.inWater = false;
     prop.waterForceActive = false;
@@ -11462,6 +11552,9 @@ three/build/three.module.js:
       pushMaxForce: tuning.pushMaxForce || 100,
       pushSpeedFactor: tuning.pushSpeedFactor || 0.75,
       pushHeight: tuning.pushHeight || 0.3,
+      pushWeight: tuning.pushWeight != null ? tuning.pushWeight : null,
+      pushTier: tuning.pushTier || null,
+      impactKnockCooldown: 0,
       bodyPushContact: false,
       buoyancy: tuning.buoyancy || null,
       overboardTimer: 0,
@@ -12035,7 +12128,11 @@ three/build/three.module.js:
     );
     player.x = Math.max(-limX, Math.min(limX, player.x));
   }
-  function resolvePlayerCollision() {
+  function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
+    stepX = stepX || 0;
+    stepZ = stepZ || 0;
+    var prevX = player.x - stepX;
+    var prevZ = player.z - stepZ;
     for (var pass = 0; pass < 2; pass++) {
       clampToBulwarks();
       worldState.constrainedInteractables.forEach(function(item) {
@@ -12063,12 +12160,27 @@ three/build/three.module.js:
         }
       });
       worldState.props.forEach(function(prop) {
-        if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop)) return;
+        if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop) || propPushTier(prop) === "tiny") return;
         var contact = playerPropContact(prop, player.x, player.z);
         if (!contact || contact.dist >= RADIUS) return;
-        var push2 = RADIUS - contact.dist;
-        player.x += contact.nx * push2;
-        player.z += contact.nz * push2;
+        var pen = RADIUS - contact.dist;
+        var prevContact = playerPropContact(prop, prevX, prevZ);
+        var prevDist = prevContact ? prevContact.dist : RADIUS;
+        var inward = Math.max(0, Math.min(RADIUS, prevDist) - contact.dist);
+        var push2 = Math.min(pen, inward);
+        if (pass === 0 && allowSlowYield) {
+          var weight = propPushWeight(prop);
+          if (weight >= PROP_HEAVY_YIELD_MASS) {
+            var prePen = Math.max(0, pen - push2);
+            if (prePen > 0) {
+              push2 += prePen * (weight / (weight + PLAYER_WEIGHT_KG));
+            }
+          }
+        }
+        if (push2 > 1e-6) {
+          player.x += contact.nx * push2;
+          player.z += contact.nz * push2;
+        }
       });
       for (var i = 0; i < worldState.colliders.length; i++) {
         var c = worldState.colliders[i];
@@ -12098,10 +12210,11 @@ three/build/three.module.js:
       1,
       Math.ceil(Math.hypot(dx, dz) / 0.025)
     );
+    var sx = dx / steps, sz = dz / steps;
     for (var i = 0; i < steps; i++) {
-      player.x += dx / steps;
-      player.z += dz / steps;
-      resolvePlayerCollision();
+      player.x += sx;
+      player.z += sz;
+      resolvePlayerCollision(sx, sz, i === 0);
     }
   }
   function heldWalkFactor() {
@@ -12167,7 +12280,14 @@ three/build/three.module.js:
     if (Math.abs(player.vx) < 1e-3) player.vx = 0;
     if (Math.abs(player.vz) < 1e-3) player.vz = 0;
     var startX = player.x, startZ = player.z;
-    movePlayerBy(player.vx * dt, player.vz * dt);
+    movePlayerBy((player.vx + player.knockVx) * dt, (player.vz + player.knockVz) * dt);
+    var kDecay = Math.exp(-5.5 * dt);
+    player.knockVx *= kDecay;
+    player.knockVz *= kDecay;
+    if (Math.hypot(player.knockVx, player.knockVz) < 5e-3) {
+      player.knockVx = 0;
+      player.knockVz = 0;
+    }
     if (runtimeState.reducedMotion) {
       player.bobAmp = 0;
       player.bobY = 0;
@@ -12614,6 +12734,8 @@ three/build/three.module.js:
         updatePlayer,
         playerPropContact,
         applyPropBodyPush,
+        propPushTier,
+        propPushWeight,
         stepPhysics,
         eyePos,
         lookDir

@@ -264,6 +264,10 @@ async function run() {
 
       // 5a: On 2.4 deg roll (starboard down), upright props stay planted and a tipped bucket rolls in a tapered arc.
       t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.4 * DEG }, null, null, true);
+      // Move player clear of the T5a/T5b lanes (T4 ends at (-1.04, 7.6), overlapping the crate).
+      t.player.x = 1.8; t.player.z = 8.4;
+      t.player.vx = 0; t.player.vz = 0;
+      t.player.knockVx = 0; t.player.knockVz = 0;
       placeBoatLocalProp(crate, -0.8, 1.96, 7.2);
       placeBoatLocalProp(bucket, -0.8, 1.91, 6.2);
       placeBoatLocalProp(wrench, -0.8, 1.71, 5.4);

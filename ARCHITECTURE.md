@@ -36,14 +36,14 @@ src/
 
   config/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
-    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, carry-yaw, gesture, joy
+    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers & knockback
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
 
   state/                      Shared mutable domain state objects (single source of truth)
     runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
     scene.js                  Renderer, scene, boatRoot/boat/boatWorldParts, camera, RT, lights, shadow/retro/cues, waterMat, mats
     boat.js                   Dynamic 6-DOF boat pose, interpolation snapshots, velocities, waveTime, seaCalm, buoyancyPoints
-    player.js                 Boat-local player pose, velocity, bob phase, supporting feetY
+    player.js                 Boat-local player pose, velocity, impact knockback velocity, bob phase, supporting feetY
     world.js                  colliders, props, constrainedInteractables, grabOccluders, HULL_STATIONS
     physics.js                Rapier world/boatBody/playerBody/accumulator + collision group bitmasks (incl. GROUPS_PROP_RIM)
     hands.js                  hands (-1/+1), activeHand, pockets, pocketAnims, timing guards
@@ -64,14 +64,14 @@ src/
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow rig
-    movement.js               Substepped boat-local movement, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob
+    movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob
 
   physics/
     world.js                  Rapier init, kinematic boatBody w/ merged deck strips, prop/joint bodies (hollow tapered rolling bucket), overboard water forces, stepPhysics()
     waves.js                  Analytical 4-component sheltered-water swell height/velocity/slope matching the water vertex shader
     boatPhysics.js            6-DOF buoyancy, wave forcing, hydrodynamic damping, mooring, payload heel, pose interp & frame transforms
     jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
-    bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, capped prop push
+    bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, mass/momentum-tiered prop push & knockback
     handPhysics.js            PD hand targets, depth chase, carry-yaw stabilization, boat-relative damping & joint servos
 
   interaction/
@@ -99,7 +99,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
 | `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
-| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (boat-local deck coordinates; transformed via `playerFeetWorld()`) |
+| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (boat-local deck coordinates; transformed via `playerFeetWorld()`) |
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
@@ -148,7 +148,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
 | Spring-damper physics hand, carry-yaw stabilization & servos | `src/physics/handPhysics.js`, `src/physics/world.js` |
 | Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
-| Body push vs hatch/door/props & door swing blocking | `src/physics/bodyPush.js`, `src/physics/jointForces.js` |
+| Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |
 | Bucket (tapered rolling collider), crate, wrench definitions, calm-sea friction & buoyancy | `src/world/props.js`, `src/physics/world.js`, `src/state/physics.js`, `src/config/sea.js` |
 | 6-DOF boat buoyancy, mooring, weight-shift heel & coordinate frames | `src/physics/boatPhysics.js`, `src/physics/waves.js`, `src/state/boat.js`, `src/config/sea.js` |
 | Overboard float/sink buoyancy & moving-deck respawn | `src/physics/world.js`, `src/world/props.js` |

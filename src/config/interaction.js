@@ -2,7 +2,8 @@
  * @module config/interaction
  * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
  * carry-yaw stabilization, touch gesture (parallel-drag clutch & breakout),
- * and joystick tuning constants.
+ * prop weight-tier and player impact-knockback tuning, and joystick tuning
+ * constants.
  * Based on `checkpoint/index.html`, plus floating joystick, two-touch breakout,
  * and carry-yaw stabilization constants.
  */
@@ -111,3 +112,14 @@ export var JOY_RELEASE_FADE_MS = 350;
 export var JOY_TAP_MAX_MOVE_PX = 18;
 export var JOY_TAP_MAX_MS = 420;
 export var JOY_EDGE_MARGIN = 10;
+
+// Prop weight tiers & player push/impact resistance (reuses prop.mass by default;
+// optional per-prop pushWeight / pushTier overrides in world/props.js).
+export var PROP_TINY_MAX_MASS = 0.75;       // kg: < 0.75 walked over w/ subtle boot scoot (wrench 0.45)
+export var PROP_LIGHT_MAX_MASS = 2.5;       // kg: 0.75..2.5 kicks freely, blocks only if wedged (bucket 1.2)
+export var PROP_HEAVY_YIELD_MASS = 15.0;    // kg: >= 15 slowly yields a standing player by mass ratio
+export var PLAYER_BRACE_MOMENTUM = 10.0;    // kg·m/s: incoming momentum threshold before knockback
+export var PLAYER_KNOCKBACK_GAIN = 2.5;     // scales excess momentum / (m + PLAYER_WEIGHT_KG) into stagger speed
+export var PLAYER_KNOCKBACK_DECAY = 5.5;    // 1/s exponential decay of knockback velocity
+export var PLAYER_KNOCKBACK_MAX_SPEED = 3.5;// m/s safety cap on knockback velocity
+export var PLAYER_IMPACT_COOLDOWN_S = 0.18; // s per prop between knockback impulses (physics time)

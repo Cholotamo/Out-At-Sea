@@ -1,14 +1,17 @@
 /**
  * @module player/movement
  * Substepped player movement, bulwark clamping, circle-vs-box wall sliding,
+ * weight-tiered prop blocking with heavy slow-cargo yielding, knockback decay,
  * carried-item walk speed scaling, roof/hatch elevation, and head bob.
  */
 
 import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
+import { PLAYER_KNOCKBACK_DECAY, PROP_HEAVY_YIELD_MASS } from "../config/interaction.js";
 import {
   FOOTING_DEADZONE_G,
   FOOTING_DRIFT_GAIN,
   FOOTING_DRIFT_MAX,
+  PLAYER_WEIGHT_KG,
   WALK_LATERAL_SLIP,
   WALK_SLOPE_GAIN,
   WALK_SLOPE_MAX
@@ -22,7 +25,7 @@ import { boatState } from "../state/boat.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import { holdForProp, holdList } from "../interaction/handHelpers.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
-import { doorSegmentEnds, playerPropContact } from "../physics/bodyPush.js";
+import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
 import { syncCameraAndShadow } from "./silhouette.js";
 
@@ -37,7 +40,11 @@ export function clampToBulwarks() {
     deckHalfWidthWorld(player.z) - bulwarkMargin);
   player.x = Math.max(-limX, Math.min(limX, player.x));
 }
-export function resolvePlayerCollision() {
+export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
+  stepX = stepX || 0;
+  stepZ = stepZ || 0;
+  var prevX = player.x - stepX;
+  var prevZ = player.z - stepZ;
   // Two passes: resolving one blocker (or the bulwark
   // clamp) can nudge the circle into another where
   // they meet; the second pass settles it, ending on
@@ -76,24 +83,39 @@ export function resolvePlayerCollision() {
         player.z += (abx / nl) * minDist;
       }
     });
-    // Free props: the player circle is kept a radius
-    // clear of the prop footprint, so a crate blocks
-    // and slides you like a wall and a prop shoved
-    // into you pushes you aside (the body yields —
-    // see applyPropBodyPush for the capped force half
-    // of this). Held and release-grace props are
-    // exempt. Runs before the static AABBs each pass
-    // so the final word is always the boat itself: in
-    // a true crush the wall wins and you stay put
-    // rather than being ejected through it.
+    // Free props (weight-tiered):
+    // - "tiny": walked right over (subtle boot scoot in applyPropBodyPush).
+    // - "light" / "heavy" (< PROP_HEAVY_YIELD_MASS): only cancel the player's
+    //   own inward walking step, so an incoming rolling/sliding prop cannot
+    //   push a standing player backward.
+    // - Very heavy cargo (>= PROP_HEAVY_YIELD_MASS): also yields a standing
+    //   player by mass ratio so heavy cargo does not clip through.
+    // Held and release-grace props are exempt. Runs before static AABBs so
+    // the boat always has the final word in a crush.
     worldState.props.forEach(function (prop) {
       if (!prop.body || prop.releaseGrace ||
-          prop.pocketedSide || holdForProp(prop)) return;
+          prop.pocketedSide || holdForProp(prop) ||
+          propPushTier(prop) === "tiny") return;
       var contact = playerPropContact(prop, player.x, player.z);
       if (!contact || contact.dist >= RADIUS) return;
-      var push = RADIUS - contact.dist;
-      player.x += contact.nx * push;
-      player.z += contact.nz * push;
+      var pen = RADIUS - contact.dist;
+      var prevContact = playerPropContact(prop, prevX, prevZ);
+      var prevDist = prevContact ? prevContact.dist : RADIUS;
+      var inward = Math.max(0, Math.min(RADIUS, prevDist) - contact.dist);
+      var push = Math.min(pen, inward);
+      if (pass === 0 && allowSlowYield) {
+        var weight = propPushWeight(prop);
+        if (weight >= PROP_HEAVY_YIELD_MASS) {
+          var prePen = Math.max(0, pen - push);
+          if (prePen > 0) {
+            push += prePen * (weight / (weight + PLAYER_WEIGHT_KG));
+          }
+        }
+      }
+      if (push > 1e-6) {
+        player.x += contact.nx * push;
+        player.z += contact.nz * push;
+      }
     });
     for (var i = 0; i < worldState.colliders.length; i++) {
       var c = worldState.colliders[i];
@@ -124,10 +146,11 @@ export function resolvePlayerCollision() {
 export function movePlayerBy(dx, dz) {
   var steps = Math.max(1,
     Math.ceil(Math.hypot(dx, dz) / 0.025));
+  var sx = dx / steps, sz = dz / steps;
   for (var i = 0; i < steps; i++) {
-    player.x += dx / steps;
-    player.z += dz / steps;
-    resolvePlayerCollision();
+    player.x += sx;
+    player.z += sz;
+    resolvePlayerCollision(sx, sz, i === 0);
   }
 }
 
@@ -209,7 +232,14 @@ export function updatePlayer(dt) {
   if (Math.abs(player.vz) < 0.001) player.vz = 0;
 
   var startX = player.x, startZ = player.z;
-  movePlayerBy(player.vx * dt, player.vz * dt);
+  movePlayerBy((player.vx + player.knockVx) * dt, (player.vz + player.knockVz) * dt);
+  var kDecay = Math.exp(-PLAYER_KNOCKBACK_DECAY * dt);
+  player.knockVx *= kDecay;
+  player.knockVz *= kDecay;
+  if (Math.hypot(player.knockVx, player.knockVz) < 0.005) {
+    player.knockVx = 0;
+    player.knockVz = 0;
+  }
 
   if (runtimeState.reducedMotion) {
     player.bobAmp = 0;

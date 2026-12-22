@@ -1,7 +1,8 @@
 /**
  * @module state/player
- * Live first-person player pose, horizontal velocity, head-bob phase, and
- * supporting surface height. Copied verbatim from `checkpoint/index.html`.
+ * Live first-person player pose, horizontal velocity, impact knockback
+ * velocity, head-bob phase, and supporting surface height.
+ * Based on `checkpoint/index.html`, plus impact knockback fields.
  */
 
 import { DECK_WORLD_Y, START } from "../config/boat.js";
@@ -14,6 +15,8 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
  * @property {number} pitch - Look pitch (rad)
  * @property {number} vx - Current X velocity (m/s)
  * @property {number} vz - Current Z velocity (m/s)
+ * @property {number} knockVx - Transient X knockback velocity from heavy/fast prop impacts (m/s)
+ * @property {number} knockVz - Transient Z knockback velocity from heavy/fast prop impacts (m/s)
  * @property {number} bobPhase - Stride phase for head bob
  * @property {number} bobAmp - Current bob amplitude
  * @property {number} bobTimer - Sample-and-hold bob update timer
@@ -25,6 +28,7 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
 export var player = {
   x: START.x, z: START.z, yaw: START.yaw, pitch: START.pitch,
   vx: 0, vz: 0,
+  knockVx: 0, knockVz: 0,
   bobPhase: 0, bobAmp: 0, bobTimer: 0,
   bobY: 0,
   // World Y of the surface under the feet — the standing

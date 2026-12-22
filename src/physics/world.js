@@ -481,6 +481,7 @@ export function respawnProp(prop) {
   prop.noPlayerUntil = 0;
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
+  prop.impactKnockCooldown = 0;
   prop.overboardTimer = 0;
   prop.inWater = false;
   prop.waterForceActive = false;

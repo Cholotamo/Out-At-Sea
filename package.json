@@ -8,6 +8,7 @@
     "build": "vite build",
     "test:parity": "node tests/parity.mjs",
     "test:boat": "node tests/boatPhysics.mjs",
+    "test:push": "node tests/propWeightPush.mjs",
     "test:door": "node tests/cabinDoor.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:carry": "node tests/carryFacing.mjs",

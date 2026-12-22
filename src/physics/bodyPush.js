@@ -1,13 +1,22 @@
 /**
  * @module physics/bodyPush
  * Soft player-vs-lid torque push, intent-based directional cabin door push with
- * passive swing blocking, and capped shin/torso push against free dynamic props
- * (replacing infinite-force kinematic capsule collisions).
+ * passive swing blocking, and mass/momentum-tiered shin/torso push against
+ * free dynamic props (passive shin-stop, tiny boot scoot, momentum knockback).
  */
 
 import { THREE } from "../lib/three.js";
 import { RADIUS } from "../config/boat.js";
-import { PHYS_DT } from "../config/interaction.js";
+import {
+  PHYS_DT,
+  PLAYER_BRACE_MOMENTUM,
+  PLAYER_IMPACT_COOLDOWN_S,
+  PLAYER_KNOCKBACK_GAIN,
+  PLAYER_KNOCKBACK_MAX_SPEED,
+  PROP_LIGHT_MAX_MASS,
+  PROP_TINY_MAX_MASS
+} from "../config/interaction.js";
+import { PLAYER_WEIGHT_KG } from "../config/sea.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
@@ -479,21 +488,27 @@ export function playerPropContact(prop, px, pz) {
            cx: best.cx, cz: best.cz,
            minY: fp.minY, maxY: fp.maxY };
 }
+export function propPushWeight(prop) {
+  return prop.pushWeight != null ? prop.pushWeight : prop.mass;
+}
+export function propPushTier(prop) {
+  if (prop.pushTier) return prop.pushTier;
+  var w = propPushWeight(prop);
+  if (w < PROP_TINY_MAX_MASS) return "tiny";
+  if (w < PROP_LIGHT_MAX_MASS) return "light";
+  return "heavy";
+}
 export function applyPropBodyPush(prop, px, pz) {
+  // Physics-time cooldown ticks every substep even when not in contact so
+  // synchronous test loops stay deterministic.
+  if (prop.impactKnockCooldown > 0) {
+    prop.impactKnockCooldown = Math.max(0, prop.impactKnockCooldown - PHYS_DT);
+  }
   prop.bodyPushContact = false;
   if (!prop.body || prop.releaseGrace ||
       prop.pocketedSide || holdForProp(prop)) return;
   var contact = playerPropContact(prop, px, pz);
   if (!contact || contact.dist - RADIUS > 0.07) return;
-  // Intended velocity into the prop (player.vx/vz is the
-  // smoothed input velocity; blocked by the crate it
-  // stays at walking intent, which is exactly the lean
-  // a real shove keeps applying). Tangential walking
-  // slides around the prop and pushes nothing.
-  var intended = -(player.vx * contact.nx +
-                   player.vz * contact.nz);
-  if (intended <= 0.03) return;
-  var target = intended * prop.pushSpeedFactor;
   var tW = prop.body.translation();
   var lv = prop.body.linvel();
   var bptv = boatPointVelocityWorld(tW);
@@ -502,25 +517,102 @@ export function applyPropBodyPush(prop, px, pz) {
     y: lv.y - bptv.y,
     z: lv.z - bptv.z
   });
-  var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
-  var dv = target - vAlong;
-  // Friction feedforward, faded in with the speed
-  // deficit so it never launches a prop already moving
-  // at target speed, and a gentle lean stays under
-  // static friction and moves nothing.
-  var ff = prop.pushMu * prop.mass * 9.81 *
-    Math.max(0, Math.min(1, dv / 0.3)) *
-    Math.max(0, Math.min(1, intended / 0.4));
-  var force = Math.max(0, Math.min(prop.pushMaxForce,
-    prop.mass * prop.pushGain * dv + ff));
-  if (force <= 0.5) return;
+  var pen = Math.max(0, RADIUS - contact.dist);
+  var vPropTowardPlayer = vRelLocal.x * contact.nx + vRelLocal.z * contact.nz;
+  // Intended velocity into the prop (player.vx/vz is the
+  // smoothed input velocity; blocked by the crate it
+  // stays at walking intent, which is exactly the lean
+  // a real shove keeps applying). Tangential walking
+  // slides around the prop and pushes nothing.
+  var intended = -(player.vx * contact.nx +
+                   player.vz * contact.nz);
+  var playerAway = Math.max(0, -intended);
+  var vImpact = Math.max(0, vPropTowardPlayer - playerAway);
+  var weight = propPushWeight(prop);
+  var tier = propPushTier(prop);
+
+  // Force/momentum knockback (any tier): a slow rolling prop stays under the
+  // brace threshold and cannot move a standing player, while a fast or very
+  // heavy impact above PLAYER_BRACE_MOMENTUM imparts damped stagger velocity.
+  if (contact.dist - RADIUS <= 0.03 && prop.impactKnockCooldown <= 0) {
+    var momentum = weight * vImpact;
+    if (momentum > PLAYER_BRACE_MOMENTUM) {
+      var excess = momentum - PLAYER_BRACE_MOMENTUM;
+      var knockSpeed = Math.min(PLAYER_KNOCKBACK_MAX_SPEED,
+        PLAYER_KNOCKBACK_GAIN * excess / (weight + PLAYER_WEIGHT_KG));
+      player.knockVx += contact.nx * knockSpeed;
+      player.knockVz += contact.nz * knockSpeed;
+      var kMag = Math.hypot(player.knockVx, player.knockVz);
+      if (kMag > PLAYER_KNOCKBACK_MAX_SPEED) {
+        var kScale = PLAYER_KNOCKBACK_MAX_SPEED / kMag;
+        player.knockVx *= kScale;
+        player.knockVz *= kScale;
+      }
+      prop.impactKnockCooldown = PLAYER_IMPACT_COOLDOWN_S;
+    }
+  }
+
   var contactY = Math.max(contact.minY + 0.04,
     Math.min(contact.maxY - 0.04,
       playerFeetY() + prop.pushHeight));
   if (!(contactY > contact.minY)) {
     contactY = (contact.minY + contact.maxY) / 2;
   }
-  var fWorld = boatLocalToWorldDir({ x: -contact.nx * force, y: 0, z: -contact.nz * force });
+
+  var fx = 0, fz = 0;
+  if (tier === "tiny") {
+    var walkSpd = Math.hypot(player.vx, player.vz);
+    if (contact.dist < RADIUS + 0.02 && walkSpd > 0.1) {
+      var wx = player.vx / walkSpd, wz = player.vz / walkSpd;
+      var dirX = 0.7 * wx + 0.3 * (-contact.nx);
+      var dirZ = 0.7 * wz + 0.3 * (-contact.nz);
+      var dirLen = Math.hypot(dirX, dirZ) || 1;
+      dirX /= dirLen; dirZ /= dirLen;
+      var vAlongDir = vRelLocal.x * dirX + vRelLocal.z * dirZ;
+      var dvTiny = Math.max(0, 0.35 * walkSpd - vAlongDir);
+      var scootCap = Math.min(prop.pushMaxForce, 6.0);
+      var tinyForce = Math.min(scootCap,
+        prop.mass * 5.0 * dvTiny +
+        prop.pushMu * prop.mass * 9.81 * Math.min(1, dvTiny / 0.25));
+      if (tinyForce <= 0.2) return;
+      fx = dirX * tinyForce;
+      fz = dirZ * tinyForce;
+    } else if (pen > 0 && vPropTowardPlayer > 0.05) {
+      var tinyStop = Math.min(prop.pushMaxForce,
+        prop.mass * (260 * pen + 22 * vPropTowardPlayer));
+      if (tinyStop <= 0.2) return;
+      fx = -contact.nx * tinyStop;
+      fz = -contact.nz * tinyStop;
+    } else {
+      return;
+    }
+  } else {
+    var activeForce = 0;
+    if (intended > 0.03) {
+      var target = intended * prop.pushSpeedFactor;
+      var vAlong = -(vRelLocal.x * contact.nx + vRelLocal.z * contact.nz);
+      var dv = target - vAlong;
+      // Friction feedforward, faded in with the speed
+      // deficit so it never launches a prop already moving
+      // at target speed, and a gentle lean stays under
+      // static friction and moves nothing.
+      var ff = prop.pushMu * prop.mass * 9.81 *
+        Math.max(0, Math.min(1, dv / 0.3)) *
+        Math.max(0, Math.min(1, intended / 0.4));
+      activeForce = Math.max(0, Math.min(prop.pushMaxForce,
+        prop.mass * prop.pushGain * dv + ff));
+    }
+    var passiveForce = pen > 0
+      ? Math.min(prop.pushMaxForce,
+        prop.mass * (260 * pen + 22 * Math.max(0, vPropTowardPlayer)))
+      : 0;
+    var force = Math.max(activeForce, passiveForce);
+    if (force <= 0.5) return;
+    fx = -contact.nx * force;
+    fz = -contact.nz * force;
+  }
+
+  var fWorld = boatLocalToWorldDir({ x: fx, y: 0, z: fz });
   var pWorld = boatLocalToWorldPoint({ x: contact.cx, y: contactY, z: contact.cz });
   // Rapier forces persist across steps: clear before
   // applying, and stepPhysics clears again after the

@@ -35,7 +35,7 @@ import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js
 import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
-import { applyPropBodyPush, playerPropContact } from "./physics/bodyPush.js";
+import { applyPropBodyPush, playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
 import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
 import { stepPhysics } from "./physics/world.js";
 import {
@@ -194,6 +194,8 @@ export function installTestHook() {
       movePlayerBy: movePlayerBy, updatePlayer: updatePlayer,
       playerPropContact: playerPropContact,
       applyPropBodyPush: applyPropBodyPush,
+      propPushTier: propPushTier,
+      propPushWeight: propPushWeight,
       stepPhysics: stepPhysics,
       eyePos: eyePos, lookDir: lookDir
     };
