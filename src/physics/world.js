@@ -28,7 +28,7 @@ import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
 import { applyJointForces } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
-import { applyGripServo, applyHandForce, applyJointServo } from "./handPhysics.js";
+import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 
 export function restCollisionGroups(prop) {
   return prop.kind === "constrained" ?
@@ -371,6 +371,9 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         resetDone.push(hold.prop);
         hold.prop.body.resetForces(true);
         hold.prop.body.resetTorques(true);
+        var primary = (hold.pairPartner && !hold.pairPrimary) ?
+          hold.pairPartner : hold;
+        updateCarryYawState(primary);
       }
     });
     holdList().forEach(applyHandForce);

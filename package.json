@@ -8,7 +8,8 @@
     "build": "vite build",
     "test:parity": "node tests/parity.mjs",
     "test:door": "node tests/cabinDoor.mjs",
-    "test:touch": "node tests/touchGestures.mjs"
+    "test:touch": "node tests/touchGestures.mjs",
+    "test:carry": "node tests/carryFacing.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.50.0",

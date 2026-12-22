@@ -168,6 +168,19 @@ export function makeHold(prop, local, mode, side, depth, quat) {
     // tail), never for the whole carry.
     targetQuat: quat.clone(),
     rotating: false, rotateSettleUntil: 0,
+    // Carry-yaw stabilization state (shared across a two-handed pair):
+    // stores the grab orientation in player-yaw space (relQuat) plus
+    // a slip offset (yawOffset) so world-Y tracking is global and free
+    // of SO(3) holonomy drift or Euler gimbal lock.
+    carryYaw: {
+      relQuat: new THREE.Quaternion()
+        .setFromAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw)
+        .multiply(quat).normalize(),
+      yawOffset: 0,
+      err: 0,
+      lastPlayerYaw: player.yaw,
+      stallTimer: 0
+    },
     // Every new grab starts in rotate with the hand target
     // back on the centre ray, whatever the last hold did.
     clutchMode: "rotate", clutchEngaged: false,

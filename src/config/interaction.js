@@ -1,8 +1,10 @@
 /**
  * @module config/interaction
  * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
- * touch gesture (parallel-drag clutch & breakout), and joystick tuning constants.
- * Based on `checkpoint/index.html`, plus floating joystick and two-touch breakout constants.
+ * carry-yaw stabilization, touch gesture (parallel-drag clutch & breakout),
+ * and joystick tuning constants.
+ * Based on `checkpoint/index.html`, plus floating joystick, two-touch breakout,
+ * and carry-yaw stabilization constants.
  */
 
 export var PHYS_DT = 1 / 60;
@@ -40,6 +42,14 @@ export var OBLONG_RY = 0.42;   // NDC radii
 export var ROTATE_SENS_TOUCH = 0.005;     // rad per px of drag
 export var ROTATE_SENS_DESKTOP = 0.0045;
 export var ROTATE_SETTLE_MS = 280;
+export var CARRY_YAW_KP = 6.5;              // yaw spring stiffness per scaled kg
+export var CARRY_YAW_KD = 1.2;              // yaw damping per scaled kg
+export var CARRY_YAW_MAX_TORQUE = 3.8;      // max yaw torque cap per scaled kg
+export var CARRY_YAW_PAIR_SERVO_MUL = 0.85; // two-handed servo scale (hand springs add turn boost)
+export var CARRY_YAW_PAIR_LEAD = 0.35;      // ~20° max pair-offset world-Y lead
+export var CARRY_YAW_MAX_LEAD = 1.05;       // ~60° max lead before slipping when stalled/wedged
+export var CARRY_YAW_STALL_SPEED = 0.6;     // rad/s closing speed threshold for stall detection
+export var CARRY_YAW_STALL_TIME = 0.16;     // seconds stalled beyond max lead before slipping
 export var MOVE_SENS_TOUCH = 0.0032;      // metres of offset per px of wipe
 export var MOVE_SENS_DESKTOP = 0.0026;
 export var OFFSET_LAT_MAX = 0.8;          // lateral offset clamp, metres

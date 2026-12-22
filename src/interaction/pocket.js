@@ -173,6 +173,15 @@ export function restoreHeldBody(anim, now, freshAnchor) {
   var quat = prop.group.quaternion.clone();
   var bodyPos = prop.group.position.clone();
   hold.targetQuat.copy(quat);
+  if (hold.carryYaw) {
+    hold.carryYaw.relQuat
+      .setFromAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw)
+      .multiply(quat).normalize();
+    hold.carryYaw.yawOffset = 0;
+    hold.carryYaw.err = 0;
+    hold.carryYaw.lastPlayerYaw = player.yaw;
+    hold.carryYaw.stallTimer = 0;
+  }
   if (freshAnchor) {
     hold.depthSamples = [{ t: now, d: DEPTH_MIN,
       src: "pocket" }];

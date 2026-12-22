@@ -5051,6 +5051,14 @@ three/build/three.module.js:
   var ROTATE_SENS_TOUCH = 5e-3;
   var ROTATE_SENS_DESKTOP = 45e-4;
   var ROTATE_SETTLE_MS = 280;
+  var CARRY_YAW_KP = 6.5;
+  var CARRY_YAW_KD = 1.2;
+  var CARRY_YAW_MAX_TORQUE = 3.8;
+  var CARRY_YAW_PAIR_SERVO_MUL = 0.85;
+  var CARRY_YAW_PAIR_LEAD = 0.35;
+  var CARRY_YAW_MAX_LEAD = 1.05;
+  var CARRY_YAW_STALL_SPEED = 0.6;
+  var CARRY_YAW_STALL_TIME = 0.16;
   var MOVE_SENS_TOUCH = 32e-4;
   var MOVE_SENS_DESKTOP = 26e-4;
   var OFFSET_LAT_MAX = 0.8;
@@ -6366,7 +6374,11 @@ three/build/three.module.js:
     var delta = qYaw.multiply(qPitch);
     hold.targetQuat.premultiply(delta).normalize();
     if (hold.prop.grip) {
-      hold.gripClutchQuat.premultiply(delta).normalize();
+      var deltaLocal = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dxPx * sens).multiply(new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        dyPx * sens
+      ));
+      hold.gripClutchQuat.premultiply(deltaLocal).normalize();
     }
   }
   function manipulationLimits(hold) {
@@ -7411,6 +7423,8 @@ three/build/three.module.js:
           resetDone.push(hold.prop);
           hold.prop.body.resetForces(true);
           hold.prop.body.resetTorques(true);
+          var primary = hold.pairPartner && !hold.pairPrimary ? hold.pairPartner : hold;
+          updateCarryYawState(primary);
         }
       });
       holdList().forEach(applyHandForce);
@@ -8495,6 +8509,13 @@ three/build/three.module.js:
     var quat = prop.group.quaternion.clone();
     var bodyPos = prop.group.position.clone();
     hold.targetQuat.copy(quat);
+    if (hold.carryYaw) {
+      hold.carryYaw.relQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw).multiply(quat).normalize();
+      hold.carryYaw.yawOffset = 0;
+      hold.carryYaw.err = 0;
+      hold.carryYaw.lastPlayerYaw = player.yaw;
+      hold.carryYaw.stallTimer = 0;
+    }
     if (freshAnchor) {
       hold.depthSamples = [{
         t: now,
@@ -8958,6 +8979,17 @@ three/build/three.module.js:
       targetQuat: quat.clone(),
       rotating: false,
       rotateSettleUntil: 0,
+      // Carry-yaw stabilization state (shared across a two-handed pair):
+      // stores the grab orientation in player-yaw space (relQuat) plus
+      // a slip offset (yawOffset) so world-Y tracking is global and free
+      // of SO(3) holonomy drift or Euler gimbal lock.
+      carryYaw: {
+        relQuat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -player.yaw).multiply(quat).normalize(),
+        yawOffset: 0,
+        err: 0,
+        lastPlayerYaw: player.yaw,
+        stallTimer: 0
+      },
       // Every new grab starts in rotate with the hand target
       // back on the centre ray, whatever the last hold did.
       clutchMode: "rotate",
@@ -9256,7 +9288,12 @@ three/build/three.module.js:
       headDir,
       hold.handBlend * grip.roll
     ));
-    target.premultiply(hold.gripClutchQuat);
+    var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      player.yaw
+    );
+    var worldClutch = qPlayerYaw.clone().multiply(hold.gripClutchQuat).multiply(qPlayerYaw.clone().invert());
+    target.premultiply(worldClutch);
     var current = new THREE.Quaternion(r.x, r.y, r.z, r.w);
     var qErr = target.multiply(current.invert());
     if (qErr.w < 0) qErr.set(-qErr.x, -qErr.y, -qErr.z, -qErr.w);
@@ -9288,6 +9325,103 @@ three/build/three.module.js:
       tz *= cap / tl;
     }
     body.addTorque({ x: tx, y: ty, z: tz }, true);
+  }
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a <= -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+  function worldYawTwist(qFrom, qTo) {
+    var qd = qTo.clone().multiply(qFrom.clone().invert());
+    if (qd.w < 0) qd.set(-qd.x, -qd.y, -qd.z, -qd.w);
+    var norm = Math.hypot(qd.y, qd.w);
+    if (norm < 1e-6) return { yaw: 0, norm: 0 };
+    return { yaw: wrapAngle(2 * Math.atan2(qd.y, qd.w)), norm };
+  }
+  function updateCarryYawState(hold) {
+    if (!hold || !hold.carryYaw || pocketAnimatingHold(hold) || hold.prop.kind !== "free") return;
+    var cy = hold.carryYaw;
+    var r = hold.prop.body.rotation();
+    var currQuat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    var dPlayerYaw = wrapAngle(player.yaw - cy.lastPlayerYaw);
+    cy.lastPlayerYaw = player.yaw;
+    var qInvPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      -player.yaw
+    );
+    if (hold.rotating) {
+      cy.relQuat.copy(qInvPlayerYaw).multiply(currQuat).normalize();
+      cy.yawOffset = 0;
+      cy.err = 0;
+      cy.stallTimer = 0;
+      return;
+    }
+    if (hold.rotateSettleUntil && performance.now() < hold.rotateSettleUntil) {
+      if (Math.abs(dPlayerYaw) > 1e-6 && hold.targetQuat) {
+        hold.targetQuat.premultiply(new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          dPlayerYaw
+        )).normalize();
+      }
+      cy.relQuat.copy(qInvPlayerYaw).multiply(hold.targetQuat || currQuat).normalize();
+      cy.yawOffset = 0;
+      cy.err = 0;
+      cy.stallTimer = 0;
+      return;
+    }
+    if (hold.prop.grip) {
+      cy.err = 0;
+      cy.stallTimer = 0;
+      return;
+    }
+    var targetQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw + cy.yawOffset).multiply(cy.relQuat);
+    var twist = worldYawTwist(currQuat, targetQuat);
+    if (twist.norm < 0.15) {
+      cy.err = 0;
+      cy.stallTimer = 0;
+      return;
+    }
+    cy.err = twist.yaw;
+    if (Math.abs(cy.err) > CARRY_YAW_MAX_LEAD) {
+      var av = hold.prop.body.angvel();
+      if (Math.abs(av.y) < CARRY_YAW_STALL_SPEED) {
+        cy.stallTimer = Math.min(CARRY_YAW_STALL_TIME, cy.stallTimer + PHYS_DT);
+        if (cy.stallTimer >= CARRY_YAW_STALL_TIME) {
+          var sign = cy.err > 0 ? 1 : -1;
+          var slip = cy.err - sign * CARRY_YAW_MAX_LEAD;
+          cy.yawOffset = wrapAngle(cy.yawOffset - slip);
+          cy.err = sign * CARRY_YAW_MAX_LEAD;
+        }
+      } else {
+        cy.stallTimer = 0;
+      }
+    } else if (Math.abs(cy.err) < CARRY_YAW_MAX_LEAD - 0.05) {
+      cy.stallTimer = 0;
+    }
+  }
+  function applyCarryYawTorque(hold, body) {
+    if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip) return;
+    if (hold.rotating || hold.rotateSettleUntil) return;
+    var errY = hold.carryYaw.err;
+    var av = body.angvel();
+    var m = hold.prop.mass;
+    var heavy = Math.max(0.55, Math.min(
+      1.15,
+      Math.pow(1.2 / Math.max(m, 0.01), 0.25)
+    ));
+    var torqueMul = hold.prop.tuning && hold.prop.tuning.torqueMul || 1;
+    var carryMul = hold.prop.tuning && hold.prop.tuning.carryYawMul || 1;
+    if (hold.pairPartner) carryMul *= CARRY_YAW_PAIR_SERVO_MUL;
+    var scale = m * heavy * torqueMul * carryMul;
+    var kp = CARRY_YAW_KP * scale;
+    var kd = CARRY_YAW_KD * scale;
+    var maxTorque = CARRY_YAW_MAX_TORQUE * scale;
+    var ty = kp * errY - kd * av.y;
+    if (ty > maxTorque) ty = maxTorque;
+    else if (ty < -maxTorque) ty = -maxTorque;
+    if (ty !== 0) {
+      body.addTorque({ x: 0, y: ty, z: 0 }, true);
+    }
   }
   function updateHandDepth(dt, hold) {
     if (!hold) {
@@ -9368,12 +9502,18 @@ three/build/three.module.js:
         offset.applyQuaternion(hold.targetQuat);
       } else {
         var br = hold.prop.body.rotation();
-        offset.applyQuaternion(new THREE.Quaternion(
-          br.x,
-          br.y,
-          br.z,
-          br.w
-        ));
+        var bodyQuat = new THREE.Quaternion(br.x, br.y, br.z, br.w);
+        if (hold.prop.kind === "free" && !hold.prop.grip && hold.carryYaw && Math.abs(hold.carryYaw.err) > 1e-5) {
+          var lead = Math.max(
+            -CARRY_YAW_PAIR_LEAD,
+            Math.min(CARRY_YAW_PAIR_LEAD, hold.carryYaw.err)
+          );
+          bodyQuat.premultiply(new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            lead
+          ));
+        }
+        offset.applyQuaternion(bodyQuat);
       }
       target.add(offset);
     }
@@ -9522,6 +9662,7 @@ three/build/three.module.js:
       );
     }
     applyRotateTorque(hold, body, r);
+    applyCarryYawTorque(hold, body);
     if (prop.grip) applyGripServo(hold, body, r);
     if (constrained) applyJointServo(hold, prop, grabWorld);
   }
@@ -9586,6 +9727,7 @@ three/build/three.module.js:
     partner.rotateSettleUntil = hold.rotateSettleUntil;
     partner.depthSamples = hold.depthSamples;
     partner.targetQuat = hold.targetQuat;
+    partner.carryYaw = hold.carryYaw;
     partner.gripClutchQuat = hold.gripClutchQuat;
     partner.modeCueWakeUntil = hold.modeCueWakeUntil;
   }

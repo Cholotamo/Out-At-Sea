@@ -36,7 +36,7 @@ src/
 
   config/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
-    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, gesture, joy
+    interaction.js            Physics step, reach/depth, pocketing, throw, clutch, carry-yaw, gesture, joy
 
   state/                      Shared mutable domain state objects (single source of truth)
     runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
@@ -68,14 +68,14 @@ src/
     world.js                  Rapier init, static hull colliders, prop/joint bodies, stepPhysics()
     jointForces.js            jointAngle(), jointOmega(), latch transitions, sticky limits
     bodyPush.js               Soft torso-vs-lid push, intent-based cabin door push + swing blocking, capped prop push
-    handPhysics.js            PD hand targets, depth chase, grip/joint servos, force application
+    handPhysics.js            PD hand targets, depth chase, carry-yaw stabilization, grip/joint servos, force application
 
   interaction/
     handHelpers.js            Dual-hand queries, freeHandSide(), setActiveHand(), pair sync, mode cues
     grab.js                   Ray picking, occlusion, floor reach, oblong assist, grab/release
     pocket.js                 Hip-pocket anchoring, gesture-scrubbed in/out anims, retrieval
     throw.js                  Pull-push throw detector, launcher, scroll/pinch depth target
-    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, soft bounds, torque
+    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
 
   input/
@@ -136,9 +136,9 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Grabbing, occlusion, floor reach, oblong assist | `src/interaction/grab.js` |
 | Hip pocketing & retrieval scrub | `src/interaction/pocket.js` |
 | Pull-push throw gesture & depth target | `src/interaction/throw.js` |
-| Clutch modes (rotate / window / table) & bounds | `src/interaction/clutch.js` |
+| Clutch modes (rotate / window / table), player-yaw tool clutch & bounds | `src/interaction/clutch.js` |
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
-| Spring-damper physics hand & servos | `src/physics/handPhysics.js` |
+| Spring-damper physics hand, carry-yaw stabilization & servos | `src/physics/handPhysics.js`, `src/physics/world.js` |
 | Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
 | Body push vs hatch/door/props & door swing blocking | `src/physics/bodyPush.js`, `src/physics/jointForces.js` |
 | Bucket, crate, wrench definitions | `src/world/props.js` |

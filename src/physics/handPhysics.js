@@ -1,12 +1,26 @@
 /**
  * @module physics/handPhysics
  * Spring-damper physics hand targets, depth chase, held-target velocity,
- * gripped-tool orientation servo, joint velocity-servo assist, and capped
- * PD hand forces applied at exact grab points.
+ * carry-yaw stabilization, gripped-tool orientation servo, joint
+ * velocity-servo assist, and capped PD hand forces applied at exact grab points.
  */
 
 import { THREE } from "../lib/three.js";
-import { DEPTH_MAX, DEPTH_MIN, HAND_REACH_MAX, PHYS_DT, POCKET_DEPTH_EPS } from "../config/interaction.js";
+import {
+  CARRY_YAW_KD,
+  CARRY_YAW_KP,
+  CARRY_YAW_MAX_LEAD,
+  CARRY_YAW_MAX_TORQUE,
+  CARRY_YAW_PAIR_LEAD,
+  CARRY_YAW_PAIR_SERVO_MUL,
+  CARRY_YAW_STALL_SPEED,
+  CARRY_YAW_STALL_TIME,
+  DEPTH_MAX,
+  DEPTH_MIN,
+  HAND_REACH_MAX,
+  PHYS_DT,
+  POCKET_DEPTH_EPS
+} from "../config/interaction.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
@@ -47,8 +61,14 @@ export function applyGripServo(hold, body, r) {
   // Slight roll toward the holding hand's side.
   target.premultiply(new THREE.Quaternion().setFromAxisAngle(
     headDir, hold.handBlend * grip.roll));
-  // Player's clutch reorientation rides on top.
-  target.premultiply(hold.gripClutchQuat);
+  // Player's clutch reorientation lives in the player-yaw
+  // frame so manual turns follow camera yaw cleanly.
+  var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0), player.yaw);
+  var worldClutch = qPlayerYaw.clone()
+    .multiply(hold.gripClutchQuat)
+    .multiply(qPlayerYaw.clone().invert());
+  target.premultiply(worldClutch);
   var current = new THREE.Quaternion(r.x, r.y, r.z, r.w);
   var qErr = target.multiply(current.invert());
   if (qErr.w < 0) qErr.set(-qErr.x, -qErr.y, -qErr.z, -qErr.w);
@@ -82,6 +102,110 @@ export function applyGripServo(hold, body, r) {
   body.addTorque({ x: tx, y: ty, z: tz }, true);
 }
 
+function wrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a <= -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function worldYawTwist(qFrom, qTo) {
+  var qd = qTo.clone().multiply(qFrom.clone().invert());
+  if (qd.w < 0) qd.set(-qd.x, -qd.y, -qd.z, -qd.w);
+  var norm = Math.hypot(qd.y, qd.w);
+  if (norm < 1e-6) return { yaw: 0, norm: 0 };
+  return { yaw: wrapAngle(2 * Math.atan2(qd.y, qd.w)), norm: norm };
+}
+
+// Track world-Y yaw error relative to player.yaw once per unique held
+// prop per physics substep, before applyHandForce reads carryYaw.err.
+export function updateCarryYawState(hold) {
+  if (!hold || !hold.carryYaw || pocketAnimatingHold(hold) ||
+      hold.prop.kind !== "free") return;
+  var cy = hold.carryYaw;
+  var r = hold.prop.body.rotation();
+  var currQuat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var dPlayerYaw = wrapAngle(player.yaw - cy.lastPlayerYaw);
+  cy.lastPlayerYaw = player.yaw;
+  var qInvPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0), -player.yaw);
+  if (hold.rotating) {
+    cy.relQuat.copy(qInvPlayerYaw).multiply(currQuat).normalize();
+    cy.yawOffset = 0;
+    cy.err = 0;
+    cy.stallTimer = 0;
+    return;
+  }
+  if (hold.rotateSettleUntil && performance.now() < hold.rotateSettleUntil) {
+    // Rotate targetQuat smoothly with camera yaw during the post-clutch
+    // settle tail so turning right after releasing clutch never hitches.
+    if (Math.abs(dPlayerYaw) > 1e-6 && hold.targetQuat) {
+      hold.targetQuat.premultiply(new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0), dPlayerYaw)).normalize();
+    }
+    cy.relQuat.copy(qInvPlayerYaw).multiply(hold.targetQuat || currQuat).normalize();
+    cy.yawOffset = 0;
+    cy.err = 0;
+    cy.stallTimer = 0;
+    return;
+  }
+  if (hold.prop.grip) {
+    // Gripped tools are owned by applyGripServo.
+    cy.err = 0;
+    cy.stallTimer = 0;
+    return;
+  }
+  var targetQuat = new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw + cy.yawOffset)
+    .multiply(cy.relQuat);
+  var twist = worldYawTwist(currQuat, targetQuat);
+  if (twist.norm < 0.15) {
+    cy.err = 0;
+    cy.stallTimer = 0;
+    return;
+  }
+  cy.err = twist.yaw;
+  // Stall-gated lead cap with hysteresis band: open-air whip-turns
+  // complete cleanly, while wedged/snagged props slip at ~60°.
+  if (Math.abs(cy.err) > CARRY_YAW_MAX_LEAD) {
+    var av = hold.prop.body.angvel();
+    if (Math.abs(av.y) < CARRY_YAW_STALL_SPEED) {
+      cy.stallTimer = Math.min(CARRY_YAW_STALL_TIME, cy.stallTimer + PHYS_DT);
+      if (cy.stallTimer >= CARRY_YAW_STALL_TIME) {
+        var sign = cy.err > 0 ? 1 : -1;
+        var slip = cy.err - sign * CARRY_YAW_MAX_LEAD;
+        cy.yawOffset = wrapAngle(cy.yawOffset - slip);
+        cy.err = sign * CARRY_YAW_MAX_LEAD;
+      }
+    } else {
+      cy.stallTimer = 0;
+    }
+  } else if (Math.abs(cy.err) < CARRY_YAW_MAX_LEAD - 0.05) {
+    cy.stallTimer = 0;
+  }
+}
+
+export function applyCarryYawTorque(hold, body) {
+  if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip) return;
+  if (hold.rotating || hold.rotateSettleUntil) return;
+  var errY = hold.carryYaw.err;
+  var av = body.angvel();
+  var m = hold.prop.mass;
+  var heavy = Math.max(0.55, Math.min(1.15,
+    Math.pow(1.2 / Math.max(m, 0.01), 0.25)));
+  var torqueMul = (hold.prop.tuning && hold.prop.tuning.torqueMul) || 1;
+  var carryMul = (hold.prop.tuning && hold.prop.tuning.carryYawMul) || 1;
+  if (hold.pairPartner) carryMul *= CARRY_YAW_PAIR_SERVO_MUL;
+  var scale = m * heavy * torqueMul * carryMul;
+  var kp = CARRY_YAW_KP * scale;
+  var kd = CARRY_YAW_KD * scale;
+  var maxTorque = CARRY_YAW_MAX_TORQUE * scale;
+  var ty = kp * errY - kd * av.y;
+  if (ty > maxTorque) ty = maxTorque;
+  else if (ty < -maxTorque) ty = -maxTorque;
+  if (ty !== 0) {
+    body.addTorque({ x: 0, y: ty, z: 0 }, true);
+  }
+}
 
 export function updateHandDepth(dt, hold) {
   if (!hold) {   // both hands, each at its own pace
@@ -203,8 +327,15 @@ export function computeHandTarget(hold) {
       offset.applyQuaternion(hold.targetQuat);
     } else {
       var br = hold.prop.body.rotation();
-      offset.applyQuaternion(new THREE.Quaternion(
-        br.x, br.y, br.z, br.w));
+      var bodyQuat = new THREE.Quaternion(br.x, br.y, br.z, br.w);
+      if (hold.prop.kind === "free" && !hold.prop.grip &&
+          hold.carryYaw && Math.abs(hold.carryYaw.err) > 1e-5) {
+        var lead = Math.max(-CARRY_YAW_PAIR_LEAD,
+          Math.min(CARRY_YAW_PAIR_LEAD, hold.carryYaw.err));
+        bodyQuat.premultiply(new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0), lead));
+      }
+      offset.applyQuaternion(bodyQuat);
     }
     target.add(offset);
   }
@@ -389,6 +520,9 @@ export function applyHandForce(hold) {
   // hand force, so grip point, collisions and grip-break
   // all keep their say while the prop turns.
   applyRotateTorque(hold, body, r);
+  // Carry-yaw stabilization for free/two-handed props
+  // (after applyRotateTorque so an expired settle tail hands off cleanly).
+  applyCarryYawTorque(hold, body);
   // Gripped tools ease to their natural held pose
   // (see applyGripServo); free props dangle as ever.
   if (prop.grip) applyGripServo(hold, body, r);

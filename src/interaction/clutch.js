@@ -1,7 +1,8 @@
 /**
  * @module interaction/clutch
  * Rotate / window-wipe / table-wipe clutch modes, soft manipulation bounds,
- * viewport & deck/ceiling offset clamping, and capped torque rotation spring.
+ * viewport & deck/ceiling offset clamping, player-yaw-space gripped-tool
+ * clutch accumulation, and capped torque rotation spring.
  */
 
 import { THREE } from "../lib/three.js";
@@ -76,12 +77,16 @@ export function rotateHeldBy(dxPx, dyPx, sens, hold) {
     right, dyPx * sens);
   var delta = qYaw.multiply(qPitch);
   hold.targetQuat.premultiply(delta).normalize();
-  // Gripped tool: the same drag turns the grip
-  // servo's target, so when the clutch lifts the
-  // tool stays where the player turned it instead
-  // of easing back to the stock pose.
+  // Gripped tool: accumulate the drag in the player-yaw
+  // frame (world up = +Y, camera-right = +X) so when the
+  // clutch lifts the tool stays aligned with the player's
+  // facing as they turn instead of staying fixed in world yaw.
   if (hold.prop.grip) {
-    hold.gripClutchQuat.premultiply(delta).normalize();
+    var deltaLocal = new THREE.Quaternion()
+      .setFromAxisAngle(new THREE.Vector3(0, 1, 0), dxPx * sens)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0), dyPx * sens));
+    hold.gripClutchQuat.premultiply(deltaLocal).normalize();
   }
 }
 // The allowed area for one hold at its current depth:

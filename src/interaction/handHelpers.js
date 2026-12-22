@@ -102,6 +102,7 @@ export function syncPairFrom(hold) {
   partner.rotateSettleUntil = hold.rotateSettleUntil;
   partner.depthSamples = hold.depthSamples;
   partner.targetQuat = hold.targetQuat;
+  partner.carryYaw = hold.carryYaw;
   partner.gripClutchQuat = hold.gripClutchQuat;
   partner.modeCueWakeUntil = hold.modeCueWakeUntil;
 }
