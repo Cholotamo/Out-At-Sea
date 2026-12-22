@@ -137,29 +137,21 @@ body.touch.playing #joystick { display: block; }
 }
 #errorBox[hidden] { display: none; }
 
-/* Grab reticle: the old small white circle with a centre
-   dot, shown only while holding, sitting on the exact
-   grab point — one per held item, so two items show two
-   circles. Nothing indicates which hand is active —
-   hand choice and switching stay invisible mechanics.
-   Before a grab, the only cue is the prop's subtle white
-   pulse (see updateGrabCue). No permanent crosshair,
-   no HUD text. */
+/* Grab reticle: a compact solid square pip matching #joyKnob,
+   shown only while holding, sitting on the exact grab point —
+   one per held item, so two items show two squares. Nothing
+   indicates which hand is active — hand choice and switching
+   stay invisible mechanics. Before a grab, the only cue is
+   the prop's subtle white pulse (see updateGrabCue). No
+   permanent crosshair, no HUD text. */
 .grabReticle {
   position: fixed; z-index: 5; left: 50%; top: 50%;
-  width: 24px; height: 24px;
+  width: 8px; height: 8px;
   transform: translate(-50%, -50%);
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25),
-              inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  background: rgba(232, 228, 216, 0.9);
+  border: 1px solid rgba(10, 14, 15, 0.7);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
   pointer-events: none; display: none;
-}
-.grabReticle::after {
-  content: ""; position: absolute; left: 50%; top: 50%;
-  width: 4px; height: 4px; margin: -2px 0 0 -2px;
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 .grabReticle.on { display: block; }
