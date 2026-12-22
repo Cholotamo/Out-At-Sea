@@ -13,6 +13,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap an object: grab that exact point
 - Double-tap a held item: release that hand
 - Spread / pinch: pull in / push out
+- Two-finger drag: clutch (rotate / window-wipe / table-wipe)
 - Pull a small item to your hip and keep spreading: pocket it
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand

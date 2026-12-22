@@ -1,8 +1,8 @@
 /**
  * @module config/interaction
  * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
- * touch gesture, and joystick tuning constants.
- * Based on `checkpoint/index.html`, plus floating joystick tuning constants.
+ * touch gesture (parallel-drag clutch & breakout), and joystick tuning constants.
+ * Based on `checkpoint/index.html`, plus floating joystick and two-touch breakout constants.
  */
 
 export var PHYS_DT = 1 / 60;
@@ -64,7 +64,24 @@ export var PAIR_TAP_LAND_MS = 420;    // landing stagger between fingers
 export var PAIR_TAP_LIFT_MS = 420;    // lifting stagger between fingers
 export var PAIR_TAP_MAX_MS = 800;     // first finger down to last up
 export var PAIR_DOUBLE_GAP_MS = 900;  // first pair end to second pair start
-export var PAIR_TAP_GRACE_MS = 380;
+
+// Two-finger gesture separation: parallel drag (clutch) vs pinch/spread (depth).
+// Pure distance-based entry (no time grace), with pause-reopen and rolling-window
+// strong opposing-motion breakout.
+export var TWO_TOUCH_PINCH_PX = 18;
+export var TWO_TOUCH_CLUTCH_PX = 16;
+export var TWO_TOUCH_CLUTCH_MIN_FINGER_PX = 8;
+export var TWO_TOUCH_CLUTCH_MIN_COS = 0.45;
+export var TWO_TOUCH_RECLASSIFY_PINCH_PX = 12;
+export var TWO_TOUCH_RECLASSIFY_CLUTCH_PX = 10;
+export var TWO_TOUCH_RECLASSIFY_MIN_FINGER_PX = 6;
+export var TWO_TOUCH_PAUSE_MS = 150;
+export var TWO_TOUCH_PAUSE_JITTER_PX = 3.5;
+export var TWO_TOUCH_BREAKOUT_WINDOW_MS = 260;
+export var TWO_TOUCH_BREAKOUT_PINCH_PX = 40;
+export var TWO_TOUCH_BREAKOUT_CLUTCH_PX = 38;
+export var TWO_TOUCH_BREAKOUT_MIN_FINGER_PX = 20;
+export var TWO_TOUCH_BREAKOUT_CLUTCH_MIN_COS = 0.6;
 
 export var JOY_R = 42;
 export var JOY_IDLE_MS = 1000;

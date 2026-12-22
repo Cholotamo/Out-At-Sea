@@ -81,8 +81,8 @@ src/
   input/
     keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, Enter/Space start
     mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
-    touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/clutch split
-    pointerEvents.js          Stage pointerdown/move/up/cancel dispatch
+    touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs parallel-drag clutch with breakout
+    pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, midpoint clutch deltas, breakout hook
     joystick.js               Floating dynamic-leash joystick (#joystickZone), delayed reveal, tap pass-through, selection guards
 ```
 
@@ -143,6 +143,6 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Body push vs hatch/door/props | `src/physics/bodyPush.js` |
 | Bucket, crate, wrench definitions | `src/world/props.js` |
 | Player movement, collisions, roof/hatch height | `src/player/movement.js`, `src/player/silhouette.js` |
-| Touch gestures & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
+| Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
 | PS1 shaders, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js` |

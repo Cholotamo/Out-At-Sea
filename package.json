@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:parity": "node tests/parity.mjs"
+    "test:parity": "node tests/parity.mjs",
+    "test:touch": "node tests/touchGestures.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.50.0",

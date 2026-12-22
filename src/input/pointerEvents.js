@@ -1,7 +1,8 @@
 /**
  * @module input/pointerEvents
  * Stage pointerdown/pointermove/pointerup/pointercancel dispatch bridging
- * desktop click-hold grabbing, touch drag-look, pinch/pocket scrub, and clutch.
+ * desktop click-hold grabbing, touch drag-look, pinch/pocket scrub, and
+ * two-finger parallel-drag clutch with mid-touch breakout.
  */
 
 import { PINCH_K } from "../config/interaction.js";
@@ -33,7 +34,8 @@ import {
   pairTapFingerUp,
   rebaseLookTo,
   resumeJoy,
-  suppressJoy
+  suppressJoy,
+  updateTwoTouchBreakout
 } from "./touchGestures.js";
 
 function endStagePointer(e, cancelled) {
@@ -169,20 +171,32 @@ export function initPointerEvents() {
         // (classifyTwoTouch). A third finger never joins;
         // look stays suspended until one finger remains,
         // then resumes rebased. If a finger lands in the
-        // joystick margin zone there is no pinch/clutch,
+        // joystick zone there is no pinch/clutch,
         // but the pair can still count as a pair tap
         // (bridged candidate, look held only while clean).
         if (runtimeState.started && !inputState.twoTouch && ids.length === 2) {
           var pa = inputState.touchPointers[ids[0]], pb = inputState.touchPointers[ids[1]];
           if (!pa.zone && !pb.zone) {
+            var now = performance.now();
             var startDist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+            var startMidX = (pa.x + pb.x) / 2;
+            var startMidY = (pa.y + pb.y) / 2;
+            var initSample = {
+              t: now,
+              ax: pa.x, ay: pa.y,
+              bx: pb.x, by: pb.y,
+              dist: startDist,
+              midX: startMidX, midY: startMidY
+            };
             inputState.twoTouch = {
               a: ids[0], b: ids[1],
               startA: { x: pa.x, y: pa.y },
               startB: { x: pb.x, y: pb.y },
+              startMid: { x: startMidX, y: startMidY },
+              lastMid: { x: startMidX, y: startMidY },
               startDist: startDist, lastDist: startDist,
-              mode: null, clutchId: null, dragId: null,
-              lastDrag: null, holdRef: activeHeld(),
+              mode: null, hasClassified: false,
+              holdRef: activeHeld(),
               // Retrieval arms only when the gesture
               // starts with the active hand empty and
               // its pocket full: a gesture that
@@ -194,8 +208,10 @@ export function initPointerEvents() {
               retrievalArmed: !activeHeld() &&
                 !!handState.pockets[handState.activeHand],
               retrieval: { travel: 0, lastT: 0 },
-              formedT: performance.now(),
-              samples: [{ t: performance.now(), dist: startDist }]
+              formedT: now,
+              stillAnchor: initSample,
+              motionWindow: [initSample],
+              samples: [{ t: now, dist: startDist }]
             };
             inputState.dragged = true;   // look resumes rebased, never jumps
             beginPairTapCandidate(ids[0], ids[1], pa, pb, false);
@@ -281,6 +297,8 @@ export function initPointerEvents() {
       if (String(e.pointerId) === g.a || String(e.pointerId) === g.b) {
         var pa = inputState.touchPointers[g.a], pb = inputState.touchPointers[g.b];
         if (pa && pb) {
+          var nowMove = performance.now();
+          if (updateTwoTouchBreakout(nowMove)) return;
           if (g.mode === "pinch") {
             var dist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
             var delta = dist - g.lastDist;
@@ -298,7 +316,7 @@ export function initPointerEvents() {
               // stop the tail re-pocketing it).
               var retrieved = tryPocketRetrieve(
                 delta * PINCH_K, "touch",
-                performance.now(), g.retrieval);
+                nowMove, g.retrieval);
               if (retrieved) {
                 g.holdRef = retrieved;
                 g.retrievalArmed = false;
@@ -313,21 +331,21 @@ export function initPointerEvents() {
               // finger lifts — the other hand never feels it.
               setHeldDepthTarget(
                 moveHold.depthTarget - delta * PINCH_K,
-                "pinch", null, moveHold);
+                "pinch", nowMove, moveHold);
             }
           } else if (g.mode === "clutch") {
-            // Only the drag finger acts, in the current
-            // mode; the clutch finger may drift or press
-            // harder, it changes nothing. No clutch drag
-            // feeds the throw detector (table re-anchors).
-            if (String(e.pointerId) === g.dragId && g.lastDrag) {
-              var dragHold = gestureHold(g);
-              if (dragHold && dragHold.mode === "touch") {
-                applyClutchDrag(e.clientX - g.lastDrag.x,
-                  e.clientY - g.lastDrag.y, "touch", dragHold);
-              }
-              g.lastDrag.x = e.clientX;
-              g.lastDrag.y = e.clientY;
+            // Symmetric two-finger parallel drag: both
+            // fingers drive the midpoint together in the
+            // current mode (no twist roll, no throw feed).
+            var midX = (pa.x + pb.x) / 2;
+            var midY = (pa.y + pb.y) / 2;
+            var dx = midX - g.lastMid.x;
+            var dy = midY - g.lastMid.y;
+            g.lastMid.x = midX;
+            g.lastMid.y = midY;
+            var dragHold = gestureHold(g);
+            if (dragHold && dragHold.mode === "touch" && (dx !== 0 || dy !== 0)) {
+              applyClutchDrag(dx, dy, "touch", dragHold);
             }
           } else {
             // Undecided: buffer the distance, then let the
@@ -335,10 +353,10 @@ export function initPointerEvents() {
             var distNow = Math.hypot(pa.x - pb.x, pa.y - pb.y);
             var lastSample = g.samples[g.samples.length - 1];
             if (!lastSample || Math.abs(distNow - lastSample.dist) > 0.5) {
-              g.samples.push({ t: performance.now(), dist: distNow });
+              g.samples.push({ t: nowMove, dist: distNow });
               if (g.samples.length > 240) g.samples.shift();
             }
-            classifyTwoTouch();
+            classifyTwoTouch(nowMove);
           }
         }
       }

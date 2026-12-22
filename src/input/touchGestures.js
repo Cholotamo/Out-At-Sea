@@ -2,17 +2,31 @@
  * @module input/touchGestures
  * Multi-touch gesture recogniser: joystick-zone checks, pair double-tap
  * detection (hand switch/pass and mode cycle), single double-tap grab/release,
- * and pinch/spread vs clutch gesture classification.
+ * and pinch/spread vs parallel-drag clutch classification with mid-touch
+ * pause and strong-motion breakout.
  */
 
 import {
   PAIR_DOUBLE_GAP_MS,
-  PAIR_TAP_GRACE_MS,
   PAIR_TAP_LAND_MS,
   PAIR_TAP_LIFT_MS,
   PAIR_TAP_MAX_MS,
   PAIR_TAP_MOVE_PX,
-  PINCH_K
+  PINCH_K,
+  TWO_TOUCH_BREAKOUT_CLUTCH_MIN_COS,
+  TWO_TOUCH_BREAKOUT_CLUTCH_PX,
+  TWO_TOUCH_BREAKOUT_MIN_FINGER_PX,
+  TWO_TOUCH_BREAKOUT_PINCH_PX,
+  TWO_TOUCH_BREAKOUT_WINDOW_MS,
+  TWO_TOUCH_CLUTCH_MIN_COS,
+  TWO_TOUCH_CLUTCH_MIN_FINGER_PX,
+  TWO_TOUCH_CLUTCH_PX,
+  TWO_TOUCH_PAUSE_JITTER_PX,
+  TWO_TOUCH_PAUSE_MS,
+  TWO_TOUCH_PINCH_PX,
+  TWO_TOUCH_RECLASSIFY_CLUTCH_PX,
+  TWO_TOUCH_RECLASSIFY_MIN_FINGER_PX,
+  TWO_TOUCH_RECLASSIFY_PINCH_PX
 } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { handState } from "../state/hands.js";
@@ -22,6 +36,7 @@ import {
   handSideForTapX,
   holdForProp,
   holdList,
+  pocketAnimatingHold,
   setActiveHand
 } from "../interaction/handHelpers.js";
 import { grabProp, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
@@ -42,7 +57,7 @@ export function inJoystickZone(x, y) {
   if (!el) return false;
   var r = el.getBoundingClientRect();
   if (!r || (r.width === 0 && r.height === 0)) return false;
-  var m = 8;   // a thumb's margin around the stick zone itself
+  var m = 0;   // exact #joystickZone bounds (no dead halo on #stage)
   return x >= r.left - m && x <= r.right + m &&
          y >= r.top - m && y <= r.bottom + m;
 }
@@ -156,7 +171,7 @@ export function pairTapFingerUp(id, cancelled, maxMove) {
   id = String(id);
   if (!cand || (id !== cand.a && id !== cand.b)) return false;
   if (cancelled || maxMove > PAIR_TAP_MOVE_PX ||
-      (inputState.twoTouch && inputState.twoTouch.mode) ||
+      (inputState.twoTouch && (inputState.twoTouch.mode || inputState.twoTouch.hasClassified)) ||
       activeHeld() !== cand.heldRef) {
     cand.valid = false;
   }
@@ -260,21 +275,20 @@ export function noteTap(x, y, now) {
     inputState.lastTap = { t: now, x: x, y: y };
   }
 }
-/* Two-touch classification. The tell is who moves:
-   - Pinch/spread: BOTH fingers travel along the axis
-     between them, in opposite senses, and their distance
-     clearly changes. A one-finger drag toward a still
-     clutch also changes the distance, but only one finger
-     contributes — that is a rotate, not a pinch, however
-     horizontal the drag.
-   - Clutch drag: one finger stays near its landing spot
-     while the other drags clear of it.
-   Pinch is checked first, so a genuinely two-finger pinch
-   wins even if one finger leads; a clutch kept honestly
-   still (a few px of drift) always reads as clutch.
-   Buffered motion is replayed/applied on classification,
-   then the mode locks until a finger lifts: a clutch drag
-   never feeds the throw detector, pinch never drags. */
+/* Two-touch classification:
+   - Pinch/spread: inter-finger distance clearly changes
+     (symmetric spread/pinch, or one finger anchored while
+     the other moves along the inter-finger axis).
+   - Clutch drag: BOTH fingers travel together in roughly
+     the same direction (parallel midpoint drag). One finger
+     planted while the other moves sideways, or twisting in
+     place, stays undecided.
+   There is no time grace gate — classification is purely
+   distance-based so drags and pinches feel immediate. Once
+   classified, the mode locks until a finger lifts, a brief
+   pause re-opens classification, or a strong opposing
+   motion within the rolling window breaks out. Active
+   pocket scrubs suppress all pause-reopen and breakout. */
 // The hold a two-touch gesture is bound to, if it is
 // still in that hand. Throwing or grip-breaking it
 // mid-gesture leaves the gesture inert — it can never
@@ -283,139 +297,221 @@ export function gestureHold(g) {
   var hold = g && g.holdRef;
   return hold && handState.hands[hold.handSide] === hold ? hold : null;
 }
-export function enterPinchGesture() {
+function reanchorThrowSamples(hold, src, now) {
+  if (!hold) return;
+  hold.depthSamples = [{ t: now, d: hold.depthTarget, src: src }];
+}
+function makeMotionSample(pa, pb, now) {
+  return {
+    t: now,
+    ax: pa.x, ay: pa.y,
+    bx: pb.x, by: pb.y,
+    dist: Math.hypot(pa.x - pb.x, pa.y - pb.y),
+    midX: (pa.x + pb.x) / 2,
+    midY: (pa.y + pb.y) / 2
+  };
+}
+export function enterPinchGesture(replayBuffered, now) {
   var g = inputState.twoTouch;
-  g.mode = "pinch";
+  if (!g) return;
   var pa = inputState.touchPointers[g.a], pb = inputState.touchPointers[g.b];
-  g.lastDist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
-  // Replay the buffered distance samples with their real
-  // timestamps, so depth and the pull-push throw detector
-  // see the whole gesture, not just the part after the
-  // classifier was sure.
-  for (var i = 1; i < g.samples.length; i++) {
-    var delta = g.samples[i].dist - g.samples[i - 1].dist;
-    if (delta === 0) continue;
-    var pinchHold = gestureHold(g);
-    if (!pinchHold && g.retrievalArmed) {
-      // Empty active hand, pocket full: the
-      // buffered pinch starts the pull-out scrub
-      // (any buffered spread earns no debt); the
-      // rest of the replay then drives the scrub
-      // through the depth funnel on the new hold,
-      // spread unwinding it back into the pocket.
-      var got = tryPocketRetrieve(delta * PINCH_K,
-        "touch", g.samples[i].t, g.retrieval);
-      if (got) {
-        g.holdRef = got;
-        g.retrievalArmed = false;
+  if (!pa || !pb) return;
+  now = now != null ? now : performance.now();
+  var sample = makeMotionSample(pa, pb, now);
+  g.mode = "pinch";
+  g.hasClassified = true;
+  g.lastDist = sample.dist;
+  g.lastMid = { x: sample.midX, y: sample.midY };
+  g.stillAnchor = sample;
+  g.motionWindow = [sample];
+  // Replay buffered distance samples on initial or
+  // post-pause classification so depth and the pull-push
+  // throw detector see the whole gesture. Live breakout
+  // from clutch skips replay so no pre-breakout drift leaks.
+  if (replayBuffered !== false) {
+    for (var i = 1; i < g.samples.length; i++) {
+      var delta = g.samples[i].dist - g.samples[i - 1].dist;
+      if (delta === 0) continue;
+      var pinchHold = gestureHold(g);
+      if (!pinchHold && g.retrievalArmed) {
+        // Empty active hand, pocket full: the
+        // buffered pinch starts the pull-out scrub
+        // (any buffered spread earns no debt); the
+        // rest of the replay then drives the scrub
+        // through the depth funnel on the new hold,
+        // spread unwinding it back into the pocket.
+        var got = tryPocketRetrieve(delta * PINCH_K,
+          "touch", g.samples[i].t, g.retrieval);
+        if (got) {
+          g.holdRef = got;
+          g.retrievalArmed = false;
+        }
+        continue;
       }
-      continue;
+      if (!pinchHold || pinchHold.mode !== "touch") break;
+      setHeldDepthTarget(pinchHold.depthTarget - delta * PINCH_K,
+        "pinch", g.samples[i].t, pinchHold);
     }
-    if (!pinchHold || pinchHold.mode !== "touch") break;
-    setHeldDepthTarget(pinchHold.depthTarget - delta * PINCH_K,
-      "pinch", g.samples[i].t, pinchHold);
   }
   g.samples = [];
 }
-export function enterClutchGesture(dragId, clutchId, dragDx, dragDy) {
+export function enterClutchGesture(applyInitialDx, applyInitialDy, now) {
   var g = inputState.twoTouch;
+  if (!g) return;
+  var pa = inputState.touchPointers[g.a], pb = inputState.touchPointers[g.b];
+  if (!pa || !pb) return;
+  now = now != null ? now : performance.now();
+  var sample = makeMotionSample(pa, pb, now);
   g.mode = "clutch";
-  g.dragId = dragId;
-  g.clutchId = clutchId;
-  var pd = inputState.touchPointers[dragId];
-  g.lastDrag = { x: pd.x, y: pd.y };
+  g.hasClassified = true;
+  g.lastMid = { x: sample.midX, y: sample.midY };
+  g.lastDist = sample.dist;
+  g.stillAnchor = sample;
+  g.motionWindow = [sample];
   g.samples = [];
-  // The drag that proved the clutch counts too: apply its
-  // whole travel from where the finger landed, in
-  // whatever mode the bound hold is currently in.
+  // Re-anchor throw history whenever entering clutch so
+  // pre-clutch pulls never combine with post-clutch pinches.
+  // Initial/post-pause entry applies the buffered midpoint
+  // travel; live breakout from pinch passes (0, 0) to avoid
+  // a sudden jump.
   var clutchHold = gestureHold(g);
   if (clutchHold && clutchHold.mode === "touch") {
+    reanchorThrowSamples(clutchHold, "clutch", now);
     beginClutch(clutchHold);
-    applyClutchDrag(dragDx, dragDy, "touch", clutchHold);
+    if (applyInitialDx || applyInitialDy) {
+      applyClutchDrag(applyInitialDx, applyInitialDy, "touch", clutchHold);
+    }
   }
 }
-export function classifyTwoTouch() {
+function reopenTwoTouch(g, anchor, pa, pb, now) {
+  if (g.mode === "clutch") {
+    var endHold = gestureHold(g);
+    if (endHold) {
+      endClutch(endHold);
+      reanchorThrowSamples(endHold, "clutch", now);
+    }
+  }
+  g.mode = null;
+  g.startA = { x: anchor.ax, y: anchor.ay };
+  g.startB = { x: anchor.bx, y: anchor.by };
+  g.startMid = { x: anchor.midX, y: anchor.midY };
+  g.startDist = anchor.dist;
+  var current = makeMotionSample(pa, pb, now);
+  g.lastMid = { x: current.midX, y: current.midY };
+  g.lastDist = current.dist;
+  g.stillAnchor = current;
+  g.motionWindow = [current];
+  g.samples = [{ t: anchor.t, dist: anchor.dist }];
+  if (Math.abs(current.dist - anchor.dist) > 0.5) {
+    g.samples.push({ t: now, dist: current.dist });
+  }
+}
+export function classifyTwoTouch(now) {
   var g = inputState.twoTouch;
   if (!g || g.mode) return;
   var pa = inputState.touchPointers[g.a], pb = inputState.touchPointers[g.b];
   if (!pa || !pb) return;
+  now = now != null ? now : performance.now();
   var vax = pa.x - g.startA.x, vay = pa.y - g.startA.y;
   var vbx = pb.x - g.startB.x, vby = pb.y - g.startB.y;
   var dA = Math.hypot(vax, vay), dB = Math.hypot(vbx, vby);
+  var midX = (pa.x + pb.x) / 2, midY = (pa.y + pb.y) / 2;
+  var midDx = midX - g.startMid.x, midDy = midY - g.startMid.y;
+  var dMid = Math.hypot(midDx, midDy);
   var dist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
   var dDist = dist - g.startDist;
-  // Pair-tap grace: a fresh pair still within tap
-  // travel may yet be a tap — fingertip squish on
-  // landing changes the inter-finger distance enough
-  // to look like a small pinch, and classifying it
-  // would both depth the item and void the tap.
-  // Wait out the grace (samples keep buffering, clutch
-  // travel applies whole on classification) unless a
-  // finger travels past tap range, or the distance
-  // change is already unmistakably a pinch/spread —
-  // no tap squish separates fingers that far.
-  if (performance.now() - g.formedT < PAIR_TAP_GRACE_MS &&
-      dA <= PAIR_TAP_MOVE_PX && dB <= PAIR_TAP_MOVE_PX &&
-      Math.abs(dDist) < 34) return;
-  // Each finger's travel along the start axis, signed from
-  // a toward b. Spread: a goes negative, b positive.
-  // Pinch: a positive, b negative.
-  var axisX = 1, axisY = 0;
-  if (g.startDist > 1) {
-    axisX = (g.startB.x - g.startA.x) / g.startDist;
-    axisY = (g.startB.y - g.startA.y) / g.startDist;
-  }
-  var aAxial = vax * axisX + vay * axisY;
-  var bAxial = vbx * axisX + vby * axisY;
-  // Contribution threshold is deliberately low and pinch
-  // is checked first: an asymmetric pinch/spread (one
-  // finger leading 4:1) must still read as depth, because
-  // pinch and the pull-push throw are approved controls.
-  // The price is that a clutch drifting 5px+ directly
-  // along the axis can read as pinch — keep it still.
+  var absDist = Math.abs(dDist);
+  var minFinger = Math.min(dA, dB);
+  var cosAngle = (dA > 0.001 && dB > 0.001)
+    ? (vax * vbx + vay * vby) / (dA * dB) : 0;
+  var pinchPx = g.hasClassified ? TWO_TOUCH_RECLASSIFY_PINCH_PX : TWO_TOUCH_PINCH_PX;
+  var clutchPx = g.hasClassified ? TWO_TOUCH_RECLASSIFY_CLUTCH_PX : TWO_TOUCH_CLUTCH_PX;
+  var minF = g.hasClassified ? TWO_TOUCH_RECLASSIFY_MIN_FINGER_PX : TWO_TOUCH_CLUTCH_MIN_FINGER_PX;
   var pinchEvidence =
-    (Math.abs(dDist) >= 16 &&
-     ((dDist > 0 && -aAxial >= 5 && bAxial >= 5) ||
-      (dDist < 0 && aAxial >= 5 && -bAxial >= 5))) ||
-    // Both fingers clearly travelling and the distance
-    // clearly changed, even if the axis has swung enough
-    // to muddy the contributions above.
-    (Math.abs(dDist) >= 34 && dA >= 12 && dB >= 12);
-  if (pinchEvidence) { enterPinchGesture(); return; }
-  var dragIsA = dA >= dB;
-  var dragDisp = dragIsA ? dA : dB;
-  var clutchDisp = dragIsA ? dB : dA;
+    absDist >= pinchPx &&
+    (absDist >= dMid * 1.25 || (minFinger >= 6 && cosAngle <= -0.25));
+  if (pinchEvidence) { enterPinchGesture(true, now); return; }
   var clutchEvidence =
-    (dragDisp >= 20 && clutchDisp <= 8 &&
-     clutchDisp <= 0.45 * dragDisp) ||
-    // A longer drag forgives a clutch that drifted a
-    // little more getting settled.
-    (dragDisp >= 34 && clutchDisp <= 12 &&
-     clutchDisp <= 0.4 * dragDisp);
-  if (clutchEvidence) {
-    // Pinch-leaning deferral: if the stiller finger is
-    // also travelling along the axis in the pinch/spread
-    // sense, this may be a lopsided pinch whose lead
-    // finger simply moved first. Wait for the stiller
-    // finger to commit (pinch, above) or for the drag to
-    // run long enough that it is plainly a clutch drag
-    // with a drifting clutch — the buffered travel is
-    // applied whole either way, so nothing is lost.
-    var leanA = dDist > 0 ? -aAxial : aAxial;
-    var leanB = dDist > 0 ? bAxial : -bAxial;
-    // The stiller finger counts as leaning only if its
-    // small travel is mostly along the axis — random
-    // clutch drift rarely is.
-    var stillerLean = dragIsA ? leanB : leanA;
-    var pinchLean = Math.abs(dDist) >= 16 &&
-      Math.min(leanA, leanB) >= 2 &&
-      stillerLean >= 0.75 * clutchDisp;
-    if (!pinchLean || dragDisp >= 44) {
-      if (dragIsA) enterClutchGesture(g.a, g.b, vax, vay);
-      else enterClutchGesture(g.b, g.a, vbx, vby);
+    dMid >= clutchPx &&
+    minFinger >= minF &&
+    cosAngle >= TWO_TOUCH_CLUTCH_MIN_COS &&
+    dMid >= absDist * 1.35;
+  if (clutchEvidence) { enterClutchGesture(midDx, midDy, now); return; }
+  // Otherwise still undecided (e.g. one finger planted moving
+  // sideways, or twisting in place). Nothing moves until the
+  // motion tells, or a finger lifts.
+}
+// Handles pause-reopen and rolling-window strong-motion
+// breakout for the active two-touch gesture. Returns true
+// when this pointermove event was consumed by a reopen or
+// mode switch (caller must skip applying the old mode's delta).
+export function updateTwoTouchBreakout(now) {
+  var g = inputState.twoTouch;
+  if (!g) return false;
+  var pa = inputState.touchPointers[g.a], pb = inputState.touchPointers[g.b];
+  if (!pa || !pb) return false;
+  now = now != null ? now : performance.now();
+  var cur = makeMotionSample(pa, pb, now);
+  var hold = gestureHold(g);
+  // Never pause-reopen or break out during an active pocket
+  // scrub or settle; keep anchors fresh so releasing the
+  // settle does not trigger a spurious reopen.
+  if (hold && pocketAnimatingHold(hold)) {
+    g.stillAnchor = cur;
+    g.motionWindow = [cur];
+    return false;
+  }
+  if (!g.stillAnchor) g.stillAnchor = cur;
+  var movedFromStill =
+    Math.hypot(pa.x - g.stillAnchor.ax, pa.y - g.stillAnchor.ay) > TWO_TOUCH_PAUSE_JITTER_PX ||
+    Math.hypot(pb.x - g.stillAnchor.bx, pb.y - g.stillAnchor.by) > TWO_TOUCH_PAUSE_JITTER_PX;
+  if (movedFromStill) {
+    if (now - g.stillAnchor.t >= TWO_TOUCH_PAUSE_MS) {
+      reopenTwoTouch(g, g.stillAnchor, pa, pb, now);
+      classifyTwoTouch(now);
+      return true;
+    }
+    g.stillAnchor = cur;
+  }
+  if (!g.mode) return false;
+  if (!g.motionWindow) g.motionWindow = [];
+  g.motionWindow.push(cur);
+  while (g.motionWindow.length > 1 &&
+         now - g.motionWindow[0].t > TWO_TOUCH_BREAKOUT_WINDOW_MS) {
+    g.motionWindow.shift();
+  }
+  if (g.motionWindow.length > 120) g.motionWindow.shift();
+  // Scan backward across recent anchors so an abrupt switch
+  // breaks out immediately even after sustained old-mode travel.
+  for (var k = g.motionWindow.length - 2; k >= 0; k--) {
+    var w0 = g.motionWindow[k];
+    var wVax = pa.x - w0.ax, wVay = pa.y - w0.ay;
+    var wVbx = pb.x - w0.bx, wVby = pb.y - w0.by;
+    var wDa = Math.hypot(wVax, wVay), wDb = Math.hypot(wVbx, wVby);
+    var wDMid = Math.hypot(cur.midX - w0.midX, cur.midY - w0.midY);
+    var wAbsDist = Math.abs(cur.dist - w0.dist);
+    var wMinF = Math.min(wDa, wDb);
+    var wCos = (wDa > 0.001 && wDb > 0.001)
+      ? (wVax * wVbx + wVay * wVby) / (wDa * wDb) : 0;
+    if (g.mode === "clutch") {
+      if (wAbsDist >= TWO_TOUCH_BREAKOUT_PINCH_PX &&
+          (wAbsDist >= wDMid * 1.5 || (wMinF >= 14 && wCos <= -0.35))) {
+        if (hold) {
+          endClutch(hold);
+          reanchorThrowSamples(hold, "breakout", now);
+        }
+        enterPinchGesture(false, now);
+        return true;
+      }
+    } else if (g.mode === "pinch") {
+      if (wDMid >= TWO_TOUCH_BREAKOUT_CLUTCH_PX &&
+          wMinF >= TWO_TOUCH_BREAKOUT_MIN_FINGER_PX &&
+          wCos >= TWO_TOUCH_BREAKOUT_CLUTCH_MIN_COS &&
+          wDMid >= wAbsDist * 1.8) {
+        enterClutchGesture(0, 0, now);
+        return true;
+      }
     }
   }
-  // Otherwise still undecided: both fingers wandering
-  // together, or neither has committed. Nothing moves
-  // until the motion tells, or a finger lifts.
+  return false;
 }
