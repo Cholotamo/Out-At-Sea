@@ -126,9 +126,9 @@ export function buildProps() {
         // Body push: light, shins it ahead at most of
         // walking speed; cap still finite wedged in a
         // corner. pushMu = mean(bucket 0.55, deck 0.85).
-        colliderFriction: 0.05,
+        colliderFriction: 0.14,
         pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
-        pushMu: 0.12, pushGain: 8, pushMaxForce: 55,
+        pushMu: 0.19, pushGain: 8, pushMaxForce: 55,
         pushSpeedFactor: 0.85,
         // Low shin contact: slides ahead instead of
         // tipping over its own base every shove.
@@ -371,9 +371,9 @@ export function buildProps() {
           { half: { x: 0.016, y: 0.021, z: 0.030 },
             at: { x: -0.149, y: 0, z: 0 }, massFrac: 0.06 }
         ],
-        colliderFriction: 0.04, colliderRestitution: 0.08,
+        colliderFriction: 0.12, colliderRestitution: 0.08,
         pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
-        pushMu: 0.12, pushGain: 8, pushMaxForce: 35,
+        pushMu: 0.18, pushGain: 8, pushMaxForce: 35,
         pushSpeedFactor: 0.88, pushHeight: 0.05,
         buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 } });
   })();

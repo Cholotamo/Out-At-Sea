@@ -20,6 +20,7 @@ import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { physicsState } from "../state/physics.js";
+import { cameraTiltQuat } from "../player/silhouette.js";
 import {
   boatLocalToWorldDir,
   boatLocalToWorldPoint,
@@ -229,10 +230,11 @@ export function throwHeld(gesture, hold) {
   // floored so aiming down at the prop still lobs it
   // forward instead of slamming it into the deck.
   var launchPitch = Math.max(-0.12, Math.min(1.05, player.pitch + 0.24));
+  var tiltQ = cameraTiltQuat();
   var cp = Math.cos(launchPitch);
   var dir = new THREE.Vector3(
     -Math.sin(player.yaw) * cp, Math.sin(launchPitch),
-    -Math.cos(player.yaw) * cp);
+    -Math.cos(player.yaw) * cp).applyQuaternion(tiltQ);
   // Heavier things leave slower; push speed/travel (folded
   // into gesture.strength) decides how hard the throw is.
   // Per-object throw multiplier rides on top.
@@ -322,7 +324,8 @@ export function throwHeld(gesture, hold) {
     vz *= 16 / worldTotal;
   }
   // Keep some existing spin, add a modest forward tumble.
-  var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw))
+    .applyQuaternion(tiltQ);
   var spin = (0.7 + 1.5 * gesture.strength) * (prop.mass > 2 ? 0.55 : 1);
   var ax = av.x * 0.55 - right.x * spin;
   var ay = av.y * 0.55;

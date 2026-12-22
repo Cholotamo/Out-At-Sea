@@ -357,7 +357,7 @@ export function buildInteractables() {
       // detents only ever act near their own limits.
       latch: { angle: 0.16, torque: 17, autoAngle: 0.175,
                openTorque: 10 },
-      jointFriction: 2, jointDamping: 4,
+      jointFriction: 0.7, jointDamping: 3.5,
       // Hand cap deliberately modest: hand + servo torque
       // at the handle stays under what a crate wedged in
       // the swing arc can resist by friction, so the

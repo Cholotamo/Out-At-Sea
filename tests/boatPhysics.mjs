@@ -164,22 +164,20 @@ async function run() {
       t.startPlay(false);
       const out = {};
 
-      // ---- T1: Coastal swell amplitudes, mooring bounds, finite stability (14 s) ----
+      // ---- T1: Sheltered-water swell amplitudes, mooring bounds, finite stability (18 s) ----
       let maxRoll = 0, maxPitch = 0, maxHeave = 0, maxXZ = 0, maxYaw = 0;
       let allFinite = true;
-      let maxCamZ = 0;
       let minCamY = Infinity, maxCamY = -Infinity;
       t.setSeaCalm(false);
       t.setBoatPose(null);
       t.player.x = 0; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;
-      stepFrames(14 * 60, () => {
+      stepFrames(18 * 60, () => {
         const b = t.boatState;
         maxRoll = Math.max(maxRoll, Math.abs(b.roll));
         maxPitch = Math.max(maxPitch, Math.abs(b.pitch));
         maxHeave = Math.max(maxHeave, Math.abs(b.pos.y));
         maxXZ = Math.max(maxXZ, Math.hypot(b.pos.x, b.pos.z));
         maxYaw = Math.max(maxYaw, Math.abs(b.yaw));
-        maxCamZ = Math.max(maxCamZ, Math.abs(t.camera.rotation.z));
         minCamY = Math.min(minCamY, t.camera.position.y);
         maxCamY = Math.max(maxCamY, t.camera.position.y);
         if (!Number.isFinite(b.pos.x + b.pos.y + b.pos.z + b.roll + b.pitch + b.yaw)) {
@@ -187,28 +185,23 @@ async function run() {
         }
       });
       out.t1 = { maxRollDeg: maxRoll / DEG, maxPitchDeg: maxPitch / DEG, maxHeave, maxXZ, maxYaw, allFinite };
-      out.t3 = { maxCamZ, camYRange: maxCamY - minCamY };
+      const swellCamYRange = maxCamY - minCamY;
 
-      // ---- T2: Subtle two-way weight shift (port vs starboard rail + crate) ----
-      // Run buoyancy on a flat wave surface by overriding waveHeight via seaCalm=false + manual test?
-      // Instead, average steady-state roll over 6 s? Better: place boat unlocked with player at rail
-      // after measuring pure wave-free torque? Wait: we can temporarily hold waveTime or just compare
-      // same 12 s window? No — waveTime advances, so check same waveTime reset!
+      // ---- T2: Subtle two-way weight shift (port vs starboard rail + crate, 14 s settle) ----
       function measureWeightRoll(px, crateX) {
         t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, null, null, false);
         t.boatState.waveTime = 0;
         const crate = findProp('crate');
         const bucket = findProp('bucket');
         const wrench = findProp('wrench');
-        // Keep props centered unless testing crate offset.
         placeBoatLocalProp(crate, crateX, 1.955, 7.6);
         placeBoatLocalProp(bucket, 0, 1.905, 8.2);
         placeBoatLocalProp(wrench, 0, 1.74, 8.4);
         t.player.x = px; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;
         let sumRoll = 0, count = 0;
-        stepFrames(10 * 60, (i) => {
+        stepFrames(14 * 60, (i) => {
           t.player.x = px; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;
-          if (i >= 4 * 60) {
+          if (i >= 6 * 60) {
             sumRoll += t.boatState.roll;
             count++;
           }
@@ -220,20 +213,27 @@ async function run() {
       const rollStbdCrate = measureWeightRoll(3.1, 3.0);
       out.t2 = { rollPort, rollStbd, rollStbdCrate, diffRail: rollPort - rollStbd, crateDelta: rollStbdCrate - rollStbd };
 
-      // ---- T4: Sea-legs footing deadzone + downhill drift + uphill/downhill speed ----
+      // ---- T3: 35% soft partial camera follow & calmer honest heave ----
       t.setSeaCalm(false);
-      // Park props aft/outboard so they cannot collide with the player during footing checks.
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.4 * DEG }, null, null, true);
+      t.player.x = 0; t.player.z = 7.6; t.player.yaw = 0; t.player.pitch = 0; t.player.vx = 0; t.player.vz = 0;
+      stepFrames(1);
+      const camFollowDeg = t.camera.rotation.z / DEG;
+      out.t3 = { camFollowDeg, ratio: camFollowDeg / -2.4, camYRange: swellCamYRange };
+
+      // ---- T4: Sea-legs footing deadzone (~1.5 deg) + downhill drift + uphill/downhill speed ----
+      t.setSeaCalm(false);
       placeBoatLocalProp(findProp('crate'), 2.4, 1.96, 8.8);
       placeBoatLocalProp(findProp('bucket'), -2.4, 1.91, 8.8);
       placeBoatLocalProp(findProp('wrench'), -2.4, 1.71, 8.0);
-      // 2.5 deg roll (inside 4.2 deg deadzone)
-      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 2.5 * DEG }, null, null, true);
+      // 1.0 deg roll (inside 1.5 deg deadzone)
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1.0 * DEG }, null, null, true);
       t.player.x = 0; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;
       stepFrames(60);
       const driftDeadzone = Math.hypot(t.player.x - 0, t.player.z - 7.6);
 
-      // 6.5 deg roll (starboard down: -Z rotation drops +X side)
-      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -6.5 * DEG }, null, null, true);
+      // 2.4 deg roll (starboard down: -Z rotation drops +X side)
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.4 * DEG }, null, null, true);
       t.player.x = 0; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;
       stepFrames(60);
       const driftDownX = t.player.x;
@@ -254,30 +254,34 @@ async function run() {
       releaseKeys();
       out.t4 = { driftDeadzone, driftDownX, downhillDist, uphillDist };
 
-      // ---- T5: Wet-deck prop response & cabin door latch / open-catch / free-swing ----
+      // ---- T5: Natural calm-sea item response & cabin door latch / open-catch / free-swing ----
       const bucket = findProp('bucket');
       const crate = findProp('crate');
       const wrench = findProp('wrench');
       const door = findCon('cabin door');
 
-      // 5a: On 7 deg roll (starboard down), wrench & bucket creep while crate holds on 5 deg.
-      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -5.0 * DEG }, null, null, true);
-      placeBoatLocalProp(crate, 0, 1.96, 7.2);
-      stepFrames(120);
-      const crateSlide5Deg = Math.abs(propBoatLocalPos(crate).x);
-
-      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -7.0 * DEG }, null, null, true);
-      placeBoatLocalProp(bucket, -0.8, 1.91, 7.0);
-      placeBoatLocalProp(wrench, -0.8, 1.71, 6.2);
-      // Wait for props to settle onto deck and check creep.
+      // 5a: On 2.4 deg roll (starboard down), upright props stay planted and a tipped bucket rests stably on a flat wall face.
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.4 * DEG }, null, null, true);
+      placeBoatLocalProp(crate, -0.8, 1.96, 7.2);
+      placeBoatLocalProp(bucket, -0.8, 1.91, 6.2);
+      placeBoatLocalProp(wrench, -0.8, 1.71, 5.4);
       stepFrames(15);
-      const bStartX = propBoatLocalPos(bucket).x;
+      const cStartX = propBoatLocalPos(crate).x;
+      const bUpStartX = propBoatLocalPos(bucket).x;
       const wStartX = propBoatLocalPos(wrench).x;
       stepFrames(105);
-      const bucketSlide7Deg = propBoatLocalPos(bucket).x - bStartX;
-      const wrenchSlide7Deg = propBoatLocalPos(wrench).x - wStartX;
+      const crateSlide = Math.abs(propBoatLocalPos(crate).x - cStartX);
+      const bucketUprightSlide = Math.abs(propBoatLocalPos(bucket).x - bUpStartX);
+      const wrenchSlide = Math.abs(propBoatLocalPos(wrench).x - wStartX);
 
-      // 5b: Cabin door: closed latch (0°), open catch (106°), unlatched mid-swing (45°).
+      // Tip bucket onto its cylindrical side (rotate 90° about local X so cylinder axis runs along Z).
+      placeBoatLocalProp(bucket, -1.2, 1.95, 6.5, { x: Math.sin(Math.PI / 4), y: 0, z: 0, w: Math.cos(Math.PI / 4) });
+      stepFrames(15);
+      const bTipStartX = propBoatLocalPos(bucket).x;
+      stepFrames(150);
+      const bucketTippedRoll = propBoatLocalPos(bucket).x - bTipStartX;
+
+      // 5b: Cabin door at 2.2 deg roll: closed latch (0°), open catch (106°), unlatched mid-swing (45°).
       function setDoorLocal(thetaRad) {
         const bq = t.boatState.quat.clone();
         const bp = t.boatState.pos.clone();
@@ -292,20 +296,20 @@ async function run() {
         door.latchEngaged = thetaRad < door.latch.autoAngle;
         door.openDetent = thetaRad > door.joint.limits[1] - 0.16;
       }
-      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -6.0 * DEG }, null, null, true);
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.2 * DEG }, null, null, true);
       setDoorLocal(0);
-      stepFrames(90);
+      stepFrames(120);
       const doorClosedEndDeg = t.jointAngle(door) / DEG;
 
       setDoorLocal(106 * DEG);
-      stepFrames(90);
+      stepFrames(120);
       const doorOpenEndDeg = t.jointAngle(door) / DEG;
 
       setDoorLocal(45 * DEG);
-      stepFrames(90);
+      stepFrames(120);
       const doorMidSwingEndDeg = t.jointAngle(door) / DEG;
 
-      out.t5 = { crateSlide5Deg, bucketSlide7Deg, wrenchSlide7Deg, doorClosedEndDeg, doorOpenEndDeg, doorMidSwingEndDeg };
+      out.t5 = { crateSlide, bucketUprightSlide, wrenchSlide, bucketTippedRoll, doorClosedEndDeg, doorOpenEndDeg, doorMidSwingEndDeg };
 
       // ---- T6: Held-item grip stability through waves & throws inherit boat velocity ----
       clearHolds();
@@ -386,9 +390,7 @@ async function run() {
       // ---- T9: Unified hierarchy & boat-local fore-hatch occlusion ----
       t.setBoatPose({ x: 0, y: 0.35, z: 0 }, { x: 4 * DEG, y: 0, z: -6 * DEG }, null, null, true);
       const hierarchyOk = !!(t.boatRoot && t.boatWorldParts && t.boatWorldParts.parent === t.boatRoot && t.boatRoot.position.y > 0.3);
-      // Place player standing right over open fore hatch in boat-local frame looking down into hold.
       const hatch = findCon('fore hatch');
-      // Swing hatch open (95 deg) so lid doesn't block.
       const hbq = t.boatState.quat.clone();
       const hbp = t.boatState.pos.clone();
       const hAnchorW = hatch.joint.anchor.clone().applyQuaternion(hbq).add(hbp);
@@ -397,16 +399,13 @@ async function run() {
       hatch.body.setRotation({ x: hQ.x, y: hQ.y, z: hQ.z, w: hQ.w }, true);
       hatch.latchEngaged = false;
       hatch.openDetent = true;
-      // Put bucket inside the hold right under the cutout (starboard side so player abeam is within floorHoriz).
       placeBoatLocalProp(bucket, 0.55, 1.68, -7.43);
       t.player.x = 1.55; t.player.z = -7.43; t.player.yaw = Math.PI / 2; t.player.pitch = -1.0;
       stepFrames(2);
       const bWorld = bucket.body.translation();
       const camPos = t.camera.position;
-      // Project bucket center into NDC.
       const bNdc = t.eyePos().clone().set(bWorld.x, bWorld.y, bWorld.z).project(t.camera);
       const holdPick = t.pickProp(bNdc.x, bNdc.y);
-      // Now place bucket under the solid aft deck (outside cutout) and ensure pickProp is occluded!
       placeBoatLocalProp(bucket, 0, 1.0, 5.5);
       t.player.x = 0; t.player.z = 5.5; t.player.yaw = 0; t.player.pitch = -1.2;
       stepFrames(2);
@@ -425,37 +424,42 @@ async function run() {
 
     // Assert T1
     assert.equal(results.t1.allFinite, true, 'T1: boat state went non-finite');
-    assert.ok(results.t1.maxRollDeg >= 3 && results.t1.maxRollDeg <= 10, `T1: roll peak ${results.t1.maxRollDeg.toFixed(2)}° outside [3, 10]`);
-    assert.ok(results.t1.maxPitchDeg >= 1 && results.t1.maxPitchDeg <= 5.5, `T1: pitch peak ${results.t1.maxPitchDeg.toFixed(2)}° outside [1, 5.5]`);
-    assert.ok(results.t1.maxHeave >= 0.15 && results.t1.maxHeave <= 0.6, `T1: heave peak ${results.t1.maxHeave.toFixed(3)}m outside [0.15, 0.6]`);
-    assert.ok(results.t1.maxXZ < 0.5, `T1: moored boat drifted too far (${results.t1.maxXZ.toFixed(3)}m)`);
-    assert.ok(results.t1.maxYaw < 0.15, `T1: moored boat yawed too far (${results.t1.maxYaw.toFixed(3)}rad)`);
-    console.log(`[PASS] T1 coastal swell (roll=${results.t1.maxRollDeg.toFixed(2)}°, pitch=${results.t1.maxPitchDeg.toFixed(2)}°, heave=${results.t1.maxHeave.toFixed(3)}m, drift=${results.t1.maxXZ.toFixed(3)}m)`);
+    assert.ok(results.t1.maxRollDeg >= 1.2 && results.t1.maxRollDeg <= 3.2, `T1: roll peak ${results.t1.maxRollDeg.toFixed(2)}° outside [1.2, 3.2]`);
+    assert.ok(results.t1.maxPitchDeg >= 0.5 && results.t1.maxPitchDeg <= 1.8, `T1: pitch peak ${results.t1.maxPitchDeg.toFixed(2)}° outside [0.5, 1.8]`);
+    assert.ok(results.t1.maxHeave >= 0.08 && results.t1.maxHeave <= 0.28, `T1: heave peak ${results.t1.maxHeave.toFixed(3)}m outside [0.08, 0.28]`);
+    assert.ok(results.t1.maxXZ < 0.25, `T1: moored boat drifted too far (${results.t1.maxXZ.toFixed(3)}m)`);
+    assert.ok(results.t1.maxYaw < 0.10, `T1: moored boat yawed too far (${results.t1.maxYaw.toFixed(3)}rad)`);
+    console.log(`[PASS] T1 sheltered swell (roll=${results.t1.maxRollDeg.toFixed(2)}°, pitch=${results.t1.maxPitchDeg.toFixed(2)}°, heave=${results.t1.maxHeave.toFixed(3)}m, drift=${results.t1.maxXZ.toFixed(3)}m)`);
 
     // Assert T2
-    assert.ok(results.t2.diffRail > 1.2 && results.t2.diffRail < 5.0, `T2: expected port-vs-starboard rail heel diff in (1.2, 5.0) deg, got ${results.t2.diffRail.toFixed(3)}° (port=${results.t2.rollPort.toFixed(2)}°, stbd=${results.t2.rollStbd.toFixed(2)}°)`);
-    assert.ok(results.t2.crateDelta < -0.1, `T2: off-center starboard crate should deepen starboard heel, got delta=${results.t2.crateDelta.toFixed(3)}°`);
+    assert.ok(results.t2.diffRail > 0.7 && results.t2.diffRail < 2.0, `T2: expected port-vs-starboard rail heel diff in (0.7, 2.0) deg, got ${results.t2.diffRail.toFixed(3)}° (port=${results.t2.rollPort.toFixed(2)}°, stbd=${results.t2.rollStbd.toFixed(2)}°)`);
+    assert.ok(results.t2.crateDelta < -0.04, `T2: off-center starboard crate should deepen starboard heel, got delta=${results.t2.crateDelta.toFixed(3)}°`);
     console.log(`[PASS] T2 weight shift (railDiff=${results.t2.diffRail.toFixed(2)}°, crateDelta=${results.t2.crateDelta.toFixed(3)}°)`);
 
     // Assert T3
-    assert.equal(results.t3.maxCamZ, 0, `T3: camera roll must stay strictly 0, got ${results.t3.maxCamZ}`);
-    assert.ok(results.t3.camYRange > 0.2, `T3: camera should heave with rocking deck (range=${results.t3.camYRange.toFixed(3)}m)`);
-    console.log(`[PASS] T3 level camera horizon (max |rot.z|=0, heaveRange=${results.t3.camYRange.toFixed(3)}m)`);
+    assert.ok(Math.abs(results.t3.camFollowDeg - (-2.4 * 0.35)) <= 0.12, `T3: expected ~35% camera roll (-0.84°), got ${results.t3.camFollowDeg.toFixed(3)}°`);
+    assert.ok(results.t3.ratio > 0.25 && results.t3.ratio < 0.45, `T3: camera follow ratio ${results.t3.ratio.toFixed(3)} outside (0.25, 0.45)`);
+    assert.ok(results.t3.camYRange > 0.10 && results.t3.camYRange < 0.55, `T3: camera heave range ${results.t3.camYRange.toFixed(3)}m outside (0.10, 0.55)`);
+    console.log(`[PASS] T3 35% partial camera follow (camRoll=${results.t3.camFollowDeg.toFixed(2)}°, ratio=${results.t3.ratio.toFixed(2)}, heaveRange=${results.t3.camYRange.toFixed(3)}m)`);
 
     // Assert T4
-    assert.ok(results.t4.driftDeadzone < 0.005, `T4: inside deadzone should hold steady, drifted ${results.t4.driftDeadzone.toFixed(5)}m`);
-    assert.ok(results.t4.driftDownX > 0.02 && results.t4.driftDownX < 0.6, `T4: expected gentle downhill drift on 6.5° roll, got ${results.t4.driftDownX.toFixed(4)}m`);
-    assert.ok(results.t4.downhillDist > results.t4.uphillDist + 0.15, `T4: downhill walk (${results.t4.downhillDist.toFixed(3)}m) should beat uphill (${results.t4.uphillDist.toFixed(3)}m)`);
+    assert.ok(results.t4.driftDeadzone < 0.005, `T4: inside 1.5° deadzone should hold steady, drifted ${results.t4.driftDeadzone.toFixed(5)}m`);
+    assert.ok(results.t4.driftDownX > 0.015 && results.t4.driftDownX < 0.25, `T4: expected gentle downhill drift on 2.4° roll, got ${results.t4.driftDownX.toFixed(4)}m`);
+    assert.ok(results.t4.downhillDist > results.t4.uphillDist + 0.05, `T4: downhill walk (${results.t4.downhillDist.toFixed(3)}m) should beat uphill (${results.t4.uphillDist.toFixed(3)}m)`);
     console.log(`[PASS] T4 sea-legs footing (dz=${results.t4.driftDeadzone.toFixed(5)}m, drift=${results.t4.driftDownX.toFixed(3)}m, down=${results.t4.downhillDist.toFixed(3)}m vs up=${results.t4.uphillDist.toFixed(3)}m)`);
 
     // Assert T5
-    assert.ok(results.t5.crateSlide5Deg < 0.03, `T5: crate should hold on 5° roll, slid ${results.t5.crateSlide5Deg.toFixed(4)}m`);
-    assert.ok(results.t5.bucketSlide7Deg > 0.05, `T5: wet bucket should creep on 7° roll, slid ${results.t5.bucketSlide7Deg.toFixed(4)}m`);
-    assert.ok(results.t5.wrenchSlide7Deg > 0.05, `T5: wet wrench should creep on 7° roll, slid ${results.t5.wrenchSlide7Deg.toFixed(4)}m`);
-    assert.ok(results.t5.doorClosedEndDeg < 3, `T5: closed latched door should hold on 6° roll, moved to ${results.t5.doorClosedEndDeg.toFixed(2)}°`);
-    assert.ok(results.t5.doorOpenEndDeg > 98, `T5: full-open door catch should hold on 6° roll, moved to ${results.t5.doorOpenEndDeg.toFixed(2)}°`);
-    assert.ok(Math.abs(results.t5.doorMidSwingEndDeg - 45) > 3, `T5: unlatched mid-swing door should swing on 6° roll, ended at ${results.t5.doorMidSwingEndDeg.toFixed(2)}°`);
-    console.log(`[PASS] T5 wet-deck & door (crate=${results.t5.crateSlide5Deg.toFixed(3)}m, bucket=${results.t5.bucketSlide7Deg.toFixed(3)}m, wrench=${results.t5.wrenchSlide7Deg.toFixed(3)}m; door closed=${results.t5.doorClosedEndDeg.toFixed(1)}° open=${results.t5.doorOpenEndDeg.toFixed(1)}° mid=${results.t5.doorMidSwingEndDeg.toFixed(1)}°)`);
+    assert.ok(results.t5.crateSlide < 0.03, `T5: crate should stay planted on 2.4° roll, slid ${results.t5.crateSlide.toFixed(4)}m`);
+    assert.ok(results.t5.bucketUprightSlide < 0.03, `T5: upright bucket should stay planted on 2.4° roll, slid ${results.t5.bucketUprightSlide.toFixed(4)}m`);
+    assert.ok(results.t5.wrenchSlide < 0.03, `T5: wrench should stay planted on 2.4° roll, slid ${results.t5.wrenchSlide.toFixed(4)}m`);
+    // The bucket's hollow collider wall is a 10-sided prism, so on its side it
+    // rests on a flat face (~18° needed to roll over); in a calm sheltered
+    // swell it should therefore lie still without jitter or creep.
+    assert.ok(Math.abs(results.t5.bucketTippedRoll) < 0.05, `T5: tipped bucket should rest stably on its side on 2.4° roll, moved ${results.t5.bucketTippedRoll.toFixed(4)}m`);
+    assert.ok(results.t5.doorClosedEndDeg < 2, `T5: closed latched door should hold on 2.2° roll, moved to ${results.t5.doorClosedEndDeg.toFixed(2)}°`);
+    assert.ok(results.t5.doorOpenEndDeg > 100, `T5: full-open door catch should hold on 2.2° roll, moved to ${results.t5.doorOpenEndDeg.toFixed(2)}°`);
+    assert.ok(Math.abs(results.t5.doorMidSwingEndDeg - 45) > 3, `T5: unlatched mid-swing door should swing on 2.2° roll, ended at ${results.t5.doorMidSwingEndDeg.toFixed(2)}°`);
+    console.log(`[PASS] T5 calm-sea items & door (crate=${results.t5.crateSlide.toFixed(3)}m, bucketUp=${results.t5.bucketUprightSlide.toFixed(3)}m, wrench=${results.t5.wrenchSlide.toFixed(3)}m, bucketTip=${results.t5.bucketTippedRoll.toFixed(3)}m; door closed=${results.t5.doorClosedEndDeg.toFixed(1)}° open=${results.t5.doorOpenEndDeg.toFixed(1)}° mid=${results.t5.doorMidSwingEndDeg.toFixed(1)}°)`);
 
     // Assert T6
     assert.equal(results.t6.stayedHeld, true, 'T6: held crate broke free during 3s of live waves');
@@ -487,7 +491,7 @@ async function run() {
       const t = window.__littleTugTest;
       const dt = 1 / 60;
       t.startPlay(false);
-      let maxRoll = 0, maxPitch = 0, maxY = 0;
+      let maxRoll = 0, maxPitch = 0, maxY = 0, maxCamZ = 0;
       for (let i = 0; i < 180; i++) {
         t.updatePlayer(dt);
         t.stepPhysics(dt, t.player.x, t.player.z);
@@ -496,11 +500,13 @@ async function run() {
         maxRoll = Math.max(maxRoll, Math.abs(t.boatState.roll));
         maxPitch = Math.max(maxPitch, Math.abs(t.boatState.pitch));
         maxY = Math.max(maxY, Math.abs(t.boatState.pos.y));
+        maxCamZ = Math.max(maxCamZ, Math.abs(t.camera.rotation.z));
       }
-      return { seaCalm: t.boatState.seaCalm, maxRoll, maxPitch, maxY };
+      return { seaCalm: t.boatState.seaCalm, maxRoll, maxPitch, maxY, maxCamZ };
     });
     assert.equal(t8.seaCalm, true, 'T8: boatState.seaCalm should be true under prefers-reduced-motion');
     assert.ok(t8.maxRoll < 1e-4 && t8.maxPitch < 1e-4 && t8.maxY < 1e-4, `T8: boat moved under reduced motion: ${JSON.stringify(t8)}`);
+    assert.equal(t8.maxCamZ, 0, `T8: camera roll must be 0 under reduced motion, got ${t8.maxCamZ}`);
     assert.deepEqual(rm.pageErrors, [], `T8 pageErrors: ${rm.pageErrors.join('; ')}`);
     assert.deepEqual(rm.consoleErrors, [], `T8 consoleErrors: ${rm.consoleErrors.join('; ')}`);
     console.log('[PASS] T8 prefers-reduced-motion calm sea & stationary boat');

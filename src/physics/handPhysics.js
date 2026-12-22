@@ -35,6 +35,7 @@ import {
 } from "../interaction/handHelpers.js";
 import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
+import { cameraTiltQuat } from "../player/silhouette.js";
 import {
   boatLocalToWorldDir,
   boatLocalToWorldPoint,
@@ -313,11 +314,13 @@ export function computeHandTarget(hold) {
     effLat *= offScale;
     effVert *= offScale;
   }
+  var tiltQ = cameraTiltQuat();
   var camRight = new THREE.Vector3(
-    Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
+  var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
   var target = eyePos().addScaledVector(lookDir(), hold.depth)
-    .addScaledVector(camRight, effLat);
-  target.y += effVert;
+    .addScaledVector(camRight, effLat)
+    .addScaledVector(camUp, effVert);
   // A pair's centre rides that target (centred, in
   // the manipulation area, at the shared depth);
   // each hand aims at its own grip offset from

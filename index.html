@@ -5030,15 +5030,15 @@ three/build/three.module.js:
     onResize();
   }
   var SEA_WAVES = [
-    { dx: 0.92, dz: 0.39, k: 0.17, omega: 0.84, amp: 0.2, phase: 0 },
-    { dx: 0.8, dz: -0.6, k: 0.21, omega: 1.02, amp: 0.14, phase: 1.3 },
-    { dx: -0.26, dz: 0.965, k: 0.16, omega: 0.68, amp: 0.18, phase: 2.7 },
-    { dx: -0.95, dz: -0.31, k: 0.24, omega: 0.76, amp: 0.08, phase: 4.1 }
+    { dx: 0.92, dz: 0.39, k: 0.145, omega: 0.58, amp: 0.082, phase: 0 },
+    { dx: 0.8, dz: -0.6, k: 0.17, omega: 0.68, amp: 0.056, phase: 1.3 },
+    { dx: -0.26, dz: 0.965, k: 0.12, omega: 0.48, amp: 0.072, phase: 2.7 },
+    { dx: -0.95, dz: -0.31, k: 0.16, omega: 0.52, amp: 0.03, phase: 4.1 }
   ];
   var BOAT_MASS = 7500;
-  var BOAT_I_PITCH = 42e4;
+  var BOAT_I_PITCH = 65e4;
   var BOAT_I_YAW = 32e4;
-  var BOAT_I_ROLL = 15e4;
+  var BOAT_I_ROLL = 32e4;
   var BOAT_BUOYANCY_STATIONS = [
     { z: -8.5, weight: 0.72 },
     { z: -5, weight: 1.05 },
@@ -5053,28 +5053,29 @@ three/build/three.module.js:
   var BOAT_PITCH_K = 67e4;
   var BOAT_SUBMERGE_MIN = -1.5;
   var BOAT_SUBMERGE_MAX = 2;
-  var BOAT_HEAVE_C = 13500;
-  var BOAT_ROLL_C = 58e3;
-  var BOAT_PITCH_C = 34e4;
+  var BOAT_HEAVE_C = 15e3;
+  var BOAT_ROLL_C = 115e3;
+  var BOAT_PITCH_C = 55e4;
   var MOOR_K_XZ = 16e3;
   var MOOR_C_XZ = 14e3;
   var MOOR_C_YAW = 14e4;
-  var WAVE_SURGE_GAIN = 2400;
+  var WAVE_SURGE_GAIN = 1200;
   var MAX_BOAT_ROLL = 20 * Math.PI / 180;
   var MAX_BOAT_PITCH = 12 * Math.PI / 180;
   var MAX_BOAT_LINVEL = 4;
   var MAX_BOAT_ANGVEL = 1.5;
-  var PLAYER_WEIGHT_KG = 80;
-  var CARGO_WEIGHT_GAIN = 3;
+  var PLAYER_WEIGHT_KG = 45;
+  var CARGO_WEIGHT_GAIN = 2;
   var LANDING_IMPULSE_GAIN = 1.2;
-  var WALK_SLOPE_GAIN = 1.6;
-  var WALK_SLOPE_MAX = 0.25;
-  var WALK_LATERAL_SLIP = 0.16;
-  var FOOTING_DEADZONE_DEG = 4.2;
+  var CAMERA_TILT_FOLLOW = 0.35;
+  var WALK_SLOPE_GAIN = 2.4;
+  var WALK_SLOPE_MAX = 0.2;
+  var WALK_LATERAL_SLIP = 0.1;
+  var FOOTING_DEADZONE_DEG = 1.5;
   var FOOTING_DEADZONE_G = 9.81 * Math.sin(FOOTING_DEADZONE_DEG * Math.PI / 180);
-  var FOOTING_DRIFT_GAIN = 0.45;
-  var FOOTING_DRIFT_MAX = 0.45;
-  var DECK_FRICTION = 0.18;
+  var FOOTING_DRIFT_GAIN = 0.55;
+  var FOOTING_DRIFT_MAX = 0.14;
+  var DECK_FRICTION = 0.24;
   var STRUCTURE_FRICTION = 0.55;
   var ROPE_COIL_FRICTION = 0.75;
   var PHYS_DT = 1 / 60;
@@ -5204,13 +5205,6 @@ three/build/three.module.js:
     playerBody: null,
     acc: 0
   };
-  var worldState = {
-    colliders: [],
-    props: [],
-    constrainedInteractables: [],
-    grabOccluders: [],
-    HULL_STATIONS: []
-  };
   var boatState = {
     pos: new THREE.Vector3(),
     quat: new THREE.Quaternion(),
@@ -5231,6 +5225,13 @@ three/build/three.module.js:
     yaw: 0,
     buoyancyPoints: [],
     propPrevDeckVy: /* @__PURE__ */ new WeakMap()
+  };
+  var worldState = {
+    colliders: [],
+    props: [],
+    constrainedInteractables: [],
+    grabOccluders: [],
+    HULL_STATIONS: []
   };
   function addCollider(cx, cz, w, d) {
     worldState.colliders.push({
@@ -5807,6 +5808,33 @@ three/build/three.module.js:
     snapshotBoat(true);
     syncBoatVisual();
   }
+  var _tiltEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  var _tiltYawInv = new THREE.Quaternion();
+  var _tiltPure = new THREE.Quaternion();
+  var _tiltIdent = new THREE.Quaternion();
+  var _lookEuler = new THREE.Euler(0, 0, 0, "YXZ");
+  var _lookQuat = new THREE.Quaternion();
+  var _yAxis = new THREE.Vector3(0, 1, 0);
+  function cameraTiltQuat(out) {
+    out = out || new THREE.Quaternion();
+    if (boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) {
+      return out.identity();
+    }
+    var bq = activeBoatQuat();
+    _tiltEuler.setFromQuaternion(bq, "YXZ");
+    _tiltYawInv.setFromAxisAngle(_yAxis, -_tiltEuler.y);
+    _tiltPure.copy(_tiltYawInv).multiply(bq).normalize();
+    if (_tiltPure.w < 0) {
+      _tiltPure.set(-_tiltPure.x, -_tiltPure.y, -_tiltPure.z, -_tiltPure.w);
+    }
+    return out.copy(_tiltIdent).slerp(_tiltPure, CAMERA_TILT_FOLLOW);
+  }
+  function cameraOrientationQuat(out) {
+    out = out || new THREE.Quaternion();
+    _lookEuler.set(player.pitch, player.yaw, 0, "YXZ");
+    _lookQuat.setFromEuler(_lookEuler);
+    return cameraTiltQuat(out).multiply(_lookQuat);
+  }
   function playerFeetY() {
     return player.feetY != null ? player.feetY : DECK_WORLD_Y;
   }
@@ -5882,9 +5910,10 @@ three/build/three.module.js:
         feet.y + EYE + player.bobY,
         feet.z
       );
-      sceneState.camera.rotation.y = player.yaw;
-      sceneState.camera.rotation.x = player.pitch;
-      sceneState.camera.rotation.z = 0;
+      cameraOrientationQuat(sceneState.camera.quaternion);
+      if (boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) {
+        sceneState.camera.rotation.z = 0;
+      }
     }
     if (sceneState.shadowBody) {
       sceneState.shadowBody.position.set(
@@ -6655,8 +6684,8 @@ three/build/three.module.js:
           autoAngle: 0.175,
           openTorque: 10
         },
-        jointFriction: 2,
-        jointDamping: 4,
+        jointFriction: 0.7,
+        jointDamping: 3.5,
         // Hand cap deliberately modest: hand + servo torque
         // at the handle stays under what a crate wedged in
         // the swing arc can resist by friction, so the
@@ -6921,12 +6950,13 @@ three/build/three.module.js:
     var grabWorld = heldGrabWorld(hold);
     var lv = body.linvel(), av = body.angvel();
     var launchPitch = Math.max(-0.12, Math.min(1.05, player.pitch + 0.24));
+    var tiltQ = cameraTiltQuat();
     var cp = Math.cos(launchPitch);
     var dir = new THREE.Vector3(
       -Math.sin(player.yaw) * cp,
       Math.sin(launchPitch),
       -Math.cos(player.yaw) * cp
-    );
+    ).applyQuaternion(tiltQ);
     var tuning = prop.tuning || {};
     var massScale = Math.max(0.62, Math.min(1.12, Math.sqrt(1.5 / prop.mass)));
     var speed = (4.7 + 3.6 * gesture.strength) * massScale * (tuning.throwMul || 1);
@@ -6998,7 +7028,7 @@ three/build/three.module.js:
       vy *= 16 / worldTotal;
       vz *= 16 / worldTotal;
     }
-    var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
     var spin = (0.7 + 1.5 * gesture.strength) * (prop.mass > 2 ? 0.55 : 1);
     var ax = av.x * 0.55 - right.x * spin;
     var ay = av.y * 0.55;
@@ -9844,12 +9874,7 @@ three/build/three.module.js:
     return new THREE.Vector3(feet.x, feet.y + EYE, feet.z);
   }
   function lookDir() {
-    var cp = Math.cos(player.pitch);
-    return new THREE.Vector3(
-      -Math.sin(player.yaw) * cp,
-      Math.sin(player.pitch),
-      -Math.cos(player.yaw) * cp
-    );
+    return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
   }
   function floorReachAllowed(prop, point, horizOverride) {
     if (!prop || prop.kind !== "free") return false;
@@ -10434,13 +10459,14 @@ three/build/three.module.js:
       effLat *= offScale;
       effVert *= offScale;
     }
+    var tiltQ = cameraTiltQuat();
     var camRight = new THREE.Vector3(
       Math.cos(player.yaw),
       0,
       -Math.sin(player.yaw)
-    );
-    var target = eyePos().addScaledVector(lookDir(), hold.depth).addScaledVector(camRight, effLat);
-    target.y += effVert;
+    ).applyQuaternion(tiltQ);
+    var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
+    var target = eyePos().addScaledVector(lookDir(), hold.depth).addScaledVector(camRight, effLat).addScaledVector(camUp, effVert);
     if (hold.pairPartner && hold.pairCentreLocal) {
       var offset = hold.local.clone().sub(hold.pairCentreLocal);
       if (hold.rotating || hold.rotateSettleUntil) {
@@ -11524,9 +11550,9 @@ three/build/three.module.js:
           // Body push: light, shins it ahead at most of
           // walking speed; cap still finite wedged in a
           // corner. pushMu = mean(bucket 0.55, deck 0.85).
-          colliderFriction: 0.05,
+          colliderFriction: 0.14,
           pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
-          pushMu: 0.12,
+          pushMu: 0.19,
           pushGain: 8,
           pushMaxForce: 55,
           pushSpeedFactor: 0.85,
@@ -11837,10 +11863,10 @@ three/build/three.module.js:
               massFrac: 0.06
             }
           ],
-          colliderFriction: 0.04,
+          colliderFriction: 0.12,
           colliderRestitution: 0.08,
           pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
-          pushMu: 0.12,
+          pushMu: 0.18,
           pushGain: 8,
           pushMaxForce: 35,
           pushSpeedFactor: 0.88,

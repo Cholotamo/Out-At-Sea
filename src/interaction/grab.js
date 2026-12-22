@@ -23,7 +23,7 @@ import { handState } from "../state/hands.js";
 import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
 import { inputState } from "../state/input.js";
 import { allInteractables } from "../world/interactables.js";
-import { playerFeetWorld } from "../player/silhouette.js";
+import { cameraOrientationQuat, playerFeetWorld } from "../player/silhouette.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
@@ -61,10 +61,7 @@ export function eyePos() {
   return new THREE.Vector3(feet.x, feet.y + EYE, feet.z);
 }
 export function lookDir() {
-  var cp = Math.cos(player.pitch);
-  return new THREE.Vector3(
-    -Math.sin(player.yaw) * cp, Math.sin(player.pitch),
-    -Math.cos(player.yaw) * cp);
+  return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
 }
 // Floor reach eligibility for one tapped point (see the
 // constants by GRAB_REACH). Heights are measured from
