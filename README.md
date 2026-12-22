@@ -40,7 +40,7 @@ npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
 npm run test:parity  # Playwright build, offline file://, smoke & API check
-npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck & overboard checks
+npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling bucket & overboard checks
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks

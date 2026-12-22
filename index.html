@@ -5193,6 +5193,7 @@ three/build/three.module.js:
     GRP_PROP,
     GRP_WORLD | GRP_PROP | GRP_CONSTRAINED
   );
+  var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
   var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
   var GROUPS_CONSTRAINED = interactionGroups(
     GRP_CONSTRAINED,
@@ -9502,16 +9503,23 @@ three/build/three.module.js:
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
       if (prop.name === "bucket") {
         var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
-        var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
+        var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
         if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
         prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
-        var segs = 10, wallR = 0.23;
+        var segs = 10, wallHalfT = 0.016, wallHalfW = 0.072, wallHalfH = 0.222;
+        var wallTilt = Math.atan2(0.06, 0.45);
+        var wallMidR = 0.22 - wallHalfT;
+        var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
         for (var i = 0; i < segs; i++) {
           var ang = i / segs * Math.PI * 2;
-          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078).setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR).setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) }).setMass(0.85 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
+          qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang).multiply(qTilt);
+          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW).setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR).setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w }).setMass(0.8 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
           if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
           prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
         }
+        var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27).setTranslation(0, 0.213, 0).setMass(0.05).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP_RIM);
+        if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
+        prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
       } else if (prop.colliderSpecs) {
         prop.colliderSpecs.forEach(function(spec) {
           var desc = globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z).setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP);
@@ -11433,6 +11441,7 @@ three/build/three.module.js:
       cueMats,
       body: null,
       colliders: [],
+      rimCollider: null,
       // Per-object tuning data: hand/torque/throw
       // multipliers, gravity compensation fraction, walk
       // load, release caps, bounding radius for the
@@ -11550,7 +11559,11 @@ three/build/three.module.js:
           // Body push: light, shins it ahead at most of
           // walking speed; cap still finite wedged in a
           // corner. pushMu = mean(bucket 0.55, deck 0.85).
-          colliderFriction: 0.14,
+          // Friction 0.35 (was 0.14): enough grip that a
+          // tipped bucket rolls on its rim/base discs as the
+          // boat rocks instead of skating. Push tuning was
+          // deliberately left alone, so shoving is heavier.
+          colliderFriction: 0.35,
           pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
           pushMu: 0.19,
           pushGain: 8,

@@ -1,7 +1,8 @@
 /**
  * @module world/props
  * Dynamic physics props (bucket, crate, wrench) with visual meshes, grab
- * metadata, collision footprints, and spawn poses.
+ * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
+ * and spawn poses.
  */
 
 import { THREE } from "../lib/three.js";
@@ -53,7 +54,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // than the crate, both still dangle from the grab.
     heldAngDamp: tuning.heldAngDamp || 1.1,
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
-    mass: mass, cueMats: cueMats, body: null, colliders: [],
+    mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     // Per-object tuning data: hand/torque/throw
     // multipliers, gravity compensation fraction, walk
     // load, release caps, bounding radius for the
@@ -126,7 +127,11 @@ export function buildProps() {
         // Body push: light, shins it ahead at most of
         // walking speed; cap still finite wedged in a
         // corner. pushMu = mean(bucket 0.55, deck 0.85).
-        colliderFriction: 0.14,
+        // Friction 0.35 (was 0.14): enough grip that a
+        // tipped bucket rolls on its rim/base discs as the
+        // boat rocks instead of skating. Push tuning was
+        // deliberately left alone, so shoving is heavier.
+        colliderFriction: 0.35,
         pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
         pushMu: 0.19, pushGain: 8, pushMaxForce: 55,
         pushSpeedFactor: 0.85,

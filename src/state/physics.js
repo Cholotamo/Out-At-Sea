@@ -27,6 +27,13 @@ export var GROUPS_PROP = interactionGroups(GRP_PROP,
   GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED);
 export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+/* Rolling rim disc on the bucket mouth: a prop member that
+   only filters the boat/world, so on its side the bucket
+   rolls on a smooth circular rim while other props, the
+   player and jointed lids still pass through the open
+   mouth. Never in prop.colliders, so grab/release group
+   swaps leave it alone. */
+export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
 export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
 export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);

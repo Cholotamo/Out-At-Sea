@@ -4,7 +4,7 @@
  *  T2: Two-way player & off-center cargo weight shift heel
  *  T3: Strictly level camera horizon (0% tilt) while camera rides moving deck
  *  T4: Sea-legs footing deadzone, downhill drift, and uphill/downhill speed bias
- *  T5: Wet-deck prop response & hinged cabin door latch/open-catch/free-swing
+ *  T5: Wet-deck prop response (tipped bucket rolls) & hinged cabin door latch/open-catch/free-swing
  *  T6: Held-item grip stability through waves & throws inheriting boat velocity
  *  T7: Overboard material split (crate/bucket float ~4.5-4.8s, wrench sinks ~2s)
  *  T8: prefers-reduced-motion calm sea & stationary boat
@@ -144,7 +144,9 @@ async function run() {
         const bp = t.boatState.pos.clone();
         const wp = bq.clone();
         const v = t.eyePos().clone().set(lx, ly, lz).applyQuaternion(bq).add(bp);
-        const rq = rotLocal ? bq.multiply(rotLocal) : bq;
+        // rotLocal may be a plain {x,y,z,w}; THREE's multiply reads
+        // _x.._w, so convert first (a plain object yields NaN).
+        const rq = rotLocal ? bq.multiply(bq.clone().set(rotLocal.x, rotLocal.y, rotLocal.z, rotLocal.w)) : bq;
         prop.body.setTranslation({ x: v.x, y: v.y, z: v.z }, true);
         prop.body.setRotation({ x: rq.x, y: rq.y, z: rq.z, w: rq.w }, true);
         prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -260,7 +262,7 @@ async function run() {
       const wrench = findProp('wrench');
       const door = findCon('cabin door');
 
-      // 5a: On 2.4 deg roll (starboard down), upright props stay planted and a tipped bucket rests stably on a flat wall face.
+      // 5a: On 2.4 deg roll (starboard down), upright props stay planted and a tipped bucket rolls in a tapered arc.
       t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -2.4 * DEG }, null, null, true);
       placeBoatLocalProp(crate, -0.8, 1.96, 7.2);
       placeBoatLocalProp(bucket, -0.8, 1.91, 6.2);
@@ -278,8 +280,44 @@ async function run() {
       placeBoatLocalProp(bucket, -1.2, 1.95, 6.5, { x: Math.sin(Math.PI / 4), y: 0, z: 0, w: Math.cos(Math.PI / 4) });
       stepFrames(15);
       const bTipStartX = propBoatLocalPos(bucket).x;
-      stepFrames(150);
-      const bucketTippedRoll = propBoatLocalPos(bucket).x - bTipStartX;
+      const bTipStartPos = propBoatLocalPos(bucket);
+      let bucketTippedTurnRad = 0;
+      let prevQ = bucket.body.rotation();
+      stepFrames(150, () => {
+        const curQ = bucket.body.rotation();
+        const dot = Math.min(1, Math.abs(prevQ.x * curQ.x + prevQ.y * curQ.y + prevQ.z * curQ.z + prevQ.w * curQ.w));
+        bucketTippedTurnRad += 2 * Math.acos(dot);
+        prevQ = curQ;
+      });
+      const bTipEndPos = propBoatLocalPos(bucket);
+      const bucketTippedRoll = bTipEndPos.x - bTipStartX;
+      const bucketTippedTravel = Math.hypot(bTipEndPos.x - bTipStartPos.x, bTipEndPos.z - bTipStartPos.z);
+      const bucketTippedTurnDeg = bucketTippedTurnRad / DEG;
+      const bucketTippedArcZ = Math.abs(bTipEndPos.z - bTipStartPos.z);
+
+      // Rock the boat back the other way (+3.0° roll, port down): allow enough
+      // frames for the bucket to coast to a stop and roll back past bTipEndPos.x.
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 3.0 * DEG }, null, null, true);
+      let bucketReverseTurnRad = 0;
+      prevQ = bucket.body.rotation();
+      stepFrames(390, () => {
+        const curQ = bucket.body.rotation();
+        const dot = Math.min(1, Math.abs(prevQ.x * curQ.x + prevQ.y * curQ.y + prevQ.z * curQ.z + prevQ.w * curQ.w));
+        bucketReverseTurnRad += 2 * Math.acos(dot);
+        prevQ = curQ;
+      });
+      const bucketReverseDeltaX = propBoatLocalPos(bucket).x - bTipEndPos.x;
+      const bucketReverseTurnDeg = bucketReverseTurnRad / DEG;
+
+      // Open-mouth check (GROUPS_PROP_RIM world-only filter): drop the wrench vertically over the upright bucket mouth.
+      t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, null, null, true);
+      placeBoatLocalProp(bucket, -0.8, 1.91, 6.2);
+      placeBoatLocalProp(wrench, -0.8, 2.48, 6.2, { x: 0, y: 0, z: Math.sin(Math.PI / 4), w: Math.cos(Math.PI / 4) });
+      stepFrames(60);
+      const bucketMouthPos = propBoatLocalPos(bucket);
+      const wrenchDropPos = propBoatLocalPos(wrench);
+      const wrenchMouthRelY = wrenchDropPos.y - bucketMouthPos.y;
+      const wrenchMouthXZ = Math.hypot(wrenchDropPos.x - bucketMouthPos.x, wrenchDropPos.z - bucketMouthPos.z);
 
       // 5b: Cabin door at 2.2 deg roll: closed latch (0°), open catch (106°), unlatched mid-swing (45°).
       function setDoorLocal(thetaRad) {
@@ -309,7 +347,7 @@ async function run() {
       stepFrames(120);
       const doorMidSwingEndDeg = t.jointAngle(door) / DEG;
 
-      out.t5 = { crateSlide, bucketUprightSlide, wrenchSlide, bucketTippedRoll, doorClosedEndDeg, doorOpenEndDeg, doorMidSwingEndDeg };
+      out.t5 = { crateSlide, bucketUprightSlide, wrenchSlide, bucketTippedRoll, bucketTippedTravel, bucketTippedTurnDeg, bucketTippedArcZ, bucketReverseDeltaX, bucketReverseTurnDeg, wrenchMouthRelY, wrenchMouthXZ, doorClosedEndDeg, doorOpenEndDeg, doorMidSwingEndDeg };
 
       // ---- T6: Held-item grip stability through waves & throws inherit boat velocity ----
       clearHolds();
@@ -452,14 +490,19 @@ async function run() {
     assert.ok(results.t5.crateSlide < 0.03, `T5: crate should stay planted on 2.4° roll, slid ${results.t5.crateSlide.toFixed(4)}m`);
     assert.ok(results.t5.bucketUprightSlide < 0.03, `T5: upright bucket should stay planted on 2.4° roll, slid ${results.t5.bucketUprightSlide.toFixed(4)}m`);
     assert.ok(results.t5.wrenchSlide < 0.03, `T5: wrench should stay planted on 2.4° roll, slid ${results.t5.wrenchSlide.toFixed(4)}m`);
-    // The bucket's hollow collider wall is a 10-sided prism, so on its side it
-    // rests on a flat face (~18° needed to roll over); in a calm sheltered
-    // swell it should therefore lie still without jitter or creep.
-    assert.ok(Math.abs(results.t5.bucketTippedRoll) < 0.05, `T5: tipped bucket should rest stably on its side on 2.4° roll, moved ${results.t5.bucketTippedRoll.toFixed(4)}m`);
+    // The tipped bucket rests on two smooth discs (rim + base), so even a
+    // gentle 2.4° heel rolls it in a tapered arc: it must travel, turn, curve
+    // in Z, reverse when the boat rocks back, and still let props drop into
+    // its open mouth (GROUPS_PROP_RIM world-only filter).
+    assert.ok(results.t5.bucketTippedTravel > 0.05 && results.t5.bucketTippedTravel < 5, `T5: tipped bucket should roll on 2.4° roll, travelled ${results.t5.bucketTippedTravel.toFixed(4)}m`);
+    assert.ok(results.t5.bucketTippedTurnDeg > 15, `T5: tipped bucket should turn as it rolls, turned ${results.t5.bucketTippedTurnDeg.toFixed(1)}°`);
+    assert.ok(results.t5.bucketTippedArcZ > 0.05, `T5: tipped bucket should curve in a tapered arc, |Δz|=${results.t5.bucketTippedArcZ.toFixed(4)}m`);
+    assert.ok(results.t5.bucketReverseDeltaX < -0.05 && results.t5.bucketReverseTurnDeg > 15, `T5: tipped bucket should reverse roll on +3.0° rock-back, Δx=${results.t5.bucketReverseDeltaX.toFixed(4)}m, turned ${results.t5.bucketReverseTurnDeg.toFixed(1)}°`);
+    assert.ok(results.t5.wrenchMouthRelY < 0.18 && results.t5.wrenchMouthXZ < 0.22, `T5: wrench should drop into open bucket mouth (relY=${results.t5.wrenchMouthRelY.toFixed(3)}m, xz=${results.t5.wrenchMouthXZ.toFixed(3)}m)`);
     assert.ok(results.t5.doorClosedEndDeg < 2, `T5: closed latched door should hold on 2.2° roll, moved to ${results.t5.doorClosedEndDeg.toFixed(2)}°`);
     assert.ok(results.t5.doorOpenEndDeg > 100, `T5: full-open door catch should hold on 2.2° roll, moved to ${results.t5.doorOpenEndDeg.toFixed(2)}°`);
     assert.ok(Math.abs(results.t5.doorMidSwingEndDeg - 45) > 3, `T5: unlatched mid-swing door should swing on 2.2° roll, ended at ${results.t5.doorMidSwingEndDeg.toFixed(2)}°`);
-    console.log(`[PASS] T5 calm-sea items & door (crate=${results.t5.crateSlide.toFixed(3)}m, bucketUp=${results.t5.bucketUprightSlide.toFixed(3)}m, wrench=${results.t5.wrenchSlide.toFixed(3)}m, bucketTip=${results.t5.bucketTippedRoll.toFixed(3)}m; door closed=${results.t5.doorClosedEndDeg.toFixed(1)}° open=${results.t5.doorOpenEndDeg.toFixed(1)}° mid=${results.t5.doorMidSwingEndDeg.toFixed(1)}°)`);
+    console.log(`[PASS] T5 calm-sea items & door (crate=${results.t5.crateSlide.toFixed(3)}m, bucketUp=${results.t5.bucketUprightSlide.toFixed(3)}m, wrench=${results.t5.wrenchSlide.toFixed(3)}m, bucketTip=${results.t5.bucketTippedTravel.toFixed(3)}m/${results.t5.bucketTippedTurnDeg.toFixed(0)}° arcZ=${results.t5.bucketTippedArcZ.toFixed(3)}m rev=${results.t5.bucketReverseDeltaX.toFixed(3)}m/${results.t5.bucketReverseTurnDeg.toFixed(0)}° mouth=${results.t5.wrenchMouthRelY.toFixed(3)}m/${results.t5.wrenchMouthXZ.toFixed(3)}m; door closed=${results.t5.doorClosedEndDeg.toFixed(1)}° open=${results.t5.doorOpenEndDeg.toFixed(1)}° mid=${results.t5.doorMidSwingEndDeg.toFixed(1)}°)`);
 
     // Assert T6
     assert.equal(results.t6.stayedHeld, true, 'T6: held crate broke free during 3s of live waves');

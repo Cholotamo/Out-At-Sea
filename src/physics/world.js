@@ -1,7 +1,8 @@
 /**
  * @module physics/world
- * Rapier3D world initialization, static tugboat colliders, dynamic prop and
- * jointed interactable bodies, mesh interpolation, respawn, and fixed-step loop.
+ * Rapier3D world initialization, static tugboat colliders, dynamic prop bodies
+ * (including the hollow tapered rolling bucket compound collider) and jointed
+ * interactable bodies, mesh interpolation, respawn, and fixed-step loop.
  */
 
 import { THREE } from "../lib/three.js";
@@ -19,6 +20,7 @@ import {
   GROUPS_PLAYER,
   GROUPS_PROP,
   GROUPS_PROP_HELD,
+  GROUPS_PROP_RIM,
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
@@ -220,26 +222,52 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     if (prop.name === "bucket") {
-      // Hollow compound: floor disc + ten wall segments.
+      // Hollow tapered compound that rolls. Two smooth
+      // analytic discs set the rolling contact line: the
+      // floor disc (r 0.215, the base) and a thin rim disc
+      // (r 0.27, the mouth). Laid on its side, only those
+      // two circular edges touch the deck, so it rolls in
+      // a cone arc around its base like a real bucket
+      // instead of resting on a flat face. The ten wall
+      // segments tilt with the taper and sit ~1cm inside
+      // that line (corners included); they still give the
+      // hollow inside and the upright footing/sides.
       var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
-      var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.21)
+      var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215)
         .setTranslation(0, -0.20, 0).setMass(0.35)
         .setFriction(bFric).setRestitution(0.15)
         .setCollisionGroups(GROUPS_PROP);
       if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
       prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
-      var segs = 10, wallR = 0.23;
+      // Wall outer face runs r 0.19 (y -0.225) -> 0.25
+      // (y +0.225); centre line is half a thickness in.
+      var segs = 10, wallHalfT = 0.016, wallHalfW = 0.072, wallHalfH = 0.222;
+      var wallTilt = Math.atan2(0.06, 0.45);
+      var wallMidR = 0.22 - wallHalfT;
+      var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion()
+        .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
       for (var i = 0; i < segs; i++) {
         var ang = i / segs * Math.PI * 2;
-        var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(0.016, 0.225, 0.078)
-          .setTranslation(Math.cos(ang) * wallR, 0, Math.sin(ang) * wallR)
-          .setRotation({ x: 0, y: Math.sin(-ang / 2), z: 0, w: Math.cos(-ang / 2) })
-          .setMass(0.85 / segs)
+        qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang).multiply(qTilt);
+        var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW)
+          .setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR)
+          .setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w })
+          .setMass(0.80 / segs)
           .setFriction(bFric).setRestitution(0.15)
           .setCollisionGroups(GROUPS_PROP);
         if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
         prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
       }
+      // Rim disc: world-only filter (GROUPS_PROP_RIM) so
+      // the mouth stays open to props, hands and player.
+      // Kept off prop.colliders so held/rest group swaps
+      // never widen its filter.
+      var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27)
+        .setTranslation(0, 0.213, 0).setMass(0.05)
+        .setFriction(bFric).setRestitution(0.15)
+        .setCollisionGroups(GROUPS_PROP_RIM);
+      if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
+      prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
     } else if (prop.colliderSpecs) {
       // Compound boxes from the prop's tuning spec
       // (the wrench: handle, jaw prongs, ring
