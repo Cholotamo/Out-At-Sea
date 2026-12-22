@@ -347,6 +347,8 @@ export function throwHeld(gesture, hold) {
   body.wakeUp();
   body.setLinvel({ x: vx, y: vy, z: vz }, true);
   body.setAngvel({ x: ax, y: ay, z: az }, true);
+  body.enableCcd(true);
+  prop.ccdEnabled = true;
   prop.sleepTimer = 0;
   // The same pinch/scroll motion must not instantly re-grab.
   handState.grabCooldownUntil = performance.now() + 650;

@@ -5176,6 +5176,10 @@ three/build/three.module.js:
   var PLAYER_KNOCKBACK_GAIN = 2.5;
   var PLAYER_KNOCKBACK_MAX_SPEED = 3.5;
   var PLAYER_IMPACT_COOLDOWN_S = 0.18;
+  var PROP_CCD_ON_SPEED = 4.5;
+  var PROP_CCD_OFF_SPEED = 3.2;
+  var PROP_CCD_ON_SPIN = 14;
+  var PROP_CCD_OFF_SPIN = 10;
   var handState = {
     hands: { "-1": null, "1": null },
     activeHand: 1,
@@ -7054,6 +7058,8 @@ three/build/three.module.js:
     body.wakeUp();
     body.setLinvel({ x: vx, y: vy, z: vz }, true);
     body.setAngvel({ x: ax, y: ay, z: az }, true);
+    body.enableCcd(true);
+    prop.ccdEnabled = true;
     prop.sleepTimer = 0;
     handState.grabCooldownUntil = performance.now() + 650;
     handState.wheelDepthGuardUntil = performance.now() + 500;
@@ -9587,7 +9593,8 @@ three/build/three.module.js:
       var body = physicsState.world.createRigidBody(
         globalThis.RAPIER.RigidBodyDesc.dynamic().setTranslation(prop.spawn.x, prop.spawn.y, prop.spawn.z).setRotation({ x: 0, y: Math.sin(prop.spawnYaw / 2), z: 0, w: Math.cos(prop.spawnYaw / 2) }).setLinearDamping(prop.restLinDamp).setAngularDamping(prop.restAngDamp).setCanSleep(true)
       );
-      body.enableCcd(true);
+      body.enableCcd(false);
+      prop.ccdEnabled = false;
       prop.body = body;
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
       if (prop.name === "bucket") {
@@ -9595,20 +9602,21 @@ three/build/three.module.js:
         var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
         if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
         prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
-        var segs = 10, wallHalfT = 0.016, wallHalfW = 0.072, wallHalfH = 0.222;
-        var wallTilt = Math.atan2(0.06, 0.45);
-        var wallMidR = 0.22 - wallHalfT;
+        var segs = 6, wallHalfT = 0.023, wallHalfW = 0.112, wallHalfH = 0.218;
+        var wallTilt = Math.atan2(0.058, 0.436);
+        var wallMidR = 0.178;
         var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
         for (var i = 0; i < segs; i++) {
           var ang = i / segs * Math.PI * 2;
           qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang).multiply(qTilt);
-          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW).setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR).setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w }).setMass(0.8 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
+          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW).setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR).setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w }).setMass(0.85 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP);
           if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
           prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
         }
-        var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27).setTranslation(0, 0.213, 0).setMass(0.05).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP_RIM);
+        var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27).setTranslation(0, 0.213, 0).setMass(0).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP_RIM);
         if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
         prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
+        prop.rimEnabled = true;
       } else if (prop.colliderSpecs) {
         prop.colliderSpecs.forEach(function(spec) {
           var desc = globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z).setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP);
@@ -9795,6 +9803,12 @@ three/build/three.module.js:
     prop.colliders.forEach(function(c) {
       c.setCollisionGroups(restCollisionGroups(prop));
     });
+    if (prop.rimCollider) {
+      prop.rimCollider.setEnabled(true);
+      prop.rimEnabled = true;
+    }
+    body.enableCcd(false);
+    prop.ccdEnabled = false;
     prop.noPlayerUntil = 0;
     prop.releaseGrace = false;
     prop.sleepTimer = 0;
@@ -9849,6 +9863,25 @@ three/build/three.module.js:
         worldState.props.forEach(function(prop) {
           applyPropBodyPush(prop, subPlayerX, subPlayerZ);
           applyWaterForces(prop);
+          if (prop.pocketedSide || pocketAnimForProp(prop) || !prop.body) return;
+          if (prop.rimCollider) {
+            var wantRim = !holdForProp(prop);
+            if (prop.rimEnabled !== wantRim) {
+              prop.rimCollider.setEnabled(wantRim);
+              prop.rimEnabled = wantRim;
+            }
+          }
+          var cPos = prop.body.translation();
+          var cLv = prop.body.linvel();
+          var cBptv = boatPointVelocityWorld(cPos);
+          var cRelSpeed = Math.hypot(cLv.x - cBptv.x, cLv.y - cBptv.y, cLv.z - cBptv.z);
+          var cAv = prop.body.angvel();
+          var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
+          var wantCcd = prop.ccdEnabled ? cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN : cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN;
+          if (wantCcd !== prop.ccdEnabled) {
+            prop.body.enableCcd(wantCcd);
+            prop.ccdEnabled = wantCcd;
+          }
         });
         physicsState.world.step();
         holdList().forEach(function(hold) {
@@ -10119,6 +10152,10 @@ three/build/three.module.js:
       prop.colliders.forEach(function(c) {
         c.setCollisionGroups(GROUPS_PROP_HELD);
       });
+      if (prop.rimCollider) {
+        prop.rimCollider.setEnabled(false);
+        prop.rimEnabled = false;
+      }
     } else {
       prop.latchEngaged = false;
       prop.openDetent = false;
@@ -10246,6 +10283,10 @@ three/build/three.module.js:
       prop.colliders.forEach(function(c) {
         c.setCollisionGroups(GROUPS_PROP_HELD);
       });
+      if (prop.rimCollider) {
+        prop.rimCollider.setEnabled(true);
+        prop.rimEnabled = true;
+      }
       prop.releaseGrace = true;
       prop.noPlayerUntil = 0;
     }
@@ -11532,6 +11573,8 @@ three/build/three.module.js:
       body: null,
       colliders: [],
       rimCollider: null,
+      rimEnabled: true,
+      ccdEnabled: false,
       // Per-object tuning data: hand/torque/throw
       // multipliers, gravity compensation fraction, walk
       // load, release caps, bounding radius for the
@@ -11645,7 +11688,7 @@ three/build/three.module.js:
           throwMul: 1.05,
           gravityComp: 0.35,
           walkLoad: 0.018,
-          heldAngDamp: 1.2,
+          heldAngDamp: 1.55,
           boundRadius: 0.42,
           releaseLinCap: 10,
           releaseAngCap: 12,
@@ -11921,10 +11964,11 @@ three/build/three.module.js:
           releaseAngCap: 13,
           // Compound collider matching the profile:
           // handle, jaw back, two jaw prongs (mouth
-          // stays open), four segments around the ring
-          // hole. Flat bottoms (handle at y -0.023 for
-          // the grip panel, the rest -0.021), so it
-          // rests flat and stable on coil or deck.
+          // stays open), and a solid ring head (single
+          // box matching the ring envelope/mass). Flat
+          // bottoms (handle at y -0.023 for the grip
+          // panel, the rest -0.021), so it rests flat
+          // and stable on coil or deck.
           colliders: [
             {
               half: { x: 0.145, y: 0.023, z: 0.031 },
@@ -11949,24 +11993,9 @@ three/build/three.module.js:
               massFrac: 0.11
             },
             {
-              half: { x: 0.034, y: 0.021, z: 0.016 },
-              at: { x: -0.195, y: 0, z: 0.046 },
-              massFrac: 0.06
-            },
-            {
-              half: { x: 0.034, y: 0.021, z: 0.016 },
-              at: { x: -0.195, y: 0, z: -0.046 },
-              massFrac: 0.06
-            },
-            {
-              half: { x: 0.016, y: 0.021, z: 0.034 },
-              at: { x: -0.241, y: 0, z: 0 },
-              massFrac: 0.06
-            },
-            {
-              half: { x: 0.016, y: 0.021, z: 0.03 },
-              at: { x: -0.149, y: 0, z: 0 },
-              massFrac: 0.06
+              half: { x: 0.062, y: 0.021, z: 0.062 },
+              at: { x: -0.195, y: 0, z: 0 },
+              massFrac: 0.24
             }
           ],
           colliderFriction: 0.12,

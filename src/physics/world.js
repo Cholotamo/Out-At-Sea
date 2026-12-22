@@ -1,14 +1,23 @@
 /**
  * @module physics/world
  * Rapier3D world initialization, static tugboat colliders, dynamic prop bodies
- * (including the hollow tapered rolling bucket compound collider) and jointed
- * interactable bodies, mesh interpolation, respawn, and fixed-step loop.
+ * (including the 6-sided hollow tapered rolling bucket compound collider and
+ * speed-gated CCD) and jointed interactable bodies, mesh interpolation,
+ * respawn, and fixed-step loop.
  */
 
 import { THREE } from "../lib/three.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
-import { PHYS_DT, POCKET_RESTORE_ANG_CAP, POCKET_RESTORE_LIN_CAP } from "../config/interaction.js";
+import {
+  PHYS_DT,
+  POCKET_RESTORE_ANG_CAP,
+  POCKET_RESTORE_LIN_CAP,
+  PROP_CCD_OFF_SPEED,
+  PROP_CCD_OFF_SPIN,
+  PROP_CCD_ON_SPEED,
+  PROP_CCD_ON_SPIN
+} from "../config/interaction.js";
 import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config/sea.js";
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
@@ -215,23 +224,26 @@ function setupPhysics() {
         .setLinearDamping(prop.restLinDamp)
         .setAngularDamping(prop.restAngDamp)
         .setCanSleep(true));
-    body.enableCcd(true);   // held/thrown props never tunnel the bulwark
+    body.enableCcd(false);   // speed-gated in stepPhysics (armed on throw/fast motion)
+    prop.ccdEnabled = false;
     prop.body = body;
     var combineRule = (prop.frictionCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     if (prop.name === "bucket") {
-      // Hollow tapered compound that rolls. Two smooth
+      // Hollow tapered hexagon compound that rolls. Two smooth
       // analytic discs set the rolling contact line: the
       // floor disc (r 0.215, the base) and a thin rim disc
       // (r 0.27, the mouth). Laid on its side, only those
       // two circular edges touch the deck, so it rolls in
       // a cone arc around its base like a real bucket
-      // instead of resting on a flat face. The ten wall
-      // segments tilt with the taper and sit ~1cm inside
-      // that line (corners included); they still give the
-      // hollow inside and the upright footing/sides.
+      // instead of resting on a flat face. Six thicker
+      // hexagon wall segments (4.6 cm) tilt with the taper
+      // and sit ~1-1.6 cm inside that line (corners
+      // included), watertight at inner corners and thick
+      // enough to resist wrench tunneling during discrete
+      // swinging; the rim disc is disabled while held.
       var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
       var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215)
         .setTranslation(0, -0.20, 0).setMass(0.35)
@@ -239,11 +251,9 @@ function setupPhysics() {
         .setCollisionGroups(GROUPS_PROP);
       if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
       prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
-      // Wall outer face runs r 0.19 (y -0.225) -> 0.25
-      // (y +0.225); centre line is half a thickness in.
-      var segs = 10, wallHalfT = 0.016, wallHalfW = 0.072, wallHalfH = 0.222;
-      var wallTilt = Math.atan2(0.06, 0.45);
-      var wallMidR = 0.22 - wallHalfT;
+      var segs = 6, wallHalfT = 0.023, wallHalfW = 0.112, wallHalfH = 0.218;
+      var wallTilt = Math.atan2(0.058, 0.436);
+      var wallMidR = 0.178;
       var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion()
         .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
       for (var i = 0; i < segs; i++) {
@@ -252,7 +262,7 @@ function setupPhysics() {
         var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW)
           .setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR)
           .setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w })
-          .setMass(0.80 / segs)
+          .setMass(0.85 / segs)
           .setFriction(bFric).setRestitution(0.15)
           .setCollisionGroups(GROUPS_PROP);
         if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
@@ -261,13 +271,15 @@ function setupPhysics() {
       // Rim disc: world-only filter (GROUPS_PROP_RIM) so
       // the mouth stays open to props, hands and player.
       // Kept off prop.colliders so held/rest group swaps
-      // never widen its filter.
+      // never widen its filter. Disabled while held; zero
+      // mass keeps COM/inertia unchanged on toggle.
       var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27)
-        .setTranslation(0, 0.213, 0).setMass(0.05)
+        .setTranslation(0, 0.213, 0).setMass(0)
         .setFriction(bFric).setRestitution(0.15)
         .setCollisionGroups(GROUPS_PROP_RIM);
       if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
       prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
+      prop.rimEnabled = true;
     } else if (prop.colliderSpecs) {
       // Compound boxes from the prop's tuning spec
       // (the wrench: handle, jaw prongs, ring
@@ -478,6 +490,12 @@ export function respawnProp(prop) {
   prop.colliders.forEach(function (c) {
     c.setCollisionGroups(restCollisionGroups(prop));
   });
+  if (prop.rimCollider) {
+    prop.rimCollider.setEnabled(true);
+    prop.rimEnabled = true;
+  }
+  body.enableCcd(false);
+  prop.ccdEnabled = false;
   prop.noPlayerUntil = 0;
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
@@ -551,6 +569,27 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       worldState.props.forEach(function (prop) {
         applyPropBodyPush(prop, subPlayerX, subPlayerZ);
         applyWaterForces(prop);
+        if (prop.pocketedSide || pocketAnimForProp(prop) || !prop.body) return;
+        if (prop.rimCollider) {
+          var wantRim = !holdForProp(prop);
+          if (prop.rimEnabled !== wantRim) {
+            prop.rimCollider.setEnabled(wantRim);
+            prop.rimEnabled = wantRim;
+          }
+        }
+        var cPos = prop.body.translation();
+        var cLv = prop.body.linvel();
+        var cBptv = boatPointVelocityWorld(cPos);
+        var cRelSpeed = Math.hypot(cLv.x - cBptv.x, cLv.y - cBptv.y, cLv.z - cBptv.z);
+        var cAv = prop.body.angvel();
+        var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
+        var wantCcd = prop.ccdEnabled
+          ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
+          : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
+        if (wantCcd !== prop.ccdEnabled) {
+          prop.body.enableCcd(wantCcd);
+          prop.ccdEnabled = wantCcd;
+        }
       });
       physicsState.world.step();
       holdList().forEach(function (hold) {

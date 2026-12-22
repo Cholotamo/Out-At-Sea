@@ -2,8 +2,8 @@
  * @module config/interaction
  * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
  * carry-yaw stabilization, touch gesture (parallel-drag clutch & breakout),
- * prop weight-tier and player impact-knockback tuning, and joystick tuning
- * constants.
+ * prop weight-tier and player impact-knockback tuning, speed-gated CCD
+ * thresholds, and joystick tuning constants.
  * Based on `checkpoint/index.html`, plus floating joystick, two-touch breakout,
  * and carry-yaw stabilization constants.
  */
@@ -123,3 +123,9 @@ export var PLAYER_KNOCKBACK_GAIN = 2.5;     // scales excess momentum / (m + PLA
 export var PLAYER_KNOCKBACK_DECAY = 5.5;    // 1/s exponential decay of knockback velocity
 export var PLAYER_KNOCKBACK_MAX_SPEED = 3.5;// m/s safety cap on knockback velocity
 export var PLAYER_IMPACT_COOLDOWN_S = 0.18; // s per prop between knockback impulses (physics time)
+
+// Speed-gated CCD for free dynamic props (boat-relative speed / spin with hysteresis).
+export var PROP_CCD_ON_SPEED = 4.5;         // m/s: enable CCD at or above this boat-relative speed
+export var PROP_CCD_OFF_SPEED = 3.2;        // m/s: disable CCD once slowed below this speed
+export var PROP_CCD_ON_SPIN = 14.0;         // rad/s: enable CCD at or above this angular speed
+export var PROP_CCD_OFF_SPIN = 10.0;        // rad/s: disable CCD once spin falls below this

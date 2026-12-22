@@ -55,6 +55,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     heldAngDamp: tuning.heldAngDamp || 1.1,
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
+    rimEnabled: true, ccdEnabled: false,
     // Per-object tuning data: hand/torque/throw
     // multipliers, gravity compensation fraction, walk
     // load, release caps, bounding radius for the
@@ -125,7 +126,7 @@ export function buildProps() {
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
       { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
-        gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.2,
+        gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.55,
         boundRadius: 0.42, releaseLinCap: 10, releaseAngCap: 12,
         // Body push: light, shins it ahead at most of
         // walking speed; cap still finite wedged in a
@@ -355,10 +356,11 @@ export function buildProps() {
         boundRadius: 0.28, releaseLinCap: 10.5, releaseAngCap: 13,
         // Compound collider matching the profile:
         // handle, jaw back, two jaw prongs (mouth
-        // stays open), four segments around the ring
-        // hole. Flat bottoms (handle at y -0.023 for
-        // the grip panel, the rest -0.021), so it
-        // rests flat and stable on coil or deck.
+        // stays open), and a solid ring head (single
+        // box matching the ring envelope/mass). Flat
+        // bottoms (handle at y -0.023 for the grip
+        // panel, the rest -0.021), so it rests flat
+        // and stable on coil or deck.
         colliders: [
           { half: { x: 0.145, y: 0.023, z: 0.031 },
             at: { x: -0.01, y: 0, z: 0 }, massFrac: 0.38 },
@@ -370,14 +372,8 @@ export function buildProps() {
           { half: { x: 0.042, y: 0.021, z: 0.026 },
             at: { x: 0.234, y: 0, z: -0.043 },
             rotY: -mouthAng, massFrac: 0.11 },
-          { half: { x: 0.034, y: 0.021, z: 0.016 },
-            at: { x: -0.195, y: 0, z: 0.046 }, massFrac: 0.06 },
-          { half: { x: 0.034, y: 0.021, z: 0.016 },
-            at: { x: -0.195, y: 0, z: -0.046 }, massFrac: 0.06 },
-          { half: { x: 0.016, y: 0.021, z: 0.034 },
-            at: { x: -0.241, y: 0, z: 0 }, massFrac: 0.06 },
-          { half: { x: 0.016, y: 0.021, z: 0.030 },
-            at: { x: -0.149, y: 0, z: 0 }, massFrac: 0.06 }
+          { half: { x: 0.062, y: 0.021, z: 0.062 },
+            at: { x: -0.195, y: 0, z: 0 }, massFrac: 0.24 }
         ],
         colliderFriction: 0.12, colliderRestitution: 0.08,
         pushHalf: { x: 0.265, y: 0.03, z: 0.09 },

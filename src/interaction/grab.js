@@ -250,6 +250,10 @@ export function grabProp(pick, mode, preferredSide) {
   // holds it shut against both hands.
   if (prop.kind !== "constrained") {
     prop.colliders.forEach(function (c) { c.setCollisionGroups(GROUPS_PROP_HELD); });
+    if (prop.rimCollider) {
+      prop.rimCollider.setEnabled(false);
+      prop.rimEnabled = false;
+    }
   } else {
     // Explicit latch release on grab — for the hatch
     // that is the one two-handed grab — so the hand
@@ -426,6 +430,10 @@ export function releaseGrab(throwing, hold, releasePair) {
     prop.colliders.forEach(function (c) {
       c.setCollisionGroups(GROUPS_PROP_HELD);
     });
+    if (prop.rimCollider) {
+      prop.rimCollider.setEnabled(true);
+      prop.rimEnabled = true;
+    }
     prop.releaseGrace = true;
     prop.noPlayerUntil = 0;
   }
