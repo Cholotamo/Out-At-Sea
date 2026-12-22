@@ -24,7 +24,7 @@ Three.js r186 and Rapier3D (WASM inlined).
 
 ```text
 src/
-  index.html                  HTML shell template (stage, reticles, joystick, start card, errorBox)
+  index.html                  HTML shell template (stage, reticles, joystick zone/visual, start card, errorBox)
   styles.css                  Retro monospace UI and joystick styles
   main.js                     Boot sequence (exact init order) + per-frame animate() loop
   startFlow.js                startPlay(lock) and #startBtn wiring
@@ -83,7 +83,7 @@ src/
     mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
     touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/clutch split
     pointerEvents.js          Stage pointerdown/move/up/cancel dispatch
-    joystick.js               Virtual left-thumb joystick with idle fade
+    joystick.js               Floating dynamic-leash joystick (#joystickZone), delayed reveal, tap pass-through, selection guards
 ```
 
 ## State Ownership
@@ -98,7 +98,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
-| `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystick`, `joyKnob`, `joyVec`, `joyFadeTimer` |
+| `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
 
 ## Boot Order (`src/main.js`)
 
@@ -144,4 +144,5 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Bucket, crate, wrench definitions | `src/world/props.js` |
 | Player movement, collisions, roof/hatch height | `src/player/movement.js`, `src/player/silhouette.js` |
 | Touch gestures & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
+| Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
 | PS1 shaders, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js` |

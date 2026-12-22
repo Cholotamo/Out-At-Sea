@@ -2,7 +2,7 @@
  * @module state/input
  * Live input state shared by keyboard, mouse, touch gesture recogniser,
  * pointer event handlers, and the virtual joystick.
- * Initial shapes match `checkpoint/index.html` verbatim.
+ * Based on `checkpoint/index.html`, plus floating joystick zone/origin/reveal state.
  */
 
 /** @type {Record<string, any>} */

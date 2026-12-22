@@ -36,3 +36,9 @@ Before finishing any code change, run `npm run build` and `npm run test:parity`.
    could cause circular-binding issues.
 5. **Test hook parity:** keep `src/testHook.js` (`window.__littleTugTest`) inert
    unless `?test=1` is present.
+
+## Documentation
+
+When changing files, state fields on `src/state/*`, boot order, or gameplay
+mechanics, update the relevant contextual docs (`ARCHITECTURE.md`, `README.md`,
+and affected module header comments) in the same change.

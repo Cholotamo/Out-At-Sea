@@ -2,7 +2,7 @@
  * @module config/interaction
  * Physics step size, reach/depth clamps, pocketing, throw, clutch/mode,
  * touch gesture, and joystick tuning constants.
- * Copied verbatim from `checkpoint/index.html`.
+ * Based on `checkpoint/index.html`, plus floating joystick tuning constants.
  */
 
 export var PHYS_DT = 1 / 60;
