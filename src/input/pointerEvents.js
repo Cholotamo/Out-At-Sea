@@ -217,6 +217,7 @@ export function initPointerEvents() {
           var bridged = beginPairTapCandidate(inputState.joyPointer,
             e.pointerId, jt, inputState.touchPointers[e.pointerId], true);
           if (bridged.valid) {
+            jt.tapInvalid = true;
             inputState.tapPointers[e.pointerId].invalid = true;
             inputState.lastTap = null;
           } else {

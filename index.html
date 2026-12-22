@@ -22,6 +22,8 @@ html, body {
   background: #aebbb6; color: var(--ink);
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   overscroll-behavior: none;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #stage {
   position: fixed; inset: 0; touch-action: none;
@@ -41,6 +43,7 @@ html, body {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 12px 26px;
   touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
 .touch-only { display: none; }
@@ -52,21 +55,33 @@ body.touch .touch-only { display: inline; }
 body.touch .desktop-only { display: none; }
 
 /* ---------- The one visible control: joystick ----------
-   Shown briefly on entry and while touched, then faded
-   out when idle. Fading is opacity only — never display
-   or visibility — so the invisible stick keeps the exact
-   same hit area and a touch there brings it straight back
-   with no input delay. */
-#joystick {
+   #joystickZone is an invisible responsive hit area in the
+   bottom-left; touching inside it spawns #joystick centered
+   under the thumb after a tiny drag or short hold. Fading is
+   opacity only so the zone stays ready with no input delay. */
+#joystickZone {
   position: fixed; z-index: 6; display: none;
-  left: 22px; bottom: calc(26px + var(--bottom-pad));
+  left: 0; bottom: 0;
+  width: calc(clamp(160px, 40vw, 250px) + env(safe-area-inset-left, 0px));
+  height: calc(clamp(160px, 42vh, 250px) + var(--bottom-pad));
+  touch-action: none; pointer-events: auto;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#joystick {
+  position: fixed; z-index: 7; display: none;
+  left: calc(22px + env(safe-area-inset-left, 0px));
+  bottom: calc(26px + var(--bottom-pad));
   width: 122px; height: 122px;
   background: rgba(10, 14, 15, 0.34);
   border: 2px solid rgba(232, 228, 216, 0.5);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
-  touch-action: none; pointer-events: auto;
+  touch-action: none; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   opacity: 0;
   transition: opacity 0.45s ease;
+}
+#joystick * {
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #joystick.joy-visible {
   opacity: 1;
@@ -85,8 +100,10 @@ body.touch .desktop-only { display: none; }
   pointer-events: none;
 }
 @media (pointer: coarse) {
+  body.playing #joystickZone,
   body.playing #joystick { display: block; }
 }
+body.touch.playing #joystickZone,
 body.touch.playing #joystick { display: block; }
 
 /* ---------- Start card ---------- */
@@ -95,6 +112,7 @@ body.touch.playing #joystick { display: block; }
   display: flex; align-items: flex-end; justify-content: center;
   padding: 18px 16px calc(30px + var(--bottom-pad));
   background: linear-gradient(to top, rgba(6, 10, 11, 0.72) 0%, rgba(6, 10, 11, 0.2) 55%, rgba(6, 10, 11, 0) 100%);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .overlay[hidden] { display: none; }
 .card {
@@ -123,6 +141,8 @@ body.touch.playing #joystick { display: block; }
   top: calc(14px + env(safe-area-inset-top, 0px));
   background: #5c1a14; color: #ffe9e4; border: 2px solid #a0402f;
   padding: 12px 14px; font-size: 13px; line-height: 1.45;
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
+  touch-action: auto;
 }
 #errorBox[hidden] { display: none; }
 
@@ -160,7 +180,8 @@ body.touch.playing #joystick { display: block; }
     <div class="grabReticle" id="grabReticleLeft" aria-hidden="true"></div>
     <div class="grabReticle" id="grabReticleRight" aria-hidden="true"></div>
 
-    <div id="joystick" aria-label="Movement joystick"><div class="ring"></div><div id="joyKnob"></div></div>
+    <div id="joystickZone" aria-label="Movement joystick area"></div>
+    <div id="joystick" aria-hidden="true"><div class="ring"></div><div id="joyKnob"></div></div>
 
     <div class="overlay" id="startOverlay">
       <div class="card">
@@ -5062,6 +5083,13 @@ three/build/three.module.js:
   var PAIR_TAP_GRACE_MS = 380;
   var JOY_R = 42;
   var JOY_IDLE_MS = 1e3;
+  var JOY_DEADZONE_PX = 8;
+  var JOY_REVEAL_PX = 6;
+  var JOY_REVEAL_DELAY_MS = 120;
+  var JOY_RELEASE_FADE_MS = 350;
+  var JOY_TAP_MAX_MOVE_PX = 18;
+  var JOY_TAP_MAX_MS = 420;
+  var JOY_EDGE_MARGIN = 10;
   var handState = {
     hands: { "-1": null, "1": null },
     activeHand: 1,
@@ -6218,8 +6246,13 @@ three/build/three.module.js:
     desktopGrabHold: null,
     grabPointerIds: {},
     wheelRetrieval: { travel: 0, lastT: 0 },
+    joystickZone: null,
     joystick: null,
     joyKnob: null,
+    joyOrigin: null,
+    joyRevealed: false,
+    joyRevealTimer: null,
+    joyResetPosTimer: null,
     joyVec: { x: 0, z: 0, mag: 0 },
     joyFadeTimer: null
   };
@@ -7629,80 +7662,182 @@ three/build/three.module.js:
     if (gesture) return throwHeld(gesture, hold);
     return false;
   }
+  function joyVisualHalf() {
+    return inputState.joystick && inputState.joystick.offsetWidth ? inputState.joystick.offsetWidth / 2 : 61;
+  }
+  function positionJoystickVisual(cx, cy) {
+    var half = joyVisualHalf();
+    var visMinX = half + JOY_EDGE_MARGIN;
+    var visMaxX = Math.max(visMinX, window.innerWidth - half - JOY_EDGE_MARGIN);
+    var visMinY = half + JOY_EDGE_MARGIN;
+    var visMaxY = Math.max(visMinY, window.innerHeight - half - JOY_EDGE_MARGIN);
+    var visX = Math.max(visMinX, Math.min(visMaxX, cx));
+    var visY = Math.max(visMinY, Math.min(visMaxY, cy));
+    inputState.joystick.style.left = visX - half + "px";
+    inputState.joystick.style.top = visY - half + "px";
+    inputState.joystick.style.bottom = "auto";
+  }
+  function resetJoystickToResting() {
+    if (!inputState.joystick) return;
+    inputState.joystick.style.left = "";
+    inputState.joystick.style.top = "";
+    inputState.joystick.style.bottom = "";
+  }
+  function revealJoystick() {
+    if (inputState.joyRevealTimer !== null) {
+      clearTimeout(inputState.joyRevealTimer);
+      inputState.joyRevealTimer = null;
+    }
+    if (!inputState.joyOrigin) return;
+    inputState.joyRevealed = true;
+    positionJoystickVisual(inputState.joyOrigin.x, inputState.joyOrigin.y);
+    showJoystick();
+  }
   function showJoystick() {
     if (inputState.joyFadeTimer !== null) {
       clearTimeout(inputState.joyFadeTimer);
       inputState.joyFadeTimer = null;
     }
+    if (inputState.joyResetPosTimer !== null) {
+      clearTimeout(inputState.joyResetPosTimer);
+      inputState.joyResetPosTimer = null;
+    }
     inputState.joystick.classList.add("joy-visible");
   }
-  function scheduleJoystickFade() {
+  function scheduleJoystickFade(delayMs) {
     if (inputState.joyFadeTimer !== null) clearTimeout(inputState.joyFadeTimer);
+    if (inputState.joyResetPosTimer !== null) {
+      clearTimeout(inputState.joyResetPosTimer);
+      inputState.joyResetPosTimer = null;
+    }
+    var wait = typeof delayMs === "number" ? delayMs : JOY_IDLE_MS;
     inputState.joyFadeTimer = setTimeout(function() {
       inputState.joyFadeTimer = null;
       if (inputState.joyPointer === null) {
         inputState.joystick.classList.remove("joy-visible");
+        inputState.joyResetPosTimer = setTimeout(function() {
+          inputState.joyResetPosTimer = null;
+          if (inputState.joyPointer === null && !inputState.joystick.classList.contains("joy-visible")) {
+            resetJoystickToResting();
+          }
+        }, 480);
       }
-    }, JOY_IDLE_MS);
+    }, wait);
   }
   function joyUpdate(e) {
-    var r = inputState.joystick.getBoundingClientRect();
-    var dx = e.clientX - (r.left + r.width / 2);
-    var dy = e.clientY - (r.top + r.height / 2);
+    if (!inputState.joyOrigin) return;
+    var dx = e.clientX - inputState.joyOrigin.x;
+    var dy = e.clientY - inputState.joyOrigin.y;
     var len = Math.hypot(dx, dy);
-    if (len > JOY_R) {
-      dx = dx / len * JOY_R;
-      dy = dy / len * JOY_R;
-      len = JOY_R;
+    if (!inputState.joyRevealed && len >= JOY_REVEAL_PX) {
+      revealJoystick();
     }
-    inputState.joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
-    var mag = len / JOY_R;
-    if (mag < 0.12) {
+    if (len > JOY_R) {
+      var ux = dx / len;
+      var uy = dy / len;
+      var nextOx = e.clientX - ux * JOY_R;
+      var nextOy = e.clientY - uy * JOY_R;
+      var half = joyVisualHalf();
+      var visMinX = half + JOY_EDGE_MARGIN;
+      var visMaxX = Math.max(visMinX, window.innerWidth - half - JOY_EDGE_MARGIN);
+      var leashMaxX = Math.max(visMinX, Math.min(window.innerWidth * 0.55 - half, visMaxX));
+      var visMinY = half + JOY_EDGE_MARGIN;
+      var visMaxY = Math.max(visMinY, window.innerHeight - half - JOY_EDGE_MARGIN);
+      var minX = Math.min(inputState.joyOrigin.x, visMinX);
+      var maxX = Math.max(inputState.joyOrigin.x, leashMaxX);
+      var minY = Math.min(inputState.joyOrigin.y, visMinY);
+      var maxY = Math.max(inputState.joyOrigin.y, visMaxY);
+      inputState.joyOrigin.x = Math.max(minX, Math.min(maxX, nextOx));
+      inputState.joyOrigin.y = Math.max(minY, Math.min(maxY, nextOy));
+      dx = e.clientX - inputState.joyOrigin.x;
+      dy = e.clientY - inputState.joyOrigin.y;
+      len = Math.hypot(dx, dy);
+      if (len > JOY_R) {
+        dx = dx / len * JOY_R;
+        dy = dy / len * JOY_R;
+        len = JOY_R;
+      }
+    }
+    if (inputState.joyRevealed) {
+      positionJoystickVisual(inputState.joyOrigin.x, inputState.joyOrigin.y);
+      inputState.joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+    }
+    if (len <= JOY_DEADZONE_PX) {
       inputState.joyVec.x = 0;
       inputState.joyVec.z = 0;
       inputState.joyVec.mag = 0;
       return;
     }
-    inputState.joyVec.x = dx / JOY_R;
-    inputState.joyVec.z = -dy / JOY_R;
+    var mag = Math.min(1, (len - JOY_DEADZONE_PX) / (JOY_R - JOY_DEADZONE_PX));
+    inputState.joyVec.x = dx / len * mag;
+    inputState.joyVec.z = -(dy / len) * mag;
     inputState.joyVec.mag = mag;
   }
   function joyReset(e) {
     if (e && inputState.joyPointer !== null && e.pointerId !== inputState.joyPointer) return;
+    if (inputState.joyRevealTimer !== null) {
+      clearTimeout(inputState.joyRevealTimer);
+      inputState.joyRevealTimer = null;
+    }
+    var wasRevealed = inputState.joyRevealed;
     inputState.joyPointer = null;
+    inputState.joyOrigin = null;
+    inputState.joyRevealed = false;
     inputState.joyVec.x = 0;
     inputState.joyVec.z = 0;
     inputState.joyVec.mag = 0;
     inputState.joyKnob.style.transform = "translate(0px,0px)";
-    scheduleJoystickFade();
+    if (wasRevealed) {
+      scheduleJoystickFade(JOY_RELEASE_FADE_MS);
+    }
   }
   function joyEnd(e, cancelled) {
     var jt = inputState.joyTouches[e.pointerId];
-    if (jt) pairTapFingerUp(e.pointerId, cancelled, jt.maxMove);
+    var wasCandidate = jt ? pairTapFingerUp(e.pointerId, cancelled, jt.maxMove) : false;
+    if (!cancelled && runtimeState.started && jt && !wasCandidate && !jt.tapInvalid && jt.maxMove <= JOY_TAP_MAX_MOVE_PX && performance.now() - jt.downT <= JOY_TAP_MAX_MS) {
+      noteTap(e.clientX, e.clientY, performance.now());
+    }
     delete inputState.joyTouches[e.pointerId];
     joyReset(e);
   }
   function initJoystick() {
+    inputState.joystickZone = document.getElementById("joystickZone");
     inputState.joystick = document.getElementById("joystick");
     inputState.joyKnob = document.getElementById("joyKnob");
-    inputState.joystick.addEventListener("pointerdown", function(e) {
+    function blockNonError(e) {
+      var target = e.target;
+      var el = target && target.nodeType === 1 ? target : target && target.parentElement;
+      if (el && el.closest && el.closest("#errorBox")) return;
+      e.preventDefault();
+    }
+    document.addEventListener("selectstart", blockNonError);
+    document.addEventListener("dragstart", blockNonError);
+    document.addEventListener("contextmenu", blockNonError);
+    inputState.joystickZone.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+    }, { passive: false });
+    inputState.joystickZone.addEventListener("pointerdown", function(e) {
       e.preventDefault();
       document.body.classList.add("touch");
       runtimeState.lastInputTouch = true;
-      showJoystick();
       inputState.joyTouches[e.pointerId] = {
         x: e.clientX,
         y: e.clientY,
         startX: e.clientX,
         startY: e.clientY,
         downT: performance.now(),
-        maxMove: 0
+        maxMove: 0,
+        tapInvalid: false
       };
       try {
-        inputState.joystick.setPointerCapture(e.pointerId);
+        inputState.joystickZone.setPointerCapture(e.pointerId);
       } catch (err) {
       }
       if (inputState.joyPointer !== null) {
+        if (inputState.joyTouches[inputState.joyPointer]) {
+          inputState.joyTouches[inputState.joyPointer].tapInvalid = true;
+        }
+        inputState.joyTouches[e.pointerId].tapInvalid = true;
         if (runtimeState.started && !inputState.pairTapCandidate && !inputState.twoTouch) {
           var both = beginPairTapCandidate(
             inputState.joyPointer,
@@ -7719,7 +7854,20 @@ three/build/three.module.js:
         return;
       }
       inputState.joyPointer = e.pointerId;
+      inputState.joyOrigin = { x: e.clientX, y: e.clientY };
+      inputState.joyRevealed = false;
+      inputState.joyVec.x = 0;
+      inputState.joyVec.z = 0;
+      inputState.joyVec.mag = 0;
+      inputState.joyKnob.style.transform = "translate(0px,0px)";
+      if (inputState.joyRevealTimer !== null) {
+        clearTimeout(inputState.joyRevealTimer);
+        inputState.joyRevealTimer = null;
+      }
       var stageIds = Object.keys(inputState.touchPointers);
+      if (stageIds.length > 0) {
+        inputState.joyTouches[e.pointerId].tapInvalid = true;
+      }
       if (runtimeState.started && !inputState.pairTapCandidate && !inputState.twoTouch && stageIds.length === 1) {
         var cand = beginPairTapCandidate(
           e.pointerId,
@@ -7737,9 +7885,14 @@ three/build/three.module.js:
         }
         dropPairTapCandidate();
       }
-      joyUpdate(e);
+      inputState.joyRevealTimer = setTimeout(function() {
+        inputState.joyRevealTimer = null;
+        if (inputState.joyPointer !== e.pointerId) return;
+        if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing) return;
+        revealJoystick();
+      }, JOY_REVEAL_DELAY_MS);
     });
-    inputState.joystick.addEventListener("pointermove", function(e) {
+    inputState.joystickZone.addEventListener("pointermove", function(e) {
       var jt = inputState.joyTouches[e.pointerId];
       if (jt) {
         jt.x = e.clientX;
@@ -7748,6 +7901,7 @@ three/build/three.module.js:
           jt.maxMove,
           Math.hypot(e.clientX - jt.startX, e.clientY - jt.startY)
         );
+        if (jt.maxMove > JOY_TAP_MAX_MOVE_PX) jt.tapInvalid = true;
       }
       if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing && (String(e.pointerId) === inputState.pairTapCandidate.a || String(e.pointerId) === inputState.pairTapCandidate.b)) {
         if (jt && jt.maxMove > 14) {
@@ -7758,19 +7912,21 @@ three/build/three.module.js:
         }
       }
       if (e.pointerId === inputState.joyPointer) {
-        showJoystick();
         joyUpdate(e);
       }
     });
-    inputState.joystick.addEventListener("pointerup", function(e) {
+    inputState.joystickZone.addEventListener("pointerup", function(e) {
       joyEnd(e, false);
     });
-    inputState.joystick.addEventListener("pointercancel", function(e) {
+    inputState.joystickZone.addEventListener("pointercancel", function(e) {
       joyEnd(e, true);
     });
   }
   function inJoystickZone(x, y) {
-    var r = document.getElementById("joystick").getBoundingClientRect();
+    var el = inputState.joystickZone || document.getElementById("joystickZone") || document.getElementById("joystick");
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    if (!r || r.width === 0 && r.height === 0) return false;
     var m = 8;
     return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
   }
@@ -7780,6 +7936,10 @@ three/build/three.module.js:
     });
   }
   function suppressJoy() {
+    if (inputState.joyRevealTimer !== null) {
+      clearTimeout(inputState.joyRevealTimer);
+      inputState.joyRevealTimer = null;
+    }
     if (typeof inputState.joyVec !== "undefined") {
       inputState.joyVec.x = 0;
       inputState.joyVec.z = 0;
@@ -10758,6 +10918,7 @@ three/build/three.module.js:
               true
             );
             if (bridged.valid) {
+              jt.tapInvalid = true;
               inputState.tapPointers[e.pointerId].invalid = true;
               inputState.lastTap = null;
             } else {

@@ -31,8 +31,13 @@ export var inputState = {
 
   wheelRetrieval: { travel: 0, lastT: 0 },
 
+  joystickZone: null,
   joystick: null,
   joyKnob: null,
+  joyOrigin: null,
+  joyRevealed: false,
+  joyRevealTimer: null,
+  joyResetPosTimer: null,
   joyVec: { x: 0, z: 0, mag: 0 },
   joyFadeTimer: null
 };

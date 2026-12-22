@@ -36,8 +36,13 @@ import {
 import { joyReset, joyUpdate } from "./joystick.js";
 
 export function inJoystickZone(x, y) {
-  var r = document.getElementById("joystick").getBoundingClientRect();
-  var m = 8;   // a thumb's margin around the stick itself
+  var el = inputState.joystickZone ||
+    document.getElementById("joystickZone") ||
+    document.getElementById("joystick");
+  if (!el) return false;
+  var r = el.getBoundingClientRect();
+  if (!r || (r.width === 0 && r.height === 0)) return false;
+  var m = 8;   // a thumb's margin around the stick zone itself
   return x >= r.left - m && x <= r.right + m &&
          y >= r.top - m && y <= r.bottom + m;
 }
@@ -61,6 +66,10 @@ export function nonZoneTouchIds() {
    a finger lifts — walk-and-look starting together
    loses at most the first few px, never a jump. */
 export function suppressJoy() {
+  if (inputState.joyRevealTimer !== null) {
+    clearTimeout(inputState.joyRevealTimer);
+    inputState.joyRevealTimer = null;
+  }
   if (typeof inputState.joyVec !== "undefined") {
     inputState.joyVec.x = 0; inputState.joyVec.z = 0; inputState.joyVec.mag = 0;
   }

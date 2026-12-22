@@ -13,6 +13,8 @@ html, body {
   background: #aebbb6; color: var(--ink);
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   overscroll-behavior: none;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #stage {
   position: fixed; inset: 0; touch-action: none;
@@ -32,6 +34,7 @@ html, body {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 12px 26px;
   touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55); }
 .touch-only { display: none; }
@@ -43,21 +46,33 @@ body.touch .touch-only { display: inline; }
 body.touch .desktop-only { display: none; }
 
 /* ---------- The one visible control: joystick ----------
-   Shown briefly on entry and while touched, then faded
-   out when idle. Fading is opacity only — never display
-   or visibility — so the invisible stick keeps the exact
-   same hit area and a touch there brings it straight back
-   with no input delay. */
-#joystick {
+   #joystickZone is an invisible responsive hit area in the
+   bottom-left; touching inside it spawns #joystick centered
+   under the thumb after a tiny drag or short hold. Fading is
+   opacity only so the zone stays ready with no input delay. */
+#joystickZone {
   position: fixed; z-index: 6; display: none;
-  left: 22px; bottom: calc(26px + var(--bottom-pad));
+  left: 0; bottom: 0;
+  width: calc(clamp(160px, 40vw, 250px) + env(safe-area-inset-left, 0px));
+  height: calc(clamp(160px, 42vh, 250px) + var(--bottom-pad));
+  touch-action: none; pointer-events: auto;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#joystick {
+  position: fixed; z-index: 7; display: none;
+  left: calc(22px + env(safe-area-inset-left, 0px));
+  bottom: calc(26px + var(--bottom-pad));
   width: 122px; height: 122px;
   background: rgba(10, 14, 15, 0.34);
   border: 2px solid rgba(232, 228, 216, 0.5);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
-  touch-action: none; pointer-events: auto;
+  touch-action: none; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   opacity: 0;
   transition: opacity 0.45s ease;
+}
+#joystick * {
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 #joystick.joy-visible {
   opacity: 1;
@@ -76,8 +91,10 @@ body.touch .desktop-only { display: none; }
   pointer-events: none;
 }
 @media (pointer: coarse) {
+  body.playing #joystickZone,
   body.playing #joystick { display: block; }
 }
+body.touch.playing #joystickZone,
 body.touch.playing #joystick { display: block; }
 
 /* ---------- Start card ---------- */
@@ -86,6 +103,7 @@ body.touch.playing #joystick { display: block; }
   display: flex; align-items: flex-end; justify-content: center;
   padding: 18px 16px calc(30px + var(--bottom-pad));
   background: linear-gradient(to top, rgba(6, 10, 11, 0.72) 0%, rgba(6, 10, 11, 0.2) 55%, rgba(6, 10, 11, 0) 100%);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .overlay[hidden] { display: none; }
 .card {
@@ -114,6 +132,8 @@ body.touch.playing #joystick { display: block; }
   top: calc(14px + env(safe-area-inset-top, 0px));
   background: #5c1a14; color: #ffe9e4; border: 2px solid #a0402f;
   padding: 12px 14px; font-size: 13px; line-height: 1.45;
+  user-select: text; -webkit-user-select: text; -webkit-touch-callout: default;
+  touch-action: auto;
 }
 #errorBox[hidden] { display: none; }
 

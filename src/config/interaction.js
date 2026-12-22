@@ -68,3 +68,10 @@ export var PAIR_TAP_GRACE_MS = 380;
 
 export var JOY_R = 42;
 export var JOY_IDLE_MS = 1000;
+export var JOY_DEADZONE_PX = 8;
+export var JOY_REVEAL_PX = 6;
+export var JOY_REVEAL_DELAY_MS = 120;
+export var JOY_RELEASE_FADE_MS = 350;
+export var JOY_TAP_MAX_MOVE_PX = 18;
+export var JOY_TAP_MAX_MS = 420;
+export var JOY_EDGE_MARGIN = 10;
