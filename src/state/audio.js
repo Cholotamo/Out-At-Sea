@@ -35,6 +35,10 @@
  * @property {number} engineGain
  * @property {number} enginePan
  * @property {number} doorLeak
+ * @property {number} boatBusGain
+ * @property {number} waterLapRollMul
+ * @property {number} rollDeg
+ * @property {number} rollRate
  */
 
 export var audioState = {
@@ -46,6 +50,8 @@ export var audioState = {
   backgrounded: false,
   decodePromise: null,
   buffersReady: false,
+  boatDecodePromise: null,
+  boatBuffersReady: false,
   decodedCount: 0,
   decodeErrors: 0,
   buffers: Object.create(null),
@@ -76,6 +82,25 @@ export var audioState = {
     engine: null,
     waterLap: null
   },
+  creaks: {
+    activeUntil: 0,
+    weakCooldownUntil: 0,
+    strongCooldownUntil: 0,
+    impactCooldownUntil: 0,
+    footCooldownUntil: 0,
+    peakRollRate: 0,
+    footDist: 0,
+    footPrevX: null,
+    footPrevZ: null,
+    footSide: 1,
+    lastType: null,
+    lastAt: 0,
+    counts: {
+      weak: 0,
+      strong: 0,
+      impact: 0
+    }
+  },
   cabinDoorRef: null,
   insideLatched: false,
   /** @type {AudioMetrics} */
@@ -92,6 +117,10 @@ export var audioState = {
     waterLapPan: 0,
     engineGain: 0,
     enginePan: 0,
-    doorLeak: 0
+    doorLeak: 0,
+    boatBusGain: 1,
+    waterLapRollMul: 1,
+    rollDeg: 0,
+    rollRate: 0
   }
 };

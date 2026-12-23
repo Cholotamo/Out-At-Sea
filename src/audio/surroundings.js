@@ -37,12 +37,18 @@ import {
   VESTIBULE_Z_THRESH_IN,
   VESTIBULE_Z_THRESH_OUT,
   WATER_LAP_CALM_MUL,
+  WATER_LAP_DIP_WEIGHT,
   WATER_LAP_EDGE_FAR_M,
   WATER_LAP_EDGE_NEAR_M,
   WATER_LAP_LOOK_DOWN_BOOST,
   WATER_LAP_LOOK_DOWN_FULL_RAD,
   WATER_LAP_LOOK_DOWN_START_RAD,
   WATER_LAP_MAX_PAN,
+  WATER_LAP_MOTION_BOOST,
+  WATER_LAP_ROLL_MUL_MAX,
+  WATER_LAP_ROLL_MUL_MIN,
+  WATER_LAP_ROLL_REF_RAD,
+  WATER_LAP_SIDE_DIP_BOOST,
   audioTuning
 } from "../config/audio.js";
 import { audioState } from "../state/audio.js";
@@ -50,6 +56,7 @@ import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { jointAngle } from "../physics/jointForces.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import {
@@ -215,7 +222,17 @@ export function computeSurroundingsMix() {
     lapEncMul = lerp(VESTIBULE_LAP_OPEN_MUL, VESTIBULE_LAP_SHUT_MUL, tShut);
   }
 
-  // 2. Water lap: rail proximity, weighted edge pan, look-down boost, seaCalm.
+  // 2. Water lap: rail proximity, roll-weighted edge pan, motion swell, look-down, seaCalm.
+  var roll = boatState.seaCalm ? 0 : boatState.roll;
+  var rollRate = 0;
+  var dipX = 0;
+  if (!boatState.seaCalm) {
+    rollRate = boatWorldToLocalDir(boatState.angVel).z;
+    // Boat-local roll about +Z: roll < 0 dips starboard (+X), roll > 0 dips port (-X).
+    dipX = Math.max(-1.5, Math.min(1.5, -roll / WATER_LAP_ROLL_REF_RAD));
+  }
+  var dipClamped = Math.max(-1, Math.min(1, dipX));
+
   var halfW = deckHalfWidthWorld(pz);
   var dStbd = Math.max(0.05, halfW - px);
   var dPort = Math.max(0.05, halfW + px);
@@ -228,9 +245,11 @@ export function computeSurroundingsMix() {
   );
 
   // Inverse-square edge weighting yields a smooth centred pan (0) at mid-deck
-  // with zero jump across x = 0.
-  var wStbd = 1 / (dStbd * dStbd);
-  var wPort = 1 / (dPort * dPort);
+  // when flat, and gently nudges toward the dipping hull side as the boat rolls.
+  var stbdDip = 1 + dipClamped * WATER_LAP_DIP_WEIGHT;
+  var portDip = 1 - dipClamped * WATER_LAP_DIP_WEIGHT;
+  var wStbd = stbdDip / (dStbd * dStbd);
+  var wPort = portDip / (dPort * dPort);
   var wBow = 1 / (dBow * dBow);
   var wStern = 1 / (dStern * dStern);
   var dirX = wStbd - wPort;
@@ -241,6 +260,21 @@ export function computeSurroundingsMix() {
   var sideProj = (dirX * rightX + dirZ * rightZ) / (dirMag + 0.08);
   var waterLapPan = Math.max(-WATER_LAP_MAX_PAN,
     Math.min(WATER_LAP_MAX_PAN, sideProj * WATER_LAP_MAX_PAN));
+
+  var waterLapRollMul = 1.0;
+  if (!boatState.seaCalm) {
+    var motionScore = Math.max(0, Math.min(1.4,
+      (Math.abs(rollRate) / 0.035) * 0.65 +
+      (Math.abs(boatState.linVel.y) / 0.18) * 0.35
+    ));
+    var sideAlign = Math.max(-1, Math.min(1,
+      (px / Math.max(1, halfW)) * dipX
+    ));
+    waterLapRollMul = Math.max(WATER_LAP_ROLL_MUL_MIN, Math.min(
+      WATER_LAP_ROLL_MUL_MAX,
+      1 + WATER_LAP_MOTION_BOOST * motionScore + WATER_LAP_SIDE_DIP_BOOST * sideAlign
+    ));
+  }
 
   var lookDown = smooth01(
     (WATER_LAP_LOOK_DOWN_START_RAD - player.pitch) /
@@ -254,7 +288,7 @@ export function computeSurroundingsMix() {
   var waterLapGain = Math.max(0,
     lapBase * audioTuning.waterLapScale *
     (1 + WATER_LAP_LOOK_DOWN_BOOST * lookDown) *
-    calmMul * lapEncMul);
+    calmMul * waterLapRollMul * lapEncMul);
 
   // 3. Engine: midship falloff, gentle pan, vestibule warmth & open-door leak.
   var distEng = Math.hypot(px - ENGINE_POS.x, pz - ENGINE_POS.z);
@@ -285,6 +319,9 @@ export function computeSurroundingsMix() {
   m.engineGain = engineGain;
   m.enginePan = enginePan;
   m.doorLeak = doorLeak;
+  m.waterLapRollMul = waterLapRollMul;
+  m.rollDeg = roll * 180 / Math.PI;
+  m.rollRate = rollRate;
   return m;
 }
 

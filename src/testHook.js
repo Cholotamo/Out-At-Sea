@@ -84,8 +84,11 @@ import { handleDoubleTap, pairDoubleTapAction } from "./input/touchGestures.js";
 import { startPlay } from "./startFlow.js";
 import {
   getAudioSnapshot,
+  notifyDeckPropLanding,
+  resetCreakCooldowns,
   setAudioMuted,
   toggleAudioMute,
+  triggerBoatCreak,
   updateAudio
 } from "./audio/index.js";
 
@@ -207,7 +210,10 @@ export function installTestHook() {
       getAudioState: getAudioSnapshot,
       setAudioMuted: setAudioMuted,
       toggleAudioMute: toggleAudioMute,
-      updateAudio: updateAudio
+      updateAudio: updateAudio,
+      triggerBoatCreak: triggerBoatCreak,
+      notifyDeckPropLanding: notifyDeckPropLanding,
+      resetCreakCooldowns: resetCreakCooldowns
     };
   }
 }

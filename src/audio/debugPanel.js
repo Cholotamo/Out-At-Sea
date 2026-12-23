@@ -8,6 +8,7 @@
 import { audioTuning, resetAudioTuning } from "../config/audio.js";
 import { audioState } from "../state/audio.js";
 import { toggleAudioMute } from "./engine.js";
+import { triggerBoatCreak } from "./boatCreaks.js";
 
 var _panel = null;
 var _body = null;
@@ -26,6 +27,7 @@ var SLIDERS = [
   { key: "mainGain", label: "Harbour", min: 0, max: 1.5, step: 0.01, fmt: function (v) { return v.toFixed(2); } },
   { key: "engineGain", label: "Engine", min: 0, max: 1.5, step: 0.01, fmt: function (v) { return v.toFixed(2); } },
   { key: "waterLapScale", label: "Lap x", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
+  { key: "boatCreaksGain", label: "Creaks", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "masterCutoffHz", label: "Master LP", min: 2000, max: 12000, step: 50, fmt: function (v) { return Math.round(v) + "Hz"; } },
   { key: "vestibuleShutCutoffHz", label: "Shut LP", min: 300, max: 3000, step: 25, fmt: function (v) { return Math.round(v) + "Hz"; } }
 ];
@@ -49,6 +51,7 @@ function formatTuningJson() {
     mainGain: Number(audioTuning.mainGain.toFixed(3)),
     engineGain: Number(audioTuning.engineGain.toFixed(3)),
     waterLapScale: Number(audioTuning.waterLapScale.toFixed(3)),
+    boatCreaksGain: Number(audioTuning.boatCreaksGain.toFixed(3)),
     masterCutoffHz: Math.round(audioTuning.masterCutoffHz),
     vestibuleShutCutoffHz: Math.round(audioTuning.vestibuleShutCutoffHz)
   });
@@ -169,6 +172,25 @@ export function initAudioDebugPanel() {
   _telemetry.textContent = "ctx:idle";
   _body.appendChild(_telemetry);
 
+  var previewRow = document.createElement("div");
+  previewRow.className = "ad-actions";
+  [
+    { label: "WEAK", type: "weak" },
+    { label: "STRONG", type: "strong" },
+    { label: "KNOCK", type: "impact" }
+  ].forEach(function (item) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ad-btn";
+    b.dataset.creak = item.type;
+    b.textContent = item.label;
+    b.addEventListener("click", function () {
+      triggerBoatCreak(item.type, { force: true });
+    });
+    previewRow.appendChild(b);
+  });
+  _body.appendChild(previewRow);
+
   var actions = document.createElement("div");
   actions.className = "ad-actions";
 
@@ -215,14 +237,18 @@ export function updateAudioDebugPanel() {
   var m = audioState.metrics;
   var ctxState = audioState.ctx ? audioState.ctx.state : "idle";
   var doorDeg = Math.round(m.doorOpen * 66);
+  var lastCreak = audioState.creaks.lastType || "-";
   _telemetry.textContent =
-    ctxState + " d:" + audioState.decodedCount + "/3" +
+    ctxState + " d:" + audioState.decodedCount + "/6" +
     " | enc:" + m.enclosure.toFixed(2) +
     " dr:" + doorDeg + "\u00b0" +
     " | lp:" + Math.round(m.outdoorCutoffHz) +
     "\nrail:" + m.railFactor.toFixed(2) +
     " pan:" + m.waterLapPan.toFixed(2) +
-    " eng:" + m.engineGain.toFixed(2);
+    " eng:" + m.engineGain.toFixed(2) +
+    "\nroll:" + m.rollDeg.toFixed(1) + "\u00b0" +
+    " lapR:" + m.waterLapRollMul.toFixed(2) +
+    " crk:" + lastCreak;
   if (_muteBtn) {
     _muteBtn.textContent = audioState.muted ? "UNMUTE" : "MUTE";
   }

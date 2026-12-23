@@ -1,7 +1,8 @@
 /**
  * @module audio/index
  * Public facade for Out-At-Sea's audio system (Slice 1: foundation + spatial
- * surroundings + opt-in `?audioDebug=1` tuner).
+ * surroundings; Slice 2: roll-reactive boat creaks, deck knocks & lap swell;
+ * opt-in `?audioDebug=1` tuner).
  */
 
 import { audioTuning } from "../config/audio.js";
@@ -17,29 +18,46 @@ import {
   startSurroundings,
   updateSurroundings
 } from "./surroundings.js";
+import {
+  notifyDeckPropLanding,
+  resetCreakCooldowns,
+  startBoatCreaks,
+  triggerBoatCreak,
+  updateBoatCreaks
+} from "./boatCreaks.js";
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
-export { setAudioMuted, toggleAudioMute };
+export {
+  notifyDeckPropLanding,
+  resetCreakCooldowns,
+  setAudioMuted,
+  toggleAudioMute,
+  triggerBoatCreak
+};
 
 export function initAudioSystem() {
   initAudio();
   initAudioDebugPanel();
   computeSurroundingsMix();
+  updateBoatCreaks(0);
 }
 
 export function startAudioOnPlay() {
   unlockAndStartAudio(function (ctx) {
     startSurroundings(ctx);
+    startBoatCreaks(ctx);
   });
 }
 
 export function updateAudio(dt) {
   updateSurroundings(dt);
+  updateBoatCreaks(dt);
   updateAudioDebugPanel();
 }
 
 export function getAudioSnapshot() {
   var m = audioState.metrics;
+  var c = audioState.creaks;
   return {
     supported: audioState.supported,
     ctxState: audioState.ctx ? audioState.ctx.state : "none",
@@ -48,6 +66,7 @@ export function getAudioSnapshot() {
     muted: audioState.muted,
     backgrounded: audioState.backgrounded,
     buffersReady: audioState.buffersReady,
+    boatBuffersReady: audioState.boatBuffersReady,
     decodedCount: audioState.decodedCount,
     decodeErrors: audioState.decodeErrors,
     tuning: {
@@ -55,8 +74,19 @@ export function getAudioSnapshot() {
       mainGain: audioTuning.mainGain,
       engineGain: audioTuning.engineGain,
       waterLapScale: audioTuning.waterLapScale,
+      boatCreaksGain: audioTuning.boatCreaksGain,
       masterCutoffHz: audioTuning.masterCutoffHz,
       vestibuleShutCutoffHz: audioTuning.vestibuleShutCutoffHz
+    },
+    creaks: {
+      lastType: c.lastType,
+      activeUntil: c.activeUntil,
+      footDist: c.footDist,
+      counts: {
+        weak: c.counts.weak,
+        strong: c.counts.strong,
+        impact: c.counts.impact
+      }
     },
     metrics: {
       insideFactor: m.insideFactor,
@@ -69,9 +99,13 @@ export function getAudioSnapshot() {
       mainGain: m.mainGain,
       waterLapGain: m.waterLapGain,
       waterLapPan: m.waterLapPan,
+      waterLapRollMul: m.waterLapRollMul,
       engineGain: m.engineGain,
       enginePan: m.enginePan,
-      doorLeak: m.doorLeak
+      doorLeak: m.doorLeak,
+      boatBusGain: m.boatBusGain,
+      rollDeg: m.rollDeg,
+      rollRate: m.rollRate
     }
   };
 }

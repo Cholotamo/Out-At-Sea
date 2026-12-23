@@ -127,12 +127,12 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 3 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 6 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
-      return a.buffersReady && a.decodedCount === 3;
+      return a.buffersReady && a.boatBuffersReady && a.decodedCount === 6;
     },
     null,
     { timeout: 20000 }
@@ -140,13 +140,14 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 3, `${label}: expected 3 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 6, `${label}: expected 6 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
-  // 3. Evaluate spatial acoustics, vestibule/door muffling, seaCalm, mute.
+  // 3. Evaluate spatial acoustics, vestibule/door muffling, seaCalm, mute, and Slice 2 creaks.
   const res = await page.evaluate(() => {
     const t = window.__littleTugTest;
     const door = t.constrained.find((c) => c.name === 'cabin door');
+    const crate = t.props.find((p) => p.name === 'crate');
 
     function setDoor(thetaRad) {
       door.body.setRotation({ x: 0, y: -Math.sin(thetaRad / 2), z: 0, w: Math.cos(thetaRad / 2) }, true);
@@ -186,6 +187,54 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
     const muted2 = t.getAudioState().muted;
 
+    // --- Slice 2: Roll-reactive water lap modulation ---
+    t.setSeaCalm(false);
+    t.resetCreakCooldowns();
+    t.player.x = 0; t.player.z = 0; t.player.yaw = 0; t.player.pitch = 0;
+    t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -0.05 }, { x: 0, y: 0.15, z: 0 }, { x: 0, y: 0, z: -0.04 }, true);
+    t.updateAudio(1 / 60);
+    const rollStbdCenter = t.getAudioState().metrics;
+    const afterStrongTrigger = t.getAudioState().creaks;
+
+    // Immediately updating again while activeUntil guards monophonic rocking creaks.
+    t.updateAudio(1 / 60);
+    const afterMonophonicGuard = t.getAudioState().creaks;
+
+    // Starboard rail dipping vs flat.
+    t.player.x = 3.2;
+    t.updateAudio(1 / 60);
+    const rollStbdRail = t.getAudioState().metrics;
+
+    // Flip roll positive (port dip): center-deck pan should nudge port (< -0.03).
+    t.player.x = 0;
+    t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.05 }, { x: 0, y: 0.15, z: 0 }, { x: 0, y: 0, z: 0.04 }, true);
+    t.updateAudio(1 / 60);
+    const rollPortCenter = t.getAudioState().metrics;
+
+    // Weak rocking creak trigger.
+    t.resetCreakCooldowns();
+    t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.025 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.016 }, true);
+    t.updateAudio(1 / 60);
+    const afterWeakTrigger = t.getAudioState().creaks;
+
+    // Release manual lock & test seaCalm honesty.
+    t.setBoatPose(null);
+    t.resetCreakCooldowns();
+    t.setSeaCalm(true);
+    t.updateAudio(1 / 60);
+    const calmBefore = t.getAudioState();
+    const calmImpactOk = t.notifyDeckPropLanding(crate, 14, 0, 5, { force: true });
+    const calmAfterImpact = t.getAudioState();
+
+    // Footstep stride tracking (20 small steps of 0.1m each at 60Hz -> 2.0m walked cleanly).
+    t.player.x = 0; t.player.z = 0;
+    t.updateAudio(1 / 60);
+    for (let i = 0; i < 20; i++) {
+      t.player.z += 0.1;
+      t.updateAudio(1 / 60);
+    }
+    const afterWalk = t.getAudioState();
+
     return {
       centerDeck: centerDeck.metrics,
       stbdRail: stbdRail.metrics,
@@ -198,10 +247,20 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       doorOutOpen: doorOutOpen.metrics,
       doorOutShut: doorOutShut.metrics,
       muteCycle: [muted0, muted1, muted2],
+      rollStbdCenter,
+      rollStbdRail,
+      rollPortCenter,
+      afterStrongTrigger,
+      afterMonophonicGuard,
+      afterWeakTrigger,
+      calmBefore,
+      calmImpactOk,
+      calmAfterImpact,
+      afterWalk,
     };
   });
 
-  // Rail proximity & stereo panning
+  // Rail proximity & stereo panning (Slice 1)
   assert.ok(res.stbdRail.waterLapGain > res.centerDeck.waterLapGain * 1.8, `${label}: starboard rail should boost water lap`);
   assert.ok(res.stbdRail.railFactor > res.centerDeck.railFactor + 0.5, `${label}: starboard railFactor should increase`);
   assert.ok(res.stbdRail.waterLapPan > 0.25, `${label}: starboard rail pan should be > 0.25 (got ${res.stbdRail.waterLapPan})`);
@@ -211,7 +270,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   // Look-down boost
   assert.ok(res.stbdLookDown.waterLapGain > res.stbdRail.waterLapGain, `${label}: looking down should boost water lap`);
 
-  // Vestibule & door muffling
+  // Vestibule & door muffling + boatBusGain boost
   assert.ok(res.vestOpen.enclosure >= 0.40 && res.vestOpen.enclosure <= 0.55, `${label}: vestibule open enclosure (${res.vestOpen.enclosure})`);
   assert.ok(res.vestOpen.outdoorCutoffHz >= 2000 && res.vestOpen.outdoorCutoffHz <= 3200, `${label}: vestibule open cutoff (${res.vestOpen.outdoorCutoffHz})`);
   assert.ok(res.vestShut.enclosure > 0.90, `${label}: vestibule shut enclosure (${res.vestShut.enclosure})`);
@@ -219,12 +278,35 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.ok(res.vestShut.mainGain < res.vestOpen.mainGain * 0.6, `${label}: shutting door should muffle harbour main bed`);
   assert.ok(res.vestShut.waterLapGain < res.vestOpen.waterLapGain * 0.6, `${label}: shutting door should muffle water lap`);
   assert.ok(res.vestShut.engineGain > res.centerDeck.engineGain * 0.95, `${label}: engine should feel warmer/closer in vestibule`);
+  assert.ok(Math.abs(res.vestShut.boatBusGain - 1.2) < 0.02, `${label}: vestibule boatBusGain should be ~1.20 (got ${res.vestShut.boatBusGain})`);
+  assert.ok(Math.abs(res.centerDeck.boatBusGain - 1.0) < 0.02, `${label}: deck boatBusGain should be ~1.00 (got ${res.centerDeck.boatBusGain})`);
   assert.ok(res.doorOutOpen.doorLeak > 0.5, `${label}: open door leak should be active outside doorway`);
   assert.ok(res.doorOutOpen.engineGain > res.doorOutShut.engineGain, `${label}: open doorway should leak engine warmth outside`);
 
-  // seaCalm softening
+  // seaCalm softening (Slice 1) + rocking silence / impact allowed (Slice 2)
   assert.ok(res.stbdCalm.waterLapGain < res.stbdRail.waterLapGain, `${label}: seaCalm should soften water lap`);
   assert.ok(res.stbdCalm.mainGain > 0 && res.stbdCalm.engineGain > 0, `${label}: seaCalm keeps harbour & engine running`);
+  assert.equal(res.calmBefore.metrics.waterLapRollMul, 1.0, `${label}: seaCalm waterLapRollMul must be 1.0`);
+  assert.equal(res.calmBefore.creaks.counts.weak, res.afterWeakTrigger.counts.weak, `${label}: seaCalm must not trigger weak rocking creaks`);
+  assert.equal(res.calmBefore.creaks.counts.strong, res.afterWeakTrigger.counts.strong, `${label}: seaCalm must not trigger strong rocking creaks`);
+  assert.equal(res.calmImpactOk, true, `${label}: forced prop deck impact creak should fire in seaCalm`);
+  assert.equal(res.calmAfterImpact.creaks.counts.impact, res.calmBefore.creaks.counts.impact + 1, `${label}: impact count increments in seaCalm`);
+  assert.equal(res.calmAfterImpact.creaks.lastType, 'impact', `${label}: lastType updates to impact`);
+
+  // Roll-reactive water lap modulation (Slice 2)
+  assert.ok(res.rollStbdCenter.waterLapRollMul > 1.08, `${label}: rolling should boost waterLapRollMul > 1.08 (got ${res.rollStbdCenter.waterLapRollMul})`);
+  assert.ok(res.rollStbdCenter.waterLapPan > 0.03, `${label}: starboard dip should nudge center pan > 0.03 (got ${res.rollStbdCenter.waterLapPan})`);
+  assert.ok(res.rollPortCenter.waterLapPan < -0.03, `${label}: port dip should nudge center pan < -0.03 (got ${res.rollPortCenter.waterLapPan})`);
+  assert.ok(res.rollStbdRail.waterLapGain > res.stbdRail.waterLapGain, `${label}: dipping starboard rail should raise water lap gain`);
+
+  // Rocking creaks & monophonic guard (Slice 2)
+  assert.equal(res.afterStrongTrigger.counts.strong, 1, `${label}: strong roll pose should trigger strong creak`);
+  assert.equal(res.afterMonophonicGuard.counts.strong, 1, `${label}: monophonic guard prevents double strong creak`);
+  assert.equal(res.afterMonophonicGuard.counts.weak, 0, `${label}: monophonic guard prevents weak creak over active strong`);
+  assert.equal(res.afterWeakTrigger.counts.weak, 1, `${label}: gentle roll pose should trigger weak creak`);
+
+  // Footstep walk sanity
+  assert.ok(Number.isFinite(res.afterWalk.creaks.footDist), `${label}: footDist stays finite after walking`);
 
   // Mute toggle
   assert.deepEqual(res.muteCycle, [false, true, false], `${label}: M key should toggle mute false -> true -> false`);
@@ -240,11 +322,11 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=3, pan=${res.stbdRail.waterLapPan.toFixed(2)}/${res.portRail.waterLapPan.toFixed(2)}, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=6, pan=${res.stbdRail.waterLapPan.toFixed(2)}/${res.portRail.waterLapPan.toFixed(2)}, dip=${res.rollStbdCenter.waterLapPan.toFixed(2)}/${res.rollPortCenter.waterLapPan.toFixed(2)}, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -263,20 +345,48 @@ async function runDebugPanelTest(browser, url) {
   const panelExists = await page.locator('#audioDebug').isVisible();
   assert.equal(panelExists, true, '?audioDebug=1 should render visible #audioDebug panel');
 
-  const updated = await page.evaluate(() => {
-    const slider = document.querySelector('#audioDebug input[data-key="masterCutoffHz"]');
-    if (!slider) return null;
-    slider.value = '4200';
-    slider.dispatchEvent(new Event('input', { bubbles: true }));
-    window.__littleTugTest.updateAudio(1 / 60);
-    return window.__littleTugTest.getAudioState().tuning.masterCutoffHz;
+  await page.click('#startBtn');
+  await page.waitForFunction(
+    () => {
+      const a = window.__littleTugTest.getAudioState();
+      return a.buffersReady && a.boatBuffersReady && a.decodedCount === 6;
+    },
+    null,
+    { timeout: 20000 }
+  );
+  // Headless desktop Chrome reports pointer:fine even with hasTouch:true, so release pointer lock like Esc.
+  await page.evaluate(() => {
+    if (document.pointerLockElement && document.exitPointerLock) {
+      document.exitPointerLock();
+    }
   });
-  assert.equal(updated, 4200, 'adjusting masterCutoffHz slider should update live tuning');
+  await page.waitForTimeout(50);
+
+  const updated = await page.evaluate(() => {
+    const lp = document.querySelector('#audioDebug input[data-key="masterCutoffHz"]');
+    const ck = document.querySelector('#audioDebug input[data-key="boatCreaksGain"]');
+    if (!lp || !ck) return null;
+    lp.value = '4200';
+    lp.dispatchEvent(new Event('input', { bubbles: true }));
+    ck.value = '1.36';
+    ck.dispatchEvent(new Event('input', { bubbles: true }));
+    window.__littleTugTest.updateAudio(1 / 60);
+    return window.__littleTugTest.getAudioState().tuning;
+  });
+  assert.equal(updated?.masterCutoffHz, 4200, 'adjusting masterCutoffHz slider should update live tuning');
+  assert.equal(updated?.boatCreaksGain, 1.36, 'adjusting boatCreaksGain slider should update live tuning');
+
+  await page.click('#audioDebug button[data-creak="weak"]');
+  await page.click('#audioDebug button[data-creak="strong"]');
+  await page.click('#audioDebug button[data-creak="impact"]');
+  const creakCounts = await page.evaluate(() => window.__littleTugTest.getAudioState().creaks.counts);
+  assert.ok(creakCounts.weak >= 1 && creakCounts.strong >= 1 && creakCounts.impact >= 1,
+    `debug preview buttons should trigger all 3 creaks (${JSON.stringify(creakCounts)})`);
 
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (visible, slider live-updates masterCutoffHz, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (sliders + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 async function main() {

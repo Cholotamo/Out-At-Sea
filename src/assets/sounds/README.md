@@ -19,13 +19,13 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | `ambience_engine_loop.mp3` | Engine/idling machinery bed | loop, ~73 s | Midship deckhouse/funnel bed (mean -37.7 dB, peak -19.2 dB), warmer inside the vestibule and leaking out the open door. |
 | `water_lap_loop.mp3` | Water lapping against hull | loop, ~134 s | Spatial near rails (mean -34.4 dB, peak -8.4 dB): louder & panned near hull edges, subtle look-down boost, softer under `seaCalm`. |
 
-## boat/ — roll-reactive
+## boat/ — roll-reactive, slice 2 (implemented)
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `hull_creak_strong_rocking.mp3` | Hull creak, strong roll | one-shot, ~2.2 s | Trigger near roll extremes when roll rate is high. |
-| `hull_creak_weak_rocking.mp3` | Hull creak, gentle roll | one-shot, ~6.9 s | Long soft creak for calm rocking. |
-| `hull_creak_weak_impact.mp3` | Hull creak on a knock | one-shot, ~1.0 s | Something bumps the boat / hard landing on deck. |
+| `hull_creak_strong_rocking.mp3` | Hull creak, strong roll | one-shot, ~2.2 s | Mean `-30.4 dB`, peak `-13.4 dB`. Sparse trigger on peak rolls / weight shifts (`~18–30 s` cooldown). |
+| `hull_creak_weak_rocking.mp3` | Hull creak, gentle roll | one-shot, ~6.9 s | Mean `-36.9 dB`, peak `-16.2 dB`. Soft breathing creak for calm swells (`~12–25 s` cooldown). |
+| `hull_creak_weak_impact.mp3` | Hull creak on a knock | one-shot, ~1.0 s | Mean `-45.5 dB`, peak `-16.1 dB`. Occasional footsteps (~15%, boosted carrying crate) & prop deck landings (`~1.5 s` cooldown). |
 
 ## door-hatch/
 
@@ -68,8 +68,8 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 ## Implementation order (agreed 2026-12-23)
 
-1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented; awaiting phone test**.
-2. Roll-reactive layer (creaks, lap volume).
+1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented**.
+2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented; awaiting phone test**.
 3. Impacts by material and strength.
 4. Continuous voices (drag, roll, hinge).
 5. Player and gestures (footsteps, cloth, latch, slam, splash).

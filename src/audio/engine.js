@@ -345,12 +345,24 @@ export function playOneShot(buffer, bus, opts) {
   var gainVal = (opts.gain != null ? opts.gain : 1) *
     (1 + (Math.random() * 2 - 1) * gainJitter);
 
+  var now = ctx.currentTime;
+  var targetGain = Math.max(0, gainVal);
+  var fadeIn = opts.fadeIn > 0 ? opts.fadeIn : 0;
+  var offset = opts.offset > 0
+    ? Math.min(opts.offset, Math.max(0, buffer.duration - 0.05))
+    : 0;
+
   var src = ctx.createBufferSource();
   src.buffer = buffer;
   src.playbackRate.value = Math.max(0.25, rate);
 
   var g = ctx.createGain();
-  g.gain.value = Math.max(0, gainVal);
+  if (fadeIn > 0) {
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(targetGain, now + fadeIn);
+  } else {
+    g.gain.value = targetGain;
+  }
   src.connect(g);
 
   var panner = null;
@@ -375,7 +387,7 @@ export function playOneShot(buffer, bus, opts) {
     }
   };
   try {
-    src.start(ctx.currentTime);
+    src.start(now, offset);
   } catch (err) {
     return null;
   }

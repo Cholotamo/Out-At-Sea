@@ -45,6 +45,7 @@ import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { boatState } from "../state/boat.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
+import { notifyDeckPropLanding } from "../audio/boatCreaks.js";
 import { waveHeight, waveSlope, waveVerticalVel } from "./waves.js";
 
 var _invQuat = new THREE.Quaternion();
@@ -176,6 +177,31 @@ export function initBoatPhysics() {
   snapshotBoat(true);
 }
 
+function detectCalmDeckLandings() {
+  var props = worldState.props;
+  for (var i = 0; i < props.length; i++) {
+    var prop = props[i];
+    if (!prop.body || prop.pocketedSide || prop.inWater || propIsHeld(prop)) {
+      boatState.propPrevDeckVy.delete(prop);
+      continue;
+    }
+    var pt = prop.body.translation();
+    var halfW = deckHalfWidthWorld(pt.z);
+    if (Math.abs(pt.x) <= halfW && pt.y >= DECK_WORLD_Y - 0.5) {
+      var relVyLocal = prop.body.linvel().y;
+      var prevVy = boatState.propPrevDeckVy.get(prop);
+      if (prevVy != null && prevVy < -LANDING_MIN_SPEED && relVyLocal > -0.25 &&
+          pt.y >= DECK_WORLD_Y - 0.1 && pt.y <= DECK_WORLD_Y + 1.2) {
+        var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
+        notifyDeckPropLanding(prop, impactJ, pt.x, pt.z);
+      }
+      boatState.propPrevDeckVy.set(prop, relVyLocal);
+    } else {
+      boatState.propPrevDeckVy.delete(prop);
+    }
+  }
+}
+
 export function stepBoatBuoyancy(dt) {
   var body = physicsState.boatBody;
   if (!body) return;
@@ -194,6 +220,7 @@ export function stepBoatBuoyancy(dt) {
     boatState.roll = 0;
     boatState.pitch = 0;
     boatState.yaw = 0;
+    detectCalmDeckLandings();
     body.setNextKinematicTranslation({ x: 0, y: 0, z: 0 });
     body.setNextKinematicRotation({ x: 0, y: 0, z: 0, w: 1 });
     return;
@@ -286,6 +313,7 @@ export function stepBoatBuoyancy(dt) {
         lv.y -= Math.min(0.08, impactJ / BOAT_MASS);
         _tmpLocalAngVel.x += (-_tmpVec2.z * (-impactJ)) / BOAT_I_PITCH;
         _tmpLocalAngVel.z += (_tmpVec2.x * (-impactJ)) / BOAT_I_ROLL;
+        notifyDeckPropLanding(prop, impactJ, _tmpVec2.x, _tmpVec2.z);
       }
       boatState.propPrevDeckVy.set(prop, relVyLocal);
     } else {

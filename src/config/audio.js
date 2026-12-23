@@ -78,12 +78,69 @@ export var VESTIBULE_MAIN_SHUT_MUL = 0.28;
 export var VESTIBULE_LAP_OPEN_MUL = 0.60;
 export var VESTIBULE_LAP_SHUT_MUL = 0.20;
 
+/* ================= Slice 2: roll-reactive water lap ================= */
+export var WATER_LAP_ROLL_REF_RAD = 2.5 * Math.PI / 180;
+export var WATER_LAP_DIP_WEIGHT = 0.25;
+export var WATER_LAP_MOTION_BOOST = 0.16;
+export var WATER_LAP_SIDE_DIP_BOOST = 0.10;
+export var WATER_LAP_ROLL_MUL_MIN = 0.92;
+export var WATER_LAP_ROLL_MUL_MAX = 1.32;
+
+/* ================= Slice 2: hull creaks & deck knocks =================
+   Calibrated from volumedetect (mean / peak):
+   - hull_creak_strong_rocking.mp3: -30.4 dB / -13.4 dB
+   - hull_creak_weak_rocking.mp3:   -36.9 dB / -16.2 dB
+   - hull_creak_weak_impact.mp3:    -45.5 dB / -16.1 dB */
+export var BOAT_CREAKS_GAIN = 1.0;
+export var BOAT_CREAK_VESTIBULE_BOOST = 0.20;
+export var CREAK_ONESHOT_OFFSET_SEC = 0.04;
+export var CREAK_ONESHOT_FADEIN_SEC = 0.018;
+
+export var CREAK_WEAK_ROLL_RAD = 1.1 * Math.PI / 180;
+export var CREAK_WEAK_RATE = 0.014;
+export var CREAK_WEAK_GAIN_MIN = 0.52;
+export var CREAK_WEAK_GAIN_MAX = 0.82;
+export var CREAK_WEAK_COOLDOWN_MIN = 12;
+export var CREAK_WEAK_COOLDOWN_MAX = 25;
+
+export var CREAK_STRONG_ROLL_RAD = 2.1 * Math.PI / 180;
+export var CREAK_STRONG_RATE = 0.022;
+export var CREAK_STRONG_GAIN_MIN = 0.38;
+export var CREAK_STRONG_GAIN_MAX = 0.68;
+export var CREAK_STRONG_COOLDOWN_MIN = 18;
+export var CREAK_STRONG_COOLDOWN_MAX = 30;
+
+export var CREAK_ROCK_MAX_PAN = 0.32;
+export var CREAK_ROCK_PAN_JITTER = 0.09;
+export var CREAK_PITCH_JITTER = 0.07;
+export var CREAK_GAIN_JITTER = 0.10;
+export var CREAK_INIT_WEAK_DELAY_MIN = 3.0;
+export var CREAK_INIT_WEAK_DELAY_MAX = 6.0;
+export var CREAK_INIT_STRONG_DELAY_MIN = 8.0;
+export var CREAK_INIT_STRONG_DELAY_MAX = 12.0;
+
+/* ================= Slice 2: occasional deck-impact creak ================= */
+export var CREAK_FOOT_STRIDE_M = 1.0;
+export var CREAK_FOOT_MIN_SPEED = 0.35;
+export var CREAK_FOOT_CHANCE_BASE = 0.15;
+export var CREAK_FOOT_CHANCE_CARRY_BONUS = 0.09;
+export var CREAK_FOOT_COOLDOWN_MIN = 4.0;
+export var CREAK_FOOT_COOLDOWN_MAX = 6.0;
+export var CREAK_FOOT_GAIN_MIN = 0.34;
+export var CREAK_FOOT_GAIN_MAX = 0.46;
+export var CREAK_FOOT_PAN = 0.08;
+export var CREAK_IMPACT_COOLDOWN_SEC = 1.5;
+export var CREAK_IMPACT_PAN_MAX = 0.55;
+export var CREAK_PROP_GAIN_MIN = 0.36;
+export var CREAK_PROP_GAIN_MAX = 0.88;
+
 /* ================= Live tuning state (?audioDebug=1) ================= */
 export var audioTuning = {
   masterGain: AUDIO_MASTER_GAIN,
   mainGain: AMBIENCE_MAIN_GAIN,
   engineGain: AMBIENCE_ENGINE_GAIN,
   waterLapScale: 1.0,
+  boatCreaksGain: BOAT_CREAKS_GAIN,
   masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
   vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
 };
@@ -93,6 +150,7 @@ export function resetAudioTuning() {
   audioTuning.mainGain = AMBIENCE_MAIN_GAIN;
   audioTuning.engineGain = AMBIENCE_ENGINE_GAIN;
   audioTuning.waterLapScale = 1.0;
+  audioTuning.boatCreaksGain = BOAT_CREAKS_GAIN;
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
   audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
 }
