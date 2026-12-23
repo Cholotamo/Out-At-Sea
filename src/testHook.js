@@ -30,6 +30,7 @@ import { handState } from "./state/hands.js";
 import { physicsState } from "./state/physics.js";
 import { inputState } from "./state/input.js";
 import { boatState } from "./state/boat.js";
+import { audioState } from "./state/audio.js";
 import { playerFeetWorld, playerFeetY, syncCameraAndShadow } from "./player/silhouette.js";
 import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js";
 import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
@@ -213,6 +214,7 @@ export function installTestHook() {
       stepPhysics: stepPhysics,
       eyePos: eyePos, lookDir: lookDir,
       getAudioState: getAudioSnapshot,
+      getAudioBuffer: function (key) { return audioState.buffers[key] || null; },
       setAudioMuted: setAudioMuted,
       toggleAudioMute: toggleAudioMute,
       updateAudio: updateAudio,

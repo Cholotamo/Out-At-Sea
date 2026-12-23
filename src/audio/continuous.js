@@ -8,9 +8,11 @@
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *
- * Uses pre-baked seamless equal-power crossfade buffers so each active voice
- * is a single `AudioBufferSourceNode` (`loop = true`) whose `playbackRate`
- * tracks live slide/roll/swing speed with zero clicks or scheduler drift.
+ * The dragging files are single scrapes, never looped directly: each material's
+ * three are blended into one steady drag bed at load (`audio/dragBed.js`).
+ * Roll and hinge use pre-baked seamless equal-power crossfade buffers. Either
+ * way each active voice is a single `AudioBufferSourceNode` (`loop = true`)
+ * whose gain and `playbackRate` track live slide/roll/swing speed.
  * Strictly avoids importing `physics/world.js`, `physics/boatPhysics.js`, or
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
@@ -41,19 +43,21 @@ import {
   CONT_RATE_TAU,
   CONT_STOP_HOLD_SEC,
   DRAG_MAX_SPEED,
+  DRAG_METAL_BED_RMS,
   DRAG_METAL_GAIN,
   DRAG_METAL_RATE_MAX,
   DRAG_METAL_RATE_MIN,
-  DRAG_METAL_TRIMS,
   DRAG_MIN_SPEED,
+  DRAG_RELEASE_TAU,
+  DRAG_SMALL_BED_RMS,
   DRAG_SMALL_GAIN,
   DRAG_SMALL_RATE_MAX,
   DRAG_SMALL_RATE_MIN,
-  DRAG_SMALL_TRIMS,
+  DRAG_STOP_HOLD_SEC,
+  DRAG_WOOD_BED_RMS,
   DRAG_WOOD_GAIN,
   DRAG_WOOD_RATE_MAX,
   DRAG_WOOD_RATE_MIN,
-  DRAG_WOOD_TRIMS,
   HINGE_DOOR_GAIN,
   HINGE_DOOR_MAX_OMEGA,
   HINGE_DOOR_RATE_MAX,
@@ -76,6 +80,7 @@ import {
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { buildDragBed } from "./dragBed.js";
 import {
   bakeSeamlessLoopBuffer,
   computeBoatLocalPan,
@@ -87,19 +92,28 @@ import {
 
 var GROUPS = {
   dragWood: {
-    keys: ["cont_drag_wood_1", "cont_drag_wood_2", "cont_drag_wood_3"],
-    urls: [dragWood01Url, dragWood02Url, dragWood03Url],
-    trims: DRAG_WOOD_TRIMS
+    keys: ["cont_drag_wood_bed"],
+    scrapeUrls: [dragWood01Url, dragWood02Url, dragWood03Url],
+    bedRms: DRAG_WOOD_BED_RMS,
+    trims: [1.0],
+    releaseTau: DRAG_RELEASE_TAU,
+    stopHoldSec: DRAG_STOP_HOLD_SEC
   },
   dragMetal: {
-    keys: ["cont_drag_metal_1", "cont_drag_metal_2", "cont_drag_metal_3"],
-    urls: [dragMetal01Url, dragMetal02Url, dragMetal03Url],
-    trims: DRAG_METAL_TRIMS
+    keys: ["cont_drag_metal_bed"],
+    scrapeUrls: [dragMetal01Url, dragMetal02Url, dragMetal03Url],
+    bedRms: DRAG_METAL_BED_RMS,
+    trims: [1.0],
+    releaseTau: DRAG_RELEASE_TAU,
+    stopHoldSec: DRAG_STOP_HOLD_SEC
   },
   dragSmall: {
-    keys: ["cont_drag_small_1", "cont_drag_small_2", "cont_drag_small_3"],
-    urls: [dragSmall01Url, dragSmall02Url, dragSmall03Url],
-    trims: DRAG_SMALL_TRIMS
+    keys: ["cont_drag_small_bed"],
+    scrapeUrls: [dragSmall01Url, dragSmall02Url, dragSmall03Url],
+    bedRms: DRAG_SMALL_BED_RMS,
+    trims: [1.0],
+    releaseTau: DRAG_RELEASE_TAU,
+    stopHoldSec: DRAG_STOP_HOLD_SEC
   },
   rollMetal: {
     keys: ["cont_roll_metal"],
@@ -175,6 +189,7 @@ function getOrCreateVoiceRecord(voiceId) {
       active: false,
       silentFor: 0,
       variantIdx: -1,
+      startOffset: 0,
       currentGain: 0,
       currentRate: 1,
       muffled: false,
@@ -221,12 +236,31 @@ export function stopAllContinuousVoices() {
   audioState.continuous.activeSummary = "";
 }
 
+function loadDragBed(ctx, grp) {
+  var key = grp.keys[0];
+  var scrapeKeys = grp.scrapeUrls.map(function (url, i) { return key + "_scrape_" + (i + 1); });
+  return Promise.all(grp.scrapeUrls.map(function (url, i) {
+    return loadBuffer(scrapeKeys[i], url);
+  })).then(function (scrapes) {
+    // The raw scrapes are never played, so only the bed is kept.
+    scrapeKeys.forEach(function (k) { delete audioState.buffers[k]; });
+    if (!scrapes.every(Boolean)) return null;
+    var bed = buildDragBed(ctx, scrapes, grp.bedRms);
+    if (bed) audioState.buffers[key] = bed;
+    return bed;
+  });
+}
+
 export function startContinuous(ctx) {
   if (audioState.continuousDecodePromise) return audioState.continuousDecodePromise;
   var tasks = [];
   var groupNames = Object.keys(GROUPS);
   for (var i = 0; i < groupNames.length; i++) {
     var grp = GROUPS[groupNames[i]];
+    if (grp.scrapeUrls) {
+      tasks.push(loadDragBed(ctx, grp));
+      continue;
+    }
     for (var j = 0; j < grp.keys.length; j++) {
       (function (key, url) {
         tasks.push(
@@ -317,6 +351,7 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
             v.filter = filter;
             v.panner = panner;
             v.variantIdx = idx;
+            v.startOffset = startOffset;
             v.active = true;
             var picks = audioState.continuous.variantPicks;
             picks[voiceId] = (picks[voiceId] || 0) + 1;
@@ -346,14 +381,14 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
     return v.active;
   }
 
-  // Silence branch: smooth ramp down and release after CONT_STOP_HOLD_SEC.
+  // Silence branch: ramp down, then release once inaudible. Drags let go slower.
   v.currentGain = 0;
   if (v.active) {
     if (ctx && v.gain) {
-      smoothParam(v.gain.gain, 0, now, CONT_GAIN_TAU);
+      smoothParam(v.gain.gain, 0, now, grp.releaseTau || CONT_GAIN_TAU);
     }
     v.silentFor += Math.max(0, dt || 0);
-    if (v.silentFor >= CONT_STOP_HOLD_SEC) {
+    if (v.silentFor >= (grp.stopHoldSec || CONT_STOP_HOLD_SEC)) {
       releaseVoiceNodes(v);
       v.silentFor = 0;
     }

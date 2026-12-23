@@ -99,7 +99,8 @@ export function getAudioSnapshot() {
       cutoffHz: v.cutoffHz,
       pan: v.pan,
       distMul: v.distMul,
-      variantIdx: v.variantIdx
+      variantIdx: v.variantIdx,
+      startOffset: v.startOffset
     };
   }
   return {

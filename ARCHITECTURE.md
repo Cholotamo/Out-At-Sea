@@ -57,6 +57,7 @@ src/
     surroundings.js           Slice 1/2 spatial harbour/water-lap/engine ambience loops, roll-reactive lap swell/dip pan & cabin vestibule/door muffling
     boatCreaks.js             Slice 2 roll-reactive hull creaks (weak/strong) & occasional footstep/prop deck-impact knocks (boatBus)
     impacts.js                Slice 3 surface-aware & prop-paired impacts, door/hatch slams, water splashes & cross-door muffling (worldBus)
+    dragBed.js                Blends each material's scrapes into one steady, seamless drag bed at load (terms in CONTEXT.md)
     continuous.js             Slice 4 seamless dynamic-rate loops for prop drag, tipped bucket roll/skid blend & door/hatch hinge creaks (worldContinuousBus)
     debugPanel.js             Opt-in ?audioDebug=1 retro monospace live mix tuner panel (incl. Drag/Roll slider & cont: telemetry) with creak audition buttons (absent in normal play)
 
@@ -168,5 +169,5 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Player sea-legs footing (~1.5° deadzone), slope bias & 35% partial camera follow | `src/player/movement.js`, `src/player/silhouette.js`, `src/interaction/grab.js`, `src/physics/handPhysics.js`, `src/interaction/throw.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
-| Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
+| Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
 | PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |

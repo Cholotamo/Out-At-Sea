@@ -464,7 +464,30 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 6000 });
 
-  // --- Slice 4 Batch D: continuous drag, tipped bucket roll+skid, variant switch, held scrape, hinges & deadzone ---
+  // --- Drag beds: steady level in 50 ms blocks all the way round the loop (no pulse, no gaps) ---
+  const beds = await page.evaluate(() => ['wood', 'metal', 'small'].map((name) => {
+    const buf = window.__littleTugTest.getAudioBuffer(`cont_drag_${name}_bed`);
+    if (!buf) return { name, missing: true };
+    const d = buf.getChannelData(0);
+    const n = Math.round(buf.sampleRate * 0.05);
+    const db = [];
+    for (let p = 0; p < d.length; p += n >> 1) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += d[(p + i) % d.length] ** 2;
+      db.push(10 * Math.log10(sum / n + 1e-12));
+    }
+    db.sort((a, b) => a - b);
+    const at = (q) => db[Math.floor(q * (db.length - 1))];
+    return { name, sec: buf.duration, swing: at(0.95) - at(0.05), deepest: at(1) - at(0) };
+  }));
+  for (const bed of beds) {
+    assert.ok(!bed.missing, `${label}: ${bed.name} drag bed built`);
+    assert.ok(bed.sec > 4, `${label}: ${bed.name} drag bed is long enough not to repeat audibly (${bed.sec}s)`);
+    assert.ok(bed.swing < 6, `${label}: ${bed.name} drag bed level swing < 6 dB (${bed.swing.toFixed(1)})`);
+    assert.ok(bed.deepest < 12, `${label}: ${bed.name} drag bed never dips 12 dB below its peak (${bed.deepest.toFixed(1)})`);
+  }
+
+  // --- Slice 4 Batch D: continuous drag, tipped bucket roll+skid, fresh start points, held scrape, hinges & deadzone ---
   const batchD = await page.evaluate(() => {
     const t = window.__littleTugTest;
     const crate = t.props.find((p) => p.name === 'crate');
@@ -550,7 +573,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       dragVoice: t.getAudioState().continuous.voices['drag:bucket'] || null,
     };
 
-    // 3. Wrench drag (dragging_small) + fresh non-repeating variant after >= 0.25 s rest.
+    // 3. Wrench drag (dragging_small) + brief hop keeps the voice, real rest releases it, next drag starts elsewhere.
     t.stopAllContinuousVoices();
     crate.audioMotion = { contactActive: false, slideSpeed: 0, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
     bucket.audioMotion = { contactActive: false, slideSpeed: 0, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
@@ -561,7 +584,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     const wFirst = { ...t.getAudioState().continuous.voices['drag:wrench'] };
 
     wrench.audioMotion.slideSpeed = 0;
-    for (let i = 0; i < 4; i++) t.updateAudio(0.1);
+    for (let i = 0; i < 2; i++) t.updateAudio(0.1);
+    const wHop = { ...t.getAudioState().continuous.voices['drag:wrench'] };
+    for (let i = 0; i < 5; i++) t.updateAudio(0.1);
     const wStopped = { ...t.getAudioState().continuous.voices['drag:wrench'] };
 
     wrench.audioMotion.slideSpeed = 1.0;
@@ -591,12 +616,12 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     wrench.audioMotion = { contactActive: true, slideSpeed: 0.07, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
     door.audioMotion = { omegaAbs: 0.05, localX: -0.93, localZ: 3.94 };
     hatch.audioMotion = { omegaAbs: 0.06, localX: 0, localZ: -7.4 };
-    for (let i = 0; i < 4; i++) t.updateAudio(0.1);
+    for (let i = 0; i < 7; i++) t.updateAudio(0.1);
     const afterDeadzone = t.getAudioState().continuous;
 
     t.stopAllContinuousVoices();
     t.setBoatPose(null);
-    return { crateDrag, bucketPureRoll, bucketSkid, wFirst, wStopped, wSecond, heldCrate, doorHinge, hatchHinge, afterDeadzone };
+    return { crateDrag, bucketPureRoll, bucketSkid, wFirst, wHop, wStopped, wSecond, heldCrate, doorHinge, hatchHinge, afterDeadzone };
   });
 
   assert.equal(batchD.crateDrag.voice.active, true, `${label}: real physics crate drag activates drag:crate`);
@@ -607,9 +632,10 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(batchD.bucketSkid.rollVoice?.active, true, `${label}: skidding bucket keeps roll:bucket active`);
   assert.equal(batchD.bucketSkid.dragVoice?.active, true, `${label}: skidding bucket activates drag:bucket (slide=${batchD.bucketSkid.motion.slideSpeed})`);
   assert.equal(batchD.wFirst.active, true, `${label}: wrench drag activates drag:wrench`);
-  assert.equal(batchD.wStopped.active, false, `${label}: wrench drag releases after >= 0.25 s stillness`);
+  assert.equal(batchD.wStopped.active, false, `${label}: wrench drag releases after >= 0.6 s stillness`);
+  assert.equal(batchD.wHop.active, true, `${label}: 0.2 s hop keeps the drag:wrench voice alive`);
   assert.equal(batchD.wSecond.active, true, `${label}: wrench drag restarts after rest`);
-  assert.notEqual(batchD.wSecond.variantIdx, batchD.wFirst.variantIdx, `${label}: wrench picks a fresh non-repeating variant (${batchD.wFirst.variantIdx} -> ${batchD.wSecond.variantIdx})`);
+  assert.notEqual(batchD.wSecond.startOffset, batchD.wFirst.startOffset, `${label}: each wrench drag starts at a new point in the bed (${batchD.wFirst.startOffset})`);
   assert.equal(batchD.heldCrate.active, true, `${label}: held prop scraping activates drag:crate`);
   assert.equal(batchD.doorHinge?.active, true, `${label}: cabin door hinge creak activates`);
   assert.equal(batchD.doorHinge?.muffled, false, `${label}: cabin door hinge stays unmuffled at threshold`);
@@ -630,7 +656,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=34, dropEvent=ok, contDragRollHinge=ok, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=34, dropEvent=ok, contDragRollHinge=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {

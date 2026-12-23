@@ -215,6 +215,21 @@ export var CONT_STOP_HOLD_SEC = 0.25;
 export var CONT_GAIN_TAU = 0.045;
 export var CONT_RATE_TAU = 0.06;
 
+/* Drag beds (audio/dragBed.js): the scrapes of each material are blended into
+   one steady loop at load. DRAG_*_BED_RMS sits ~3 dB under the loudest moment
+   of the old looped scrapes, since a constant sound reads as louder. */
+export var DRAG_BED_SEC = 5.0;
+export var DRAG_BED_GRAIN_SEC = 0.24;
+export var DRAG_BED_OVERLAP = 4;
+export var DRAG_BED_ACTIVE_FLOOR_DB = -12;
+export var DRAG_BED_LEVEL_WINDOW_SEC = 0.06;
+export var DRAG_BED_MAX_BOOST = 4;
+export var DRAG_BED_SEED = 4;
+// Slow release so a prop skipping off the deck does not sound chopped; the
+// hold must outlast it (5x) so the voice is silent before it is stopped.
+export var DRAG_RELEASE_TAU = 0.12;
+export var DRAG_STOP_HOLD_SEC = 0.6;
+
 export var CONT_MAX_PAN = 0.72;
 export var CONT_DIST_NEAR_M = 2.0;
 export var CONT_DIST_FAR_M = 14.0;
@@ -226,19 +241,19 @@ export var CONT_CROSS_DOOR_SHUT_MUL = 0.32;
 export var DRAG_MIN_SPEED = 0.12;
 export var DRAG_MAX_SPEED = 2.4;
 export var DRAG_WOOD_GAIN = 0.58;
-export var DRAG_WOOD_TRIMS = [0.72, 1.00, 1.40];
-export var DRAG_WOOD_RATE_MIN = 0.78;
-export var DRAG_WOOD_RATE_MAX = 1.28;
+export var DRAG_WOOD_BED_RMS = 0.040;
+export var DRAG_WOOD_RATE_MIN = 0.90;
+export var DRAG_WOOD_RATE_MAX = 1.15;
 
 export var DRAG_METAL_GAIN = 0.48;
-export var DRAG_METAL_TRIMS = [0.68, 1.00, 1.00];
-export var DRAG_METAL_RATE_MIN = 0.80;
-export var DRAG_METAL_RATE_MAX = 1.32;
+export var DRAG_METAL_BED_RMS = 0.045;
+export var DRAG_METAL_RATE_MIN = 0.90;
+export var DRAG_METAL_RATE_MAX = 1.15;
 
 export var DRAG_SMALL_GAIN = 0.95;
-export var DRAG_SMALL_TRIMS = [1.20, 0.78, 1.08];
-export var DRAG_SMALL_RATE_MIN = 0.85;
-export var DRAG_SMALL_RATE_MAX = 1.35;
+export var DRAG_SMALL_BED_RMS = 0.010;
+export var DRAG_SMALL_RATE_MIN = 0.90;
+export var DRAG_SMALL_RATE_MAX = 1.15;
 
 export var ROLL_MIN_SPIN = 0.18;
 export var ROLL_MAX_SPIN = 4.5;
