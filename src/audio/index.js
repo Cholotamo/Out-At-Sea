@@ -3,7 +3,8 @@
  * Public facade for Out-At-Sea's audio system (Slice 1: foundation + spatial
  * surroundings; Slice 2: roll-reactive boat creaks, deck knocks & lap swell;
  * Slice 3: material impacts, door/hatch slams & water splashes; Slice 4:
- * continuous prop drag, bucket roll & hinge creaks; opt-in `?audioDebug=1`
+ * continuous prop drag, bucket roll & hinge creaks; Slice 5: footsteps, cloth
+ * rustles & latch clicks; opt-in `?audioDebug=1`
  * tuner).
  */
 
@@ -40,6 +41,7 @@ import {
   stopAllContinuousVoices,
   updateContinuous
 } from "./continuous.js";
+import { startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
 export {
@@ -59,6 +61,7 @@ export function initAudioSystem() {
   initAudio();
   initAudioDebugPanel();
   computeSurroundingsMix();
+  updatePlayerSounds(0);
   updateBoatCreaks(0);
   updateImpacts(0);
   updateContinuous(0);
@@ -70,11 +73,13 @@ export function startAudioOnPlay() {
     startBoatCreaks(ctx);
     startImpacts(ctx);
     startContinuous(ctx);
+    startPlayerSounds();
   });
 }
 
 export function updateAudio(dt) {
   updateSurroundings(dt);
+  updatePlayerSounds(dt);
   updateBoatCreaks(dt);
   updateImpacts(dt);
   updateContinuous(dt);
@@ -86,6 +91,7 @@ export function getAudioSnapshot() {
   var c = audioState.creaks;
   var imp = audioState.impacts;
   var cont = audioState.continuous;
+  var ps = audioState.player;
   var voicesOut = {};
   var vIds = Object.keys(cont.voices);
   for (var i = 0; i < vIds.length; i++) {
@@ -114,6 +120,7 @@ export function getAudioSnapshot() {
     boatBuffersReady: audioState.boatBuffersReady,
     impactBuffersReady: audioState.impactBuffersReady,
     continuousBuffersReady: audioState.continuousBuffersReady,
+    playerBuffersReady: audioState.playerBuffersReady,
     decodedCount: audioState.decodedCount,
     decodeErrors: audioState.decodeErrors,
     tuning: {
@@ -124,13 +131,13 @@ export function getAudioSnapshot() {
       boatCreaksGain: audioTuning.boatCreaksGain,
       worldImpactsGain: audioTuning.worldImpactsGain,
       worldContinuousGain: audioTuning.worldContinuousGain,
+      playerGain: audioTuning.playerGain,
       masterCutoffHz: audioTuning.masterCutoffHz,
       vestibuleShutCutoffHz: audioTuning.vestibuleShutCutoffHz
     },
     creaks: {
       lastType: c.lastType,
       activeUntil: c.activeUntil,
-      footDist: c.footDist,
       counts: {
         weak: c.counts.weak,
         strong: c.counts.strong,
@@ -163,6 +170,13 @@ export function getAudioSnapshot() {
       lastActiveKey: cont.lastActiveKey,
       variantPicks: Object.assign({}, cont.variantPicks),
       voices: voicesOut
+    },
+    player: {
+      footSide: ps.footSide,
+      lastSurface: ps.lastSurface,
+      lastCloth: ps.lastCloth,
+      clips: Object.assign({}, ps.clips),
+      counts: Object.assign({}, ps.counts)
     },
     metrics: {
       insideFactor: m.insideFactor,

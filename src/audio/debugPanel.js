@@ -30,6 +30,7 @@ var SLIDERS = [
   { key: "boatCreaksGain", label: "Creaks", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "worldImpactsGain", label: "Impacts", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "worldContinuousGain", label: "Drag/Roll", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
+  { key: "playerGain", label: "Player", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "masterCutoffHz", label: "Master LP", min: 2000, max: 12000, step: 50, fmt: function (v) { return Math.round(v) + "Hz"; } },
   { key: "vestibuleShutCutoffHz", label: "Shut LP", min: 300, max: 3000, step: 25, fmt: function (v) { return Math.round(v) + "Hz"; } }
 ];
@@ -56,6 +57,7 @@ function formatTuningJson() {
     boatCreaksGain: Number(audioTuning.boatCreaksGain.toFixed(3)),
     worldImpactsGain: Number(audioTuning.worldImpactsGain.toFixed(3)),
     worldContinuousGain: Number(audioTuning.worldContinuousGain.toFixed(3)),
+    playerGain: Number(audioTuning.playerGain.toFixed(3)),
     masterCutoffHz: Math.round(audioTuning.masterCutoffHz),
     vestibuleShutCutoffHz: Math.round(audioTuning.vestibuleShutCutoffHz)
   });
@@ -246,7 +248,7 @@ export function updateAudioDebugPanel() {
   var lastImp = imp.lastLabel ? (imp.lastLabel + " " + imp.lastStrength.toFixed(2)) : "-";
   var contSummary = audioState.continuous.activeSummary || "-";
   _telemetry.textContent =
-    ctxState + " d:" + audioState.decodedCount + "/34" +
+    ctxState + " d:" + audioState.decodedCount + "/42" +
     " | enc:" + m.enclosure.toFixed(2) +
     " dr:" + doorDeg + "\u00b0" +
     " | lp:" + Math.round(m.outdoorCutoffHz) +
@@ -257,7 +259,9 @@ export function updateAudioDebugPanel() {
     " lapR:" + m.waterLapRollMul.toFixed(2) +
     " crk:" + lastCreak +
     "\nimp:" + lastImp +
-    " cont:" + contSummary;
+    " cont:" + contSummary +
+    "\nstep:" + (audioState.player.lastSurface || "-") +
+    " cloth:" + (audioState.player.lastCloth || "-");
   if (_muteBtn) {
     _muteBtn.textContent = audioState.muted ? "UNMUTE" : "MUTE";
   }

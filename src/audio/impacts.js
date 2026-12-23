@@ -241,7 +241,7 @@ export function resetImpactState(settleMs) {
   imp.splashCooldownUntil = new WeakMap();
 }
 
-function computeImpactSpatial(localX, localZ, opts) {
+export function computeImpactSpatial(localX, localZ, opts) {
   opts = opts || {};
   var dist = Math.hypot(localX - player.x, localZ - player.z);
   var distT = clamp01((dist - IMPACT_DIST_NEAR_M) /

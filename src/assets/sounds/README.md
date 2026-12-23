@@ -32,7 +32,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
 | `door_hinge_creak.mp3` | Cabin door / fore hatch swinging | loop while swinging, ~1.96 s | **Slice 4**: mean `-29.5 dB`. Rate/gain follow swing speed; hatch pitched heavier (~`0.66–1.08x`); door stays crisp at threshold. |
-| `door_latch_click.mp3` | Door latch engaging | one-shot, ~1.9 s | Auto-latch near shut; also unlatch on grab. |
+| `door_latch_click.mp3` | Door latch engaging | two one-shots in one ~1.9 s file | **Slice 5**: very hot (peaks clip). `0.29–0.74 s` plays as the unlatch (grab, or pushed open), `0.80–1.30 s` as the latch seating. Hatch pitched `0.86x`. |
 | `door_slam.mp3` | Cabin door slamming | one-shot, ~0.5 s | **Slice 3**: mean `-13.9 dB`, peak `0.0 dB`. Scales close thud → slam; softer open-stop bang; unmuffled threshold. |
 | `hatch_slam.mp3` | Fore hatch slamming | one-shot, ~0.5 s | **Slice 3**: mean `-25.3 dB`, peak `-9.1 dB`. Pitched `0.90x`; layers subtle hull knock on hard closes. |
 
@@ -40,10 +40,10 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `footstep_metal_01..03.mp3` | Footsteps on metal deck | one-shot variants | Normal deck surface. |
+| `footstep_metal_01..03.mp3` | Footsteps on metal deck | one-shot variants | **Slice 5**: normal deck surface; one per head-bob footfall, louder and lower carrying weight. |
 | `footsteps_metal_loud_echo_01..03.mp3` | Footsteps, loud echoing metal | one-shot variants | Interior / hold surfaces later. |
-| `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | Wooden surfaces. |
-| `cloth_rustle_01.mp3` | Clothing movement | one-shot | Pocket in/out, grabbing, turning. Keep quiet. |
+| `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | **Slice 5**: cabin vestibule. `0.14–0.22 s` of leading silence, skipped at load. |
+| `cloth_rustle_01.mp3` | Clothing movement | one-shot | **Slice 5**: pocket in/out, grabbing, sharp turns. Keep quiet. |
 
 ## props/
 
@@ -76,7 +76,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented**.
 3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented**.
 4. Continuous voices (crate/bucket/wrench drag beds; pre-baked seamless loops: tipped bucket roll/skid blend, door & hatch hinge creaks) — **implemented; awaiting phone test**.
-5. Player and gestures (footsteps, cloth, latch).
+5. Player and gestures (footsteps, cloth, latch) — **implemented; awaiting phone test**.
 
 Phone test between slices. Retro feel comes from a gentle lowpass on the
 master bus in code (`~6.5 kHz`), not baked-in bit-crush.

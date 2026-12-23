@@ -120,8 +120,6 @@ export var CREAK_INIT_STRONG_DELAY_MIN = 8.0;
 export var CREAK_INIT_STRONG_DELAY_MAX = 12.0;
 
 /* ================= Slice 2: occasional deck-impact creak ================= */
-export var CREAK_FOOT_STRIDE_M = 1.0;
-export var CREAK_FOOT_MIN_SPEED = 0.35;
 export var CREAK_FOOT_CHANCE_BASE = 0.15;
 export var CREAK_FOOT_CHANCE_CARRY_BONUS = 0.09;
 export var CREAK_FOOT_COOLDOWN_MIN = 4.0;
@@ -274,6 +272,36 @@ export var HINGE_HATCH_GAIN = 0.48;
 export var HINGE_HATCH_RATE_MIN = 0.66;
 export var HINGE_HATCH_RATE_MAX = 1.08;
 
+/* ================= Slice 5: footsteps, cloth & latch clicks =================
+   *_RMS is the level of a clip's loudest 20 ms; every clip is levelled to it at
+   load (audio/playerSounds.js), so swapping a recording needs no new trim. */
+export var PLAYER_SOUNDS_GAIN = 1.0;
+
+export var FOOTSTEP_DECK_SURFACE = "metal";       // "metal" or "wood"
+export var FOOTSTEP_VESTIBULE_SURFACE = "wood";
+export var FOOTSTEP_RMS = 0.040;
+export var FOOTSTEP_SLOW_MUL = 0.45;
+export var FOOTSTEP_MIN_SPEED = 0.35;
+export var FOOTSTEP_PAN = 0.08;
+export var FOOTSTEP_CARRY_BOOST = 0.25;
+export var FOOTSTEP_CARRY_RATE_DROP = 0.06;
+
+export var CLOTH_POCKET_RMS = 0.028;
+export var CLOTH_GRAB_RMS = 0.016;
+export var CLOTH_TURN_RMS = 0.012;
+export var CLOTH_COOLDOWN_SEC = 0.3;
+export var CLOTH_TURN_MIN_RAD = 1.1;
+export var CLOTH_TURN_WINDOW_SEC = 0.35;
+export var CLOTH_TURN_COOLDOWN_SEC = 3.0;
+
+// door_latch_click.mp3 holds two separate clicks (seconds within the file).
+export var LATCH_REGIONS = { unlatch: [0.29, 0.74], latch: [0.80, 1.30] };
+export var LATCH_RMS = 0.060;
+export var LATCH_HATCH_RATE = 0.86;
+export var LATCH_SEATED_RAD = 0.02;
+export var LATCH_UNSEATED_RAD = 0.06;
+export var LATCH_COOLDOWN_SEC = 0.2;
+
 /* ================= Live tuning state (?audioDebug=1) ================= */
 export var audioTuning = {
   masterGain: AUDIO_MASTER_GAIN,
@@ -283,6 +311,7 @@ export var audioTuning = {
   boatCreaksGain: BOAT_CREAKS_GAIN,
   worldImpactsGain: WORLD_IMPACTS_GAIN,
   worldContinuousGain: WORLD_CONTINUOUS_GAIN,
+  playerGain: PLAYER_SOUNDS_GAIN,
   masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
   vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
 };
@@ -295,6 +324,7 @@ export function resetAudioTuning() {
   audioTuning.boatCreaksGain = BOAT_CREAKS_GAIN;
   audioTuning.worldImpactsGain = WORLD_IMPACTS_GAIN;
   audioTuning.worldContinuousGain = WORLD_CONTINUOUS_GAIN;
+  audioTuning.playerGain = PLAYER_SOUNDS_GAIN;
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
   audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
 }
