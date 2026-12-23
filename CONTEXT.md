@@ -13,3 +13,15 @@ _Avoid_: Drag loop, loop variant, drag clip
 **Drag bed**:
 The steady, continuous sound of a prop sliding, made from several scrapes of the same material. It has grit but no rhythm or gaps; any change in level comes from the motion of the prop.
 _Avoid_: Drag loop, scrape loop
+
+**Footfall**:
+The moment a walking foot lands, which is also the lowest point of the head bob. Sliding with the tilt of the boat makes no footfalls.
+_Avoid_: Step timer, stride
+
+**Rustle**:
+The cloth sound of a tool going into or coming out of a pocket. Nothing else rustles: not grabbing, turning or walking.
+_Avoid_: Clothing movement, cloth noise
+
+**Latch click**:
+The sound of a door or hatch latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
+_Avoid_: Door click, lock sound
