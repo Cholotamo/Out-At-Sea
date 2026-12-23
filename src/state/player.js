@@ -17,6 +17,7 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
  * @property {number} vz - Current Z velocity (m/s)
  * @property {number} knockVx - Transient X knockback velocity from heavy/fast prop impacts (m/s)
  * @property {number} knockVz - Transient Z knockback velocity from heavy/fast prop impacts (m/s)
+ * @property {boolean} walking - Move input held this frame (false while merely sliding on the tilt)
  * @property {number} bobPhase - Stride phase for head bob
  * @property {number} bobAmp - Current bob amplitude
  * @property {number} bobTimer - Sample-and-hold bob update timer
@@ -29,6 +30,7 @@ export var player = {
   x: START.x, z: START.z, yaw: START.yaw, pitch: START.pitch,
   vx: 0, vz: 0,
   knockVx: 0, knockVz: 0,
+  walking: false,
   bobPhase: 0, bobAmp: 0, bobTimer: 0,
   bobY: 0,
   // World Y of the surface under the feet — the standing

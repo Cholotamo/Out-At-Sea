@@ -59,6 +59,8 @@ export var audioState = {
   impactBuffersReady: false,
   continuousDecodePromise: null,
   continuousBuffersReady: false,
+  playerDecodePromise: null,
+  playerBuffersReady: false,
   decodedCount: 0,
   decodeErrors: 0,
   buffers: Object.create(null),
@@ -97,10 +99,6 @@ export var audioState = {
     impactCooldownUntil: 0,
     footCooldownUntil: 0,
     peakRollRate: 0,
-    footDist: 0,
-    footPrevX: null,
-    footPrevZ: null,
-    footSide: 1,
     lastType: null,
     lastAt: 0,
     counts: {
@@ -122,6 +120,7 @@ export var audioState = {
     propCooldownUntil: new WeakMap(),
     jointCooldownUntil: new WeakMap(),
     splashCooldownUntil: new WeakMap(),
+    lastCloseSlam: Object.create(null),
     counts: {
       crate: 0,
       metalBig: 0,
@@ -139,6 +138,24 @@ export var audioState = {
     activeSummary: "",
     variantPicks: Object.create(null),
     lastActiveKey: null
+  },
+  player: {
+    clock: 0,
+    clips: Object.create(null),
+    footIndex: null,
+    footSide: 1,
+    footfall: false,
+    stowed: { "-1": null, "1": null },
+    latched: Object.create(null),
+    latchChangedAt: Object.create(null),
+    latchUntil: Object.create(null),
+    counts: {
+      step: 0,
+      rustleIn: 0,
+      rustleOut: 0,
+      latch: 0,
+      unlatch: 0
+    }
   },
   cabinDoorRef: null,
   insideLatched: false,

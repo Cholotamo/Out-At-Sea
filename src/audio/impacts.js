@@ -241,7 +241,7 @@ export function resetImpactState(settleMs) {
   imp.splashCooldownUntil = new WeakMap();
 }
 
-function computeImpactSpatial(localX, localZ, opts) {
+export function computeImpactSpatial(localX, localZ, opts) {
   opts = opts || {};
   var dist = Math.hypot(localX - player.x, localZ - player.z);
   var distT = clamp01((dist - IMPACT_DIST_NEAR_M) /
@@ -483,6 +483,9 @@ export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) 
 
   if (played) {
     imp.jointCooldownUntil.set(item, now + SLAM_COOLDOWN_MS);
+    if (!isOpen) {
+      imp.lastCloseSlam[item.name] = { clock: audioState.player.clock, omega: omegaAbs };
+    }
     if (isHatch && !isOpen && strength >= SLAM_HATCH_CREAK_MIN_STRENGTH) {
       triggerBoatCreak("impact", {
         gain: 0.32 + 0.30 * strength,

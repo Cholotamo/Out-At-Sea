@@ -202,7 +202,8 @@ export function updatePlayer(dt) {
     gz = gLocal.z;
     gSlope = Math.hypot(gx, gz);
   }
-  if (mag > 0.001) {
+  player.walking = mag > 0.001;
+  if (player.walking) {
     var inputLen = Math.hypot(ix, iz);
     var nx = ix / inputLen, nz = iz / inputLen;
     var baseDirX = cos * nx - sin * nz;
@@ -241,15 +242,17 @@ export function updatePlayer(dt) {
     player.knockVz = 0;
   }
 
+  // Stride phase from ground actually covered, post-collision: blocked by a
+  // bulwark or cabin, the feet stop too. Footstep sounds follow it as well,
+  // so it advances even when reduced motion hides the bob.
+  var travelled = Math.hypot(player.x - startX, player.z - startZ);
+  player.bobPhase += (travelled / BOB_GAIT) * Math.PI * 2;
+
   if (runtimeState.reducedMotion) {
     player.bobAmp = 0;
     player.bobY = 0;
   } else {
-    // Stride phase from ground actually covered, post-collision:
-    // blocked by a bulwark or cabin, the feet stop too.
-    var travelled = Math.hypot(player.x - startX, player.z - startZ);
     var actualSpeed = dt > 0 ? travelled / dt : 0;
-    player.bobPhase += (travelled / BOB_GAIT) * Math.PI * 2;
     // Amplitude follows real speed; it eases in as you set off
     // and settles back to centre when you stop, never snapping.
     var targetAmp = actualSpeed < 0.04 ? 0

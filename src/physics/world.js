@@ -400,6 +400,7 @@ function setupPhysics() {
     item.prevJointOmega = 0;
     item.audioMotion = {
       omegaAbs: 0,
+      theta: 0,
       localX: anchor.x + (item.centerOffset ? item.centerOffset.x : 0),
       localZ: anchor.z + (item.centerOffset ? item.centerOffset.z : 0)
     };
@@ -743,6 +744,7 @@ function updateAudioMotion() {
     if (!jm || !item.body) continue;
     var theta = jointAngle(item);
     var omega = jointOmega(item);
+    jm.theta = theta;
     if ((theta <= 0.01 && omega <= 0) || (theta >= item.joint.limits[1] - 0.01 && omega >= 0)) {
       jm.omegaAbs = 0;
     } else {
