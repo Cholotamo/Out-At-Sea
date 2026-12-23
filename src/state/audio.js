@@ -39,6 +39,7 @@
  * @property {number} waterLapRollMul
  * @property {number} rollDeg
  * @property {number} rollRate
+ * @property {number} worldBusGain
  */
 
 export var audioState = {
@@ -52,6 +53,8 @@ export var audioState = {
   buffersReady: false,
   boatDecodePromise: null,
   boatBuffersReady: false,
+  impactDecodePromise: null,
+  impactBuffersReady: false,
   decodedCount: 0,
   decodeErrors: 0,
   buffers: Object.create(null),
@@ -101,6 +104,30 @@ export var audioState = {
       impact: 0
     }
   },
+  impacts: {
+    activeVoices: 0,
+    lastLabel: null,
+    lastStrength: 0,
+    lastMuffled: false,
+    lastPan: 0,
+    lastDistMul: 1,
+    lastCutoffHz: 0,
+    lastGain: 0,
+    settleUntil: 0,
+    propCooldownUntil: new WeakMap(),
+    jointCooldownUntil: new WeakMap(),
+    splashCooldownUntil: new WeakMap(),
+    counts: {
+      crate: 0,
+      metalBig: 0,
+      metalSmall: 0,
+      wrench: 0,
+      doorSlam: 0,
+      hatchSlam: 0,
+      splashBig: 0,
+      splashSmall: 0
+    }
+  },
   cabinDoorRef: null,
   insideLatched: false,
   /** @type {AudioMetrics} */
@@ -121,6 +148,7 @@ export var audioState = {
     boatBusGain: 1,
     waterLapRollMul: 1,
     rollDeg: 0,
-    rollRate: 0
+    rollRate: 0,
+    worldBusGain: 1
   }
 };

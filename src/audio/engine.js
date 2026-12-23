@@ -365,30 +365,58 @@ export function playOneShot(buffer, bus, opts) {
   }
   src.connect(g);
 
+  var tail = g;
+  var filter = null;
+  if (opts.lowpassHz > 0 && opts.lowpassHz < 19000 &&
+      typeof ctx.createBiquadFilter === "function") {
+    try {
+      filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = Math.max(80, opts.lowpassHz);
+      filter.Q.value = 0.707;
+      tail.connect(filter);
+      tail = filter;
+    } catch (err) {
+      filter = null;
+    }
+  }
+
   var panner = null;
   if (opts.pan != null && Math.abs(opts.pan) > 1e-4) {
     panner = createPannerIfSupported(ctx);
     if (panner) {
       panner.pan.value = Math.max(-1, Math.min(1, opts.pan));
-      g.connect(panner);
+      tail.connect(panner);
       panner.connect(bus);
     } else {
-      g.connect(bus);
+      tail.connect(bus);
     }
   } else {
-    g.connect(bus);
+    tail.connect(bus);
   }
 
-  src.onended = function () {
+  var endedCalled = false;
+  function finish() {
+    if (endedCalled) return;
+    endedCalled = true;
     try { src.disconnect(); } catch (err) {}
     try { g.disconnect(); } catch (err) {}
+    if (filter) {
+      try { filter.disconnect(); } catch (err) {}
+    }
     if (panner) {
       try { panner.disconnect(); } catch (err) {}
     }
-  };
+    if (typeof opts.onEnded === "function") {
+      try { opts.onEnded(); } catch (err) {}
+    }
+  }
+
+  src.onended = finish;
   try {
     src.start(now, offset);
   } catch (err) {
+    finish();
     return null;
   }
   return src;

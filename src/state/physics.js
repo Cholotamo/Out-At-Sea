@@ -45,6 +45,8 @@ export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
  * @property {any} boatBody - Kinematic rigid body carrying all tugboat colliders and joint anchors
  * @property {any} playerBody - Kinematic capsule sensor mirroring the player
  * @property {number} acc - Fixed-step physics accumulator (s)
+ * @property {any} eventQueue - Rapier.EventQueue for contact force events
+ * @property {Map<number, object>} colliderMeta - Collider handle -> surface/prop/constrained metadata
  */
 
 /** @type {PhysicsState} */
@@ -53,5 +55,7 @@ export var physicsState = {
   world: null,
   boatBody: null,
   playerBody: null,
-  acc: 0
+  acc: 0,
+  eventQueue: null,
+  colliderMeta: new Map()
 };

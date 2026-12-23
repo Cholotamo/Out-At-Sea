@@ -127,23 +127,23 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 6 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 23 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
-      return a.buffersReady && a.boatBuffersReady && a.decodedCount === 6;
+      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady && a.decodedCount === 23;
     },
     null,
-    { timeout: 20000 }
+    { timeout: 25000 }
   );
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 6, `${label}: expected 6 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 23, `${label}: expected 23 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
-  // 3. Evaluate spatial acoustics, vestibule/door muffling, seaCalm, mute, and Slice 2 creaks.
+  // 3. Evaluate Slice 1 + Slice 2 checks.
   const res = await page.evaluate(() => {
     const t = window.__littleTugTest;
     const door = t.constrained.find((c) => c.name === 'cabin door');
@@ -311,6 +311,157 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   // Mute toggle
   assert.deepEqual(res.muteCycle, [false, true, false], `${label}: M key should toggle mute false -> true -> false`);
 
+  // --- Slice 3 Batch A: material routing & prop-vs-prop pairing (<= 7 voices) ---
+  const batchA = await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    const crate = t.props.find((p) => p.name === 'crate');
+    const bucket = t.props.find((p) => p.name === 'bucket');
+    const wrench = t.props.find((p) => p.name === 'wrench');
+    t.setSeaCalm(true);
+    t.player.x = 0; t.player.z = 0; t.player.yaw = 0; t.player.pitch = 0;
+    t.updateAudio(1 / 60);
+    t.resetImpactState(0);
+
+    const c0 = { ...t.getAudioState().impacts.counts };
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: 0, force: true });
+    const cCrate = t.getAudioState().impacts.counts.crate;
+    t.notifyPropImpact({ propA: bucket, surfaceMaterial: 'wood', impactSpeed: 3.2, localX: 0, localZ: 0, force: true });
+    const cBktBig = t.getAudioState().impacts.counts.metalBig;
+    t.notifyPropImpact({ propA: bucket, surfaceMaterial: 'wood', impactSpeed: 1.0, localX: 0, localZ: 0, force: true });
+    const cBktSm = t.getAudioState().impacts.counts.metalSmall;
+    t.notifyPropImpact({ propA: wrench, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: 0, force: true });
+    const cWrench = t.getAudioState().impacts.counts.wrench;
+    t.notifyPropImpact({ propA: wrench, surfaceMaterial: 'metal', impactSpeed: 3.0, localX: 0, localZ: 0, force: true });
+    const cWrenchMetal = t.getAudioState().impacts.counts.metalSmall;
+
+    const beforePair = { ...t.getAudioState().impacts.counts };
+    t.notifyPropImpact({ propA: wrench, propB: bucket, impactSpeed: 3.5, localX: 0, localZ: 0, force: true });
+    const afterPair = { ...t.getAudioState().impacts.counts };
+
+    return { c0, cCrate, cBktBig, cBktSm, cWrench, cWrenchMetal, beforePair, afterPair };
+  });
+  assert.equal(batchA.cCrate, batchA.c0.crate + 1, `${label}: crate on wood increments crate count`);
+  assert.equal(batchA.cBktBig, batchA.c0.metalBig + 1, `${label}: hard bucket hit increments metalBig`);
+  assert.equal(batchA.cBktSm, batchA.c0.metalSmall + 1, `${label}: light bucket tap increments metalSmall`);
+  assert.equal(batchA.cWrench, batchA.c0.wrench + 1, `${label}: wrench on wood increments wrench count`);
+  assert.equal(batchA.cWrenchMetal, batchA.cBktSm + 1, `${label}: wrench on metal increments metalSmall`);
+  assert.equal(batchA.afterPair.metalSmall, batchA.beforePair.metalSmall + 1, `${label}: wrench+bucket pair triggers metalSmall`);
+  assert.equal(batchA.afterPair.metalBig, batchA.beforePair.metalBig + 1, `${label}: wrench+bucket pair triggers metalBig`);
+
+  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
+
+  // --- Slice 3 Batch B: soft rope coil, held bumps, pan, rolloff, cross-door muffling ---
+  const batchB = await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    const crate = t.props.find((p) => p.name === 'crate');
+    const door = t.constrained.find((c) => c.name === 'cabin door');
+    door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    t.setSeaCalm(true);
+    t.player.x = 0; t.player.z = 0; t.player.yaw = 0; t.player.pitch = 0;
+    t.updateAudio(1 / 60);
+    t.resetImpactState(0);
+
+    // Held bump threshold (silent at 0.70 < 0.90, fires at 1.20 >= 0.90)
+    const heldLow = t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 0.70, localX: 0, localZ: 0, isHeldA: true });
+    const heldHigh = t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 1.20, localX: 0, localZ: 0, isHeldA: true });
+
+    // Soft rope coil vs wood deck attenuation (same speed & distance, ignore random jitter margin)
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: 0, force: true });
+    const woodImp = t.getAudioState().impacts;
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'soft', impactSpeed: 3.0, localX: 0, localZ: 0, force: true });
+    const softImp = t.getAudioState().impacts;
+
+    // Spatial pan & distance rolloff
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 3.0, localZ: 0, force: true });
+    const nearStbd = t.getAudioState().impacts;
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: -9.0, force: true });
+    const farBow = t.getAudioState().impacts;
+
+    // Cross-door muffling: player inside shut vestibule
+    t.player.x = -0.93; t.player.z = 3.1;
+    t.updateAudio(1 / 60);
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: 7.0, force: true });
+    const crossDeck = t.getAudioState().impacts;
+    t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: -0.93, localZ: 3.0, force: true });
+    const insideSame = t.getAudioState().impacts;
+
+    return { heldLow, heldHigh, woodImp, softImp, nearStbd, farBow, crossDeck, insideSame };
+  });
+  assert.equal(batchB.heldLow, false, `${label}: held bump below 0.90 m/s stays silent`);
+  assert.equal(batchB.heldHigh, true, `${label}: held bump above 0.90 m/s triggers`);
+  assert.ok(batchB.softImp.lastGain < batchB.woodImp.lastGain * 0.65, `${label}: soft rope coil attenuates impact gain`);
+  assert.ok(batchB.softImp.lastCutoffHz > 0 && batchB.softImp.lastCutoffHz <= 2200, `${label}: soft rope coil softens lowpass`);
+  assert.ok(batchB.nearStbd.lastPan > 0.25, `${label}: starboard impact pans positive (${batchB.nearStbd.lastPan})`);
+  assert.ok(batchB.farBow.lastDistMul < batchB.nearStbd.lastDistMul * 0.75, `${label}: far bow impact rolls off distance (${batchB.farBow.lastDistMul} vs ${batchB.nearStbd.lastDistMul})`);
+  assert.equal(batchB.crossDeck.lastMuffled, true, `${label}: deck impact from shut vestibule is muffled`);
+  assert.ok(batchB.crossDeck.lastCutoffHz <= 900, `${label}: cross-door shut cutoff <= 900Hz (${batchB.crossDeck.lastCutoffHz})`);
+  assert.equal(batchB.insideSame.lastMuffled, false, `${label}: impact inside same vestibule stays unmuffled`);
+
+  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
+
+  // --- Slice 3 Batch C: slams, splashes & real Rapier crate drop via EventQueue ---
+  const batchC = await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    const door = t.constrained.find((c) => c.name === 'cabin door');
+    const hatch = t.constrained.find((c) => c.name === 'fore hatch');
+    const crate = t.props.find((p) => p.name === 'crate');
+    const bucket = t.props.find((p) => p.name === 'bucket');
+    const wrench = t.props.find((p) => p.name === 'wrench');
+
+    door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    t.setSeaCalm(true);
+    t.player.x = -0.93; t.player.z = 3.1; t.player.yaw = 0; t.player.pitch = 0;
+    t.updateAudio(1 / 60);
+    t.resetImpactState(0);
+    t.resetCreakCooldowns();
+
+    // Cabin door closing slam stays unmuffled from inside vestibule (door threshold).
+    t.notifyJointSlam(door, 'close', 3.0, -0.93, 3.94, { force: true });
+    const doorClose = t.getAudioState().impacts;
+    t.notifyJointSlam(door, 'open', 3.0, -0.93, 3.94, { force: true });
+    const doorOpen = t.getAudioState().impacts;
+
+    // Hard fore hatch closing slam triggers hatchSlam + layered hull knock creak.
+    const creakBefore = t.getAudioState().creaks.counts.impact;
+    t.notifyJointSlam(hatch, 'close', 3.2, 0, -7.4, { force: true });
+    const hatchClose = t.getAudioState().impacts;
+    const creakAfter = t.getAudioState().creaks.counts.impact;
+
+    // Water splashes (crate/bucket big, wrench small; muffled from shut vestibule).
+    const sp0 = { ...t.getAudioState().impacts.counts };
+    t.notifyWaterSplash(crate, 4.0, 4.5, 0, { force: true });
+    t.notifyWaterSplash(bucket, 3.5, -4.5, 0, { force: true });
+    t.notifyWaterSplash(wrench, 3.0, 4.5, 0, { force: true });
+    const wrenchSplash = t.getAudioState().impacts;
+
+    // Real Rapier crate drop on wood deck (fires EventQueue -> notifyPropImpact!).
+    t.player.x = 0; t.player.z = 5.0;
+    t.updateAudio(1 / 60);
+    const crateBeforeDrop = t.getAudioState().impacts.counts.crate;
+    const deckY = t.playerFeetY();
+    crate.body.setTranslation({ x: 0.4, y: deckY + 1.25, z: 6.4 }, true);
+    crate.body.setLinvel({ x: 0, y: -2.5, z: 0 }, true);
+    crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    crate.body.wakeUp();
+    for (let i = 0; i < 30; i++) {
+      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+    }
+    const crateAfterDrop = t.getAudioState().impacts.counts.crate;
+
+    return { doorClose, doorOpen, hatchClose, creakBefore, creakAfter, sp0, wrenchSplash, crateBeforeDrop, crateAfterDrop };
+  });
+  assert.equal(batchC.doorClose.lastMuffled, false, `${label}: cabin door slam stays crisp from inside vestibule`);
+  assert.equal(batchC.doorOpen.counts.doorSlam, batchC.doorClose.counts.doorSlam + 1, `${label}: cabin door open stop increments doorSlam`);
+  assert.ok(batchC.hatchClose.counts.hatchSlam >= 1, `${label}: hatch closing slam increments hatchSlam`);
+  assert.equal(batchC.creakAfter, batchC.creakBefore + 1, `${label}: hard hatch slam layers a hull knock creak`);
+  assert.equal(batchC.wrenchSplash.counts.splashBig, batchC.sp0.splashBig + 2, `${label}: crate & bucket water entry increment splashBig`);
+  assert.equal(batchC.wrenchSplash.counts.splashSmall, batchC.sp0.splashSmall + 1, `${label}: wrench water entry increments splashSmall`);
+  assert.equal(batchC.wrenchSplash.lastMuffled, true, `${label}: water splash is muffled from inside shut vestibule`);
+  assert.ok(batchC.wrenchSplash.lastCutoffHz <= 900, `${label}: water splash shut cutoff <= 900Hz (${batchC.wrenchSplash.lastCutoffHz})`);
+  assert.ok(batchC.crateAfterDrop > batchC.crateBeforeDrop, `${label}: real Rapier crate drop triggers crate impact via EventQueue`);
+
+  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 6000 });
+
   assert.deepEqual(pageErrors, [], `${label}: pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `${label}: consoleErrors: ${consoleErrors.join('; ')}`);
   assert.deepEqual(badRequests, [], `${label}: unexpected external requests: ${badRequests.join('; ')}`);
@@ -322,7 +473,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=6, pan=${res.stbdRail.waterLapPan.toFixed(2)}/${res.portRail.waterLapPan.toFixed(2)}, dip=${res.rollStbdCenter.waterLapPan.toFixed(2)}/${res.rollPortCenter.waterLapPan.toFixed(2)}, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=23, dropEvent=ok, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -349,10 +500,10 @@ async function runDebugPanelTest(browser, url) {
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
-      return a.buffersReady && a.boatBuffersReady && a.decodedCount === 6;
+      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady && a.decodedCount === 23;
     },
     null,
-    { timeout: 20000 }
+    { timeout: 25000 }
   );
   // Headless desktop Chrome reports pointer:fine even with hasTouch:true, so release pointer lock like Esc.
   await page.evaluate(() => {
@@ -365,16 +516,20 @@ async function runDebugPanelTest(browser, url) {
   const updated = await page.evaluate(() => {
     const lp = document.querySelector('#audioDebug input[data-key="masterCutoffHz"]');
     const ck = document.querySelector('#audioDebug input[data-key="boatCreaksGain"]');
-    if (!lp || !ck) return null;
+    const im = document.querySelector('#audioDebug input[data-key="worldImpactsGain"]');
+    if (!lp || !ck || !im) return null;
     lp.value = '4200';
     lp.dispatchEvent(new Event('input', { bubbles: true }));
     ck.value = '1.36';
     ck.dispatchEvent(new Event('input', { bubbles: true }));
+    im.value = '1.42';
+    im.dispatchEvent(new Event('input', { bubbles: true }));
     window.__littleTugTest.updateAudio(1 / 60);
     return window.__littleTugTest.getAudioState().tuning;
   });
   assert.equal(updated?.masterCutoffHz, 4200, 'adjusting masterCutoffHz slider should update live tuning');
   assert.equal(updated?.boatCreaksGain, 1.36, 'adjusting boatCreaksGain slider should update live tuning');
+  assert.equal(updated?.worldImpactsGain, 1.42, 'adjusting worldImpactsGain slider should update live tuning');
 
   await page.click('#audioDebug button[data-creak="weak"]');
   await page.click('#audioDebug button[data-creak="strong"]');
@@ -386,7 +541,7 @@ async function runDebugPanelTest(browser, url) {
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (sliders + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (sliders incl. Impacts + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 async function main() {

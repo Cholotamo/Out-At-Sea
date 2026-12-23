@@ -85,7 +85,11 @@ import { startPlay } from "./startFlow.js";
 import {
   getAudioSnapshot,
   notifyDeckPropLanding,
+  notifyJointSlam,
+  notifyPropImpact,
+  notifyWaterSplash,
   resetCreakCooldowns,
+  resetImpactState,
   setAudioMuted,
   toggleAudioMute,
   triggerBoatCreak,
@@ -213,7 +217,11 @@ export function installTestHook() {
       updateAudio: updateAudio,
       triggerBoatCreak: triggerBoatCreak,
       notifyDeckPropLanding: notifyDeckPropLanding,
-      resetCreakCooldowns: resetCreakCooldowns
+      resetCreakCooldowns: resetCreakCooldowns,
+      notifyPropImpact: notifyPropImpact,
+      notifyJointSlam: notifyJointSlam,
+      notifyWaterSplash: notifyWaterSplash,
+      resetImpactState: resetImpactState
     };
   }
 }

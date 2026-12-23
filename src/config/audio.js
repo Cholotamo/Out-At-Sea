@@ -134,6 +134,73 @@ export var CREAK_IMPACT_PAN_MAX = 0.55;
 export var CREAK_PROP_GAIN_MIN = 0.36;
 export var CREAK_PROP_GAIN_MAX = 0.88;
 
+/* ================= Slice 3: impacts, slams & splashes =================
+   Loudness-calibrated from volumedetect (mean / peak):
+   - crate_impact_01..03.mp3:     -20.6/-19.5/-18.8 dB | -0.4/-2.4/-0.4 dB
+   - metal_clank_big_01..03.mp3:  -22.0/-21.6/-20.1 dB | -3.8/ 0.0/-0.6 dB
+   - metal_clank_small_01..03.mp3:-14.6/-32.7/-32.9 dB |  0.0/-9.0/-9.4 dB
+   - wrench_drop_01..03.mp3:      -17.0/-16.2/-16.6 dB |  0.0/ 0.0/ 0.0 dB
+   - door_slam.mp3:               -13.9 dB /  0.0 dB
+   - hatch_slam.mp3:              -25.3 dB / -9.1 dB
+   - splash_big_01..02.mp3:       -16.4/-22.1 dB |  0.0/ 0.0 dB
+   - splash_small_01.mp3:         -25.9 dB / -4.0 dB */
+export var WORLD_IMPACTS_GAIN = 1.0;
+export var IMPACT_MAX_VOICES = 8;
+export var IMPACT_SETTLE_GRACE_MS = 450;
+export var IMPACT_ONESHOT_OFFSET_SEC = 0.032;
+export var IMPACT_ONESHOT_FADEIN_SEC = 0.008;
+
+export var IMPACT_MAX_PAN = 0.72;
+export var IMPACT_DIST_NEAR_M = 2.0;
+export var IMPACT_DIST_FAR_M = 14.0;
+export var IMPACT_DIST_FAR_MUL = 0.35;
+export var IMPACT_CROSS_DOOR_OPEN_HZ = 12000;
+export var IMPACT_CROSS_DOOR_OPEN_MUL = 0.82;
+export var IMPACT_CROSS_DOOR_SHUT_MUL = 0.32;
+
+export var IMPACT_UNHELD_MIN_SPEED = 0.55;
+export var IMPACT_UNHELD_MAX_SPEED = 5.5;
+export var IMPACT_HELD_MIN_SPEED = 0.90;
+export var IMPACT_UNHELD_COOLDOWN_MS = 90;
+export var IMPACT_HELD_COOLDOWN_MS = 160;
+export var IMPACT_SOFT_SURFACE_MUL = 0.45;
+export var IMPACT_SOFT_SURFACE_LP_HZ = 2200;
+export var IMPACT_PAIR_SECOND_MUL = 0.72;
+export var IMPACT_PITCH_JITTER = 0.07;
+export var IMPACT_GAIN_JITTER = 0.08;
+
+export var IMPACT_CRATE_GAIN = 0.58;
+export var IMPACT_CRATE_TRIMS = [1.0, 1.05, 0.92];
+export var IMPACT_METAL_BIG_GAIN = 0.52;
+export var IMPACT_METAL_BIG_TRIMS = [1.12, 0.95, 0.92];
+export var IMPACT_METAL_SMALL_GAIN = 0.50;
+export var IMPACT_METAL_SMALL_TRIMS = [0.35, 1.05, 1.05];
+export var IMPACT_WRENCH_GAIN = 0.42;
+export var IMPACT_WRENCH_TRIMS = [0.95, 0.92, 0.95];
+
+export var SLAM_COOLDOWN_MS = 250;
+export var SLAM_DOOR_CLOSE_MIN_OMEGA = 0.55;
+export var SLAM_DOOR_CLOSE_MAX_OMEGA = 4.2;
+export var SLAM_HATCH_CLOSE_MIN_OMEGA = 0.45;
+export var SLAM_HATCH_CLOSE_MAX_OMEGA = 3.6;
+export var SLAM_OPEN_MIN_OMEGA = 1.5;
+export var SLAM_OPEN_MAX_OMEGA = 4.5;
+export var SLAM_OPEN_GAIN_MUL = 0.65;
+export var SLAM_OPEN_RATE_MUL = 0.92;
+export var SLAM_DOOR_GAIN = 0.46;
+export var SLAM_HATCH_GAIN = 0.95;
+export var SLAM_HATCH_RATE = 0.90;
+export var SLAM_HATCH_CREAK_MIN_STRENGTH = 0.45;
+
+export var SPLASH_COOLDOWN_MS = 350;
+export var SPLASH_SPEED_MIN = 0.6;
+export var SPLASH_SPEED_MAX = 6.5;
+export var SPLASH_BIG_GAIN = 0.62;
+export var SPLASH_BIG_TRIMS = [0.82, 1.05];
+export var SPLASH_BUCKET_GAIN_MUL = 0.80;
+export var SPLASH_BUCKET_RATE = 1.10;
+export var SPLASH_SMALL_GAIN = 0.68;
+
 /* ================= Live tuning state (?audioDebug=1) ================= */
 export var audioTuning = {
   masterGain: AUDIO_MASTER_GAIN,
@@ -141,6 +208,7 @@ export var audioTuning = {
   engineGain: AMBIENCE_ENGINE_GAIN,
   waterLapScale: 1.0,
   boatCreaksGain: BOAT_CREAKS_GAIN,
+  worldImpactsGain: WORLD_IMPACTS_GAIN,
   masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
   vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
 };
@@ -151,6 +219,7 @@ export function resetAudioTuning() {
   audioTuning.engineGain = AMBIENCE_ENGINE_GAIN;
   audioTuning.waterLapScale = 1.0;
   audioTuning.boatCreaksGain = BOAT_CREAKS_GAIN;
+  audioTuning.worldImpactsGain = WORLD_IMPACTS_GAIN;
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
   audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
 }

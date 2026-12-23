@@ -33,8 +33,8 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | --- | --- | --- | --- |
 | `door_hinge_creak.mp3` | Cabin door swinging | loop while swinging, ~1.9 s | Playback rate/volume follow swing speed; silent when still. |
 | `door_latch_click.mp3` | Door latch engaging | one-shot, ~1.9 s | Auto-latch near shut; also unlatch on grab. |
-| `door_slam.mp3` | Cabin door slamming | one-shot, ~0.5 s | Fast close impact. |
-| `hatch_slam.mp3` | Fore hatch slamming | one-shot, ~0.5 s | Heavier than door; pitch down further if needed. |
+| `door_slam.mp3` | Cabin door slamming | one-shot, ~0.5 s | **Slice 3**: mean `-13.9 dB`, peak `0.0 dB`. Scales close thud → slam; softer open-stop bang; unmuffled threshold. |
+| `hatch_slam.mp3` | Fore hatch slamming | one-shot, ~0.5 s | **Slice 3**: mean `-25.3 dB`, peak `-9.1 dB`. Pitched `0.90x`; layers subtle hull knock on hard closes. |
 
 ## player/
 
@@ -49,10 +49,10 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | Scale volume by impact strength. |
-| `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | Hard bucket impacts. |
-| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | Light taps, wrench on metal. |
-| `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | |
+| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | **Slice 3**: scaled by impact strength; softened on rope coil; metal accent on hard metal hits. |
+| `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | **Slice 3**: medium/hard bucket impacts; paired with wrench/crate on prop hits. |
+| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | **Slice 3**: light bucket taps, wrench on metal (`_01` trimmed `0.35x` to match `_02`/`_03`). |
+| `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | **Slice 3**: wood/deck drops (softened on rope coil). |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | loop variants, ~1.5-1.9 s | One voice per prop; volume/rate follow slide speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | loop variants, ~0.9-1.1 s | Crate drag. |
 | `dragging_soft_01..03.mp3` | Soft prop scraping | loop variants, ~0.5-0.9 s | Rope coil and similar. |
@@ -62,17 +62,17 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `splash_small_01.mp3` | Small item enters water | one-shot | Wrench-sized. |
-| `splash_big_01..02.mp3` | Big item enters water | one-shot variants | Crate/bucket-sized; pair with splash sprite. |
+| `splash_small_01.mp3` | Small item enters water | one-shot | **Slice 3**: wrench overboard entry, muffled from shut vestibule. |
+| `splash_big_01..02.mp3` | Big item enters water | one-shot variants | **Slice 3**: crate (`1.0x`) & bucket (`0.8x`, `1.10x` rate), muffled from shut vestibule. |
 | `plop_01.mp3` | Small plop | one-shot | Fishing bobber later. |
 
 ## Implementation order (agreed 2026-12-23)
 
 1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented**.
-2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented; awaiting phone test**.
-3. Impacts by material and strength.
+2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented**.
+3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented; awaiting phone test**.
 4. Continuous voices (drag, roll, hinge).
-5. Player and gestures (footsteps, cloth, latch, slam, splash).
+5. Player and gestures (footsteps, cloth, latch).
 
 Phone test between slices. Retro feel comes from a gentle lowpass on the
 master bus in code (`~6.5 kHz`), not baked-in bit-crush.

@@ -1,0 +1,529 @@
+/**
+ * @module audio/impacts
+ * Slice 3 surface-aware & prop-paired material impacts, door/hatch closing and
+ * open-stop slams, and water splashes routed into `audioState.buses.worldBus`
+ * with stereo pan, deck distance rolloff, and cross-door bulkhead muffling.
+ *
+ * Strictly avoids importing `physics/world.js`, `physics/boatPhysics.js`, or
+ * `physics/jointForces.js` so the module graph stays acyclic.
+ */
+
+import crateImpact01Url from "../assets/sounds/props/crate_impact_01.mp3";
+import crateImpact02Url from "../assets/sounds/props/crate_impact_02.mp3";
+import crateImpact03Url from "../assets/sounds/props/crate_impact_03.mp3";
+import metalClankBig01Url from "../assets/sounds/props/metal_clank_big_01.mp3";
+import metalClankBig02Url from "../assets/sounds/props/metal_clank_big_02.mp3";
+import metalClankBig03Url from "../assets/sounds/props/metal_clank_big_03.mp3";
+import metalClankSmall01Url from "../assets/sounds/props/metal_clank_small_01.mp3";
+import metalClankSmall02Url from "../assets/sounds/props/metal_clank_small_02.mp3";
+import metalClankSmall03Url from "../assets/sounds/props/metal_clank_small_03.mp3";
+import wrenchDrop01Url from "../assets/sounds/props/wrench_drop_01.mp3";
+import wrenchDrop02Url from "../assets/sounds/props/wrench_drop_02.mp3";
+import wrenchDrop03Url from "../assets/sounds/props/wrench_drop_03.mp3";
+import doorSlamUrl from "../assets/sounds/door-hatch/door_slam.mp3";
+import hatchSlamUrl from "../assets/sounds/door-hatch/hatch_slam.mp3";
+import splashBig01Url from "../assets/sounds/water/splash_big_01.mp3";
+import splashBig02Url from "../assets/sounds/water/splash_big_02.mp3";
+import splashSmall01Url from "../assets/sounds/water/splash_small_01.mp3";
+
+import {
+  IMPACT_CRATE_GAIN,
+  IMPACT_CRATE_TRIMS,
+  IMPACT_CROSS_DOOR_OPEN_HZ,
+  IMPACT_CROSS_DOOR_OPEN_MUL,
+  IMPACT_CROSS_DOOR_SHUT_MUL,
+  IMPACT_DIST_FAR_M,
+  IMPACT_DIST_FAR_MUL,
+  IMPACT_DIST_NEAR_M,
+  IMPACT_GAIN_JITTER,
+  IMPACT_HELD_COOLDOWN_MS,
+  IMPACT_HELD_MIN_SPEED,
+  IMPACT_MAX_PAN,
+  IMPACT_MAX_VOICES,
+  IMPACT_METAL_BIG_GAIN,
+  IMPACT_METAL_BIG_TRIMS,
+  IMPACT_METAL_SMALL_GAIN,
+  IMPACT_METAL_SMALL_TRIMS,
+  IMPACT_ONESHOT_FADEIN_SEC,
+  IMPACT_ONESHOT_OFFSET_SEC,
+  IMPACT_PAIR_SECOND_MUL,
+  IMPACT_PITCH_JITTER,
+  IMPACT_SOFT_SURFACE_LP_HZ,
+  IMPACT_SOFT_SURFACE_MUL,
+  IMPACT_UNHELD_COOLDOWN_MS,
+  IMPACT_UNHELD_MAX_SPEED,
+  IMPACT_UNHELD_MIN_SPEED,
+  IMPACT_WRENCH_GAIN,
+  IMPACT_WRENCH_TRIMS,
+  SLAM_COOLDOWN_MS,
+  SLAM_DOOR_CLOSE_MAX_OMEGA,
+  SLAM_DOOR_CLOSE_MIN_OMEGA,
+  SLAM_DOOR_GAIN,
+  SLAM_HATCH_CLOSE_MAX_OMEGA,
+  SLAM_HATCH_CLOSE_MIN_OMEGA,
+  SLAM_HATCH_CREAK_MIN_STRENGTH,
+  SLAM_HATCH_GAIN,
+  SLAM_HATCH_RATE,
+  SLAM_OPEN_GAIN_MUL,
+  SLAM_OPEN_MAX_OMEGA,
+  SLAM_OPEN_MIN_OMEGA,
+  SLAM_OPEN_RATE_MUL,
+  SPLASH_BIG_GAIN,
+  SPLASH_BIG_TRIMS,
+  SPLASH_BUCKET_GAIN_MUL,
+  SPLASH_BUCKET_RATE,
+  SPLASH_COOLDOWN_MS,
+  SPLASH_SMALL_GAIN,
+  SPLASH_SPEED_MAX,
+  SPLASH_SPEED_MIN,
+  VESTIBULE_X_MAX,
+  VESTIBULE_X_MIN,
+  VESTIBULE_Z_MIN,
+  audioTuning
+} from "../config/audio.js";
+import { audioState } from "../state/audio.js";
+import { player } from "../state/player.js";
+import {
+  computeBoatLocalPan,
+  loadBuffer,
+  pickVariant,
+  playOneShot,
+  smoothParam
+} from "./engine.js";
+import { triggerBoatCreak } from "./boatCreaks.js";
+
+var GROUPS = {
+  crate: {
+    keys: ["imp_crate_1", "imp_crate_2", "imp_crate_3"],
+    urls: [crateImpact01Url, crateImpact02Url, crateImpact03Url],
+    trims: IMPACT_CRATE_TRIMS,
+    gain: IMPACT_CRATE_GAIN,
+    counter: "crate"
+  },
+  metalBig: {
+    keys: ["imp_mbig_1", "imp_mbig_2", "imp_mbig_3"],
+    urls: [metalClankBig01Url, metalClankBig02Url, metalClankBig03Url],
+    trims: IMPACT_METAL_BIG_TRIMS,
+    gain: IMPACT_METAL_BIG_GAIN,
+    counter: "metalBig"
+  },
+  metalSmall: {
+    keys: ["imp_msmall_1", "imp_msmall_2", "imp_msmall_3"],
+    urls: [metalClankSmall01Url, metalClankSmall02Url, metalClankSmall03Url],
+    trims: IMPACT_METAL_SMALL_TRIMS,
+    gain: IMPACT_METAL_SMALL_GAIN,
+    counter: "metalSmall"
+  },
+  wrench: {
+    keys: ["imp_wrench_1", "imp_wrench_2", "imp_wrench_3"],
+    urls: [wrenchDrop01Url, wrenchDrop02Url, wrenchDrop03Url],
+    trims: IMPACT_WRENCH_TRIMS,
+    gain: IMPACT_WRENCH_GAIN,
+    counter: "wrench"
+  },
+  doorSlam: {
+    keys: ["imp_door_slam"],
+    urls: [doorSlamUrl],
+    trims: [1.0],
+    gain: SLAM_DOOR_GAIN,
+    counter: "doorSlam"
+  },
+  hatchSlam: {
+    keys: ["imp_hatch_slam"],
+    urls: [hatchSlamUrl],
+    trims: [1.0],
+    gain: SLAM_HATCH_GAIN,
+    counter: "hatchSlam"
+  },
+  splashBig: {
+    keys: ["imp_splash_big_1", "imp_splash_big_2"],
+    urls: [splashBig01Url, splashBig02Url],
+    trims: SPLASH_BIG_TRIMS,
+    gain: SPLASH_BIG_GAIN,
+    counter: "splashBig"
+  },
+  splashSmall: {
+    keys: ["imp_splash_small_1"],
+    urls: [splashSmall01Url],
+    trims: [1.0],
+    gain: SPLASH_SMALL_GAIN,
+    counter: "splashSmall"
+  }
+};
+
+function clamp01(v) {
+  if (v <= 0) return 0;
+  if (v >= 1) return 1;
+  return v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function logLerp(a, b, t) {
+  var safeA = Math.max(20, a);
+  var safeB = Math.max(20, b);
+  return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
+}
+
+function isInsideVestibule(x, z) {
+  return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX &&
+    z >= VESTIBULE_Z_MIN && z <= 3.95;
+}
+
+function propMaterialKind(prop) {
+  if (!prop) return "wood";
+  if (prop.name === "crate") return "wood";
+  if (prop.name === "bucket") return "metal_big";
+  if (prop.name === "wrench") return "metal_small";
+  return "wood";
+}
+
+function isMetalSurface(mat) {
+  return mat === "metal" || mat === "metal_big" || mat === "metal_small";
+}
+
+export function startImpacts(ctx) {
+  if (audioState.impactDecodePromise) return audioState.impactDecodePromise;
+  var promises = [];
+  var groupNames = Object.keys(GROUPS);
+  for (var i = 0; i < groupNames.length; i++) {
+    var grp = GROUPS[groupNames[i]];
+    for (var j = 0; j < grp.keys.length; j++) {
+      promises.push(loadBuffer(grp.keys[j], grp.urls[j]));
+    }
+  }
+  audioState.impactDecodePromise = Promise.all(promises).then(function (results) {
+    var allOk = true;
+    for (var k = 0; k < results.length; k++) {
+      if (!results[k]) {
+        allOk = false;
+        break;
+      }
+    }
+    audioState.impactBuffersReady = allOk;
+  }).catch(function (err) {
+    if (typeof console !== "undefined" && console.warn) {
+      console.warn("[audio] Impacts startup error:", err);
+    }
+  });
+  return audioState.impactDecodePromise;
+}
+
+export function updateImpacts(_dt) {
+  var worldBusGain = Math.max(0, audioTuning.worldImpactsGain);
+  audioState.metrics.worldBusGain = worldBusGain;
+  var ctx = audioState.ctx;
+  if (ctx && audioState.started && audioState.buses.worldBus) {
+    smoothParam(audioState.buses.worldBus.gain, worldBusGain, ctx.currentTime);
+  }
+}
+
+export function setImpactSettleGrace(ms) {
+  audioState.impacts.settleUntil = Math.max(
+    audioState.impacts.settleUntil,
+    performance.now() + Math.max(0, ms || 0)
+  );
+}
+
+export function resetPropImpactCooldown(prop) {
+  if (!prop) return;
+  audioState.impacts.propCooldownUntil.delete(prop);
+  audioState.impacts.splashCooldownUntil.delete(prop);
+}
+
+export function resetImpactState(settleMs) {
+  var imp = audioState.impacts;
+  imp.settleUntil = settleMs > 0 ? performance.now() + settleMs : 0;
+  imp.propCooldownUntil = new WeakMap();
+  imp.jointCooldownUntil = new WeakMap();
+  imp.splashCooldownUntil = new WeakMap();
+}
+
+function computeImpactSpatial(localX, localZ, opts) {
+  opts = opts || {};
+  var dist = Math.hypot(localX - player.x, localZ - player.z);
+  var distT = clamp01((dist - IMPACT_DIST_NEAR_M) /
+    Math.max(0.01, IMPACT_DIST_FAR_M - IMPACT_DIST_NEAR_M));
+  var distMul = lerp(1.0, IMPACT_DIST_FAR_MUL, distT);
+  var pan = computeBoatLocalPan(localX, localZ, IMPACT_MAX_PAN);
+
+  var playerIn = audioState.metrics.insideFactor > 0.5;
+  var sourceIn = opts.alwaysOutside ? false : isInsideVestibule(localX, localZ);
+  var crossDoor = !opts.isDoorThreshold && (playerIn !== sourceIn);
+  var cutoffHz = 0;
+  var muffleGain = 1.0;
+
+  if (crossDoor) {
+    var shutFactor = 1 - audioState.metrics.doorOpen;
+    var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, IMPACT_CROSS_DOOR_OPEN_HZ);
+    cutoffHz = logLerp(IMPACT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
+    muffleGain = lerp(IMPACT_CROSS_DOOR_OPEN_MUL, IMPACT_CROSS_DOOR_SHUT_MUL, shutFactor);
+  }
+
+  return {
+    pan: pan,
+    distMul: distMul,
+    crossDoor: crossDoor,
+    cutoffHz: cutoffHz,
+    muffleGain: muffleGain
+  };
+}
+
+function playImpactGroup(groupName, strength, spatial, opts) {
+  var imp = audioState.impacts;
+  var bus = audioState.buses.worldBus;
+  var grp = GROUPS[groupName];
+  if (!grp || !bus || !audioState.ctx || !audioState.started) return false;
+  if (imp.activeVoices >= IMPACT_MAX_VOICES) return false;
+
+  var idx = pickVariant(groupName, grp.keys);
+  if (idx < 0) return false;
+  var buf = audioState.buffers[grp.keys[idx]];
+  if (!buf) return false;
+
+  opts = opts || {};
+  var trim = grp.trims[idx] != null ? grp.trims[idx] : 1.0;
+  var curve = 0.22 + 0.78 * Math.pow(clamp01(strength), 0.85);
+  var softMul = opts.softMul != null ? opts.softMul : 1.0;
+  var layerMul = opts.layerMul != null ? opts.layerMul : 1.0;
+  var gain = grp.gain * trim * curve * spatial.distMul * spatial.muffleGain * softMul * layerMul;
+
+  var lowpassHz = 0;
+  if (spatial.cutoffHz > 0) lowpassHz = spatial.cutoffHz;
+  if (opts.lowpassHz > 0) {
+    lowpassHz = lowpassHz > 0 ? Math.min(lowpassHz, opts.lowpassHz) : opts.lowpassHz;
+  }
+
+  var decremented = false;
+  function releaseVoice() {
+    if (decremented) return;
+    decremented = true;
+    imp.activeVoices = Math.max(0, imp.activeVoices - 1);
+  }
+
+  imp.activeVoices += 1;
+  var src = playOneShot(buf, bus, {
+    gain: gain,
+    rate: opts.rate != null ? opts.rate : 1.0,
+    pan: spatial.pan,
+    pitchJitter: opts.pitchJitter != null ? opts.pitchJitter : IMPACT_PITCH_JITTER,
+    gainJitter: opts.gainJitter != null ? opts.gainJitter : IMPACT_GAIN_JITTER,
+    offset: IMPACT_ONESHOT_OFFSET_SEC,
+    fadeIn: IMPACT_ONESHOT_FADEIN_SEC,
+    lowpassHz: lowpassHz,
+    onEnded: releaseVoice
+  });
+  if (!src) {
+    releaseVoice();
+    return false;
+  }
+
+  imp.counts[grp.counter] += 1;
+  imp.lastLabel = opts.label || groupName;
+  imp.lastStrength = clamp01(strength);
+  imp.lastMuffled = !!spatial.crossDoor;
+  imp.lastPan = spatial.pan;
+  imp.lastDistMul = spatial.distMul;
+  imp.lastCutoffHz = lowpassHz;
+  imp.lastGain = gain;
+  return true;
+}
+
+function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
+  opts = opts || {};
+  var name = prop ? prop.name : "";
+  var isSoft = otherMaterial === "soft";
+  var softMul = isSoft ? IMPACT_SOFT_SURFACE_MUL : 1.0;
+  var lpHz = isSoft ? IMPACT_SOFT_SURFACE_LP_HZ : 0;
+  var layerMul = opts.layerMul != null ? opts.layerMul : 1.0;
+
+  if (name === "crate") {
+    var okCrate = playImpactGroup("crate", strength, spatial, {
+      softMul: softMul,
+      lowpassHz: lpHz,
+      layerMul: layerMul,
+      label: isSoft ? "crate(soft)" : "crate"
+    });
+    if (!opts.skipAccent && isMetalSurface(otherMaterial) && strength >= 0.45) {
+      playImpactGroup("metalSmall", strength * 0.7, spatial, {
+        softMul: 1.0,
+        layerMul: layerMul * 0.38,
+        label: "crate+metal"
+      });
+    }
+    return okCrate;
+  }
+
+  if (name === "bucket") {
+    var grpName = strength >= 0.35 ? "metalBig" : "metalSmall";
+    return playImpactGroup(grpName, strength, spatial, {
+      softMul: softMul,
+      lowpassHz: lpHz,
+      layerMul: layerMul,
+      label: isSoft ? "bucket(soft)" : (grpName === "metalBig" ? "bucket" : "bucketTap")
+    });
+  }
+
+  if (name === "wrench") {
+    var useClank = isMetalSurface(otherMaterial) || strength < 0.28;
+    var wGrp = useClank ? "metalSmall" : "wrench";
+    return playImpactGroup(wGrp, strength, spatial, {
+      softMul: softMul,
+      lowpassHz: lpHz,
+      layerMul: layerMul,
+      label: isSoft ? "wrench(soft)" : (wGrp === "wrench" ? "wrench" : "wrenchClank")
+    });
+  }
+
+  return playImpactGroup("crate", strength, spatial, {
+    softMul: softMul,
+    lowpassHz: lpHz,
+    layerMul: layerMul,
+    label: "prop"
+  });
+}
+
+export function notifyPropImpact(info) {
+  if (!info || !info.propA || !audioState.started || !audioState.impactBuffersReady) {
+    return false;
+  }
+  var imp = audioState.impacts;
+  var now = performance.now();
+  var force = !!info.force;
+
+  if (!force && now < imp.settleUntil) return false;
+
+  var anyHeld = !!(info.isHeldA || info.isHeldB);
+  var minSpeed = anyHeld ? IMPACT_HELD_MIN_SPEED : IMPACT_UNHELD_MIN_SPEED;
+  if (!force && !(info.impactSpeed >= minSpeed)) return false;
+
+  var cooldownMs = anyHeld ? IMPACT_HELD_COOLDOWN_MS : IMPACT_UNHELD_COOLDOWN_MS;
+  if (!force) {
+    var untilA = imp.propCooldownUntil.get(info.propA) || 0;
+    if (now < untilA) return false;
+    if (info.propB) {
+      var untilB = imp.propCooldownUntil.get(info.propB) || 0;
+      if (now < untilB) return false;
+    }
+  }
+
+  var strength = clamp01(
+    (info.impactSpeed - minSpeed) / Math.max(0.1, IMPACT_UNHELD_MAX_SPEED - minSpeed)
+  );
+  var spatial = computeImpactSpatial(info.localX || 0, info.localZ || 0, {
+    alwaysOutside: false,
+    isDoorThreshold: false
+  });
+
+  var played = false;
+  if (info.propB) {
+    var p1 = playPropMaterialLayer(info.propA, propMaterialKind(info.propB), strength, spatial, {
+      layerMul: 0.90,
+      skipAccent: true
+    });
+    var p2 = playPropMaterialLayer(info.propB, propMaterialKind(info.propA), strength, spatial, {
+      layerMul: IMPACT_PAIR_SECOND_MUL,
+      skipAccent: true
+    });
+    played = p1 || p2;
+  } else {
+    played = playPropMaterialLayer(info.propA, info.surfaceMaterial || "wood", strength, spatial, {
+      layerMul: 1.0
+    });
+  }
+
+  if (played) {
+    imp.propCooldownUntil.set(info.propA, now + cooldownMs);
+    if (info.propB) imp.propCooldownUntil.set(info.propB, now + cooldownMs);
+  }
+  return played;
+}
+
+export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) {
+  if (!item || !audioState.started || !audioState.impactBuffersReady) return false;
+  opts = opts || {};
+  var imp = audioState.impacts;
+  var now = performance.now();
+  var force = !!opts.force;
+
+  if (!force && now < imp.settleUntil) return false;
+  if (!force) {
+    var until = imp.jointCooldownUntil.get(item) || 0;
+    if (now < until) return false;
+  }
+
+  var isDoor = item.name === "cabin door";
+  var isHatch = item.name === "fore hatch";
+  var isOpen = stopKind === "open";
+  var minW = isOpen
+    ? SLAM_OPEN_MIN_OMEGA
+    : (isHatch ? SLAM_HATCH_CLOSE_MIN_OMEGA : SLAM_DOOR_CLOSE_MIN_OMEGA);
+  var maxW = isOpen
+    ? SLAM_OPEN_MAX_OMEGA
+    : (isHatch ? SLAM_HATCH_CLOSE_MAX_OMEGA : SLAM_DOOR_CLOSE_MAX_OMEGA);
+
+  if (!force && !(omegaAbs >= minW)) return false;
+
+  var strength = clamp01((omegaAbs - minW) / Math.max(0.05, maxW - minW));
+  var spatial = computeImpactSpatial(localX || 0, localZ || 0, {
+    alwaysOutside: false,
+    isDoorThreshold: isDoor
+  });
+  var grpName = isHatch ? "hatchSlam" : "doorSlam";
+  var rate = (isHatch ? SLAM_HATCH_RATE : 1.0) * (isOpen ? SLAM_OPEN_RATE_MUL : 1.0);
+  var layerMul = isOpen ? SLAM_OPEN_GAIN_MUL : 1.0;
+
+  var played = playImpactGroup(grpName, strength, spatial, {
+    rate: rate,
+    layerMul: layerMul,
+    label: (isHatch ? "hatch" : "door") + (isOpen ? "Open" : "Slam")
+  });
+
+  if (played) {
+    imp.jointCooldownUntil.set(item, now + SLAM_COOLDOWN_MS);
+    if (isHatch && !isOpen && strength >= SLAM_HATCH_CREAK_MIN_STRENGTH) {
+      triggerBoatCreak("impact", {
+        gain: 0.32 + 0.30 * strength,
+        pan: spatial.pan * 0.7
+      });
+    }
+  }
+  return played;
+}
+
+export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
+  if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
+  opts = opts || {};
+  var imp = audioState.impacts;
+  var now = performance.now();
+  var force = !!opts.force;
+
+  if (!force) {
+    var until = imp.splashCooldownUntil.get(prop) || 0;
+    if (now < until) return false;
+  }
+
+  var strength = clamp01(
+    (entrySpeed - SPLASH_SPEED_MIN) / Math.max(0.1, SPLASH_SPEED_MAX - SPLASH_SPEED_MIN)
+  );
+  var spatial = computeImpactSpatial(localX || 0, localZ || 0, {
+    alwaysOutside: true,
+    isDoorThreshold: false
+  });
+
+  var isSmall = prop.name === "wrench";
+  var isBucket = prop.name === "bucket";
+  var grpName = isSmall ? "splashSmall" : "splashBig";
+  var played = playImpactGroup(grpName, strength, spatial, {
+    rate: isBucket ? SPLASH_BUCKET_RATE : 1.0,
+    layerMul: isBucket ? SPLASH_BUCKET_GAIN_MUL : 1.0,
+    label: isSmall ? "splashSm" : (isBucket ? "splashBkt" : "splashBig")
+  });
+
+  if (played) {
+    imp.splashCooldownUntil.set(prop, now + SPLASH_COOLDOWN_MS);
+  }
+  return played;
+}

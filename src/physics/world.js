@@ -50,9 +50,22 @@ import {
   updateBoatRenderPose
 } from "./boatPhysics.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
-import { applyJointForces } from "./jointForces.js";
+import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
+import {
+  IMPACT_SETTLE_GRACE_MS,
+  SLAM_DOOR_CLOSE_MIN_OMEGA,
+  SLAM_HATCH_CLOSE_MIN_OMEGA,
+  SLAM_OPEN_MIN_OMEGA
+} from "../config/audio.js";
+import {
+  notifyJointSlam,
+  notifyPropImpact,
+  notifyWaterSplash,
+  resetPropImpactCooldown,
+  setImpactSettleGrace
+} from "../audio/impacts.js";
 
 export function restCollisionGroups(prop) {
   return prop.kind === "constrained" ?
@@ -60,7 +73,7 @@ export function restCollisionGroups(prop) {
 }
 
 
-function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction) {
+function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction, material) {
   var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz)
     .setTranslation(x, y, z)
     .setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05)
@@ -68,25 +81,37 @@ function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction) {
   if (yaw) {
     desc.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
   }
-  physicsState.world.createCollider(desc, physicsState.boatBody);
+  var col = physicsState.world.createCollider(desc, physicsState.boatBody);
+  physicsState.colliderMeta.set(col.handle, {
+    kind: "static",
+    material: material || "metal"
+  });
+  return col;
 }
 // Static box from local boat units (the visual build's units).
-function addStaticLocalBox(cx, cy, cz, w, h, d, friction) {
-  addStaticCuboid(w * BOAT_SCALE / 2, h * BOAT_SCALE / 2, d * BOAT_SCALE / 2,
-    cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE, 0, friction);
+function addStaticLocalBox(cx, cy, cz, w, h, d, friction, material) {
+  return addStaticCuboid(w * BOAT_SCALE / 2, h * BOAT_SCALE / 2, d * BOAT_SCALE / 2,
+    cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE, 0, friction, material);
 }
-function addStaticLocalCylinder(cx, cy, cz, r, h, friction) {
+function addStaticLocalCylinder(cx, cy, cz, r, h, friction, material) {
   var desc = globalThis.RAPIER.ColliderDesc.cylinder(h * BOAT_SCALE / 2, r * BOAT_SCALE)
     .setTranslation(cx * BOAT_SCALE, cy * BOAT_SCALE, cz * BOAT_SCALE)
     .setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05)
     .setCollisionGroups(GROUPS_WORLD);
-  physicsState.world.createCollider(desc, physicsState.boatBody);
+  var col = physicsState.world.createCollider(desc, physicsState.boatBody);
+  physicsState.colliderMeta.set(col.handle, {
+    kind: "static",
+    material: material || "metal"
+  });
+  return col;
 }
 
 
 function setupPhysics() {
   physicsState.world = new globalThis.RAPIER.World({ x: 0, y: -9.81, z: 0 });
   physicsState.world.timestep = PHYS_DT;
+  physicsState.eventQueue = new globalThis.RAPIER.EventQueue(true);
+  physicsState.colliderMeta = new Map();
 
   // Kinematic rigid body carrying all hull/deck/superstructure colliders and
   // serving as the moving joint anchor for hinged fixtures (fore hatch, cabin door).
@@ -123,12 +148,12 @@ function setupPhysics() {
     if (splitHatch && halfW > 1.1) {
       var segHx = (halfW - 1.02) / 2;
       addStaticCuboid(segHx, 0.12, rowHz,
-        -(1.02 + segHx), DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
+        -(1.02 + segHx), DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
       addStaticCuboid(segHx, 0.12, rowHz,
-        1.02 + segHx, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
+        1.02 + segHx, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
     } else {
       addStaticCuboid(halfW, 0.12, rowHz,
-        0, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION);
+        0, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
     }
   });
   // Bulwarks: segmented inner walls following the hull curve,
@@ -167,11 +192,11 @@ function setupPhysics() {
   addStaticCuboid(2.2125, 1.035, 2.76, 0, DECK_WORLD_Y + 1.035, -0.24, 0);
   addStaticCuboid(0.40625, 1.035, 0.7, -1.80625, DECK_WORLD_Y + 1.035, 3.22, 0);
   addStaticCuboid(1.33625, 1.035, 0.7, 0.87625, DECK_WORLD_Y + 1.035, 3.22, 0);
-  addStaticCuboid(0.47, 0.045, 0.7, -0.93, 3.705, 3.22, 0);   // vestibule ceiling
-  addStaticCuboid(0.51, 0.02, 0.11, -0.93, DECK_WORLD_Y + 0.02, 3.94, 0); // threshold
+  addStaticCuboid(0.47, 0.045, 0.7, -0.93, 3.705, 3.22, 0, null, "wood");   // vestibule ceiling
+  addStaticCuboid(0.51, 0.02, 0.11, -0.93, DECK_WORLD_Y + 0.02, 3.94, 0, null, "wood"); // threshold
   addStaticLocalBox(0, 2.53, 0.3, 3.25, 0.13, 4.9);            // its roof
-  addStaticLocalBox(0, 3.38, -1.15, 3.1, 1.58, 2.5);           // wheelhouse
-  addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86);         // wheelhouse roof
+  addStaticLocalBox(0, 3.38, -1.15, 3.1, 1.58, 2.5, null, "wood");           // wheelhouse
+  addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86, null, "wood");         // wheelhouse roof
   addStaticLocalBox(0, DECK_Y + 0.17, 3.0, 0.5, 0.35, 0.5);    // mast base
   addStaticLocalCylinder(0, (DECK_Y + 0.3 + 7.95) / 2, 3.0, 0.09, 7.95 - DECK_Y - 0.3);
   [[-1.15, -5.95], [1.15, -5.95], [-1.55, 5.6], [1.55, 5.6]].forEach(function (p) {
@@ -185,16 +210,16 @@ function setupPhysics() {
   // so the joint limit is the closed stop and the latch
   // settles it. The aft wall sits aft of the lid's swing
   // clearance so its aft edge never jams while opening.
-  addStaticCuboid(0.1, 0.35, 0.99, -1.04, 1.75, -7.43, 0);
-  addStaticCuboid(0.1, 0.35, 0.99, 1.04, 1.75, -7.43, 0);
-  addStaticCuboid(1.14, 0.35, 0.13, 0, 1.75, -8.35, 0);
-  addStaticCuboid(1.14, 0.35, 0.09, 0, 1.75, -6.47, 0);
-  addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0, DECK_FRICTION); // hold floor
+  addStaticCuboid(0.1, 0.35, 0.99, -1.04, 1.75, -7.43, 0, null, "wood");
+  addStaticCuboid(0.1, 0.35, 0.99, 1.04, 1.75, -7.43, 0, null, "wood");
+  addStaticCuboid(1.14, 0.35, 0.13, 0, 1.75, -8.35, 0, null, "wood");
+  addStaticCuboid(1.14, 0.35, 0.09, 0, 1.75, -6.47, 0, null, "wood");
+  addStaticCuboid(1.14, 0.08, 0.99, 0, 1.36, -7.43, 0, DECK_FRICTION, "wood"); // hold floor
   addStaticLocalCylinder(-0.85, 3.42, 0.65, 0.39, 1.35);       // funnel
   [-1.08, 1.08].forEach(function (x) {
     addStaticLocalCylinder(x, 2.9, 2.05, 0.18, 0.65);          // vents
   });
-  addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36, ROPE_COIL_FRICTION); // rope coil
+  addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36, ROPE_COIL_FRICTION, "soft"); // rope coil
   addStaticLocalCylinder(-0.7, DECK_Y + 0.13, -6.22, 0.21, 0.26); // hawsepipe
 
   // Player capsule: kinematic mirror of the existing
@@ -231,6 +256,9 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
+    var propMatKind = prop.name === "crate" ? "wood"
+      : prop.name === "bucket" ? "metal_big" : "metal_small";
+    var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
       // analytic discs set the rolling contact line: the
@@ -248,9 +276,13 @@ function setupPhysics() {
       var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215)
         .setTranslation(0, -0.20, 0).setMass(0.35)
         .setFriction(bFric).setRestitution(0.15)
-        .setCollisionGroups(GROUPS_PROP);
+        .setCollisionGroups(GROUPS_PROP)
+        .setActiveEvents(contactEventsFlag)
+        .setContactForceEventThreshold(4.0);
       if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
-      prop.colliders.push(physicsState.world.createCollider(bFloorDesc, body));
+      var bFloorCol = physicsState.world.createCollider(bFloorDesc, body);
+      prop.colliders.push(bFloorCol);
+      physicsState.colliderMeta.set(bFloorCol.handle, { kind: "prop", prop: prop, material: propMatKind });
       var segs = 6, wallHalfT = 0.023, wallHalfW = 0.112, wallHalfH = 0.218;
       var wallTilt = Math.atan2(0.058, 0.436);
       var wallMidR = 0.178;
@@ -264,9 +296,13 @@ function setupPhysics() {
           .setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w })
           .setMass(0.85 / segs)
           .setFriction(bFric).setRestitution(0.15)
-          .setCollisionGroups(GROUPS_PROP);
+          .setCollisionGroups(GROUPS_PROP)
+          .setActiveEvents(contactEventsFlag)
+          .setContactForceEventThreshold(4.0);
         if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
-        prop.colliders.push(physicsState.world.createCollider(bWallDesc, body));
+        var bWallCol = physicsState.world.createCollider(bWallDesc, body);
+        prop.colliders.push(bWallCol);
+        physicsState.colliderMeta.set(bWallCol.handle, { kind: "prop", prop: prop, material: propMatKind });
       }
       // Rim disc: world-only filter (GROUPS_PROP_RIM) so
       // the mouth stays open to props, hands and player.
@@ -276,9 +312,12 @@ function setupPhysics() {
       var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27)
         .setTranslation(0, 0.213, 0).setMass(0)
         .setFriction(bFric).setRestitution(0.15)
-        .setCollisionGroups(GROUPS_PROP_RIM);
+        .setCollisionGroups(GROUPS_PROP_RIM)
+        .setActiveEvents(contactEventsFlag)
+        .setContactForceEventThreshold(4.0);
       if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
       prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
+      physicsState.colliderMeta.set(prop.rimCollider.handle, { kind: "prop", prop: prop, material: propMatKind });
       prop.rimEnabled = true;
     } else if (prop.colliderSpecs) {
       // Compound boxes from the prop's tuning spec
@@ -294,15 +333,18 @@ function setupPhysics() {
             prop.colliderFriction : 0.8)
           .setRestitution(prop.colliderRestitution != null ?
             prop.colliderRestitution : 0.05)
-          .setCollisionGroups(GROUPS_PROP);
+          .setCollisionGroups(GROUPS_PROP)
+          .setActiveEvents(contactEventsFlag)
+          .setContactForceEventThreshold(4.0);
         if (combineRule != null) desc.setFrictionCombineRule(combineRule);
         if (spec.rotY) {
           desc.setRotation({ x: 0,
             y: Math.sin(spec.rotY / 2), z: 0,
             w: Math.cos(spec.rotY / 2) });
         }
-        prop.colliders.push(
-          physicsState.world.createCollider(desc, body));
+        var specCol = physicsState.world.createCollider(desc, body);
+        prop.colliders.push(specCol);
+        physicsState.colliderMeta.set(specCol.handle, { kind: "prop", prop: prop, material: propMatKind });
       });
     } else {
       var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
@@ -312,9 +354,13 @@ function setupPhysics() {
           prop.colliderFriction : 0.8)
         .setRestitution(prop.colliderRestitution != null ?
           prop.colliderRestitution : 0.05)
-        .setCollisionGroups(GROUPS_PROP);
+        .setCollisionGroups(GROUPS_PROP)
+        .setActiveEvents(contactEventsFlag)
+        .setContactForceEventThreshold(4.0);
       if (combineRule != null) boxDesc.setFrictionCombineRule(combineRule);
-      prop.colliders.push(physicsState.world.createCollider(boxDesc, body));
+      var boxCol = physicsState.world.createCollider(boxDesc, body);
+      prop.colliders.push(boxCol);
+      physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop: prop, material: propMatKind });
     }
     snapshotProp(prop, true);
   });
@@ -333,13 +379,21 @@ function setupPhysics() {
         .setCanSleep(false));
     body.enableCcd(true);
     item.body = body;
+    item.prevJointAngle = 0;
+    item.prevJointOmega = 0;
     var spec = item.colliderSpec;
-    item.colliders.push(physicsState.world.createCollider(
+    var itemCol = physicsState.world.createCollider(
       globalThis.RAPIER.ColliderDesc.cuboid(spec.hx, spec.hy, spec.hz)
         .setTranslation(spec.offset.x, spec.offset.y, spec.offset.z)
         .setMass(item.mass)
         .setFriction(0.8).setRestitution(0.05)
-        .setCollisionGroups(GROUPS_CONSTRAINED), body));
+        .setCollisionGroups(GROUPS_CONSTRAINED), body);
+    item.colliders.push(itemCol);
+    physicsState.colliderMeta.set(itemCol.handle, {
+      kind: "constrained",
+      item: item,
+      material: item.name === "fore hatch" ? "metal" : "wood"
+    });
     var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
     var axisObj = { x: axis.x, y: axis.y, z: axis.z };
     var zero = { x: 0, y: 0, z: 0 };
@@ -355,6 +409,7 @@ function setupPhysics() {
     snapshotProp(item, true);
   });
   initBoatPhysics();
+  setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
   physicsState.ready = true;
 }
 
@@ -411,11 +466,17 @@ function applyWaterForces(prop) {
     prop.overboardTimer = 0;
     return;
   }
+  var wasInWater = prop.inWater;
   var waterY = waveHeight(t.x, t.z, boatState.waveTime);
   var sub = waterY - (t.y - (b.draftOffset || 0));
   if (sub > -0.05 || prop.inWater) {
     prop.inWater = true;
     prop.overboardTimer += PHYS_DT;
+    if (!wasInWater) {
+      var wLv = body.linvel();
+      var entrySpeed = Math.abs(wLv.y) + 0.35 * Math.hypot(wLv.x, wLv.z);
+      notifyWaterSplash(prop, entrySpeed, tLocal.x, tLocal.z);
+    }
     if (sub > 0) {
       var lv = body.linvel();
       var av = body.angvel();
@@ -504,6 +565,8 @@ export function respawnProp(prop) {
   prop.inWater = false;
   prop.waterForceActive = false;
   boatState.propPrevDeckVy.delete(prop);
+  resetPropImpactCooldown(prop);
+  setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
   snapshotProp(prop, true);
 }
 
@@ -569,7 +632,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       worldState.props.forEach(function (prop) {
         applyPropBodyPush(prop, subPlayerX, subPlayerZ);
         applyWaterForces(prop);
-        if (prop.pocketedSide || pocketAnimForProp(prop) || !prop.body) return;
+        if (prop.pocketedSide || pocketAnimForProp(prop) || !prop.body) {
+          prop.hasPreVel = false;
+          return;
+        }
         if (prop.rimCollider) {
           var wantRim = !holdForProp(prop);
           if (prop.rimEnabled !== wantRim) {
@@ -580,7 +646,14 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         var cPos = prop.body.translation();
         var cLv = prop.body.linvel();
         var cBptv = boatPointVelocityWorld(cPos);
-        var cRelSpeed = Math.hypot(cLv.x - cBptv.x, cLv.y - cBptv.y, cLv.z - cBptv.z);
+        var relVx = cLv.x - cBptv.x;
+        var relVy = cLv.y - cBptv.y;
+        var relVz = cLv.z - cBptv.z;
+        prop.preRelVx = relVx;
+        prop.preRelVy = relVy;
+        prop.preRelVz = relVz;
+        prop.hasPreVel = true;
+        var cRelSpeed = Math.hypot(relVx, relVy, relVz);
         var cAv = prop.body.angvel();
         var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
         var wantCcd = prop.ccdEnabled
@@ -591,7 +664,105 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           prop.ccdEnabled = wantCcd;
         }
       });
-      physicsState.world.step();
+      worldState.constrainedInteractables.forEach(function (item) {
+        if (!item.body) return;
+        item.prevJointAngle = jointAngle(item);
+        item.prevJointOmega = jointOmega(item);
+      });
+      if (physicsState.eventQueue) {
+        physicsState.world.step(physicsState.eventQueue);
+      } else {
+        physicsState.world.step();
+      }
+      if (physicsState.eventQueue) {
+        var stepHits = Object.create(null);
+        physicsState.eventQueue.drainContactForceEvents(function (evt) {
+          var meta1 = physicsState.colliderMeta.get(evt.collider1());
+          var meta2 = physicsState.colliderMeta.get(evt.collider2());
+          var mA = null, mB = null;
+          if (meta1 && meta1.kind === "prop") {
+            mA = meta1; mB = meta2;
+          } else if (meta2 && meta2.kind === "prop") {
+            mA = meta2; mB = meta1;
+          } else {
+            return;
+          }
+          var pA = mA.prop;
+          if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
+          var pB = (mB && mB.kind === "prop") ? mB.prop : null;
+          if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
+
+          var posA = pA.body.translation();
+          var lvA = pA.body.linvel();
+          var bvA = boatPointVelocityWorld(posA);
+          var dvx = (lvA.x - bvA.x) - pA.preRelVx;
+          var dvy = (lvA.y - bvA.y) - pA.preRelVy;
+          var dvz = (lvA.z - bvA.z) - pA.preRelVz;
+          var surfaceMat = "wood";
+          var pairKey;
+          if (pB) {
+            var posB = pB.body.translation();
+            var lvB = pB.body.linvel();
+            var bvB = boatPointVelocityWorld(posB);
+            dvx -= (lvB.x - bvB.x) - pB.preRelVx;
+            dvy -= (lvB.y - bvB.y) - pB.preRelVy;
+            dvz -= (lvB.z - bvB.z) - pB.preRelVz;
+            pairKey = pA.name < pB.name
+              ? (pA.name + "|" + pB.name)
+              : (pB.name + "|" + pA.name);
+          } else {
+            surfaceMat = (mB && mB.material) ? mB.material : "wood";
+            pairKey = pA.name + "|s:" + surfaceMat;
+          }
+          var totalDv = Math.hypot(dvx, dvy, dvz);
+          var dir = evt.maxForceDirection ? evt.maxForceDirection() : null;
+          var normalDv = dir
+            ? Math.abs(dvx * dir.x + dvy * dir.y + dvz * dir.z)
+            : totalDv;
+          var impactSpeed = Math.max(normalDv, totalDv * 0.5);
+          var existing = stepHits[pairKey];
+          if (!existing || impactSpeed > existing.impactSpeed) {
+            stepHits[pairKey] = {
+              propA: pA,
+              propB: pB,
+              surfaceMaterial: surfaceMat,
+              impactSpeed: impactSpeed
+            };
+          }
+        });
+        var hitKeys = Object.keys(stepHits);
+        for (var hi = 0; hi < hitKeys.length; hi++) {
+          var hit = stepHits[hitKeys[hi]];
+          var localHit = boatWorldToLocalPoint(hit.propA.body.translation());
+          notifyPropImpact({
+            propA: hit.propA,
+            propB: hit.propB,
+            surfaceMaterial: hit.surfaceMaterial,
+            impactSpeed: hit.impactSpeed,
+            localX: localHit.x,
+            localZ: localHit.z,
+            isHeldA: !!holdForProp(hit.propA),
+            isHeldB: !!(hit.propB && holdForProp(hit.propB))
+          });
+        }
+      }
+      worldState.constrainedInteractables.forEach(function (item) {
+        if (!item.body) return;
+        var theta = jointAngle(item);
+        var omega = jointOmega(item);
+        var preOmega = item.prevJointOmega || 0;
+        var minClose = item.name === "fore hatch"
+          ? SLAM_HATCH_CLOSE_MIN_OMEGA
+          : SLAM_DOOR_CLOSE_MIN_OMEGA;
+        if (theta <= 0.045 && preOmega < -minClose && omega > preOmega * 0.45) {
+          var closeLocal = boatWorldToLocalPoint(item.body.translation());
+          notifyJointSlam(item, "close", Math.abs(preOmega), closeLocal.x, closeLocal.z);
+        } else if (theta >= item.joint.limits[1] - 0.05 &&
+                   preOmega > SLAM_OPEN_MIN_OMEGA && omega < preOmega * 0.45) {
+          var openLocal = boatWorldToLocalPoint(item.body.translation());
+          notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
+        }
+      });
       holdList().forEach(function (hold) {
         hold.prop.body.resetForces(false);
         hold.prop.body.resetTorques(false);
