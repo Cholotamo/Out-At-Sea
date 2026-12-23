@@ -1,10 +1,10 @@
 /**
- * Automated Playwright verification suite for Out-At-Sea audio (Slices 1-5):
+ * Automated Playwright verification suite for Out-At-Sea audio (Slices 1-4):
  * offline base64 MP3 decoding (HTTP, file://, Vite dev), start-card silence
  * & unlock, rail proximity/panning, yaw inversion, look-down boost, cabin
  * vestibule & hinged door muffling, engine door-leak, seaCalm softening,
  * M mute toggle, roll-reactive creaks, material impacts/slams/splashes,
- * continuous drag/roll/hinge loops, footsteps/cloth/latch, and the opt-in ?audioDebug=1 tuner panel.
+ * continuous drag/roll/hinge loops, and the opt-in ?audioDebug=1 tuner panel.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -128,13 +128,13 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 42 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 34 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 42;
+        a.continuousBuffersReady && a.decodedCount === 34;
     },
     null,
     { timeout: 25000 }
@@ -142,7 +142,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 42, `${label}: expected 42 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 34, `${label}: expected 34 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
   // 3. Evaluate Slice 1 + Slice 2 checks.
@@ -306,6 +306,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(res.afterMonophonicGuard.counts.strong, 1, `${label}: monophonic guard prevents double strong creak`);
   assert.equal(res.afterMonophonicGuard.counts.weak, 0, `${label}: monophonic guard prevents weak creak over active strong`);
   assert.equal(res.afterWeakTrigger.counts.weak, 1, `${label}: gentle roll pose should trigger weak creak`);
+
+  // Footstep walk sanity
+  assert.ok(Number.isFinite(res.afterWalk.creaks.footDist), `${label}: footDist stays finite after walking`);
 
   // Mute toggle
   assert.deepEqual(res.muteCycle, [false, true, false], `${label}: M key should toggle mute false -> true -> false`);
@@ -642,125 +645,6 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.ok(batchD.hatchHinge?.currentRate < batchD.doorHinge?.currentRate, `${label}: fore hatch hinge pitched heavier than cabin door (${batchD.hatchHinge?.currentRate} vs ${batchD.doorHinge?.currentRate})`);
   assert.equal(batchD.afterDeadzone.activeCount, 0, `${label}: sub-threshold deadzone stops all continuous voices (got ${batchD.afterDeadzone.activeSummary})`);
 
-  // --- Slice 5 Batch E: footsteps, cloth & latch clicks, all through real movement and physics ---
-  const batchE = await page.evaluate(() => {
-    const t = window.__littleTugTest;
-    const dt = 1 / 60;
-    const counts = () => t.getAudioState().player.counts;
-    const key = (k, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, code: `Key${k.toUpperCase()}`, bubbles: true }));
-    const frame = () => {
-      const px = t.player.x, pz = t.player.z;
-      t.updatePlayer(dt);
-      t.updateHandDepth(dt);
-      t.stepPhysics(dt, px, pz);
-      t.updateAudio(dt);
-    };
-    const frames = (n) => { for (let i = 0; i < n; i++) frame(); };
-    const delta = (fn) => {
-      const a = counts();
-      fn();
-      const b = counts();
-      return Object.fromEntries(Object.keys(a).map((k) => [k, b[k] - a[k]]));
-    };
-    const stand = (x, z, yaw = 0) => {
-      Object.assign(t.player, { x, z, yaw, pitch: 0, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-      frames(2);
-    };
-    t.holdList().slice().forEach((h) => t.releaseGrab(false, h, true));
-    t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, null, null, true);
-    const door = t.constrained.find((c) => c.name === 'cabin door');
-    const hatch = t.constrained.find((c) => c.name === 'fore hatch');
-    const deckY = t.playerFeetY();
-    // Park the props out of the walking lane.
-    t.props.forEach((p, i) => {
-      p.body.setTranslation({ x: 1.5, y: deckY + 0.3, z: 7 + i * 0.7 }, true);
-      p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    });
-    frames(200);
-
-    const out = {};
-    stand(-0.9, 6.4);
-    out.idle = delta(() => frames(120));
-    stand(-1.4, 5.8);
-    const x0 = t.player.x;
-    out.deck = delta(() => { key('d', true); frames(75); key('d', false); });
-    out.deckMetres = Math.abs(t.player.x - x0);
-    frames(30);
-
-    stand(-0.93, 2.6);
-    const z0 = t.player.z;
-    out.inside = delta(() => {
-      for (let i = 0; i < 3; i++) {
-        key('s', true); frames(20); key('s', false);
-        key('w', true); frames(20); key('w', false);
-      }
-    });
-    out.insideZ = [z0, t.player.z];
-
-    // Latches: at rest, grabbed, then let go shut.
-    stand(-0.93, 5.0);
-    frames(60);
-    out.latchIdle = delta(() => frames(60));
-    const grab = (item) => {
-      const c = item.body.translation();
-      const e = t.eyePos();
-      const point = e.clone().set(c.x, c.y, c.z);
-      return t.grabProp({ prop: item, point, dist: 0.9 }, 'desktop', 1);
-    };
-    out.unlatch = delta(() => { out.doorHeld = !!grab(door); frame(); });
-    out.relatch = delta(() => { t.releaseGrab(false, undefined, true); frames(60); });
-    stand(0, -5.6);
-    out.hatchUnlatch = delta(() => { out.hatchHeld = !!grab(hatch); frame(); });
-    t.releaseGrab(false, undefined, true);
-    frames(120);
-
-    // A door swung shut from open clicks once, however it bounces.
-    const half = 0.6 / 2;
-    door.body.setRotation({ x: 0, y: Math.sin(half) * door.joint.axis.y, z: 0, w: Math.cos(half) }, true);
-    frames(2);
-    out.doorAngle = t.jointAngle(door);
-    door.body.setAngvel({ x: 0, y: -5 * door.joint.axis.y, z: 0 }, true);
-    out.swingShut = delta(() => frames(240));
-
-    // Cloth: grab, pocket in, pocket out, sharp turn vs slow look.
-    stand(-0.9, 6.0);
-    const wrench = t.props.find((p) => p.name === 'wrench');
-    const e = t.eyePos();
-    wrench.body.setTranslation({ x: e.x, y: e.y - 0.3, z: e.z - 0.7 }, true);
-    wrench.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    out.grab = delta(() => {
-      const c = wrench.body.translation();
-      out.wrenchHeld = !!t.grabProp({ prop: wrench, point: e.clone().set(c.x, c.y, c.z), dist: 0.75 }, 'desktop', 1);
-      frame();
-    });
-    frames(60);
-    out.pocketIn = delta(() => { out.pocketed = t.pocketHeld(t.holdForProp(wrench)); frame(); });
-    out.slowLook = delta(() => { for (let i = 0; i < 180; i++) { t.player.yaw += 0.01; frame(); } });
-    frames(200);
-    out.sharpTurn = delta(() => { for (let i = 0; i < 20; i++) { t.player.yaw += 0.1; frame(); } });
-    out.clips = t.getAudioState().player.clips;
-    t.setBoatPose(null);
-    return out;
-  });
-  const E = JSON.stringify(batchE);
-  assert.equal(batchE.idle.metal + batchE.idle.wood, 0, `${label}: standing still is silent ${E}`);
-  assert.ok(batchE.deckMetres > 1.5, `${label}: walked the deck lane ${E}`);
-  assert.ok(Math.abs(batchE.deck.metal - batchE.deckMetres) <= 1, `${label}: one metal step per metre on deck ${E}`);
-  assert.equal(batchE.deck.wood, 0, `${label}: no wood steps on deck ${E}`);
-  assert.ok(batchE.inside.wood >= 1 && batchE.inside.metal === 0, `${label}: wood steps in the vestibule ${E}`);
-  assert.equal(batchE.latchIdle.latch + batchE.latchIdle.unlatch, 0, `${label}: shut latches stay quiet ${E}`);
-  assert.deepEqual([batchE.unlatch.unlatch, batchE.unlatch.latch], [1, 0], `${label}: grabbing the door unlatches ${E}`);
-  assert.deepEqual([batchE.relatch.latch, batchE.relatch.unlatch], [1, 0], `${label}: releasing it shut latches ${E}`);
-  assert.equal(batchE.hatchUnlatch.unlatch, 1, `${label}: grabbing the hatch unlatches ${E}`);
-  assert.deepEqual([batchE.swingShut.latch, batchE.swingShut.unlatch], [1, 0], `${label}: swinging shut latches once ${E}`);
-  assert.equal(batchE.grab.grab, 1, `${label}: grabbing rustles ${E}`);
-  assert.equal(batchE.pocketIn.pocket, 1, `${label}: pocketing rustles ${E}`);
-  assert.equal(batchE.slowLook.turn, 0, `${label}: a slow look is silent ${E}`);
-  assert.equal(batchE.sharpTurn.turn, 1, `${label}: a sharp turn rustles once ${E}`);
-  for (const n of [1, 2, 3]) {
-    assert.ok(batchE.clips[`step_wood_${n}`].offset > 0.1, `${label}: wood step ${n} skips its leading silence ${E}`);
-  }
-
   assert.deepEqual(pageErrors, [], `${label}: pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `${label}: consoleErrors: ${consoleErrors.join('; ')}`);
   assert.deepEqual(badRequests, [], `${label}: unexpected external requests: ${badRequests.join('; ')}`);
@@ -772,7 +656,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=42, dropEvent=ok, contDragRollHinge=ok, stepsClothLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=34, dropEvent=ok, contDragRollHinge=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -800,7 +684,7 @@ async function runDebugPanelTest(browser, url) {
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 42;
+        a.continuousBuffersReady && a.decodedCount === 34;
     },
     null,
     { timeout: 25000 }
@@ -845,7 +729,7 @@ async function runDebugPanelTest(browser, url) {
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (42/42 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (34/34 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 async function main() {

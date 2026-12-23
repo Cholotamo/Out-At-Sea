@@ -457,15 +457,7 @@ export function playOneShot(buffer, bus, opts) {
 
   src.onended = finish;
   try {
-    if (opts.duration > 0) {
-      // Play only part of the buffer, easing out so the cut never clicks.
-      var end = now + opts.duration / src.playbackRate.value;
-      g.gain.setValueAtTime(targetGain, Math.max(now + fadeIn, end - 0.03));
-      g.gain.linearRampToValueAtTime(0, end);
-      src.start(now, offset, opts.duration);
-    } else {
-      src.start(now, offset);
-    }
+    src.start(now, offset);
   } catch (err) {
     finish();
     return null;

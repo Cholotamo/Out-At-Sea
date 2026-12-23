@@ -21,7 +21,9 @@ import {
   CREAK_FOOT_COOLDOWN_MIN,
   CREAK_FOOT_GAIN_MAX,
   CREAK_FOOT_GAIN_MIN,
+  CREAK_FOOT_MIN_SPEED,
   CREAK_FOOT_PAN,
+  CREAK_FOOT_STRIDE_M,
   CREAK_GAIN_JITTER,
   CREAK_IMPACT_COOLDOWN_SEC,
   CREAK_IMPACT_PAN_MAX,
@@ -92,7 +94,7 @@ function randRange(lo, hi) {
 
 // Mirrors heldWalkFactor() in player/movement.js without importing it
 // (keeps physics/boatPhysics -> audio/boatCreaks acyclic).
-export function computeCarryFrac() {
+function computeCarryFrac() {
   var total = 0;
   var sides = [-1, 1];
   for (var i = 0; i < sides.length; i++) {
@@ -131,6 +133,9 @@ export function startBoatCreaks(ctx) {
   c.impactCooldownUntil = 0;
   c.footCooldownUntil = 0;
   c.peakRollRate = 0;
+  c.footDist = 0;
+  c.footPrevX = player.x;
+  c.footPrevZ = player.z;
 
   var pWeak = loadBuffer(BUFFER_KEYS.weak, weakRockingUrl);
   var pStrong = loadBuffer(BUFFER_KEYS.strong, strongRockingUrl);
@@ -240,18 +245,32 @@ export function updateBoatCreaks(dt) {
     smoothParam(audioState.buses.boatBus.gain, boatBusGain, ctx.currentTime);
   }
 
-  // Occasional deck knock layered on a footfall (even when seaCalm is flat).
-  if (audioState.player.footfall && ctx && audioState.started && audioState.boatBuffersReady) {
-    var footNow = ctx.currentTime;
-    if (footNow >= c.footCooldownUntil && footNow >= c.impactCooldownUntil) {
-      var carryFrac = computeCarryFrac();
-      var footChance = CREAK_FOOT_CHANCE_BASE + CREAK_FOOT_CHANCE_CARRY_BONUS * carryFrac;
-      if (Math.random() < footChance) {
-        var footGain = lerp(CREAK_FOOT_GAIN_MIN, CREAK_FOOT_GAIN_MAX, carryFrac);
-        var footPan = audioState.player.footSide * CREAK_FOOT_PAN;
-        if (triggerBoatCreak("impact", { gain: footGain, pan: footPan })) {
-          c.footCooldownUntil = footNow + randRange(CREAK_FOOT_COOLDOWN_MIN, CREAK_FOOT_COOLDOWN_MAX);
-          c.impactCooldownUntil = footNow + 1.2;
+  // Footstep occasional deck-impact creak (active even when seaCalm is flat).
+  if (c.footPrevX == null || c.footPrevZ == null) {
+    c.footPrevX = player.x;
+    c.footPrevZ = player.z;
+  } else {
+    var stepDist = Math.hypot(player.x - c.footPrevX, player.z - c.footPrevZ);
+    c.footPrevX = player.x;
+    c.footPrevZ = player.z;
+    if (stepDist <= 0.8 && dt > 0 && stepDist / dt >= CREAK_FOOT_MIN_SPEED) {
+      c.footDist += stepDist;
+      while (c.footDist >= CREAK_FOOT_STRIDE_M) {
+        c.footDist -= CREAK_FOOT_STRIDE_M;
+        c.footSide = -c.footSide;
+        if (ctx && audioState.started && audioState.boatBuffersReady) {
+          var footNow = ctx.currentTime;
+          if (footNow >= c.footCooldownUntil && footNow >= c.impactCooldownUntil) {
+            var carryFrac = computeCarryFrac();
+            var footChance = CREAK_FOOT_CHANCE_BASE + CREAK_FOOT_CHANCE_CARRY_BONUS * carryFrac;
+            if (Math.random() < footChance) {
+              var footGain = lerp(CREAK_FOOT_GAIN_MIN, CREAK_FOOT_GAIN_MAX, carryFrac);
+              if (triggerBoatCreak("impact", { gain: footGain, pan: c.footSide * CREAK_FOOT_PAN })) {
+                c.footCooldownUntil = footNow + randRange(CREAK_FOOT_COOLDOWN_MIN, CREAK_FOOT_COOLDOWN_MAX);
+                c.impactCooldownUntil = footNow + 1.2;
+              }
+            }
+          }
         }
       }
     }

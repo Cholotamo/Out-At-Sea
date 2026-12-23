@@ -38,7 +38,7 @@ src/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
-    audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/cloth/latch, vestibule muffling & live audioTuning
+    audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, vestibule muffling & live audioTuning
 
   state/                      Shared mutable domain state objects (single source of truth)
     runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
@@ -57,7 +57,6 @@ src/
     surroundings.js           Slice 1/2 spatial harbour/water-lap/engine ambience loops, roll-reactive lap swell/dip pan & cabin vestibule/door muffling
     boatCreaks.js             Slice 2 roll-reactive hull creaks (weak/strong) & occasional footstep/prop deck-impact knocks (boatBus)
     impacts.js                Slice 3 surface-aware & prop-paired impacts, door/hatch slams, water splashes & cross-door muffling (worldBus)
-    playerSounds.js           Slice 5 footsteps (synced to `player.bobPhase`), cloth rustles & door/hatch latch clicks (playerBus)
     dragBed.js                Blends each material's scrapes into one steady, seamless drag bed at load (terms in CONTEXT.md)
     continuous.js             Slice 4 seamless dynamic-rate loops for prop drag, tipped bucket roll/skid blend & door/hatch hinge creaks (worldContinuousBus)
     debugPanel.js             Opt-in ?audioDebug=1 retro monospace live mix tuner panel (incl. Drag/Roll slider & cont: telemetry) with creak audition buttons (absent in normal play)
@@ -117,7 +116,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
-| `src/state/audio.js` | `audioState` | `supported`, `ctx`, `unlocked`, `started`, `muted`, `backgrounded`, `decodePromise`, `buffersReady`, `boatDecodePromise`, `boatBuffersReady`, `impactDecodePromise`, `impactBuffersReady`, `continuousDecodePromise`, `continuousBuffersReady`, `playerDecodePromise`, `playerBuffersReady`, `decodedCount`, `decodeErrors`, `buffers`, `lastVariant`, `buses` (incl. `worldContinuousBus`), `bedNodes`, `loops`, `creaks`, `impacts`, `continuous`, `player`, `cabinDoorRef`, `insideLatched`, `metrics` |
+| `src/state/audio.js` | `audioState` | `supported`, `ctx`, `unlocked`, `started`, `muted`, `backgrounded`, `decodePromise`, `buffersReady`, `boatDecodePromise`, `boatBuffersReady`, `impactDecodePromise`, `impactBuffersReady`, `continuousDecodePromise`, `continuousBuffersReady`, `decodedCount`, `decodeErrors`, `buffers`, `lastVariant`, `buses` (incl. `worldContinuousBus`), `bedNodes`, `loops`, `creaks`, `impacts`, `continuous`, `cabinDoorRef`, `insideLatched`, `metrics` |
 
 ## Boot Order (`src/main.js`)
 
@@ -142,7 +141,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps; runs `stepBoatBuoyancy()`, `applyWaterForces()` + splashes, `world.step(eventQueue)`, contact force impact drain, joint limit slams & `updateAudioMotion()` inside `boatState.inPhysicsStep`)
 7. `syncBoatVisual()` (interpolates `sceneState.boatRoot` and updates water shader `uWaveTime` / `uWaveAmpScale`)
 8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
-9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, footsteps, cloth & latch clicks, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & vestibule/door filters, refreshes `?audioDebug=1` telemetry)
+9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & vestibule/door filters, refreshes `?audioDebug=1` telemetry)
 10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
 11. `syncPropMeshes()`
 12. `updateGrabCue()`
@@ -170,5 +169,5 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Player sea-legs footing (~1.5° deadzone), slope bias & 35% partial camera follow | `src/player/movement.js`, `src/player/silhouette.js`, `src/interaction/grab.js`, `src/physics/handPhysics.js`, `src/interaction/throw.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
-| Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, footsteps/cloth/latch clicks, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/playerSounds.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
+| Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
 | PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |
