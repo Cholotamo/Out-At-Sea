@@ -82,6 +82,12 @@ import {
 import { updateGrabCue } from "./interaction/cues.js";
 import { handleDoubleTap, pairDoubleTapAction } from "./input/touchGestures.js";
 import { startPlay } from "./startFlow.js";
+import {
+  getAudioSnapshot,
+  setAudioMuted,
+  toggleAudioMute,
+  updateAudio
+} from "./audio/index.js";
 
 export function installTestHook() {
   if (/[?&]test=1/.test(window.location.search)) {
@@ -197,7 +203,11 @@ export function installTestHook() {
       propPushTier: propPushTier,
       propPushWeight: propPushWeight,
       stepPhysics: stepPhysics,
-      eyePos: eyePos, lookDir: lookDir
+      eyePos: eyePos, lookDir: lookDir,
+      getAudioState: getAudioSnapshot,
+      setAudioMuted: setAudioMuted,
+      toggleAudioMute: toggleAudioMute,
+      updateAudio: updateAudio
     };
   }
 }

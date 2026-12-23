@@ -28,12 +28,16 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Q / E: switch or select hand
 - T: cycle grab mode
 - R + mouse: clutch
+- M: mute / unmute audio
+
+Append `?audioDebug=1` to the URL during phone or desktop testing for a live
+collapsible mix tuner panel (hidden in normal play).
 
 ## Development
 
 Source modules live under `src/` and compile into the single self-contained
-root `index.html` (Three.js, Rapier3D + WASM, CSS, and app JS inlined as
-classic scripts — no CDN, works via `file://` and GitHub Pages).
+root `index.html` (Three.js, Rapier3D + WASM, CSS, app JS, and active audio
+assets inlined as classic scripts — no CDN, works via `file://` and GitHub Pages).
 
 ```sh
 npm install
@@ -47,6 +51,7 @@ npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks
 npm run test:manip   # Playwright compact manipulation, reel-in, pocket & throw checks
+npm run test:audio   # Playwright audio decoding, spatial ambience, muffling & tuner checks
 npm run test:touch   # Playwright mobile touch gesture checks
 ```
 

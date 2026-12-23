@@ -1,0 +1,98 @@
+/**
+ * @module config/audio
+ * Tunable master mix, warmth filter, gapless crossfade looper, spatial water
+ * lap, midship engine bed, and cabin vestibule / door muffling constants.
+ *
+ * Default bed gains compensate for the measured source levels in
+ * `src/assets/sounds/ambience/` (mean / peak):
+ *   - ambience_main_loop.mp3:   -31.5 dB / -11.8 dB
+ *   - ambience_engine_loop.mp3: -37.7 dB / -19.2 dB (~6.2 dB quieter than main)
+ *   - water_lap_loop.mp3:       -34.4 dB /  -8.4 dB (~2.9 dB quieter mean, peakier)
+ *
+ * `audioTuning` is mutated live only by the opt-in `?audioDebug=1` phone
+ * tuner so default constants stay immutable for reset and copying back.
+ */
+
+/* ================= Master tone & lifecycle ================= */
+export var AUDIO_MASTER_GAIN = 0.9;
+export var AUDIO_MASTER_LOWPASS_HZ = 6500;
+export var AUDIO_MASTER_LOWPASS_Q = 0.707;
+export var AUDIO_FADE_IN_SEC = 1.2;
+export var AUDIO_MUTE_RAMP_SEC = 0.08;
+export var AUDIO_BG_RAMP_SEC = 0.05;
+export var AUDIO_PARAM_TAU = 0.08;
+
+/* ================= Gapless MP3 crossfade looping ================= */
+export var AUDIO_LOOP_TRIM_SEC = 0.06;
+export var AUDIO_LOOP_XFADE_SEC = 2.0;
+export var AUDIO_LOOP_LOOKAHEAD_SEC = 0.35;
+
+/* ================= Base ambience bed gains =================
+   Calibrated from volumedetect so main sits softly under everything,
+   engine sits ~4.5-5 dB below main on open deck (warmer in vestibule),
+   and water lap sweeps from subtle mid-deck to prominent at the rail. */
+export var AMBIENCE_MAIN_GAIN = 0.60;
+export var AMBIENCE_ENGINE_GAIN = 0.72;
+export var AMBIENCE_WATER_LAP_BASE_GAIN = 0.28;
+export var AMBIENCE_WATER_LAP_RAIL_GAIN = 1.00;
+
+/* ================= Spatial water lap (boat-local world metres) ================= */
+export var WATER_LAP_EDGE_NEAR_M = 0.65;
+export var WATER_LAP_EDGE_FAR_M = 3.6;
+export var WATER_LAP_MAX_PAN = 0.60;
+export var WATER_LAP_LOOK_DOWN_START_RAD = -0.15;
+export var WATER_LAP_LOOK_DOWN_FULL_RAD = -0.85;
+export var WATER_LAP_LOOK_DOWN_BOOST = 0.24;
+export var WATER_LAP_CALM_MUL = 0.65;
+// Matches HULL_STATIONS z range (-7.0..7.15) * BOAT_SCALE (1.5).
+export var HULL_BOW_Z = -10.5;
+export var HULL_STERN_Z = 10.725;
+
+/* ================= Spatial engine bed (midship deckhouse/funnel) ================= */
+export var ENGINE_POS = { x: -0.45, z: 0.75 };
+export var ENGINE_NEAR_DIST_M = 2.2;
+export var ENGINE_FAR_DIST_M = 10.5;
+export var ENGINE_FAR_GAIN_MUL = 0.50;
+export var ENGINE_MAX_PAN = 0.40;
+export var ENGINE_VESTIBULE_BOOST = 0.25;
+export var ENGINE_DOORWAY_POS = { x: -0.93, z: 3.94 };
+export var ENGINE_DOOR_LEAK_RADIUS_M = 3.5;
+export var ENGINE_DOOR_LEAK_BOOST = 0.18;
+
+/* ================= Cabin vestibule & door muffling =================
+   Matches vestibule walls in src/world/superstructure.js (world x -1.43..-0.43,
+   z 2.52..3.92) and hinged cabin door in src/world/interactables.js. */
+export var VESTIBULE_X_MIN = -1.43;
+export var VESTIBULE_X_MAX = -0.43;
+export var VESTIBULE_Z_MIN = 2.2;
+export var VESTIBULE_Z_THRESH_IN = 3.55;
+export var VESTIBULE_Z_THRESH_OUT = 4.10;
+export var CABIN_DOOR_OPEN_RAD = 1.15;
+export var VESTIBULE_OPEN_ENCLOSURE = 0.45;
+export var OUTDOOR_OPEN_CUTOFF_HZ = 16000;
+export var OUTDOOR_FILTER_Q = 0.707;
+export var VESTIBULE_OPEN_CUTOFF_HZ = 2500;
+export var VESTIBULE_SHUT_CUTOFF_HZ = 800;
+export var VESTIBULE_MAIN_OPEN_MUL = 0.65;
+export var VESTIBULE_MAIN_SHUT_MUL = 0.28;
+export var VESTIBULE_LAP_OPEN_MUL = 0.60;
+export var VESTIBULE_LAP_SHUT_MUL = 0.20;
+
+/* ================= Live tuning state (?audioDebug=1) ================= */
+export var audioTuning = {
+  masterGain: AUDIO_MASTER_GAIN,
+  mainGain: AMBIENCE_MAIN_GAIN,
+  engineGain: AMBIENCE_ENGINE_GAIN,
+  waterLapScale: 1.0,
+  masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
+  vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
+};
+
+export function resetAudioTuning() {
+  audioTuning.masterGain = AUDIO_MASTER_GAIN;
+  audioTuning.mainGain = AMBIENCE_MAIN_GAIN;
+  audioTuning.engineGain = AMBIENCE_ENGINE_GAIN;
+  audioTuning.waterLapScale = 1.0;
+  audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
+  audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
+}

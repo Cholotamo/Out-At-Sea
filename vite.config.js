@@ -56,6 +56,9 @@ function singleFileClassicBuild() {
       if (/<\/script/i.test(rapierJs)) {
         throw new Error('vendor/rapier.min.js contains literal </script');
       }
+      if (/\/assets\/sounds\//i.test(appIifeJs)) {
+        throw new Error('app.iife.js contains an uninlined /assets/sounds/ URL');
+      }
 
       // Use replacer functions so `$&`, `$'`, etc. inside minified bundles are never interpreted.
       let html = template;
@@ -102,6 +105,7 @@ export default defineConfig({
     minify: false,
     sourcemap: false,
     cssCodeSplit: false,
+    assetsInlineLimit: 50 * 1024 * 1024,
     lib: {
       entry: path.join(srcDir, 'main.js'),
       name: 'OutAtSea',

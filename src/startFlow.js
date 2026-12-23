@@ -8,10 +8,12 @@ import { runtimeState } from "./state/runtime.js";
 import { inputState } from "./state/input.js";
 import { showJoystick, scheduleJoystickFade } from "./input/joystick.js";
 import { requestLock } from "./input/mouse.js";
+import { startAudioOnPlay } from "./audio/index.js";
 
 export function startPlay(lock) {
   if (runtimeState.started) return;
   runtimeState.started = true;
+  startAudioOnPlay();
   document.body.classList.add("playing");
   inputState.startOverlay.hidden = true;
   // Brief first showing so the stick's place is learned,

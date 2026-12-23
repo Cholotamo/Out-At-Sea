@@ -11,6 +11,7 @@ import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { abortPocketScrub } from "../interaction/pocket.js";
 import { startPlay } from "../startFlow.js";
+import { toggleAudioMute } from "../audio/index.js";
 
 export function initKeyboard() {
   window.addEventListener("keydown", function (e) {
@@ -42,6 +43,9 @@ export function initKeyboard() {
     // then act on that hand.
     if ((k === "q" || k === "e") && !e.repeat && runtimeState.started) {
       setActiveHand(k === "q" ? -1 : 1);
+    }
+    if (k === "m" && !e.repeat && runtimeState.started) {
+      toggleAudioMute();
     }
     if (!runtimeState.started && (k === "enter" || k === " ")) startPlay(false);
   });

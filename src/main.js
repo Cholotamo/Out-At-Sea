@@ -39,6 +39,7 @@ import { initKeyboard } from "./input/keyboard.js";
 import { initMouse } from "./input/mouse.js";
 import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
+import { initAudioSystem, updateAudio } from "./audio/index.js";
 import { installTestHook } from "./testHook.js";
 
 /* ================= Main loop ================= */
@@ -57,6 +58,7 @@ function animate() {
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();
     syncCameraAndShadow();
+    updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
     updateGrabCue();
@@ -105,6 +107,7 @@ function boot() {
   initMouse();
   initPointerEvents();
   initJoystick();
+  initAudioSystem();
 
   bindResize();
   installTestHook();

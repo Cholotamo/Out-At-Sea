@@ -155,3 +155,70 @@ body.touch.playing #joystick { display: block; }
   pointer-events: none; display: none;
 }
 .grabReticle.on { display: block; }
+
+/* Opt-in audio mix tuner (?audioDebug=1 only; element absent in normal play). */
+#audioDebug {
+  position: fixed; z-index: 40;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  width: min(260px, calc(100vw - 20px));
+  background: var(--plate);
+  border: 2px solid var(--plate-line);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  font-size: 11px; line-height: 1.35;
+  padding: 6px 8px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none; -webkit-user-select: none;
+}
+#audioDebug .ad-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px;
+}
+#audioDebug .ad-title {
+  font-weight: 700; letter-spacing: 0.1em; color: var(--accent);
+}
+#audioDebug .ad-head-btns,
+#audioDebug .ad-actions {
+  display: flex; gap: 4px;
+}
+#audioDebug .ad-body {
+  margin-top: 6px; padding-top: 6px;
+  border-top: 1px solid rgba(232, 228, 216, 0.25);
+  display: flex; flex-direction: column; gap: 5px;
+}
+#audioDebug .ad-body[hidden],
+#audioDebug .ad-copy-wrap[hidden] { display: none; }
+#audioDebug .ad-row {
+  display: grid; grid-template-columns: 62px 1fr 48px;
+  align-items: center; gap: 6px;
+}
+#audioDebug .ad-label { color: var(--ink-dim); white-space: nowrap; }
+#audioDebug .ad-val { text-align: right; font-variant-numeric: tabular-nums; }
+#audioDebug .ad-slider {
+  width: 100%; height: 22px; margin: 0;
+  accent-color: var(--accent);
+  touch-action: none;
+}
+#audioDebug .ad-tel {
+  white-space: pre-line; color: var(--ink-dim);
+  font-size: 10px; line-height: 1.35;
+  border-top: 1px solid rgba(232, 228, 216, 0.18);
+  padding-top: 4px;
+}
+#audioDebug .ad-btn {
+  background: rgba(232, 228, 216, 0.12); color: var(--ink);
+  border: 1px solid var(--plate-line); border-radius: 0;
+  font: inherit; font-size: 10px; font-weight: 700;
+  letter-spacing: 0.08em; padding: 3px 6px; min-height: 24px;
+  cursor: pointer; touch-action: manipulation;
+}
+#audioDebug .ad-btn:active { background: var(--accent); color: var(--accent-ink); }
+#audioDebug .ad-copy-input {
+  width: 100%; font: inherit; font-size: 10px;
+  background: #0a0e0f; color: var(--ink);
+  border: 1px solid var(--plate-line); padding: 3px 4px;
+  user-select: text; -webkit-user-select: text;
+}
+

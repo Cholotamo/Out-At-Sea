@@ -38,6 +38,7 @@ src/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
+    audio.js                  Master lowpass/gain, crossfade loop trim/xfade, loudness-calibrated ambience gains, spatial water lap/engine bounds, vestibule muffling & live audioTuning
 
   state/                      Shared mutable domain state objects (single source of truth)
     runtime.js                errorBox, media flags, started, lastInputTouch, clock, showError()
@@ -48,6 +49,13 @@ src/
     physics.js                Rapier world/boatBody/playerBody/accumulator + collision group bitmasks (incl. GROUPS_PROP_RIM)
     hands.js                  hands (-1/+1), activeHand, pockets, pocketAnims, timing guards
     input.js                  keys, pointer/touch maps, twoTouch, pairTapCandidate, joystick refs
+    audio.js                  AudioContext, buses, decoded buffer cache, variant history, crossfade loops, live spatial metrics
+
+  audio/
+    index.js                  Public audio facade (initAudioSystem, startAudioOnPlay, updateAudio, mute, snapshot)
+    engine.js                 Offline base64/HTTP decoder, bus graph (warmth LP + safety limiter + future buses), equal-power MP3 crossfade looper, lifecycle/suspend recovery, variant & one-shot helpers
+    surroundings.js           Slice 1 spatial harbour/water-lap/engine ambience loops + cabin vestibule & door muffling
+    debugPanel.js             Opt-in ?audioDebug=1 retro monospace live mix tuner panel (absent in normal play)
 
   render/
     renderer.js               WebGLRenderer, scene, unified boatRoot (scaled boat + unscaled boatWorldParts), camera, 240p RT, resize
@@ -83,7 +91,7 @@ src/
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
 
   input/
-    keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, Enter/Space start
+    keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, M audio mute, Enter/Space start
     mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
     touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs parallel-drag clutch with breakout
     pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, midpoint clutch deltas, breakout hook
@@ -104,6 +112,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
+| `src/state/audio.js` | `audioState` | `supported`, `ctx`, `unlocked`, `started`, `muted`, `backgrounded`, `decodePromise`, `buffersReady`, `decodedCount`, `decodeErrors`, `buffers`, `lastVariant`, `buses`, `bedNodes`, `loops`, `cabinDoorRef`, `insideLatched`, `metrics` |
 
 ## Boot Order (`src/main.js`)
 
@@ -113,7 +122,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`)
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
-7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`
+7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`, `initAudioSystem()`
 8. `bindResize()` (runs `onResize()` immediately)
 9. `installTestHook()` (activates only when `?test=1`)
 10. Initial `syncCameraAndShadow()` placement and first `animate()` frame
@@ -128,13 +137,14 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps; runs `stepBoatBuoyancy()` and `applyWaterForces()` inside `boatState.inPhysicsStep`)
 7. `syncBoatVisual()` (interpolates `sceneState.boatRoot` and updates water shader `uWaveTime` / `uWaveAmpScale`)
 8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
-9. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
-10. `syncPropMeshes()`
-11. `updateGrabCue()`
-12. Flag sway (unless `reducedMotion`)
-13. `renderShadowMap()`
-14. Render `scene` -> 240p `rt`
-15. Render `finalScene` (retro upscale/dither pass) -> screen
+9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience & vestibule/door lowpass filters, refreshes `?audioDebug=1` telemetry if active)
+10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
+11. `syncPropMeshes()`
+12. `updateGrabCue()`
+13. Flag sway (unless `reducedMotion`)
+14. `renderShadowMap()`
+15. Render `scene` -> 240p `rt`
+16. Render `finalScene` (retro upscale/dither pass) -> screen
 
 ## Mechanic-to-File Lookup
 
@@ -155,4 +165,5 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Player sea-legs footing (~1.5° deadzone), slope bias & 35% partial camera follow | `src/player/movement.js`, `src/player/silhouette.js`, `src/interaction/grab.js`, `src/physics/handPhysics.js`, `src/interaction/throw.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
+| Audio foundation, spatial surroundings, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/assets/sounds/README.md` |
 | PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |
