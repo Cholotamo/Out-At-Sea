@@ -51,7 +51,7 @@ npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks
 npm run test:manip   # Playwright compact manipulation, reel-in, pocket & throw checks
-npm run test:audio   # Playwright audio decoding, spatial ambience, creaks, impacts/slams/splashes & tuner checks
+npm run test:audio   # Playwright audio decoding, ambience, creaks, impacts/slams/splashes, drag/roll/hinge & tuner checks
 npm run test:touch   # Playwright mobile touch gesture checks
 ```
 

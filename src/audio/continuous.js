@@ -1,0 +1,436 @@
+/**
+ * @module audio/continuous
+ * Slice 4 continuous dynamic-rate loops routed into
+ * `audioState.buses.worldContinuousBus`:
+ *   - `dragging_wood_01..03.mp3`  crate sliding on surfaces
+ *   - `dragging_metal_01..03.mp3` bucket sliding / skidding
+ *   - `dragging_small_01..03.mp3` wrench (and future small/light props)
+ *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
+ *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
+ *
+ * Uses pre-baked seamless equal-power crossfade buffers so each active voice
+ * is a single `AudioBufferSourceNode` (`loop = true`) whose `playbackRate`
+ * tracks live slide/roll/swing speed with zero clicks or scheduler drift.
+ * Strictly avoids importing `physics/world.js`, `physics/boatPhysics.js`, or
+ * `physics/jointForces.js` so the module graph stays acyclic.
+ */
+
+import dragWood01Url from "../assets/sounds/props/dragging_wood_01.mp3";
+import dragWood02Url from "../assets/sounds/props/dragging_wood_02.mp3";
+import dragWood03Url from "../assets/sounds/props/dragging_wood_03.mp3";
+import dragMetal01Url from "../assets/sounds/props/dragging_metal_01.mp3";
+import dragMetal02Url from "../assets/sounds/props/dragging_metal_02.mp3";
+import dragMetal03Url from "../assets/sounds/props/dragging_metal_03.mp3";
+import dragSmall01Url from "../assets/sounds/props/dragging_small_01.mp3";
+import dragSmall02Url from "../assets/sounds/props/dragging_small_02.mp3";
+import dragSmall03Url from "../assets/sounds/props/dragging_small_03.mp3";
+import metalRollingUrl from "../assets/sounds/props/metal_rolling.mp3";
+import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
+
+import {
+  CONT_CROSS_DOOR_OPEN_HZ,
+  CONT_CROSS_DOOR_OPEN_MUL,
+  CONT_CROSS_DOOR_SHUT_MUL,
+  CONT_DIST_FAR_M,
+  CONT_DIST_FAR_MUL,
+  CONT_DIST_NEAR_M,
+  CONT_GAIN_TAU,
+  CONT_LOOP_TRIM_SEC,
+  CONT_LOOP_XFADE_SEC,
+  CONT_MAX_PAN,
+  CONT_RATE_TAU,
+  CONT_STOP_HOLD_SEC,
+  DRAG_MAX_SPEED,
+  DRAG_METAL_GAIN,
+  DRAG_METAL_RATE_MAX,
+  DRAG_METAL_RATE_MIN,
+  DRAG_METAL_TRIMS,
+  DRAG_MIN_SPEED,
+  DRAG_SMALL_GAIN,
+  DRAG_SMALL_RATE_MAX,
+  DRAG_SMALL_RATE_MIN,
+  DRAG_SMALL_TRIMS,
+  DRAG_WOOD_GAIN,
+  DRAG_WOOD_RATE_MAX,
+  DRAG_WOOD_RATE_MIN,
+  DRAG_WOOD_TRIMS,
+  HINGE_DOOR_GAIN,
+  HINGE_DOOR_MAX_OMEGA,
+  HINGE_DOOR_RATE_MAX,
+  HINGE_DOOR_RATE_MIN,
+  HINGE_HATCH_GAIN,
+  HINGE_HATCH_MAX_OMEGA,
+  HINGE_HATCH_RATE_MAX,
+  HINGE_HATCH_RATE_MIN,
+  HINGE_MIN_OMEGA,
+  ROLL_MAX_SPIN,
+  ROLL_METAL_GAIN,
+  ROLL_METAL_RATE_MAX,
+  ROLL_METAL_RATE_MIN,
+  ROLL_MIN_SPIN,
+  VESTIBULE_X_MAX,
+  VESTIBULE_X_MIN,
+  VESTIBULE_Z_MIN,
+  audioTuning
+} from "../config/audio.js";
+import { audioState } from "../state/audio.js";
+import { player } from "../state/player.js";
+import { worldState } from "../state/world.js";
+import {
+  bakeSeamlessLoopBuffer,
+  computeBoatLocalPan,
+  createPannerIfSupported,
+  loadBuffer,
+  pickVariant,
+  smoothParam
+} from "./engine.js";
+
+var GROUPS = {
+  dragWood: {
+    keys: ["cont_drag_wood_1", "cont_drag_wood_2", "cont_drag_wood_3"],
+    urls: [dragWood01Url, dragWood02Url, dragWood03Url],
+    trims: DRAG_WOOD_TRIMS
+  },
+  dragMetal: {
+    keys: ["cont_drag_metal_1", "cont_drag_metal_2", "cont_drag_metal_3"],
+    urls: [dragMetal01Url, dragMetal02Url, dragMetal03Url],
+    trims: DRAG_METAL_TRIMS
+  },
+  dragSmall: {
+    keys: ["cont_drag_small_1", "cont_drag_small_2", "cont_drag_small_3"],
+    urls: [dragSmall01Url, dragSmall02Url, dragSmall03Url],
+    trims: DRAG_SMALL_TRIMS
+  },
+  rollMetal: {
+    keys: ["cont_roll_metal"],
+    urls: [metalRollingUrl],
+    trims: [1.0]
+  },
+  hinge: {
+    keys: ["cont_door_hinge"],
+    urls: [doorHingeCreakUrl],
+    trims: [1.0]
+  }
+};
+
+function clamp01(v) {
+  if (v <= 0) return 0;
+  if (v >= 1) return 1;
+  return v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function logLerp(a, b, t) {
+  var safeA = Math.max(20, a);
+  var safeB = Math.max(20, b);
+  return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
+}
+
+function isInsideVestibule(x, z) {
+  return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX &&
+    z >= VESTIBULE_Z_MIN && z <= 3.95;
+}
+
+function computeContinuousSpatial(localX, localZ, isDoorThreshold) {
+  var dist = Math.hypot(localX - player.x, localZ - player.z);
+  var distT = clamp01((dist - CONT_DIST_NEAR_M) /
+    Math.max(0.01, CONT_DIST_FAR_M - CONT_DIST_NEAR_M));
+  var distMul = lerp(1.0, CONT_DIST_FAR_MUL, distT);
+  var pan = computeBoatLocalPan(localX, localZ, CONT_MAX_PAN);
+
+  var playerIn = audioState.metrics.insideFactor > 0.5;
+  var sourceIn = isInsideVestibule(localX, localZ);
+  var crossDoor = !isDoorThreshold && (playerIn !== sourceIn);
+  var cutoffHz = 18000;
+  var muffleGain = 1.0;
+
+  if (crossDoor) {
+    var shutFactor = 1 - audioState.metrics.doorOpen;
+    var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
+    cutoffHz = logLerp(CONT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
+    muffleGain = lerp(CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL, shutFactor);
+  }
+
+  return {
+    pan: pan,
+    distMul: distMul,
+    crossDoor: crossDoor,
+    cutoffHz: cutoffHz,
+    muffleGain: muffleGain
+  };
+}
+
+function getOrCreateVoiceRecord(voiceId) {
+  var voices = audioState.continuous.voices;
+  var v = voices[voiceId];
+  if (!v) {
+    v = {
+      src: null,
+      gain: null,
+      filter: null,
+      panner: null,
+      active: false,
+      silentFor: 0,
+      variantIdx: -1,
+      currentGain: 0,
+      currentRate: 1,
+      muffled: false,
+      cutoffHz: 18000,
+      pan: 0,
+      distMul: 1
+    };
+    voices[voiceId] = v;
+  }
+  return v;
+}
+
+function releaseVoiceNodes(v) {
+  if (v.src) {
+    try { v.src.stop(); } catch (err) {}
+    try { v.src.disconnect(); } catch (err) {}
+    v.src = null;
+  }
+  if (v.gain) {
+    try { v.gain.disconnect(); } catch (err) {}
+    v.gain = null;
+  }
+  if (v.filter) {
+    try { v.filter.disconnect(); } catch (err) {}
+    v.filter = null;
+  }
+  if (v.panner) {
+    try { v.panner.disconnect(); } catch (err) {}
+    v.panner = null;
+  }
+  v.active = false;
+}
+
+export function stopAllContinuousVoices() {
+  var voices = audioState.continuous.voices;
+  var ids = Object.keys(voices);
+  for (var i = 0; i < ids.length; i++) {
+    var v = voices[ids[i]];
+    releaseVoiceNodes(v);
+    v.silentFor = 0;
+    v.currentGain = 0;
+  }
+  audioState.continuous.activeCount = 0;
+  audioState.continuous.activeSummary = "";
+}
+
+export function startContinuous(ctx) {
+  if (audioState.continuousDecodePromise) return audioState.continuousDecodePromise;
+  var tasks = [];
+  var groupNames = Object.keys(GROUPS);
+  for (var i = 0; i < groupNames.length; i++) {
+    var grp = GROUPS[groupNames[i]];
+    for (var j = 0; j < grp.keys.length; j++) {
+      (function (key, url) {
+        tasks.push(
+          loadBuffer(key, url).then(function (rawBuf) {
+            if (!rawBuf) return null;
+            var baked = bakeSeamlessLoopBuffer(
+              ctx, rawBuf, CONT_LOOP_TRIM_SEC, CONT_LOOP_XFADE_SEC
+            );
+            audioState.buffers[key] = baked;
+            return baked;
+          })
+        );
+      })(grp.keys[j], grp.urls[j]);
+    }
+  }
+  audioState.continuousDecodePromise = Promise.all(tasks).then(function (results) {
+    var allOk = true;
+    for (var k = 0; k < results.length; k++) {
+      if (!results[k]) {
+        allOk = false;
+        break;
+      }
+    }
+    audioState.continuousBuffersReady = allOk;
+  }).catch(function (err) {
+    if (typeof console !== "undefined" && console.warn) {
+      console.warn("[audio] Continuous startup error:", err);
+    }
+  });
+  return audioState.continuousDecodePromise;
+}
+
+function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
+  var v = getOrCreateVoiceRecord(voiceId);
+  var ctx = audioState.ctx;
+  var bus = audioState.buses.worldContinuousBus;
+  var grp = GROUPS[groupName];
+  var now = ctx ? ctx.currentTime : 0;
+
+  v.muffled = !!spatial.crossDoor;
+  v.cutoffHz = spatial.cutoffHz;
+  v.pan = spatial.pan;
+  v.distMul = spatial.distMul;
+  v.currentRate = targetRate;
+
+  if (targetGain > 0.004) {
+    v.silentFor = 0;
+    if (!v.active && ctx && bus && grp && audioState.started && audioState.continuousBuffersReady) {
+      var idx = pickVariant(groupName, grp.keys);
+      if (idx >= 0) {
+        var buf = audioState.buffers[grp.keys[idx]];
+        if (buf) {
+          try {
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            src.playbackRate.value = Math.max(0.25, targetRate);
+
+            var g = ctx.createGain();
+            g.gain.setValueAtTime(0, now);
+
+            var filter = null;
+            var tail = g;
+            if (typeof ctx.createBiquadFilter === "function") {
+              filter = ctx.createBiquadFilter();
+              filter.type = "lowpass";
+              filter.Q.value = 0.707;
+              filter.frequency.value = spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18000;
+              tail.connect(filter);
+              tail = filter;
+            }
+
+            var panner = createPannerIfSupported(ctx);
+            if (panner) {
+              panner.pan.value = Math.max(-1, Math.min(1, spatial.pan));
+              tail.connect(panner);
+              panner.connect(bus);
+            } else {
+              tail.connect(bus);
+            }
+
+            src.connect(g);
+            var startOffset = buf.duration > 0.05 ? Math.random() * (buf.duration * 0.8) : 0;
+            src.start(now, startOffset);
+
+            v.src = src;
+            v.gain = g;
+            v.filter = filter;
+            v.panner = panner;
+            v.variantIdx = idx;
+            v.active = true;
+            var picks = audioState.continuous.variantPicks;
+            picks[voiceId] = (picks[voiceId] || 0) + 1;
+            audioState.continuous.lastActiveKey = voiceId;
+          } catch (err) {
+            releaseVoiceNodes(v);
+          }
+        }
+      }
+    }
+
+    var trim = (grp && v.variantIdx >= 0 && grp.trims[v.variantIdx] != null)
+      ? grp.trims[v.variantIdx] : 1.0;
+    var finalGain = Math.max(0, targetGain * trim * spatial.distMul * spatial.muffleGain);
+    v.currentGain = finalGain;
+
+    if (v.active && ctx) {
+      smoothParam(v.gain.gain, finalGain, now, CONT_GAIN_TAU);
+      smoothParam(v.src.playbackRate, Math.max(0.25, targetRate), now, CONT_RATE_TAU);
+      if (v.filter) {
+        smoothParam(v.filter.frequency, spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18000, now, CONT_GAIN_TAU);
+      }
+      if (v.panner) {
+        smoothParam(v.panner.pan, Math.max(-1, Math.min(1, spatial.pan)), now, CONT_GAIN_TAU);
+      }
+    }
+    return v.active;
+  }
+
+  // Silence branch: smooth ramp down and release after CONT_STOP_HOLD_SEC.
+  v.currentGain = 0;
+  if (v.active) {
+    if (ctx && v.gain) {
+      smoothParam(v.gain.gain, 0, now, CONT_GAIN_TAU);
+    }
+    v.silentFor += Math.max(0, dt || 0);
+    if (v.silentFor >= CONT_STOP_HOLD_SEC) {
+      releaseVoiceNodes(v);
+      v.silentFor = 0;
+    }
+  }
+  return v.active;
+}
+
+export function updateContinuous(dt) {
+  var busGain = Math.max(0, audioTuning.worldContinuousGain);
+  audioState.metrics.worldContinuousBusGain = busGain;
+  var ctx = audioState.ctx;
+  if (ctx && audioState.started && audioState.buses.worldContinuousBus) {
+    smoothParam(audioState.buses.worldContinuousBus.gain, busGain, ctx.currentTime);
+  }
+
+  var activeLabels = [];
+
+  // 1. Free props: drag (crate/bucket/wrench) & tipped bucket roll blend.
+  var props = worldState.props;
+  for (var i = 0; i < props.length; i++) {
+    var prop = props[i];
+    var am = prop.audioMotion;
+    var slideSpeed = (am && am.contactActive && !prop.pocketedSide && !prop.inWater)
+      ? am.slideSpeed : 0;
+    var rollSpeed = (am && am.contactActive && !prop.pocketedSide && !prop.inWater)
+      ? am.rollSpeed : 0;
+    var lx = am ? am.localX : prop.spawn.x;
+    var lz = am ? am.localZ : prop.spawn.z;
+    var spatial = computeContinuousSpatial(lx, lz, false);
+
+    if (prop.name === "crate") {
+      var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
+      var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
+      var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
+      if (driveVoice("drag:crate", "dragWood", wg, wr, spatial, dt)) activeLabels.push("crate");
+    } else if (prop.name === "wrench") {
+      var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
+      var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
+      var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
+      if (driveVoice("drag:wrench", "dragSmall", sg, sr, spatial, dt)) activeLabels.push("wrDrag");
+    } else if (prop.name === "bucket") {
+      var rt = clamp01((rollSpeed - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
+      var rg = rollSpeed >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * (0.16 + 0.84 * Math.pow(rt, 0.75)) : 0;
+      var rr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, rt);
+      if (driveVoice("roll:bucket", "rollMetal", rg, rr, spatial, dt)) activeLabels.push("bktRoll");
+
+      var mt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
+      var mg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_METAL_GAIN * (0.16 + 0.84 * Math.pow(mt, 0.78)) : 0;
+      var mr = lerp(DRAG_METAL_RATE_MIN, DRAG_METAL_RATE_MAX, mt);
+      if (driveVoice("drag:bucket", "dragMetal", mg, mr, spatial, dt)) activeLabels.push("bktDrag");
+    }
+  }
+
+  // 2. Constrained fixtures: cabin door & fore hatch hinge creaks.
+  var items = worldState.constrainedInteractables;
+  for (var j = 0; j < items.length; j++) {
+    var item = items[j];
+    var jm = item.audioMotion;
+    var omegaAbs = jm ? jm.omegaAbs : 0;
+    var jx = jm ? jm.localX : item.joint.anchor.x;
+    var jz = jm ? jm.localZ : item.joint.anchor.z;
+    var isDoor = item.name === "cabin door";
+    var isHatch = item.name === "fore hatch";
+    var maxW = isHatch ? HINGE_HATCH_MAX_OMEGA : HINGE_DOOR_MAX_OMEGA;
+    var baseGain = isHatch ? HINGE_HATCH_GAIN : HINGE_DOOR_GAIN;
+    var rMin = isHatch ? HINGE_HATCH_RATE_MIN : HINGE_DOOR_RATE_MIN;
+    var rMax = isHatch ? HINGE_HATCH_RATE_MAX : HINGE_DOOR_RATE_MAX;
+
+    var ht = clamp01((omegaAbs - HINGE_MIN_OMEGA) / Math.max(0.01, maxW - HINGE_MIN_OMEGA));
+    var hg = omegaAbs >= HINGE_MIN_OMEGA ? baseGain * (0.18 + 0.82 * Math.pow(ht, 0.72)) : 0;
+    var hr = lerp(rMin, rMax, ht);
+    var hSpatial = computeContinuousSpatial(jx, jz, isDoor);
+    if (driveVoice("hinge:" + item.name, "hinge", hg, hr, hSpatial, dt)) {
+      activeLabels.push(isHatch ? "hatch" : "door");
+    }
+  }
+
+  audioState.continuous.activeCount = activeLabels.length;
+  audioState.continuous.activeSummary = activeLabels.join(",");
+}

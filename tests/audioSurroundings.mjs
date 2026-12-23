@@ -1,9 +1,10 @@
 /**
- * Automated Playwright verification suite for Slice 1 audio surroundings:
+ * Automated Playwright verification suite for Out-At-Sea audio (Slices 1-4):
  * offline base64 MP3 decoding (HTTP, file://, Vite dev), start-card silence
  * & unlock, rail proximity/panning, yaw inversion, look-down boost, cabin
  * vestibule & hinged door muffling, engine door-leak, seaCalm softening,
- * M mute toggle, and the opt-in ?audioDebug=1 tuner panel.
+ * M mute toggle, roll-reactive creaks, material impacts/slams/splashes,
+ * continuous drag/roll/hinge loops, and the opt-in ?audioDebug=1 tuner panel.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -127,12 +128,13 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 23 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 34 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
-      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady && a.decodedCount === 23;
+      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
+        a.continuousBuffersReady && a.decodedCount === 34;
     },
     null,
     { timeout: 25000 }
@@ -140,7 +142,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 23, `${label}: expected 23 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 34, `${label}: expected 34 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
   // 3. Evaluate Slice 1 + Slice 2 checks.
@@ -462,6 +464,161 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 6000 });
 
+  // --- Slice 4 Batch D: continuous drag, tipped bucket roll+skid, variant switch, held scrape, hinges & deadzone ---
+  const batchD = await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    const crate = t.props.find((p) => p.name === 'crate');
+    const bucket = t.props.find((p) => p.name === 'bucket');
+    const wrench = t.props.find((p) => p.name === 'wrench');
+    const door = t.constrained.find((c) => c.name === 'cabin door');
+    const hatch = t.constrained.find((c) => c.name === 'fore hatch');
+
+    t.stopAllContinuousVoices();
+    t.setSeaCalm(true);
+    t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, true);
+    t.player.x = 0; t.player.z = 5.0; t.player.yaw = 0; t.player.pitch = 0;
+    const deckY = t.playerFeetY();
+    door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    door.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    door.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    hatch.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    hatch.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    hatch.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    t.updateAudio(1 / 60);
+
+    // Park non-active props away from the aft deck sliding lane.
+    bucket.body.setTranslation({ x: -1.6, y: deckY + 0.30, z: 7.4 }, true);
+    bucket.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    bucket.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    wrench.body.setTranslation({ x: 1.6, y: deckY + 0.15, z: 7.4 }, true);
+    wrench.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    wrench.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+
+    // 1. Real physics crate drag on deck.
+    crate.body.setTranslation({ x: 0.0, y: deckY + 0.25, z: 6.2 }, true);
+    crate.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+    crate.body.setLinvel({ x: 1.5, y: 0, z: 0 }, true);
+    crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    crate.body.wakeUp();
+    for (let i = 0; i < 4; i++) {
+      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+    }
+    t.updateAudio(1 / 60);
+    const crateDrag = {
+      motion: { ...crate.audioMotion },
+      voice: { ...t.getAudioState().continuous.voices['drag:crate'] },
+    };
+
+    // 2. Real physics tipped bucket pure roll vs skid blend.
+    t.stopAllContinuousVoices();
+    crate.body.setTranslation({ x: -1.6, y: deckY + 0.30, z: 7.4 }, true);
+    crate.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    const qSide = { x: Math.sin(Math.PI / 4), y: 0, z: 0, w: Math.cos(Math.PI / 4) };
+    bucket.body.setTranslation({ x: -0.4, y: deckY + 0.27, z: 6.2 }, true);
+    bucket.body.setRotation(qSide, true);
+    bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
+    bucket.body.setLinvel({ x: 0.97, y: 0, z: 0 }, true);
+    bucket.body.wakeUp();
+    for (let i = 0; i < 10; i++) {
+      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+    }
+    // Clear any initial settle skid voice so pure roll state reads cleanly.
+    t.stopAllContinuousVoices();
+    bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
+    bucket.body.setLinvel({ x: 0.97, y: 0, z: 0 }, true);
+    t.stepPhysics(1 / 60, t.player.x, t.player.z);
+    t.updateAudio(1 / 60);
+    const bucketPureRoll = {
+      motion: { ...bucket.audioMotion },
+      rollVoice: t.getAudioState().continuous.voices['roll:bucket'] || null,
+      dragVoice: t.getAudioState().continuous.voices['drag:bucket'] || null,
+    };
+
+    // Now skid the rolling bucket sideways.
+    bucket.body.setRotation(qSide, true);
+    bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
+    bucket.body.setLinvel({ x: 2.6, y: 0, z: 0 }, true);
+    bucket.body.wakeUp();
+    for (let i = 0; i < 3; i++) {
+      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+    }
+    t.updateAudio(1 / 60);
+    const bucketSkid = {
+      motion: { ...bucket.audioMotion },
+      rollVoice: t.getAudioState().continuous.voices['roll:bucket'] || null,
+      dragVoice: t.getAudioState().continuous.voices['drag:bucket'] || null,
+    };
+
+    // 3. Wrench drag (dragging_small) + fresh non-repeating variant after >= 0.25 s rest.
+    t.stopAllContinuousVoices();
+    crate.audioMotion = { contactActive: false, slideSpeed: 0, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
+    bucket.audioMotion = { contactActive: false, slideSpeed: 0, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
+    door.audioMotion = { omegaAbs: 0, localX: -0.93, localZ: 3.94 };
+    hatch.audioMotion = { omegaAbs: 0, localX: 0, localZ: -7.4 };
+    wrench.audioMotion = { contactActive: true, slideSpeed: 1.0, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
+    t.updateAudio(1 / 60);
+    const wFirst = { ...t.getAudioState().continuous.voices['drag:wrench'] };
+
+    wrench.audioMotion.slideSpeed = 0;
+    for (let i = 0; i < 4; i++) t.updateAudio(0.1);
+    const wStopped = { ...t.getAudioState().continuous.voices['drag:wrench'] };
+
+    wrench.audioMotion.slideSpeed = 1.0;
+    t.updateAudio(1 / 60);
+    const wSecond = { ...t.getAudioState().continuous.voices['drag:wrench'] };
+
+    // 4. Held-prop scraping stays audible.
+    wrench.audioMotion.slideSpeed = 0;
+    crate.audioMotion = { contactActive: true, slideSpeed: 1.1, rollSpeed: 0, localX: 0, localZ: 0, isHeld: true };
+    t.updateAudio(1 / 60);
+    const heldCrate = { ...t.getAudioState().continuous.voices['drag:crate'] };
+
+    // 5. Door & fore hatch hinge creaks + cross-door muffling from shut vestibule.
+    crate.audioMotion.slideSpeed = 0;
+    t.player.x = -0.93; t.player.z = 3.1; t.player.yaw = 0; t.player.pitch = 0;
+    t.updateAudio(1 / 60);
+    door.audioMotion = { omegaAbs: 1.2, localX: -0.93, localZ: 3.94 };
+    hatch.audioMotion = { omegaAbs: 1.2, localX: 0, localZ: -7.4 };
+    t.updateAudio(1 / 60);
+    const contHinges = t.getAudioState().continuous;
+    const doorHinge = contHinges.voices['hinge:cabin door'];
+    const hatchHinge = contHinges.voices['hinge:fore hatch'];
+
+    // 6. Resting stillness deadzone (< 0.12 slide, < 0.18 roll, < 0.08 omega) -> 0 active voices.
+    crate.audioMotion = { contactActive: true, slideSpeed: 0.09, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
+    bucket.audioMotion = { contactActive: true, slideSpeed: 0.08, rollSpeed: 0.14, localX: 0, localZ: 0, isHeld: false };
+    wrench.audioMotion = { contactActive: true, slideSpeed: 0.07, rollSpeed: 0, localX: 0, localZ: 0, isHeld: false };
+    door.audioMotion = { omegaAbs: 0.05, localX: -0.93, localZ: 3.94 };
+    hatch.audioMotion = { omegaAbs: 0.06, localX: 0, localZ: -7.4 };
+    for (let i = 0; i < 4; i++) t.updateAudio(0.1);
+    const afterDeadzone = t.getAudioState().continuous;
+
+    t.stopAllContinuousVoices();
+    t.setBoatPose(null);
+    return { crateDrag, bucketPureRoll, bucketSkid, wFirst, wStopped, wSecond, heldCrate, doorHinge, hatchHinge, afterDeadzone };
+  });
+
+  assert.equal(batchD.crateDrag.voice.active, true, `${label}: real physics crate drag activates drag:crate`);
+  assert.ok(batchD.crateDrag.voice.currentGain > 0, `${label}: crate drag gain > 0 (${batchD.crateDrag.voice.currentGain})`);
+  assert.ok(batchD.crateDrag.voice.currentRate > 0.8, `${label}: crate drag rate > 0.8 (${batchD.crateDrag.voice.currentRate})`);
+  assert.equal(batchD.bucketPureRoll.rollVoice?.active, true, `${label}: pure rolling bucket activates roll:bucket`);
+  assert.equal(batchD.bucketPureRoll.dragVoice?.active, false, `${label}: pure rolling bucket leaves drag:bucket inactive (slide=${batchD.bucketPureRoll.motion.slideSpeed})`);
+  assert.equal(batchD.bucketSkid.rollVoice?.active, true, `${label}: skidding bucket keeps roll:bucket active`);
+  assert.equal(batchD.bucketSkid.dragVoice?.active, true, `${label}: skidding bucket activates drag:bucket (slide=${batchD.bucketSkid.motion.slideSpeed})`);
+  assert.equal(batchD.wFirst.active, true, `${label}: wrench drag activates drag:wrench`);
+  assert.equal(batchD.wStopped.active, false, `${label}: wrench drag releases after >= 0.25 s stillness`);
+  assert.equal(batchD.wSecond.active, true, `${label}: wrench drag restarts after rest`);
+  assert.notEqual(batchD.wSecond.variantIdx, batchD.wFirst.variantIdx, `${label}: wrench picks a fresh non-repeating variant (${batchD.wFirst.variantIdx} -> ${batchD.wSecond.variantIdx})`);
+  assert.equal(batchD.heldCrate.active, true, `${label}: held prop scraping activates drag:crate`);
+  assert.equal(batchD.doorHinge?.active, true, `${label}: cabin door hinge creak activates`);
+  assert.equal(batchD.doorHinge?.muffled, false, `${label}: cabin door hinge stays unmuffled at threshold`);
+  assert.equal(batchD.hatchHinge?.active, true, `${label}: fore hatch hinge creak activates`);
+  assert.equal(batchD.hatchHinge?.muffled, true, `${label}: fore hatch hinge muffled from shut vestibule`);
+  assert.ok(batchD.hatchHinge?.cutoffHz <= 900, `${label}: fore hatch cross-door cutoff <= 900Hz (${batchD.hatchHinge?.cutoffHz})`);
+  assert.ok(batchD.hatchHinge?.currentRate < batchD.doorHinge?.currentRate, `${label}: fore hatch hinge pitched heavier than cabin door (${batchD.hatchHinge?.currentRate} vs ${batchD.doorHinge?.currentRate})`);
+  assert.equal(batchD.afterDeadzone.activeCount, 0, `${label}: sub-threshold deadzone stops all continuous voices (got ${batchD.afterDeadzone.activeSummary})`);
+
   assert.deepEqual(pageErrors, [], `${label}: pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `${label}: consoleErrors: ${consoleErrors.join('; ')}`);
   assert.deepEqual(badRequests, [], `${label}: unexpected external requests: ${badRequests.join('; ')}`);
@@ -473,7 +630,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=23, dropEvent=ok, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=34, dropEvent=ok, contDragRollHinge=ok, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.vestShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -500,7 +657,8 @@ async function runDebugPanelTest(browser, url) {
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
-      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady && a.decodedCount === 23;
+      return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
+        a.continuousBuffersReady && a.decodedCount === 34;
     },
     null,
     { timeout: 25000 }
@@ -517,19 +675,23 @@ async function runDebugPanelTest(browser, url) {
     const lp = document.querySelector('#audioDebug input[data-key="masterCutoffHz"]');
     const ck = document.querySelector('#audioDebug input[data-key="boatCreaksGain"]');
     const im = document.querySelector('#audioDebug input[data-key="worldImpactsGain"]');
-    if (!lp || !ck || !im) return null;
+    const ct = document.querySelector('#audioDebug input[data-key="worldContinuousGain"]');
+    if (!lp || !ck || !im || !ct) return null;
     lp.value = '4200';
     lp.dispatchEvent(new Event('input', { bubbles: true }));
     ck.value = '1.36';
     ck.dispatchEvent(new Event('input', { bubbles: true }));
     im.value = '1.42';
     im.dispatchEvent(new Event('input', { bubbles: true }));
+    ct.value = '1.28';
+    ct.dispatchEvent(new Event('input', { bubbles: true }));
     window.__littleTugTest.updateAudio(1 / 60);
     return window.__littleTugTest.getAudioState().tuning;
   });
   assert.equal(updated?.masterCutoffHz, 4200, 'adjusting masterCutoffHz slider should update live tuning');
   assert.equal(updated?.boatCreaksGain, 1.36, 'adjusting boatCreaksGain slider should update live tuning');
   assert.equal(updated?.worldImpactsGain, 1.42, 'adjusting worldImpactsGain slider should update live tuning');
+  assert.equal(updated?.worldContinuousGain, 1.28, 'adjusting worldContinuousGain slider should update live tuning');
 
   await page.click('#audioDebug button[data-creak="weak"]');
   await page.click('#audioDebug button[data-creak="strong"]');
@@ -541,7 +703,7 @@ async function runDebugPanelTest(browser, url) {
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (sliders incl. Impacts + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (34/34 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 async function main() {

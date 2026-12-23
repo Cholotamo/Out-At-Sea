@@ -31,7 +31,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `door_hinge_creak.mp3` | Cabin door swinging | loop while swinging, ~1.9 s | Playback rate/volume follow swing speed; silent when still. |
+| `door_hinge_creak.mp3` | Cabin door / fore hatch swinging | loop while swinging, ~1.96 s | **Slice 4**: mean `-29.5 dB`. Rate/gain follow swing speed; hatch pitched heavier (~`0.66–1.08x`); door stays crisp at threshold. |
 | `door_latch_click.mp3` | Door latch engaging | one-shot, ~1.9 s | Auto-latch near shut; also unlatch on grab. |
 | `door_slam.mp3` | Cabin door slamming | one-shot, ~0.5 s | **Slice 3**: mean `-13.9 dB`, peak `0.0 dB`. Scales close thud → slam; softer open-stop bang; unmuffled threshold. |
 | `hatch_slam.mp3` | Fore hatch slamming | one-shot, ~0.5 s | **Slice 3**: mean `-25.3 dB`, peak `-9.1 dB`. Pitched `0.90x`; layers subtle hull knock on hard closes. |
@@ -53,10 +53,10 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | **Slice 3**: medium/hard bucket impacts; paired with wrench/crate on prop hits. |
 | `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | **Slice 3**: light bucket taps, wrench on metal (`_01` trimmed `0.35x` to match `_02`/`_03`). |
 | `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | **Slice 3**: wood/deck drops (softened on rope coil). |
-| `dragging_metal_01..03.mp3` | Metal prop scraping deck | loop variants, ~1.5-1.9 s | One voice per prop; volume/rate follow slide speed. |
-| `dragging_wood_01..03.mp3` | Wooden prop scraping deck | loop variants, ~0.9-1.1 s | Crate drag. |
-| `dragging_soft_01..03.mp3` | Soft prop scraping | loop variants, ~0.5-0.9 s | Rope coil and similar. |
-| `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.4 s | Uneven rim clank; rate follows roll speed. |
+| `dragging_metal_01..03.mp3` | Metal prop scraping deck | loop variants, ~1.5-1.9 s | **Slice 4**: bucket slide/skid; pre-baked seamless loop; rate/gain follow tangent speed. |
+| `dragging_wood_01..03.mp3` | Wooden prop scraping deck | loop variants, ~0.9-1.1 s | **Slice 4**: crate drag; pre-baked seamless loop; rate/gain follow tangent speed. |
+| `dragging_small_01..03.mp3` | Small/light prop scraping | loop variants, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench & future small props on all surfaces. |
+| `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling; blends with `dragging_metal` when skidding. |
 
 ## water/
 
@@ -70,8 +70,8 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented**.
 2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented**.
-3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented; awaiting phone test**.
-4. Continuous voices (drag, roll, hinge).
+3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented**.
+4. Continuous voices (pre-baked seamless loops: crate/bucket/wrench drag, tipped bucket roll/skid blend, door & hatch hinge creaks) — **implemented; awaiting phone test**.
 5. Player and gestures (footsteps, cloth, latch).
 
 Phone test between slices. Retro feel comes from a gentle lowpass on the

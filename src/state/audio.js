@@ -17,6 +17,7 @@
  * @property {GainNode|null} ambienceEngineGain
  * @property {GainNode|null} boatBus
  * @property {GainNode|null} worldBus
+ * @property {GainNode|null} worldContinuousBus
  * @property {GainNode|null} playerBus
  */
 
@@ -40,6 +41,7 @@
  * @property {number} rollDeg
  * @property {number} rollRate
  * @property {number} worldBusGain
+ * @property {number} worldContinuousBusGain
  */
 
 export var audioState = {
@@ -55,6 +57,8 @@ export var audioState = {
   boatBuffersReady: false,
   impactDecodePromise: null,
   impactBuffersReady: false,
+  continuousDecodePromise: null,
+  continuousBuffersReady: false,
   decodedCount: 0,
   decodeErrors: 0,
   buffers: Object.create(null),
@@ -71,6 +75,7 @@ export var audioState = {
     ambienceEngineGain: null,
     boatBus: null,
     worldBus: null,
+    worldContinuousBus: null,
     playerBus: null
   },
   bedNodes: {
@@ -128,6 +133,13 @@ export var audioState = {
       splashSmall: 0
     }
   },
+  continuous: {
+    voices: Object.create(null),
+    activeCount: 0,
+    activeSummary: "",
+    variantPicks: Object.create(null),
+    lastActiveKey: null
+  },
   cabinDoorRef: null,
   insideLatched: false,
   /** @type {AudioMetrics} */
@@ -149,6 +161,7 @@ export var audioState = {
     waterLapRollMul: 1,
     rollDeg: 0,
     rollRate: 0,
-    worldBusGain: 1
+    worldBusGain: 1,
+    worldContinuousBusGain: 1
   }
 };

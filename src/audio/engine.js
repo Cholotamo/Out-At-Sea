@@ -184,11 +184,13 @@ function buildBusGraph(ctx) {
   b.ambienceEngineGain = ctx.createGain();
   b.ambienceEngineGain.gain.value = 1;
 
-  // Pre-wired buses for Slices 2–5 (creaks, props/water impacts, player SFX).
+  // Pre-wired buses for Slices 2–5 (creaks, props/water impacts, continuous drag/roll/hinge, player SFX).
   b.boatBus = ctx.createGain();
   b.boatBus.gain.value = 1;
   b.worldBus = ctx.createGain();
   b.worldBus.gain.value = 1;
+  b.worldContinuousBus = ctx.createGain();
+  b.worldContinuousBus.gain.value = 1;
   b.playerBus = ctx.createGain();
   b.playerBus.gain.value = 1;
 
@@ -197,6 +199,7 @@ function buildBusGraph(ctx) {
   b.ambienceEngineGain.connect(b.masterLowpass);
   b.boatBus.connect(b.masterLowpass);
   b.worldBus.connect(b.masterLowpass);
+  b.worldContinuousBus.connect(b.masterLowpass);
   b.playerBus.connect(b.masterLowpass);
 
   if (b.masterCompressor) {
@@ -209,6 +212,46 @@ function buildBusGraph(ctx) {
   b.muteGain.connect(b.visibilityGain);
   b.visibilityGain.connect(ctx.destination);
   return b;
+}
+
+/**
+ * Strips MP3 encoder padding from both ends and bakes an equal-power sin/cos
+ * overlap from tail onto head so dynamic-rate `loop = true` voices wrap with
+ * zero seam clicks or scheduler drift.
+ */
+export function bakeSeamlessLoopBuffer(ctx, srcBuffer, trimSec, xfadeSec) {
+  if (!ctx || !srcBuffer || typeof ctx.createBuffer !== "function") return srcBuffer;
+  var sr = srcBuffer.sampleRate;
+  var total = srcBuffer.length;
+  var channels = srcBuffer.numberOfChannels;
+  var trimSamples = Math.min(Math.floor((trimSec || 0) * sr), Math.floor(total * 0.10));
+  var start = trimSamples;
+  var usable = total - trimSamples * 2;
+  if (usable < 128) return srcBuffer;
+  var xfadeSamples = Math.min(Math.floor((xfadeSec || 0) * sr), Math.floor(usable * 0.25));
+  if (xfadeSamples < 16) return srcBuffer;
+  var outLen = usable - xfadeSamples;
+  if (outLen < 64) return srcBuffer;
+  try {
+    var outBuf = ctx.createBuffer(channels, outLen, sr);
+    var denom = Math.max(1, xfadeSamples - 1);
+    for (var ch = 0; ch < channels; ch++) {
+      var src = srcBuffer.getChannelData(ch);
+      var dst = outBuf.getChannelData(ch);
+      for (var i = 0; i < xfadeSamples; i++) {
+        var t = i / denom;
+        var fadeIn = Math.sin(t * Math.PI * 0.5);
+        var fadeOut = Math.cos(t * Math.PI * 0.5);
+        dst[i] = src[start + outLen + i] * fadeOut + src[start + i] * fadeIn;
+      }
+      for (var j = xfadeSamples; j < outLen; j++) {
+        dst[j] = src[start + j];
+      }
+    }
+    return outBuf;
+  } catch (err) {
+    return srcBuffer;
+  }
 }
 
 function safeStopAndDisconnect(voice, stopAt) {

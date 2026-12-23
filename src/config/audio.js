@@ -201,6 +201,64 @@ export var SPLASH_BUCKET_GAIN_MUL = 0.80;
 export var SPLASH_BUCKET_RATE = 1.10;
 export var SPLASH_SMALL_GAIN = 0.68;
 
+/* ================= Slice 4: continuous drag, roll & hinge =================
+   Loudness-calibrated from volumedetect (mean / peak):
+   - dragging_metal_01..03.mp3: -27.3/-31.1/-31.1 dB | -10.5/-11.0/-11.8 dB
+   - dragging_wood_01..03.mp3:  -28.7/-32.0/-35.4 dB | -12.6/-15.2/-20.3 dB
+   - dragging_small_01..03.mp3: -44.2/-40.1/-42.9 dB | -27.1/-21.7/-28.3 dB
+   - metal_rolling.mp3:         -44.0 dB / -14.8 dB
+   - door_hinge_creak.mp3:      -29.5 dB /  -9.5 dB */
+export var WORLD_CONTINUOUS_GAIN = 1.0;
+export var CONT_LOOP_TRIM_SEC = 0.05;
+export var CONT_LOOP_XFADE_SEC = 0.16;
+export var CONT_STOP_HOLD_SEC = 0.25;
+export var CONT_GAIN_TAU = 0.045;
+export var CONT_RATE_TAU = 0.06;
+
+export var CONT_MAX_PAN = 0.72;
+export var CONT_DIST_NEAR_M = 2.0;
+export var CONT_DIST_FAR_M = 14.0;
+export var CONT_DIST_FAR_MUL = 0.35;
+export var CONT_CROSS_DOOR_OPEN_HZ = 12000;
+export var CONT_CROSS_DOOR_OPEN_MUL = 0.82;
+export var CONT_CROSS_DOOR_SHUT_MUL = 0.32;
+
+export var DRAG_MIN_SPEED = 0.12;
+export var DRAG_MAX_SPEED = 2.4;
+export var DRAG_WOOD_GAIN = 0.58;
+export var DRAG_WOOD_TRIMS = [0.72, 1.00, 1.40];
+export var DRAG_WOOD_RATE_MIN = 0.78;
+export var DRAG_WOOD_RATE_MAX = 1.28;
+
+export var DRAG_METAL_GAIN = 0.48;
+export var DRAG_METAL_TRIMS = [0.68, 1.00, 1.00];
+export var DRAG_METAL_RATE_MIN = 0.80;
+export var DRAG_METAL_RATE_MAX = 1.32;
+
+export var DRAG_SMALL_GAIN = 0.95;
+export var DRAG_SMALL_TRIMS = [1.20, 0.78, 1.08];
+export var DRAG_SMALL_RATE_MIN = 0.85;
+export var DRAG_SMALL_RATE_MAX = 1.35;
+
+export var ROLL_MIN_SPIN = 0.18;
+export var ROLL_MAX_SPIN = 4.5;
+export var ROLL_METAL_GAIN = 1.15;
+export var ROLL_METAL_RATE_MIN = 0.65;
+export var ROLL_METAL_RATE_MAX = 1.45;
+export var BUCKET_TIP_UP_LOW = 0.35;
+export var BUCKET_TIP_UP_HIGH = 0.65;
+export var BUCKET_ROLL_RADIUS = 0.242;
+
+export var HINGE_MIN_OMEGA = 0.08;
+export var HINGE_DOOR_MAX_OMEGA = 2.6;
+export var HINGE_DOOR_GAIN = 0.45;
+export var HINGE_DOOR_RATE_MIN = 0.78;
+export var HINGE_DOOR_RATE_MAX = 1.32;
+export var HINGE_HATCH_MAX_OMEGA = 2.2;
+export var HINGE_HATCH_GAIN = 0.48;
+export var HINGE_HATCH_RATE_MIN = 0.66;
+export var HINGE_HATCH_RATE_MAX = 1.08;
+
 /* ================= Live tuning state (?audioDebug=1) ================= */
 export var audioTuning = {
   masterGain: AUDIO_MASTER_GAIN,
@@ -209,6 +267,7 @@ export var audioTuning = {
   waterLapScale: 1.0,
   boatCreaksGain: BOAT_CREAKS_GAIN,
   worldImpactsGain: WORLD_IMPACTS_GAIN,
+  worldContinuousGain: WORLD_CONTINUOUS_GAIN,
   masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
   vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
 };
@@ -220,6 +279,7 @@ export function resetAudioTuning() {
   audioTuning.waterLapScale = 1.0;
   audioTuning.boatCreaksGain = BOAT_CREAKS_GAIN;
   audioTuning.worldImpactsGain = WORLD_IMPACTS_GAIN;
+  audioTuning.worldContinuousGain = WORLD_CONTINUOUS_GAIN;
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
   audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
 }

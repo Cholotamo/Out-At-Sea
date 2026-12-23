@@ -54,6 +54,9 @@ import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
+  BUCKET_ROLL_RADIUS,
+  BUCKET_TIP_UP_HIGH,
+  BUCKET_TIP_UP_LOW,
   IMPACT_SETTLE_GRACE_MS,
   SLAM_DOOR_CLOSE_MIN_OMEGA,
   SLAM_HATCH_CLOSE_MIN_OMEGA,
@@ -66,6 +69,12 @@ import {
   resetPropImpactCooldown,
   setImpactSettleGrace
 } from "../audio/impacts.js";
+
+var _amQuat = new THREE.Quaternion();
+var _amInvBoatQuat = new THREE.Quaternion();
+var _amUpW = new THREE.Vector3();
+var _amUpLocal = new THREE.Vector3();
+var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
   return prop.kind === "constrained" ?
@@ -362,6 +371,14 @@ function setupPhysics() {
       prop.colliders.push(boxCol);
       physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop: prop, material: propMatKind });
     }
+    prop.audioMotion = {
+      contactActive: false,
+      slideSpeed: 0,
+      rollSpeed: 0,
+      localX: prop.spawn.x,
+      localZ: prop.spawn.z,
+      isHeld: false
+    };
     snapshotProp(prop, true);
   });
 
@@ -381,6 +398,11 @@ function setupPhysics() {
     item.body = body;
     item.prevJointAngle = 0;
     item.prevJointOmega = 0;
+    item.audioMotion = {
+      omegaAbs: 0,
+      localX: anchor.x + (item.centerOffset ? item.centerOffset.x : 0),
+      localZ: anchor.z + (item.centerOffset ? item.centerOffset.z : 0)
+    };
     var spec = item.colliderSpec;
     var itemCol = physicsState.world.createCollider(
       globalThis.RAPIER.ColliderDesc.cuboid(spec.hx, spec.hy, spec.hz)
@@ -565,9 +587,170 @@ export function respawnProp(prop) {
   prop.inWater = false;
   prop.waterForceActive = false;
   boatState.propPrevDeckVy.delete(prop);
+  if (prop.audioMotion) {
+    prop.audioMotion.contactActive = false;
+    prop.audioMotion.slideSpeed = 0;
+    prop.audioMotion.rollSpeed = 0;
+    prop.audioMotion.localX = prop.spawn.x;
+    prop.audioMotion.localZ = prop.spawn.z;
+    prop.audioMotion.isHeld = false;
+  }
   resetPropImpactCooldown(prop);
   setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
   snapshotProp(prop, true);
+}
+
+function smoothDown(hi, lo, val) {
+  var t = (hi - val) / Math.max(1e-4, hi - lo);
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return t * t * (3 - 2 * t);
+}
+
+function updateAudioMotion() {
+  var world = physicsState.world;
+  if (!world) return;
+  _amInvBoatQuat.copy(activeBoatQuat()).invert();
+
+  var props = worldState.props;
+  for (var i = 0; i < props.length; i++) {
+    var prop = props[i];
+    var am = prop.audioMotion;
+    if (!am) continue;
+    if (!prop.body || prop.pocketedSide || pocketAnimForProp(prop) || prop.inWater) {
+      am.contactActive = false;
+      am.slideSpeed = 0;
+      am.rollSpeed = 0;
+      am.isHeld = false;
+      continue;
+    }
+
+    var body = prop.body;
+    var pos = body.translation();
+    var localPos = boatWorldToLocalPoint(pos, _amLocalPt);
+    am.localX = localPos.x;
+    am.localZ = localPos.z;
+    am.isHeld = !!holdForProp(prop);
+
+    if (body.isSleeping()) {
+      am.contactActive = false;
+      am.slideSpeed = 0;
+      am.rollSpeed = 0;
+      continue;
+    }
+
+    var lv = body.linvel();
+    var bptv = boatPointVelocityWorld(pos);
+    var baseRvx = lv.x - bptv.x;
+    var baseRvy = lv.y - bptv.y;
+    var baseRvz = lv.z - bptv.z;
+
+    var contactActive = false;
+    var bestTSpeed = 0;
+    var bestTvx = 0;
+    var bestTvy = 0;
+    var bestTvz = 0;
+
+    function scanCollider(col) {
+      if (!col || !col.isEnabled()) return;
+      world.contactPairsWith(col, function (otherCol) {
+        if (!otherCol || otherCol.isSensor()) return;
+        var otherMeta = physicsState.colliderMeta.get(otherCol.handle);
+        if (otherMeta && otherMeta.kind === "prop" && otherMeta.prop === prop) return;
+        world.contactPair(col, otherCol, function (manifold) {
+          var numC = manifold.numContacts();
+          var touching = false;
+          for (var k = 0; k < numC; k++) {
+            if (manifold.contactDist(k) <= 0.025) {
+              touching = true;
+              break;
+            }
+          }
+          if (!touching) return;
+          contactActive = true;
+          var n = manifold.normal();
+          var rvx = baseRvx;
+          var rvy = baseRvy;
+          var rvz = baseRvz;
+          if (otherMeta && otherMeta.kind === "prop" && otherMeta.prop && otherMeta.prop.body) {
+            var oPos = otherMeta.prop.body.translation();
+            var oLv = otherMeta.prop.body.linvel();
+            var oBv = boatPointVelocityWorld(oPos);
+            rvx -= (oLv.x - oBv.x);
+            rvy -= (oLv.y - oBv.y);
+            rvz -= (oLv.z - oBv.z);
+          }
+          var vn = rvx * n.x + rvy * n.y + rvz * n.z;
+          var tvx = rvx - vn * n.x;
+          var tvy = rvy - vn * n.y;
+          var tvz = rvz - vn * n.z;
+          var tSpeed = Math.hypot(tvx, tvy, tvz);
+          if (tSpeed > bestTSpeed) {
+            bestTSpeed = tSpeed;
+            bestTvx = tvx;
+            bestTvy = tvy;
+            bestTvz = tvz;
+          }
+        });
+      });
+    }
+
+    for (var ci = 0; ci < prop.colliders.length; ci++) {
+      scanCollider(prop.colliders[ci]);
+    }
+    if (prop.rimCollider && prop.rimEnabled) {
+      scanCollider(prop.rimCollider);
+    }
+
+    am.contactActive = contactActive;
+    if (!contactActive) {
+      am.slideSpeed = 0;
+      am.rollSpeed = 0;
+      continue;
+    }
+
+    if (prop.name === "bucket") {
+      var r = body.rotation();
+      _amQuat.set(r.x, r.y, r.z, r.w);
+      _amUpW.set(0, 1, 0).applyQuaternion(_amQuat);
+      _amUpLocal.copy(_amUpW).applyQuaternion(_amInvBoatQuat);
+      var tippedFactor = smoothDown(BUCKET_TIP_UP_HIGH, BUCKET_TIP_UP_LOW, Math.abs(_amUpLocal.y));
+      var av = body.angvel();
+      var bav = boatState.angVel;
+      var rollSpin = Math.abs(
+        (av.x - bav.x) * _amUpW.x +
+        (av.y - bav.y) * _amUpW.y +
+        (av.z - bav.z) * _amUpW.z
+      ) * tippedFactor;
+      var axial = bestTvx * _amUpW.x + bestTvy * _amUpW.y + bestTvz * _amUpW.z;
+      var crossSq = Math.max(0, bestTSpeed * bestTSpeed - axial * axial);
+      var crossSpeed = Math.sqrt(crossSq);
+      var expectedRollV = rollSpin * BUCKET_ROLL_RADIUS;
+      var excessCross = Math.max(0, crossSpeed - expectedRollV * 0.95);
+      var tippedSlide = Math.hypot(axial, excessCross);
+      am.rollSpeed = rollSpin;
+      am.slideSpeed = bestTSpeed + (tippedSlide - bestTSpeed) * tippedFactor;
+    } else {
+      am.rollSpeed = 0;
+      am.slideSpeed = bestTSpeed;
+    }
+  }
+
+  var items = worldState.constrainedInteractables;
+  for (var ji = 0; ji < items.length; ji++) {
+    var item = items[ji];
+    var jm = item.audioMotion;
+    if (!jm || !item.body) continue;
+    var theta = jointAngle(item);
+    var omega = jointOmega(item);
+    if ((theta <= 0.01 && omega <= 0) || (theta >= item.joint.limits[1] - 0.01 && omega >= 0)) {
+      jm.omegaAbs = 0;
+    } else {
+      jm.omegaAbs = Math.abs(omega);
+    }
+    jm.localX = item.joint.anchor.x + (item.centerOffset ? item.centerOffset.x : 0);
+    jm.localZ = item.joint.anchor.z + (item.centerOffset ? item.centerOffset.z : 0);
+  }
 }
 
 export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
@@ -763,6 +946,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
         }
       });
+      updateAudioMotion();
       holdList().forEach(function (hold) {
         hold.prop.body.resetForces(false);
         hold.prop.body.resetTorques(false);

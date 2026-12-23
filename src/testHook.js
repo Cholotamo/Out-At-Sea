@@ -91,6 +91,7 @@ import {
   resetCreakCooldowns,
   resetImpactState,
   setAudioMuted,
+  stopAllContinuousVoices,
   toggleAudioMute,
   triggerBoatCreak,
   updateAudio
@@ -221,7 +222,8 @@ export function installTestHook() {
       notifyPropImpact: notifyPropImpact,
       notifyJointSlam: notifyJointSlam,
       notifyWaterSplash: notifyWaterSplash,
-      resetImpactState: resetImpactState
+      resetImpactState: resetImpactState,
+      stopAllContinuousVoices: stopAllContinuousVoices
     };
   }
 }
