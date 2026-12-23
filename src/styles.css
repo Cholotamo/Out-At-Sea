@@ -46,15 +46,15 @@ body.touch .touch-only { display: inline; }
 body.touch .desktop-only { display: none; }
 
 /* ---------- The one visible control: joystick ----------
-   #joystickZone is an invisible responsive hit area in the
-   bottom-left; touching inside it spawns #joystick centered
+   #joystickZone is an invisible hit area snug around the resting
+   stick, bottom-left, and also bounds how far the stick follows; touching inside it spawns #joystick centered
    under the thumb after a tiny drag or short hold. Fading is
    opacity only so the zone stays ready with no input delay. */
 #joystickZone {
   position: fixed; z-index: 6; display: none;
   left: 0; bottom: 0;
-  width: calc(clamp(160px, 40vw, 250px) + env(safe-area-inset-left, 0px));
-  height: calc(clamp(160px, 42vh, 250px) + var(--bottom-pad));
+  width: calc(min(150px, 40vw) + env(safe-area-inset-left, 0px));
+  height: calc(min(170px, 42vh) + var(--bottom-pad));
   touch-action: none; pointer-events: auto;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }

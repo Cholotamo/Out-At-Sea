@@ -100,7 +100,7 @@ src/
     mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
     touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs parallel-drag clutch with breakout
     pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, midpoint clutch deltas, breakout hook
-    joystick.js               Floating dynamic-leash joystick (#joystickZone), delayed reveal, tap pass-through, selection guards
+    joystick.js               Floating joystick (#joystickZone bounds both touchdown and leash), delayed reveal, tap pass-through, selection guards
     touchRecovery.js         Releases touches whose lift was lost (checked against TouchEvent.touches; all on blur/hide)
 ```
 

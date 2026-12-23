@@ -25,3 +25,13 @@ _Avoid_: Clothing movement, cloth noise
 **Latch click**:
 The sound of a door or hatch latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
 _Avoid_: Door click, lock sound
+
+### Touch controls
+
+**Touch area**:
+The invisible corner of the screen where a thumb must land to start walking. A thumb landing anywhere else looks around or handles props.
+_Avoid_: Joystick area, dead zone, hit box
+
+**Follow zone**:
+The region the centre of the stick may drift within while chasing a thumb that has already landed. It is the same region as the touch area; a thumb beyond it keeps walking.
+_Avoid_: Leash area, drag zone

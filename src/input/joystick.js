@@ -107,8 +107,9 @@ export function joyUpdate(e) {
   }
 
   // Dynamic leash: dragging past JOY_R pulls the stick origin smoothly
-  // behind the thumb, clamped inside viewport/left-half bounds without
-  // jumping away from edge touchdowns.
+  // behind the thumb, but its centre never leaves #joystickZone. A thumb
+  // beyond that keeps walking at full deflection. Edge touchdowns closer to
+  // the screen edge than the visual fits do not make the origin jump.
   if (len > JOY_R) {
     var ux = dx / len;
     var uy = dy / len;
@@ -116,13 +117,13 @@ export function joyUpdate(e) {
     var nextOy = e.clientY - uy * JOY_R;
     var half = joyVisualHalf();
     var visMinX = half + JOY_EDGE_MARGIN;
-    var visMaxX = Math.max(visMinX, window.innerWidth - half - JOY_EDGE_MARGIN);
-    var leashMaxX = Math.max(visMinX, Math.min(window.innerWidth * 0.55 - half, visMaxX));
-    var visMinY = half + JOY_EDGE_MARGIN;
-    var visMaxY = Math.max(visMinY, window.innerHeight - half - JOY_EDGE_MARGIN);
+    var zone = inputState.joystickZone.getBoundingClientRect();
+    var leashMaxX = Math.max(visMinX, zone.right);
+    var leashMinY = Math.max(half + JOY_EDGE_MARGIN, zone.top);
+    var visMaxY = Math.max(leashMinY, window.innerHeight - half - JOY_EDGE_MARGIN);
     var minX = Math.min(inputState.joyOrigin.x, visMinX);
     var maxX = Math.max(inputState.joyOrigin.x, leashMaxX);
-    var minY = Math.min(inputState.joyOrigin.y, visMinY);
+    var minY = Math.min(inputState.joyOrigin.y, leashMinY);
     var maxY = Math.max(inputState.joyOrigin.y, visMaxY);
     inputState.joyOrigin.x = Math.max(minX, Math.min(maxX, nextOx));
     inputState.joyOrigin.y = Math.max(minY, Math.min(maxY, nextOy));
