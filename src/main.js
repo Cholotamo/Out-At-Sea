@@ -39,6 +39,7 @@ import { initKeyboard } from "./input/keyboard.js";
 import { initMouse } from "./input/mouse.js";
 import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
+import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
 import { installTestHook } from "./testHook.js";
 
@@ -107,6 +108,7 @@ function boot() {
   initMouse();
   initPointerEvents();
   initJoystick();
+  initTouchRecovery();
   initAudioSystem();
 
   bindResize();

@@ -101,6 +101,7 @@ src/
     touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs parallel-drag clutch with breakout
     pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, midpoint clutch deltas, breakout hook
     joystick.js               Floating dynamic-leash joystick (#joystickZone), delayed reveal, tap pass-through, selection guards
+    touchRecovery.js         Releases touches whose lift was lost (checked against TouchEvent.touches; all on blur/hide)
 ```
 
 ## State Ownership
@@ -127,7 +128,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`)
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
-7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`, `initAudioSystem()`
+7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`, `initTouchRecovery()`, `initAudioSystem()`
 8. `bindResize()` (runs `onResize()` immediately)
 9. `installTestHook()` (activates only when `?test=1`)
 10. Initial `syncCameraAndShadow()` placement and first `animate()` frame
@@ -170,5 +171,6 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Player sea-legs footing (~1.5° deadzone), slope bias & 35% partial camera follow | `src/player/movement.js`, `src/player/silhouette.js`, `src/interaction/grab.js`, `src/physics/handPhysics.js`, `src/interaction/throw.js` |
 | Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
+| Lost-touch recovery (stuck joystick, ghost look/pinch fingers) | `src/input/touchRecovery.js` |
 | Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, footsteps/pocket rustles/latch clicks, vestibule/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/playerSounds.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
 | PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |

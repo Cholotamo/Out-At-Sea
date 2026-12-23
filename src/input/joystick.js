@@ -188,6 +188,39 @@ export function joyEnd(e, cancelled) {
   joyReset(e);
 }
 
+function claimStick(pointerId, x, y) {
+  inputState.joyPointer = pointerId;
+  inputState.joyOrigin = { x: x, y: y };
+  inputState.joyRevealed = false;
+  inputState.joyVec.x = 0;
+  inputState.joyVec.z = 0;
+  inputState.joyVec.mag = 0;
+  inputState.joyKnob.style.transform = "translate(0px,0px)";
+  if (inputState.joyRevealTimer !== null) {
+    clearTimeout(inputState.joyRevealTimer);
+    inputState.joyRevealTimer = null;
+  }
+}
+
+function scheduleReveal(pointerId) {
+  inputState.joyRevealTimer = setTimeout(function () {
+    inputState.joyRevealTimer = null;
+    if (inputState.joyPointer !== pointerId) return;
+    if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing) return;
+    revealJoystick();
+  }, JOY_REVEAL_DELAY_MS);
+}
+
+// Hand the free stick to a finger already down in the zone
+// (see input/touchRecovery.js).
+export function adoptStick(pointerId) {
+  var jt = inputState.joyTouches[pointerId];
+  if (!jt) return;
+  claimStick(pointerId, jt.startX, jt.startY);
+  scheduleReveal(pointerId);
+  joyUpdate({ clientX: jt.x, clientY: jt.y });
+}
+
 export function initJoystick() {
   inputState.joystickZone = document.getElementById("joystickZone");
   inputState.joystick = document.getElementById("joystick");
@@ -239,17 +272,7 @@ export function initJoystick() {
       }
       return;
     }
-    inputState.joyPointer = e.pointerId;
-    inputState.joyOrigin = { x: e.clientX, y: e.clientY };
-    inputState.joyRevealed = false;
-    inputState.joyVec.x = 0;
-    inputState.joyVec.z = 0;
-    inputState.joyVec.mag = 0;
-    inputState.joyKnob.style.transform = "translate(0px,0px)";
-    if (inputState.joyRevealTimer !== null) {
-      clearTimeout(inputState.joyRevealTimer);
-      inputState.joyRevealTimer = null;
-    }
+    claimStick(e.pointerId, e.clientX, e.clientY);
 
     // A stage finger already down plus this stick finger
     // may be a left-side pair tap overlapping the stick.
@@ -275,12 +298,7 @@ export function initJoystick() {
       dropPairTapCandidate();
     }
 
-    inputState.joyRevealTimer = setTimeout(function () {
-      inputState.joyRevealTimer = null;
-      if (inputState.joyPointer !== e.pointerId) return;
-      if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing) return;
-      revealJoystick();
-    }, JOY_REVEAL_DELAY_MS);
+    scheduleReveal(e.pointerId);
   });
 
   inputState.joystickZone.addEventListener("pointermove", function (e) {

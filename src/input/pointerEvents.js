@@ -38,7 +38,7 @@ import {
   updateTwoTouchBreakout
 } from "./touchGestures.js";
 
-function endStagePointer(e, cancelled) {
+export function endStagePointer(e, cancelled) {
   var wasMultiTouch = e.pointerType === "touch" &&
     nonZoneTouchIds().length > 1;
   var tap = inputState.tapPointers[e.pointerId];

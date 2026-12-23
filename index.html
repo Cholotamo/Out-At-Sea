@@ -8571,6 +8571,34 @@ three/build/three.module.js:
     delete inputState.joyTouches[e.pointerId];
     joyReset(e);
   }
+  function claimStick(pointerId, x, y) {
+    inputState.joyPointer = pointerId;
+    inputState.joyOrigin = { x, y };
+    inputState.joyRevealed = false;
+    inputState.joyVec.x = 0;
+    inputState.joyVec.z = 0;
+    inputState.joyVec.mag = 0;
+    inputState.joyKnob.style.transform = "translate(0px,0px)";
+    if (inputState.joyRevealTimer !== null) {
+      clearTimeout(inputState.joyRevealTimer);
+      inputState.joyRevealTimer = null;
+    }
+  }
+  function scheduleReveal(pointerId) {
+    inputState.joyRevealTimer = setTimeout(function() {
+      inputState.joyRevealTimer = null;
+      if (inputState.joyPointer !== pointerId) return;
+      if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing) return;
+      revealJoystick();
+    }, JOY_REVEAL_DELAY_MS);
+  }
+  function adoptStick(pointerId) {
+    var jt = inputState.joyTouches[pointerId];
+    if (!jt) return;
+    claimStick(pointerId, jt.startX, jt.startY);
+    scheduleReveal(pointerId);
+    joyUpdate({ clientX: jt.x, clientY: jt.y });
+  }
   function initJoystick() {
     inputState.joystickZone = document.getElementById("joystickZone");
     inputState.joystick = document.getElementById("joystick");
@@ -8624,17 +8652,7 @@ three/build/three.module.js:
         }
         return;
       }
-      inputState.joyPointer = e.pointerId;
-      inputState.joyOrigin = { x: e.clientX, y: e.clientY };
-      inputState.joyRevealed = false;
-      inputState.joyVec.x = 0;
-      inputState.joyVec.z = 0;
-      inputState.joyVec.mag = 0;
-      inputState.joyKnob.style.transform = "translate(0px,0px)";
-      if (inputState.joyRevealTimer !== null) {
-        clearTimeout(inputState.joyRevealTimer);
-        inputState.joyRevealTimer = null;
-      }
+      claimStick(e.pointerId, e.clientX, e.clientY);
       var stageIds = Object.keys(inputState.touchPointers);
       if (stageIds.length > 0) {
         inputState.joyTouches[e.pointerId].tapInvalid = true;
@@ -8656,12 +8674,7 @@ three/build/three.module.js:
         }
         dropPairTapCandidate();
       }
-      inputState.joyRevealTimer = setTimeout(function() {
-        inputState.joyRevealTimer = null;
-        if (inputState.joyPointer !== e.pointerId) return;
-        if (inputState.pairTapCandidate && inputState.pairTapCandidate.suppressing) return;
-        revealJoystick();
-      }, JOY_REVEAL_DELAY_MS);
+      scheduleReveal(e.pointerId);
     });
     inputState.joystickZone.addEventListener("pointermove", function(e) {
       var jt = inputState.joyTouches[e.pointerId];
@@ -15915,6 +15928,79 @@ three/build/three.module.js:
       endStagePointer(e, true);
     });
   }
+  function cancelJoyTouch(id) {
+    joyEnd({ pointerId: Number(id) }, true);
+  }
+  function cancelStageTouch(id) {
+    endStagePointer({ pointerId: Number(id), pointerType: "touch" }, true);
+  }
+  function releaseAllTouches() {
+    Object.keys(inputState.joyTouches).forEach(cancelJoyTouch);
+    Object.keys(inputState.touchPointers).forEach(cancelStageTouch);
+  }
+  function surfaceFor(target) {
+    if (inputState.joystickZone.contains(target)) return inputState.joyTouches;
+    if (sceneState.stage.contains(target)) return inputState.touchPointers;
+    return null;
+  }
+  function linkLanded(touch) {
+    var tracked = surfaceFor(touch.target);
+    if (!tracked) return null;
+    var best = null, bestDist = Infinity;
+    Object.keys(tracked).forEach(function(id) {
+      var entry = tracked[id];
+      if (entry.touchId !== void 0) return;
+      var dist = Math.hypot(entry.startX - touch.x, entry.startY - touch.y);
+      if (dist < bestDist) {
+        best = id;
+        bestDist = dist;
+      }
+    });
+    if (best !== null) tracked[best].touchId = touch.id;
+    return tracked === inputState.joyTouches ? best : null;
+  }
+  function cancelStale(tracked, live, landedIds, eventT, cancel) {
+    Object.keys(tracked).forEach(function(id) {
+      var entry = tracked[id];
+      if (!entry) return;
+      var stale = entry.touchId === void 0 ? live.length === 0 && entry.downT <= eventT : live.indexOf(entry.touchId) === -1 || landedIds.indexOf(entry.touchId) !== -1;
+      if (stale) cancel(id);
+    });
+  }
+  function reconcile(live, landed, eventT) {
+    var landedIds = landed.map(function(touch) {
+      return touch.id;
+    });
+    var driver = inputState.joyPointer;
+    cancelStale(inputState.joyTouches, live, landedIds, eventT, cancelJoyTouch);
+    cancelStale(inputState.touchPointers, live, landedIds, eventT, cancelStageTouch);
+    var joyLanded = landed.map(linkLanded).filter(function(id) {
+      return id !== null;
+    });
+    if (driver !== null && inputState.joyPointer === null && joyLanded.length > 0) {
+      adoptStick(Number(joyLanded[0]));
+    }
+  }
+  function onTouchEvent(e) {
+    var live = Array.from(e.touches, function(touch) {
+      return touch.identifier;
+    });
+    var landed = e.type !== "touchstart" ? [] : Array.from(e.changedTouches, function(touch) {
+      return { id: touch.identifier, x: touch.clientX, y: touch.clientY, target: touch.target };
+    });
+    var eventT = performance.now();
+    setTimeout(function() {
+      reconcile(live, landed, eventT);
+    }, 0);
+  }
+  function initTouchRecovery() {
+    ["touchstart", "touchend", "touchcancel"].forEach(function(type) {
+      window.addEventListener(type, onTouchEvent, { capture: true, passive: true });
+    });
+    window.addEventListener("blur", releaseAllTouches);
+    window.addEventListener("pagehide", releaseAllTouches);
+    document.addEventListener("visibilitychange", releaseAllTouches);
+  }
   function installTestHook() {
     if (/[?&]test=1/.test(window.location.search)) {
       window.__littleTugTest = {
@@ -15944,6 +16030,16 @@ three/build/three.module.js:
         throwHeld,
         evaluateThrowGesture,
         setHeldDepthTarget,
+        getTouchState: function() {
+          return {
+            joyPointer: inputState.joyPointer,
+            joyMag: inputState.joyVec.mag,
+            joyX: inputState.joyVec.x,
+            joyTouches: Object.keys(inputState.joyTouches).length,
+            stageTouches: Object.keys(inputState.touchPointers).length,
+            lookPointer: inputState.lookPointer
+          };
+        },
         getTwoTouch: function() {
           return inputState.twoTouch ? {
             mode: inputState.twoTouch.mode,
@@ -16125,6 +16221,7 @@ three/build/three.module.js:
     initMouse();
     initPointerEvents();
     initJoystick();
+    initTouchRecovery();
     initAudioSystem();
     bindResize();
     installTestHook();

@@ -118,6 +118,16 @@ export function installTestHook() {
       throwHeld: throwHeld,
       evaluateThrowGesture: evaluateThrowGesture,
       setHeldDepthTarget: setHeldDepthTarget,
+      getTouchState: function () {
+        return {
+          joyPointer: inputState.joyPointer,
+          joyMag: inputState.joyVec.mag,
+          joyX: inputState.joyVec.x,
+          joyTouches: Object.keys(inputState.joyTouches).length,
+          stageTouches: Object.keys(inputState.touchPointers).length,
+          lookPointer: inputState.lookPointer
+        };
+      },
       getTwoTouch: function () {
         return inputState.twoTouch ? {
           mode: inputState.twoTouch.mode,
