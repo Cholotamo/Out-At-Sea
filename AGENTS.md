@@ -37,6 +37,13 @@ Before finishing any code change, run `npm run build` and `npm run test:parity`.
 5. **Test hook parity:** keep `src/testHook.js` (`window.__littleTugTest`) inert
    unless `?test=1` is present.
 
+## Design Notes
+
+Read the matching note before changing these areas; each records agreed decisions.
+
+- `docs/special-interactions.md`: objects acting on other objects, and why hold styles are left alone
+- `docs/cabin-design.md`: the cabin and its build slices
+
 ## Documentation
 
 When changing files, state fields on `src/state/*`, boot order, or gameplay

@@ -38,6 +38,22 @@ _Avoid_: Rim, lip, rail
 Held in one hand while its feet stay on the floor and it stays upright. The chair is dragged; it is only lifted when the hand goes well up.
 _Avoid_: Pulled, slid, pushed (walking into something shoves it)
 
+**Hold style**:
+How an object behaves while it is in the hand: free, gripped, two-handed or dragged. It ends when the hand lets go.
+_Avoid_: Special hold, grip type
+
+**Special interaction**:
+Something an object does to another object or place when the two fit together, such as the chair blocking the door. It can go on with nobody holding anything.
+_Avoid_: Special hold, combo
+
+**Magnet**:
+The pull between two matching spots that draws them together when close and resists parting them. It is a feel, not real magnetism.
+_Avoid_: Snap, socket, lock
+
+**Wedged**:
+Said of the chair when its top rail is held under the door handle, so the door cannot open.
+_Avoid_: Locked, latched, barricaded
+
 ### Light
 
 **Sun patch**:
