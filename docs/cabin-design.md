@@ -72,9 +72,9 @@ Built, at the faintest of the three strengths tried; awaiting phone verdict.
   boat rocks; cut off by the player and props through the shadow map.
 - 8-10 slow dust specks per shaft, about a pixel each, still under reduced
   motion. One merged mesh for shafts, one for dust.
-- Soft edges made of two flat bands, not a smooth blend, fading a little
-  towards the floor. More bands blur together at this strength; one solid crisp
-  beam was tried and not chosen.
+- Soft edges made of three flat bands, not a smooth blend, fading a little
+  towards the floor. Two and four bands and one solid crisp beam were tried and
+  not chosen.
 - The haze fades out close to the eye, so standing in a shaft leaves only dust.
 - Dust drifts slowly with the cabin's air and ignores whoever passes through.
 - Seen from the deck too, through the open door or a porthole.
