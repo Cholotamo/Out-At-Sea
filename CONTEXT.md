@@ -4,6 +4,24 @@ A first-person toy set on a rolling boat, where loose props slide, roll, knock a
 
 ## Language
 
+### Places aboard
+
+**Deckhouse**:
+The rust-red structure amidships, as seen from outside.
+_Avoid_: Cabin (for the exterior)
+
+**Cabin**:
+The room inside the deckhouse, entered by the cabin door. Its floor sits lower than the deck.
+_Avoid_: Vestibule, interior, below deck
+
+**Wheelhouse**:
+The ochre structure on top of the deckhouse. It cannot be entered.
+_Avoid_: Bridge, upper cabin
+
+**Companionway**:
+The short flight of steps between the cabin door and the cabin floor.
+_Avoid_: Stairs, ladder, ramp
+
 ### Sound
 
 **Scrape**:
