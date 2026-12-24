@@ -51,6 +51,16 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,
    lantern hook, warm interior materials/lighting within PS1 shader.
 
+### Light shafts (slice 3, agreed 2026-12-24)
+- Portholes only; the four starboard ones and the aft one catch the sun.
+  None from the door window or the open doorway.
+- Subtle warm haze, clearest against the green wainscot. Set its strength
+  together with the lantern's.
+- Live: follows the sun direction and stays joined to its sun patch as the
+  boat rocks; cut off by the player and props through the shadow map.
+- 8-10 slow dust specks per shaft, about a pixel each, still under reduced
+  motion. One merged mesh for shafts, one for dust.
+
 ## Acceptance (phone)
 - Walk in/out over steps smoothly, no stuck, no camera snap.
 - Shut door from inside; muffling still works.

@@ -22,6 +22,16 @@ _Avoid_: Bridge, upper cabin
 The short flight of steps between the cabin door and the cabin floor.
 _Avoid_: Stairs, ladder, ramp
 
+### Light
+
+**Sun patch**:
+The lit oval on the floor or furniture where the sun comes through a porthole.
+_Avoid_: Light spot, window shadow
+
+**Light shaft**:
+The visible column of light in the air between a porthole and its sun patch.
+_Avoid_: God ray, sunbeam, volumetric light
+
 ### Sound
 
 **Scrape**:
