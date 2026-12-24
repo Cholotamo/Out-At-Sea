@@ -26,11 +26,22 @@ Design notes. Status: **in design, nothing built yet.** Words are defined in
   for the 1.05m chair. On deck the handle is 0.91m up.
 - The connection feels like a magnet between the door handle and the top rail
   of the chair's back.
-- It blocks the door very strongly, but a hard enough yank or crash knocks the
-  chair loose.
-- Moving the chair away from the door undoes it, against the magnet's pull.
+- **The magnet is a force with a limited strength, and the chair stays an
+  ordinary physics object.** Anything that moves the chair hard enough parts
+  them: pulling it away by hand, shoving it with your body, throwing something
+  at it. No list of allowed breakers, no per-object rules.
+- Only the chair can break it. While connected the door cannot open at all:
+  pulling or flinging its handle only rattles it.
+- When it parts, nothing scripted happens: the chair falls, slides or stands as
+  physics has it, and the door is free.
+- It connects only while the chair is in the hand, then holds after letting go,
+  so a loose chair can never wedge the door by itself.
+- Only with the door shut, and with the chair's back facing it within about
+  45 degrees. The pull starts around 25cm and leans the chair back to the handle.
+- Rolling seas alone should never part them.
+- Feedback: the tug and the lean, a wooden knock with a small metal click made
+  from existing sounds, and the rattle. No glow.
 
 ## Open
 
-How the magnet behaves in the hand, which door positions count, what is hard
-enough to break it, and its sounds.
+Nothing for the chair. Pull strength and distances are to be tuned on a phone.
