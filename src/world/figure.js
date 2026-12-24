@@ -18,6 +18,7 @@ import {
   FIGURE_TORSO_PUSH_FORCE
 } from "../config/figure.js";
 import { worldState } from "../state/world.js";
+import { newMotion } from "../physics/figureMotion.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
@@ -67,7 +68,12 @@ export function buildFigure() {
     // Getting up (figureRise.js) and orders (figureWalk.js). `resting`: lies where it started until
     // handled or called; `order`: told to come; `go`: the walk it wants, m/s; `spin`: the turn, rad/s.
     resting: true, lie: 0, rise: null, tall: FIGURE_STEADY.height,
-    order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, spin: 0 };
+    order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, pace: 0, spin: 0, lookOff: 0,
+    // The recordings its muscles follow (figureMotion.js), and how surely, 0 while it staggers to 1.
+    motion: newMotion(), sure: 0,
+    // Where each foot stands, left and right (boat-local, null while it moves).
+    // The feet it brings forward while walking, left and right: how much, and where to (figureSteps.js).
+    planted: [null, null], carry: [0, 0], carryTo: [new THREE.Vector3(), new THREE.Vector3()] };
 
   FIGURE_LIMBS.forEach(function (limb) {
     (limb.sides ? [1, -1] : [0]).forEach(function (side) {

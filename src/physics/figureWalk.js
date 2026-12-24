@@ -1,7 +1,7 @@
 /**
  * @module physics/figureWalk
  * Orders for the figure, and turning them into a walk it wants: which way to turn
- * and how fast to go. figureSteps.js makes its feet do it. It does not know who
+ * and how fast to go. The recordings (figureMotion.js) and its feet (figureSteps.js) do it. It does not know who
  * gives the order. For now a tap does (interaction/orders.js); it walks straight
  * and waits when something is in the way.
  */
@@ -10,10 +10,11 @@ import { THREE } from "../lib/three.js";
 import { FIGURE_WALK } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { player } from "../state/player.js";
-import { boatLocalToWorldDir, boatWorldToLocalDir, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { boatLocalToWorldDir, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { clearance, floorBelow } from "./figureBalance.js";
+import { facingOf } from "./figureMotion.js";
 
-var _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _ahead = new THREE.Vector3(), _dir = new THREE.Vector3();
+var _v = new THREE.Vector3(), _dir = new THREE.Vector3();
 
 /** Come to the player, or stay where it is. It gets up first if it has to. */
 export function orderFigure(figure, come) {
@@ -22,30 +23,35 @@ export function orderFigure(figure, come) {
   if (come) figure.resting = false;
 }
 
-/** Set `go` and `spin` from the order; both ease off to nothing without one. */
+/**
+ * Set how fast it means to go (`pace`, and `go` over the deck) and turn (`spin`) from the
+ * order; all ease off to nothing without one. It walks the way it faces, so it comes round in an arc.
+ */
 export function followOrder(figure) {
-  var W = FIGURE_WALK, wantX = 0, wantZ = 0;
-  figure.spin = 0;
+  var W = FIGURE_WALK, pace = 0, spin = 0, look = 0;
+  var p = figure.byName.pelvis.body.translation(), face = facingOf(figure);
   if (figure.order && figure.brace === 1) {
-    var hips = figure.byName.pelvis.body, p = hips.translation(), r = hips.rotation();
     var at = boatWorldToLocalPoint(p, _v), dx = player.x - at.x, dz = player.z - at.z;
     var far = Math.hypot(dx, dz) || 1;
-    if (far < W.stop) figure.arrived = true;
+    if (far < W.stop + 0.05) figure.arrived = true;
     else if (far > W.again) figure.arrived = false;
-    boatWorldToLocalDir(_ahead.set(0, 0, -1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)), _ahead);
-    var off = Math.atan2(-dx, -dz) - Math.atan2(-_ahead.x, -_ahead.z);
-    off = Math.atan2(Math.sin(off), Math.cos(off));
-    if (Math.abs(off) > 0.08) figure.spin = Math.max(-W.turnSpeed, Math.min(W.turnSpeed, off * 3));
+    var off = Math.atan2(-dx, -dz) - (figure.motion.face === null ? face : figure.motion.face);
+    look = off = Math.atan2(Math.sin(off), Math.cos(off));
     boatLocalToWorldDir(_dir.set(dx / far, 0, dz / far), _dir).setY(0).normalize();
     figure.blocked = !figure.arrived && inTheWay(p, _dir, far);
-    if (!figure.arrived && !figure.blocked && Math.abs(off) < W.aligned) {
-      var speed = Math.min(W.speed, (far - W.stop) * 1.5 + 0.15) * Math.cos(off);
-      wantX = _dir.x * speed; wantZ = _dir.z * speed;
+    var walks = !figure.arrived && !figure.blocked && Math.abs(off) < (figure.pace > 0.1 ? 1.2 : W.aligned);
+    if (walks) pace = Math.min(W.speed, Math.sqrt(2 * W.slow * 0.7 * Math.max(0, far - W.stop)) + 0.12) * Math.max(0.3, Math.cos(off));
+    // Standing with you, it does not turn after every small move.
+    if (Math.abs(off) > (walks || Math.abs(figure.spin) > 0.05 ? 0.06 : 0.45)) {
+      var most = figure.pace > 0.3 ? W.curve : W.turnSpeed;
+      spin = Math.max(-most, Math.min(most, off * 2.5));
     }
   }
-  var go = figure.go, ex = wantX - go.x, ez = wantZ - go.z;
-  var k = Math.min(1, W.quicken * PHYS_DT / (Math.hypot(ex, ez) || 1));
-  go.x += ex * k; go.z += ez * k;
+  figure.lookOff = look;
+  figure.pace += Math.max(-W.slow * PHYS_DT, Math.min(W.quicken * PHYS_DT, pace - figure.pace));
+  figure.spin += Math.max(-W.swerve * PHYS_DT, Math.min(W.swerve * PHYS_DT, spin - figure.spin));
+  boatLocalToWorldDir(_dir.set(-Math.sin(face), 0, -Math.cos(face)), _dir).setY(0).setLength(figure.pace);
+  figure.go.x = _dir.x; figure.go.z = _dir.z;
 }
 
 /** Something solid at shin, hip or chest height, or no floor it could step to. */

@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Next: the user picks a walk (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done in v0.9.0. Next: its phone check, then getting up (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -63,8 +63,8 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - **Recordings guide the muscles** for standing, starting, walking, turning, stopping
   and getting up. The figure stays a physical body throughout.
 - **It walks like a sailor:** slower, feet wider, weight rolling from side to side. No
-  recording is one, so the user picks the nearest in `compare/walks.html` and how far
-  to push it.
+  recording is one, so the user picked the nearest in `compare/walks.html` and how far
+  to push it: **walk A (swagger, 104_44) at 40%**.
 - **Getting up** takes about 3 s, from separate recordings for lying on its back,
   front and side.
 - **It never gives up its movement because something touches it.** It keeps at it against
@@ -85,7 +85,10 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - After a medium or strong hit it **looks towards where it came from** for about a second.
   Off once it is the player's body.
 - **Order of work**, a phone check after each: the comparison page (built); standing and
-  walking; getting up; hits and falls.
+  walking (built); getting up; hits and falls.
+- **Built from four recordings:** standing (139_02), the walk, and turning on the spot each
+  way (69_16, 69_18). Setting off and stopping are blends between them with a lean, not
+  recordings of their own. Being held back, hit reactions and falls are not redone yet.
 
 **Source:** the [CMU motion capture database](http://mocap.cs.cmu.edu), as BVH files by
 Bruce Hahne ([copy](https://github.com/una-dinosauria/cmu-mocap)). Free for research and
@@ -126,8 +129,8 @@ changed versions).
   falls at 110. After seven steps without settling its legs give way.
 - **Legs aim as if the hips were level.** Aimed from the hips as they are, nothing
   brings tilted hips back, and it leaned and stepped for ever.
-- **A foot carries weight under its ankle**, 4.5cm behind the middle of the sole.
-  Balanced over the middle it crept forward and kept stepping.
+- **A foot carries weight behind the middle of the sole.** Balanced over the middle it crept
+  forward and kept stepping. It was 4.5cm; following the recorded posture 3cm fits better.
 - The hidden push's damping has to stay low for a limb as light as the hips, or it
   overcorrects every step and they tremble.
 - A stiffer hidden push made it a statue: a hard-thrown crate did nothing and it
@@ -138,8 +141,19 @@ changed versions).
   its knees), its weight goes back over its feet instead.
 - **Its own weight on the deck looks like a blow** while it lies there, so getting up
   only counts blows from loose objects.
-- **Walking is staggering on purpose.** The same steps, placed where its weight will be
-  half a stride later; speed it means to have is left out of what it catches.
+- **A walk is one long fall if you judge it by the feet.** Its weight passes well ahead of
+  them every stride, so walking it only catches itself when it is off from where the
+  recording has it. Speed and sway it means to have are left out as well.
+- **The foot it stands on keeps the time.** Played at a fixed rate, the recording and the
+  body drifted apart until it tripped. Now it steps sooner or later by where that foot is,
+  and planted feet do not slide.
+- **The foot in the air has to be helped.** In the recording it clears the floor by a
+  centimetre; the joints alone let it scuff. It is aimed at its recorded place, 3.5cm higher.
+- **Limbs weigh next to nothing about their own length.** Turning an arm as hard that way
+  as the others made it spin at 30 rad/s and pull the chest over. Hauled up by the arms it
+  does need that strength, to untwist them, so it is only held back once undisturbed.
+- **Standing feet need a memory.** Legs aimed at wherever the feet were let every sway shift
+  them; and a foot is tidied beside the other one, not under a body that sways.
 - A lone tap is only known once no second one follows, so an order starts half a
   second after the tap.
 

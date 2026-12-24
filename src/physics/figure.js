@@ -9,6 +9,7 @@ import {
   FIGURE_EASE_PULL,
   FIGURE_JOINT_DRAG,
   FIGURE_JOINTS,
+  FIGURE_MOTION,
   FIGURE_SOFT_STOP,
   FIGURE_SOFT_STOP_DRAG,
   FIGURE_SOFT_STOP_MAX,
@@ -20,11 +21,11 @@ import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { stepBalance } from "./figureBalance.js";
+import { wantedTurn } from "./figureMotion.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
 var ANG_X = 3;
-var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _sway = new THREE.Quaternion();
-var X = new THREE.Vector3(1, 0, 0);
+var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
 
 /** Joint the limbs together, once their bodies stand in their starting pose. */
 export function initFigure() {
@@ -79,8 +80,10 @@ function joinLimbs(figure, spec, side) {
       stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], aim: 0, lo: lo, hi: hi, eased: false };
   });
   axes.forEach(function (axis) { axis.aim = axis.stand; });
-  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, swing: 0 };
+  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, want: null, thin: 0 };
   if (spec.reach) {
+    var inertia = b.body.principalInertia();
+    made.thin = Math.min(inertia.x, inertia.y, inertia.z);   // about its length
     made.stand = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(axes[0].stand, axes[1].stand, axes[2].stand, "YXZ"));
   }
@@ -117,12 +120,35 @@ function reachPose(made, brace) {
     made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, -4, 4);
   });
   var p = made.a.body.rotation(), q = made.b.body.rotation();
-  _turn.set(p.x, p.y, p.z, p.w).multiply(made.stand).multiply(_sway.setFromAxisAngle(X, made.swing)).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
+  _turn.set(p.x, p.y, p.z, p.w).multiply(made.want || made.stand).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
   if (sin < 1e-4) return;
-  var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * made.spec.reach * brace * PHYS_DT;
+  // Upset, or held by you, its arms are no stronger than they need to be.
+  var firm = made.want && !heldAsWhole(made.b) ? worldState.figure.sure : 0;
+  var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
+  var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
+  // A limb weighs next to nothing about its own length: pulled as hard that way, it shakes.
+  _along.set(0, 1, 0).applyQuaternion(_child.copy(made.b.limb.stand).invert()).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
+  var twist = _turn.x * _along.x + _turn.y * _along.y + _turn.z * _along.z;
+  // Hauled up by them, though, only that strength untwists its arms.
+  twist *= firm * (Math.min(1, FIGURE_MOTION.twist * made.thin / (PHYS_DT * PHYS_DT) / pull) - 1);
+  _turn.x += _along.x * twist; _turn.y += _along.y * twist; _turn.z += _along.z * twist;
   made.b.body.applyTorqueImpulse({ x: _turn.x * k, y: _turn.y * k, z: _turn.z * k }, true);
   made.a.body.applyTorqueImpulse({ x: -_turn.x * k, y: -_turn.y * k, z: -_turn.z * k }, true);
+}
+
+/** On its feet, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
+function follow(figure, made) {
+  if (!figure.braced) { made.want = null; return; }
+  wantedTurn(figure, made.a, made.b, _want);
+  if (made.spec.reach) { made.want = (made.want || new THREE.Quaternion()).copy(_want); return; }
+  var kind = made.b.limb.kind, legs = kind === "thigh" || kind === "shin" || kind === "foot";
+  // A foot in the air is aimed at its place instead; its ankle still follows the recording.
+  var part = legs ? figure.motion.legs * (kind === "foot" ? 1 : 1 - figure.carry[made.side > 0 ? 1 : 0]) : 1, flip = _want.w < 0 ? -2 : 2;
+  made.axes.forEach(function (axis, i) {
+    var angle = flip * Math.asin(Math.max(-1, Math.min(1, i === 0 ? _want.x : i === 1 ? _want.y : _want.z)));
+    axis.aim += (Math.max(axis.lo, Math.min(axis.hi, angle)) - axis.aim) * part;
+  });
 }
 
 /** Before each physics step: balance, and set what every joint pulls towards. */
@@ -136,6 +162,7 @@ export function stepFigure() {
     figure.passes.forEach(function (pass) { pass.setContactsEnabled(!figure.passing); });
   }
   figure.joints.forEach(function (made) {
+    follow(figure, made);
     if (made.spec.reach) reachPose(made, figure.brace);
     if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
     var p = made.a.body.rotation(), q = made.b.body.rotation();

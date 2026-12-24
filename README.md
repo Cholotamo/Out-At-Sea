@@ -55,7 +55,7 @@ npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
-npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, getting up, coming when tapped
+npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, getting up, coming when tapped, walking as recorded
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
 npm run test:shadows # Playwright merged-shadow checks: nothing leaves its shadow behind, draw counts, speed readout
 npm run test:lantern # Playwright lantern checks: hook, hand, throws, overboard, where the light reaches
@@ -70,3 +70,8 @@ npm run test:recovery # Playwright lost-touch recovery checks (drawing off)
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.
+
+## Credits
+
+The figure moves after recordings: the data used in this project was obtained from
+[mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.

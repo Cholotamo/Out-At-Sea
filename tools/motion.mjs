@@ -141,3 +141,73 @@ export function ground(loop) {
   return loop;
 }
 export { HIP_Y };
+
+/** A stretch of standing or turning on the spot that repeats, with its turning and drifting taken out. `turn`: how far it turns, radians. */
+export function spotLoop({ frames, dt }, { min, max, turn = 0, blend = 0.25 }) {
+  const k = Math.round(blend / dt), yaws = [];
+  frames.forEach((f, i) => { const h = heading(f.turns[0]); yaws.push(i ? yaws[i - 1] + wrap(h - yaws[i - 1]) : h); });
+  const about = (a) => new Q().setFromAxisAngle(AXES.Y, a);
+  const feel = frames.map((f, i) => { const back = about(-yaws[i]); return [...f.turns.map((q) => back.clone().multiply(q)), ...f.feet.map((p) => p.clone().sub(f.hips).applyQuaternion(back))]; });
+  const apart = (a, b) => feel[a].reduce((s, x, i) => s + (x.isQuaternion ? x.angleTo(feel[b][i]) ** 2 : 20 * x.distanceToSquared(feel[b][i])), 0);
+  let best = { cost: Infinity };
+  for (let a = k + 1; a < frames.length; a++) {
+    for (let n = Math.round(min / dt); n <= max / dt && a + n < frames.length - 2; n++) {
+      const cost = apart(a, a + n) + apart(a + 2, a + n + 2) + 0.5 * apart(a - k, a + n - k) + 3 * (yaws[a + n] - yaws[a] - turn) ** 2;
+      if (cost < best.cost) best = { cost, a, n, turned: yaws[a + n] - yaws[a] };
+    }
+  }
+  const { a, n, turned, cost } = best, drift = frames[a + n].hips.clone().sub(frames[a].hips);
+  const middle = frames.slice(a, a + n).reduce((s, _, i) => s + yaws[a + i] - turned * i / n, 0) / n;
+  const local = (i) => {
+    const f = frames[i], along = (i - a) / n, back = about(-(middle + turned * along));
+    return { hips: f.hips.clone().sub(frames[a].hips).addScaledVector(drift, -along).setY(0).applyQuaternion(back),
+      turns: f.turns.map((q) => back.clone().multiply(q)) };
+  };
+  const loop = Array.from({ length: n }, (_, i) => {
+    const f = local(a + i), left = n - i;
+    if (left > k) return f;
+    const g = local(a + i - n), u = 1 - left / (k + 1), w = u * u * (3 - 2 * u);
+    return { hips: f.hips.lerp(g.hips, w), turns: f.turns.map((q, j) => q.slerp(g.turns[j], w)) };
+  });
+  const mid = loop.reduce((s, f) => s.add(f.hips), new V()).multiplyScalar(1 / n);
+  loop.forEach((f) => { f.hips.x -= mid.x; f.hips.z -= mid.z; });
+  return { frames: loop, dt, speed: 0, spin: turned / (n * dt), error: cost };
+}
+
+/** Wider feet, more weight from side to side and the torso leaning along, as the slider in compare/walks.html does; `s` 0..1. */
+export function sailor(loop, s) {
+  const roll = (q, by) => q.premultiply(new Q().setFromAxisAngle(AXES.Z, by));
+  loop.frames.forEach((f) => {
+    const more = f.hips.x * 0.9 * s; f.hips.x += more;
+    LIMBS.forEach((name, i) => {
+      const side = name.startsWith('left') ? -1 : 1;
+      if (/thigh|shin/.test(name)) roll(f.turns[i], side * 0.09 * s - more / 0.87);
+      else if (name === 'chest') roll(f.turns[i], -f.hips.x * 1.3 * s);
+      else if (/arm/.test(name)) roll(f.turns[i], side * 0.12 * s - f.hips.x * 1.3 * s);
+      else if (name === 'head') roll(f.turns[i], -f.hips.x * 0.4 * s);
+    });
+  });
+  loop.dt /= 1 - 0.12 * s; loop.speed *= 1 - 0.12 * s;
+  return loop;
+}
+
+/** Elbows and knees as the figure has them: the upper part twists so that the lower one only bends about x. */
+export function hinged(loop) {
+  loop.frames.forEach((f) => [[3, 5, 1], [4, 6, 1], [7, 9, -1], [8, 10, -1]].forEach(([up, low, way]) => {
+    const upper = f.turns[up], lower = f.turns[low];
+    const dir = new V(0, -1, 0).applyQuaternion(lower).applyQuaternion(upper.clone().invert());
+    // Ahead is -z. Nearly straight, there is little to tell the way it bends from.
+    const sure = Math.min(1, Math.hypot(dir.x, dir.z) / 0.25);
+    upper.multiply(new Q().setFromAxisAngle(AXES.Y, Math.atan2(way * -dir.x, way * -dir.z) * sure));
+    f.turns[low] = upper.clone().multiply(new Q().setFromAxisAngle(AXES.X, way * Math.acos(Math.max(-1, Math.min(1, -dir.y)))));
+  }));
+  return loop;
+}
+
+/** Start the loop where the right foot is highest, so that walking and turning keep step. */
+export function inStep(loop) {
+  const lift = loop.frames.map((f) => ankles(f.turns)).map(([r, l]) => r.y - l.y);
+  const at = lift.indexOf(Math.max(...lift));
+  loop.frames.push(...loop.frames.splice(0, at));
+  return loop;
+}

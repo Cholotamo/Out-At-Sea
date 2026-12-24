@@ -42,7 +42,7 @@ export var FIGURE_JOINTS = [
   { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], stand: [0.25], hold: 120, sides: true },
   { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], ease: [0.8, 0, 0.15], stand: [0.05, 0, 0.03], hold: 1500, sides: true },
   { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], ease: [-0.8], stand: [-0.07], hold: 2500, sides: true },
-  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], ease: [-0.35, 0, 0], stand: [0.02, 0, -0.03], hold: 1500, sides: true }
+  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.35, 0.35], z: [-0.25, 0.25], ease: [-0.35, 0, 0], stand: [0.02, 0, -0.03], hold: 1500, sides: true }
 ];
 
 // Limp: joints only drag a little, so limbs settle instead of flapping.
@@ -94,7 +94,7 @@ export var FIGURE_BRACE = {
 /* The hidden steadying push, all of it limited. It shares the feet's grip on the
    deck: off its feet there is none. */
 export var FIGURE_STEADY = {
-  heel: 0.045,           // m from the middle of a foot back to where it carries the weight
+  heel: 0.03,           // m from the middle of a foot back to where it carries the weight
   height: 0.975,         // m, hips above the floor when standing
   lift: 2600, liftDrag: 420, liftMax: 260,     // N/m, N per m/s, N; it weighs 441 N
   slide: 420, slideDrag: 230, slideMax: 85,    // keeps its weight over its feet
@@ -140,16 +140,43 @@ export var FIGURE_RISE = {
 };
 /* Walking to an order. */
 export var FIGURE_WALK = {
-  speed: 0.75,           // m/s
-  quicken: 1.2,          // m/s², how fast it gets going and stops
+  speed: 0.9,            // m/s, as its walk was recorded
+  quicken: 0.8,          // m/s², how fast it gets going
+  slow: 1.0,             // m/s², and stops
   stop: 1.05,            // m from you, arm's length
   again: 1.5,            // m away before it follows once more
-  aligned: 0.6,          // rad off course at most while it walks; beyond, it turns first
-  turnSpeed: 1.8,        // rad/s
-  time: 0.34,            // s for a step
-  twist: 0.35,           // rad a foot may point off its hips before it is stepped round
-  armSwing: 1.1,         // rad per metre the opposite foot is ahead
+  aligned: 0.9,          // rad off course at most while it walks; beyond, it turns first
+  turnSpeed: 1.5,        // rad/s on the spot
+  curve: 0.9,            // rad/s while walking, so it comes round in an arc
+  swerve: 3,             // rad/s², how fast it starts and stops turning
+  time: 0.34,            // s for a step brought round under it
+  twist: 0.5,            // rad a foot may point off its hips before it is stepped round
   look: 0.55,            // m ahead it checks for something in the way
   drop: 0.3,             // m up or down it will not step
   tapReach: 16           // m from which a tap still reaches it
+};
+/* Following the recordings (physics/figureMotion.js). */
+export var FIGURE_MOTION = {
+  blend: 0.45,           // s to change from standing to walking or turning
+  legs: 3,               // how soon its legs follow the recording rather than where its feet stand
+  keep: 4,               // per metre the foot it stands on is out of place, how much sooner or later it steps
+  strain: 0.45,          // held back, how much of its pace its legs keep up
+  turned: 0.5,           // rad it may be turned off its way before it settles for that
+  lean: 0.09,            // rad into setting off and stopping
+  look: 0.9,             // rad its head may turn towards where it is going
+  headUp: 0.6,           // of the way from the recorded head to a level one
+  arms: 45,              // N·m per rad, shoulders
+  neck: 40,
+  twist: 0.5,            // of what would turn one right round in a step, about a limb's own length; more shakes
+  turn: 260, turnDrag: 14, turnMax: 75,   // N·m/rad, per rad/s, N·m; hips and chest, undisturbed
+  lift: 6000, liftMax: 340,               // N/m, N; walking or turning
+  slide: 1600, slideDrag: 420, slideMax: 130,          // keeps its weight over its feet and up to its pace
+  stance: 0.16,          // m from its middle to each foot, standing
+  reach: 0.3,            // m off where the recording has it before it steps to catch itself
+  plant: 4000, plantDrag: 60, plantMax: 70,   // N/m, N per m/s, N; keeps a foot it stands on in place
+  dragged: 0.06,         // m off before it lets that go
+  ease: 0.05,            // m further it lets its weight wander while nothing has upset it
+  clear: 0.035,          // m a foot clears the floor beyond what was recorded
+  carry: 1.8,            // times as strongly as when it staggers, it brings a foot forward
+  back: 0.8              // s to be sure of itself again after a stagger
 };

@@ -7,20 +7,22 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_BRACE, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
+import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
+import { stepMotion, wantedInWorld } from "./figureMotion.js";
 import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
 import { followOrder } from "./figureWalk.js";
 
+var STOOD = 0.98;   // m, how high the recordings have its hips when it just stands
 var BOUNCE = 1.5;   // stopping it dead is 1, throwing it straight back 2
 var UP = new THREE.Vector3(0, 1, 0), DOWN = { x: 0, y: -1, z: 0 };
 var _up = new THREE.Vector3(), _spine = new THREE.Vector3(), _turn = new THREE.Vector3();
-var _q = new THREE.Quaternion();
+var _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _side = new THREE.Vector3();
 
 /** Muscles off, at once, and for at least `daze` seconds. */
 export function goLimp(figure, daze) {
@@ -30,7 +32,11 @@ export function goLimp(figure, daze) {
   figure.step = null;
   figure.striding = false;
   figure.rise = null;
-  figure.lie = figure.go.x = figure.go.z = figure.spin = 0;
+  figure.lie = figure.go.x = figure.go.z = figure.spin = figure.pace = figure.lookOff = figure.sure = 0;
+  figure.motion.face = null;
+  figure.carry[0] = figure.carry[1] = 0;
+  figure.planted[0] = figure.planted[1] = null;
+  figure.motion.walk = figure.motion.turn = figure.motion.legs = 0;
   figure.tall = FIGURE_STEADY.height;
   figure.daze = daze || 0;
 }
@@ -104,6 +110,11 @@ export function stepBalance(figure) {
   figure.brace = Math.min(1, figure.brace + PHYS_DT / B.ramp);
   var weight = weightOf(figure, pelvis);
   followOrder(figure);
+  var catching = figure.stagger > 0 && figure.calm < 0.25;
+  // Not while it catches itself, or dangles from your hands with its feet barely down.
+  figure.sure = catching || !feet.length || height > figure.tall + 0.05 ? 0 : Math.min(1, figure.sure + PHYS_DT / FIGURE_MOTION.back);
+  stepMotion(figure, catching);
+  figure.tall = FIGURE_STEADY.height + (figure.motion.tall - STOOD) * figure.sure;
   if (!stepFeet(figure, feet, weight, height)) { goLimp(figure, B.daze); return; }
   if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
 }
@@ -116,8 +127,6 @@ export function stand(figure) {
   figure.offFeet = 0;
   figure.tall = FIGURE_STEADY.height;
 }
-
-function limited(value, max) { return Math.max(-max, Math.min(max, value)); }
 
 /** Where a foot carries the weight: under its ankle, not in the middle of its sole. */
 export function standsAt(foot) {
@@ -139,26 +148,43 @@ export function weightOf(figure, pelvis) {
   return w;
 }
 
-/** The hidden push: weight over the feet, hips at standing height, torso upright. */
+/**
+ * The hidden push: weight over the feet, hips at the height and torso turned the way the
+ * recording has them. Undisturbed it is strong enough to follow that closely; while it
+ * staggers (`sure` 0) it is no stronger than it takes to stand.
+ */
 function steady(figure, feet, weight, height, pelvis, chest) {
-  var S = FIGURE_STEADY, on = figure.brace * PHYS_DT;
-  var footX = 0, footZ = 0;
+  var S = FIGURE_STEADY, M = FIGURE_MOTION, on = figure.brace * PHYS_DT, m = figure.motion, sure = figure.sure;
+  function mix(a, b) { return a + (b - a) * sure; }
+  var footX = 0, footZ = 0, step = figure.step;
+  // Tidying a foot it leans onto the other one.
+  if (step && !step.catching && feet.length === 2) feet = feet.filter(function (foot) { return foot !== step.foot; });
   feet.forEach(function (foot) {
     var c = standsAt(foot);
     footX += c.x / feet.length; footZ += c.z / feet.length;
   });
-  // Mid-step it only slows down: its feet are not yet where its weight should go.
-  var walking = figure.go.x || figure.go.z, slide = figure.step || walking ? 0 : S.slide;
-  var fx = (footX - weight.x) * slide - (weight.vx - figure.go.x) * S.slideDrag;
-  var fz = (footZ - weight.z) * slide - (weight.vz - figure.go.z) * S.slideDrag;
-  var k = Math.min(1, S.slideMax / (Math.hypot(fx, fz) || 1)) * on / 2;
-  var fy = Math.max(0, Math.min(S.liftMax, (S.height - height) * S.lift - weight.vy * S.liftDrag)) * on / 2;
+  // To its right, over the deck: the recorded sway from foot to foot.
+  _side.set(1, 0, 0).applyQuaternion(m.facing);
+  var lean = step ? 0 : m.side * (1 - m.legs), sway = m.sway * sure;
+  // Catching itself, mid-step it only slows down: its feet are not yet where its weight should go.
+  var slide = step && step.catching ? 0 : mix(S.slide, M.slide) * (1 - m.legs), drag = mix(S.slideDrag, M.slideDrag);
+  var fx = (footX + _side.x * lean - weight.x) * slide - (weight.vx - figure.go.x - _side.x * sway) * drag;
+  var fz = (footZ + _side.z * lean - weight.z) * slide - (weight.vz - figure.go.z - _side.z * sway) * drag;
+  var k = Math.min(1, mix(S.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on / 2;
+  // Standing, its own legs carry more of it, or its feet would creep over the deck.
+  var up = sure * m.legs, lift = S.lift + (M.lift - S.lift) * up, liftMax = S.liftMax + (M.liftMax - S.liftMax) * up;
+  var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift - weight.vy * S.liftDrag)) * on / 2;
   [pelvis, chest].forEach(function (limb) {
     limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
-    var w = limb.body.angvel(), b = boatState.angVel;
-    _turn.crossVectors(upOf(limb, _up), UP).multiplyScalar(S.turn);
-    _turn.x -= (w.x - b.x) * S.turnDrag; _turn.y -= (w.y - b.y - figure.spin) * S.turnDrag; _turn.z -= (w.z - b.z) * S.turnDrag;
-    _turn.multiplyScalar(limited(S.turnMax / (_turn.length() || 1), 1) * on / 2);
-    limb.body.applyTorqueImpulse(_turn, true);
+    var w = limb.body.angvel(), b = boatState.angVel, r = limb.body.rotation();
+    _turn.crossVectors(upOf(limb, _up), UP).multiplyScalar(S.turn * (1 - sure));
+    // The shortest way from how it is turned to how it should be.
+    wantedInWorld(figure, limb, _q).multiply(_p.set(-r.x, -r.y, -r.z, r.w));
+    var half = Math.acos(Math.min(1, Math.abs(_q.w))), sin = Math.max(1e-4, Math.sin(half));
+    var pull = (_q.w < 0 ? -1 : 1) * 2 * half / sin * M.turn * sure, slow = mix(S.turnDrag, M.turnDrag);
+    _turn.x += _q.x * pull - (w.x - b.x) * slow;
+    _turn.y += _q.y * pull - (w.y - b.y - figure.spin) * slow;
+    _turn.z += _q.z * pull - (w.z - b.z) * slow;
+    limb.body.applyTorqueImpulse(_turn.clampLength(0, mix(S.turnMax, M.turnMax)).multiplyScalar(on / 2), true);
   });
 }
