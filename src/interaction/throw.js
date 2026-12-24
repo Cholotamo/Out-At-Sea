@@ -6,6 +6,7 @@
 
 import { THREE } from "../lib/three.js";
 import { isDragged } from "../physics/dragHold.js";
+import { partsOf, setMotion } from "../physics/floppy.js";
 import {
   DEPTH_MAX,
   DEPTH_MIN,
@@ -305,10 +306,11 @@ export function throwHeld(gesture, hold) {
   // from, both hands at once.
   releaseGrab(true, hold, true);
   body.wakeUp();
-  body.setLinvel({ x: vx, y: vy, z: vz }, true);
-  body.setAngvel({ x: ax, y: ay, z: az }, true);
-  body.enableCcd(true);
-  prop.ccdEnabled = true;
+  setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });
+  partsOf(prop).forEach(function (part) {
+    part.body.enableCcd(true);
+    part.ccdEnabled = true;
+  });
   prop.sleepTimer = 0;
   // The same pinch/scroll motion must not instantly re-grab.
   handState.grabCooldownUntil = performance.now() + 650;

@@ -166,6 +166,7 @@ export var IMPACT_SOFT_SURFACE_LP_HZ = 2200;
    heavier props lower and louder (bedding_thump_01..03.mp3: -21.0/-18.9/-19.6 dB
    mean, about -3.5 dB peak). */
 export var IMPACT_THUMP_GAIN = 0.42;
+export var IMPACT_THUMP_CLOTH_MUL = 0.6;     // bedding itself landing on something
 export var IMPACT_THUMP_TRIMS = [1.0, 1.0, 1.2];
 export var IMPACT_THUMP_MASS_BASE = 0.5;     // gain = base + slope * sqrt(kg)
 export var IMPACT_THUMP_MASS_SLOPE = 0.3;

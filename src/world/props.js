@@ -1,6 +1,6 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
@@ -9,7 +9,8 @@ import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_FLOOR_Y } from "../config/cabin.js";
-import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN } from "../config/furniture.js";
+import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
+import { attachSkin } from "../physics/floppy.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -191,6 +192,62 @@ function buildCan() {
       gravityComp: 0.35, heldAngDamp: 5,   // so short a swing would jingle on for seconds
       colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
     })).restAngDamp = 0.3;   // settles after a good roll
+}
+
+// A smooth cushion: thick in the middle, pinched to a seam, corners drawn out.
+function cushionGeometry(length, width, thick) {
+  var nx = 14, nz = 8, pos = [], uv = [], index = [], seen = {};
+  function vertex(i, k, side) {
+    var edge = i === 0 || k === 0 || i === nx || k === nz;
+    var key = i + "," + k + "," + (edge ? 0 : side);
+    if (seen[key] == null) {
+      var u = i / nx * 2 - 1, v = k / nz * 2 - 1;
+      var y = edge ? 0 : side * thick / 2 * Math.pow((1 - u * u * u * u) * (1 - v * v * v * v), 0.6);
+      var x = u * length / 2 * (0.93 + 0.07 * v * v), z = v * width / 2 * (0.9 + 0.1 * u * u);
+      seen[key] = pos.length / 3;
+      pos.push(x, y, z);
+      uv.push(i / nx, k / nz);
+    }
+    return seen[key];
+  }
+  [1, -1].forEach(function (side) {
+    for (var i = 0; i < nx; i++) {
+      for (var k = 0; k < nz; k++) {
+        var a = vertex(i, k, side), b = vertex(i, k + 1, side);
+        var c = vertex(i + 1, k + 1, side), d = vertex(i + 1, k, side);
+        if (side > 0) index.push(a, b, c, a, c, d); else index.push(a, c, b, a, d, c);
+      }
+    }
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+function buildPillow() {
+  var P = PILLOW, g = new THREE.Group(), S = PILLOW_SPAWN;
+  var clothMat = psxMaterial({ map: sceneState.textures.tickingTex });
+  var skin = part(g, cushionGeometry(P.length, P.width, P.thick), clothMat, 0, 0, 0);
+  function box(piece, x, y, z) {
+    return { piece: piece, half: { x: x, y: y, z: z }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 / 3 };
+  }
+  var pillow = registerProp("pillow", g, new THREE.Vector3(S.x, S.y, S.z), 0, P.mass, [clothMat], {
+    sound: "bedding",
+    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85,
+    gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5,
+    boundRadius: 0.38, releaseLinCap: 9, releaseAngCap: 9,
+    floppy: { at: [-P.piece, 0, P.piece], stiffness: P.stiffness, damping: P.damping,
+      maxBend: P.maxBend, blend: 0.06 },
+    colliders: [box(0, P.piece / 2, 0.042, 0.15), box(1, P.piece / 2, 0.055, 0.155), box(2, P.piece / 2, 0.042, 0.15)],
+    colliderFriction: 0.7, colliderRestitution: 0,
+    pushHalf: { x: P.length / 2 - 0.02, y: 0.055, z: P.width / 2 - 0.02 },
+    pushMu: 0.7, pushGain: 8, pushMaxForce: 30, pushSpeedFactor: 0.8, pushHeight: 0.05,
+    buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.03, eqDraft: 0.07, linDrag: 4.0, angDrag: 0.05 }
+  });
+  pillow.restAngDamp = 1;
+  attachSkin(pillow, skin);
 }
 
 export function buildProps() {
@@ -541,4 +598,5 @@ export function buildProps() {
   })();
   buildMug();
   buildCan();
+  buildPillow();
 }

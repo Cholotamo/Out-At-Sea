@@ -52,6 +52,14 @@ export var MUG_SPAWN = { x: 0.68, y: TABLE_TOP_Y + MUG.h / 2, z: 0.25, yaw: 0.9 
 export var CAN = { r: 0.045, h: 0.118, mass: 0.45 };
 export var CAN_SPAWN = { x: -1.86, y: SHELF_LEVELS_Y[2] + CAN.h / 2, z: 2.72, yaw: 0.4 };
 
+/* ================= Pillow (loose prop) =================
+   Three rigid pieces in a row along local x, hinged (physics/floppy.js). It
+   starts across the fore end of the bunk. */
+export var PILLOW = { length: 0.54, width: 0.38, thick: 0.18, mass: 0.6,
+  piece: 0.17,            // centre to centre
+  stiffness: 500, damping: 25, maxBend: 1.7 };
+export var PILLOW_SPAWN = { x: 1.67, y: BUNK_TOP_Y + 0.055, z: BUNK.z0 + 0.2 };
+
 /**
  * Every solid box: x0..x1, y0..y1, z0..z1, `mat` (sceneState.materials key)
  * and `surface` (impact material; "bedding" thumps and brushes).

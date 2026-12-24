@@ -80,7 +80,8 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
 - Seen from the deck too, through the open door or a porthole.
 
 ### Loose things (slice 3b, agreed 2026-12-24)
-Two commits: mug and can first (**built**), then the pillow by itself.
+Two commits: mug and can first, then the pillow by itself.
+**Both built**, phone check pending.
 - **Pillow:** three rigid pieces, a middle and two ends, on springy hinges under
   one smooth skin. Medium limp: held by one end, the far end hangs well down and
   wobbles; put down, it slowly springs back flat. Counts as bedding wherever it

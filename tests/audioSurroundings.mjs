@@ -673,7 +673,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(batchD.afterDeadzone.activeCount, 0, `${label}: sub-threshold deadzone stops all continuous voices (got ${batchD.afterDeadzone.activeSummary})`);
 
   // --- Slice 5 Batch E: footsteps, pocket rustles & latch clicks, all through real movement and physics ---
-  const batchE = await page.evaluate(() => {
+  const batchE = await page.evaluate(async () => {
     const t = window.__littleTugTest;
     const dt = 1 / 60;
     const counts = () => t.getAudioState().player.counts;
@@ -760,6 +760,8 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       });
       return { ...d, angle: t.jointAngle(door), slams: t.getAudioState().impacts.counts.doorSlam - slams };
     };
+    // Simulated faster than sounds play, earlier hits still fill the voice limit: hear them out.
+    for (let i = 0; i < 60 && t.getAudioState().impacts.activeVoices > 0; i++) await new Promise((r) => setTimeout(r, 50));
     stand(-0.93, 5.6);
     out.gentleClose = closeDoor(0);   // left ajar: the latch spring pulls it in
     out.hardClose = closeDoor(4);

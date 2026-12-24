@@ -59,6 +59,7 @@ import {
   IMPACT_TIN_RATE,
   MAGNET_CLICK_MUL,
   MAGNET_KNOCK_MUL,
+  IMPACT_THUMP_CLOTH_MUL,
   IMPACT_THUMP_GAIN,
   IMPACT_THUMP_MASS_BASE,
   IMPACT_THUMP_MASS_SLOPE,
@@ -192,6 +193,7 @@ function propMaterialKind(prop) {
   if (prop.name === "crate") return "wood";
   if (prop.name === "bucket") return "metal_big";
   if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
+  if (prop.tuning.sound === "bedding") return "bedding";
   return "wood";
 }
 
@@ -348,11 +350,12 @@ function playImpactGroup(groupName, strength, spatial, opts) {
 
 function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
   opts = opts || {};
-  if (otherMaterial === "bedding") {
+  var isCloth = prop.tuning.sound === "bedding";
+  if (isCloth || otherMaterial === "bedding") {
     var kg = Math.max(0.1, prop.mass);
     return playImpactGroup("thump", strength, spatial, {
       rate: IMPACT_THUMP_RATE * Math.pow(kg, -IMPACT_THUMP_RATE_POW),
-      layerMul: IMPACT_THUMP_MASS_BASE + IMPACT_THUMP_MASS_SLOPE * Math.sqrt(kg),
+      layerMul: (isCloth ? IMPACT_THUMP_CLOTH_MUL : 1) * (IMPACT_THUMP_MASS_BASE + IMPACT_THUMP_MASS_SLOPE * Math.sqrt(kg)),
       label: "thump"
     });
   }
@@ -569,7 +572,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
     isDoorThreshold: false
   });
 
-  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin";
+  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "bedding";
   var isBucket = prop.name === "bucket";
   var grpName = isSmall ? "splashSmall" : "splashBig";
   var played = playImpactGroup(grpName, strength, spatial, {

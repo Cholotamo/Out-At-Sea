@@ -50,6 +50,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
+npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
 npm run test:cabin   # Playwright cabin, companionway, furniture, porthole & muffling checks
 npm run test:carry   # Playwright carried-object facing stabilization checks

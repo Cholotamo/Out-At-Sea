@@ -39,7 +39,7 @@ src/
     cabin.js                  Cabin/companionway/porthole dimensions, isInsideCabin(), standingLevelY() (deck, steps slope, cabin floor)
     lightShafts.js            Light shaft strength, fades and dust amounts
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
-    furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug & can size & spawn
+    furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
@@ -80,7 +80,7 @@ src/
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow rig
@@ -95,6 +95,7 @@ src/
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
+    floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 
   interaction/
@@ -179,6 +180,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Cabin & companionway: player walks a smooth slope (`standingLevelY()`), props hit real stepped colliders | `src/config/cabin.js`, `src/world/cabin.js`, `src/player/movement.js`, `src/physics/world.js` |
 | Cabin furniture: bunk, counter, funnel casing, table, shelf, drawer unit (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
+| Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |
 | Bucket (6-sided hex rolling collider, held-disabled rim), crate, 5-box wrench, calm-sea friction, buoyancy & speed-gated CCD | `src/world/props.js`, `src/physics/world.js`, `src/state/physics.js`, `src/config/sea.js`, `src/config/interaction.js` |
 | 6-DOF boat buoyancy, mooring, weight-shift heel & coordinate frames | `src/physics/boatPhysics.js`, `src/physics/waves.js`, `src/state/boat.js`, `src/config/sea.js` |

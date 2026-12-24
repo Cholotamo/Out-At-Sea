@@ -81,6 +81,18 @@ export function initTexturesAndMaterials() {
   ["cabinWallTex", "wainscotTex", "cabinFloorTex"].forEach(function (key) {
     sceneState.textures[key].wrapS = sceneState.textures[key].wrapT = THREE.RepeatWrapping;
   });
+  sceneState.textures.tickingTex = canvasTexture(64, 64, function (g, w, h) {
+    g.fillStyle = "#e4dcc6"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#9aa5ab";
+    for (var i = 0; i < 6; i++) g.fillRect(0, i * w / 6 + 4, w, 2);
+    // Shaded toward the seam, so it looks plump in flat light.
+    [[0, 0, w, 0], [w, 0, 0, 0], [0, 0, 0, h], [0, h, 0, 0]].forEach(function (d) {
+      var grad = g.createLinearGradient(d[0], d[1], d[2], d[3]);
+      grad.addColorStop(0, "rgba(70,60,48,0.55)");
+      grad.addColorStop(0.28, "rgba(70,60,48,0)");
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    });
+  });
   sceneState.textures.strawTex = canvasTexture(96, 96, function (g, w, h) {
     g.fillStyle = "#c9b183"; g.fillRect(0, 0, w, h);
     for (var i = 0; i < 130; i++) {
