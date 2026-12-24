@@ -27,15 +27,15 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
 - The connection feels like a magnet between the door handle and the top rail
   of the chair's back.
 - **The magnet is a force with a limited strength, and the chair stays an
-  ordinary physics object.** Anything that moves the chair hard enough parts
-  them: pulling it away by hand, shoving it with your body, throwing something
-  at it. No list of allowed breakers, no per-object rules.
-- Only the chair can break it. The door stays shut through friction, not a lock:
-  the door pushes the leaning chair into the deck, so its feet grip harder the
-  harder it is pushed. They grip better only while connected (about 0.9, where
-  the lean needs about 0.65), and not so much that the chair cannot be shoved.
-  While someone holds or throws the door they grip much harder, so repeated
-  tries cannot walk the chair along.
+  ordinary physics object.** No list of allowed breakers, no per-object rules.
+- **The feet grip very hard for as long as it is wedged** (2.5), so the wedge is
+  a solid barricade: taking the chair away by hand is the way to free it.
+  Shoves and thrown objects leave it in place. This replaces the first version,
+  where those could free it: friction cannot tell who is pushing, so holding
+  against the door and giving way to a shove needed a grip that switched on
+  only while the door was worked. Simple and solid was preferred.
+- The door stays shut through friction, not a lock: it pushes the leaning chair
+  into the deck, so the feet grip harder the harder it is pushed.
 - Throwing the door is a short push with limited force, not an instant launch.
   If its free edge has not moved 5cm after a tenth of a second, it was not a
   throw: it thuds and the hand keeps hold. Same for the fore hatch, and for
@@ -52,7 +52,7 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
   45 degrees. The pull starts up to about half a metre out, so it
   need not be lined up exactly.
 - It stands centred on the door, not on the handle: the mast base is just to
-  starboard, and closer to it a shove only braces the chair.
+  starboard, and closer to it the chair is awkward to take away.
 - The door does not feel the magnet pull back, or dragging the chair off would
   swing it open.
 - Rolling seas alone should never part them.

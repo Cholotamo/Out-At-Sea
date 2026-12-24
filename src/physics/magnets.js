@@ -48,7 +48,7 @@ export function initMagnets() {
     var magnet = {
       cfg: cfg, prop: prop, fixture: fixture, stop: stop, stopOn: false,
       reach: 0,             // 0 out of reach .. 1 together, scales how much the hand yields
-      connected: false, parted: false, feet: null, rattleIn: 0, lastOmega: 0
+      connected: false, parted: false, rattleIn: 0, lastOmega: 0
     };
     prop.magnet = magnet;
     worldState.magnets.push(magnet);
@@ -60,24 +60,13 @@ export function magnetReach(prop) {
   return prop.magnet ? prop.magnet.reach : 0;
 }
 
-// Feet grip: as ever when apart, better while connected, hard while the fixture
-// itself is being worked.
-function updateFeet(m) {
-  var worked = holdForProp(m.fixture) || m.fixture.throwPush;
-  var grip = !m.connected ? m.prop.colliderFriction :
-    worked ? m.cfg.workedFriction : m.cfg.footFriction;
-  if (grip === m.feet) return;
-  m.feet = grip;
-  m.prop.colliderSpecs.forEach(function (spec, i) {
-    if (spec.foot) m.prop.colliders[i].setFriction(grip);
-  });
-}
-
 function setConnected(m, on) {
   if (m.connected === on) return;
   m.connected = on;
-  m.prop.pushMu = on ? m.cfg.shove.mu : m.prop.tuning.pushMu;
-  m.prop.pushMaxForce = on ? m.cfg.shove.maxForce : m.prop.tuning.pushMaxForce;
+  var grip = on ? m.cfg.footFriction : m.prop.colliderFriction;
+  m.prop.colliderSpecs.forEach(function (spec, i) {
+    if (spec.foot) m.prop.colliders[i].setFriction(grip);
+  });
   if (on) {
     var at = boatWorldToLocalPoint(m.prop.body.translation());
     m.lastOmega = 0;
@@ -157,7 +146,6 @@ function updateRattle(m) {
 export function applyMagnets() {
   worldState.magnets.forEach(function (m) {
     applyMagnet(m);
-    updateFeet(m);
     // The handle is only in the way of a door pushing the rail up, never of a
     // hand taking the chair out from under it.
     var wantStop = m.connected && !holdForProp(m.prop);

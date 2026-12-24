@@ -1,8 +1,8 @@
 /**
  * Automated Playwright regression suite for special interactions (magnets):
  * the chair is drawn under the shut cabin door's handle only from the hand,
- * keeps the door shut by friction, survives rolling seas and a brush past, and
- * comes away when dragged, shoved or knocked hard enough; against the built
+ * keeps the door shut by friction, survives rolling seas, shoves and thrown
+ * objects, and comes away when dragged by hand; against the built
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -252,8 +252,7 @@ async function run() {
       const kick = (x, y, z) => { wedge(); setPlayer(1.5, 7.5); chair.body.applyImpulse({ x, y, z }, true); step(120); return state(); };
       out.nudge = kick(0, 0, 5);
 
-      // 5. Enough force on the chair parts them.
-      out.knock = kick(0, 0, 18);
+      // 5. Shoves and throws leave it; taking it away by hand parts them.
       wedge(); walkAt(-2.1, 4.6, -Math.PI / 2, 100); out.shove = state();
       wedge(); setPlayer(1.5, 7.5); place(crate, -2.0, 2.3, 4.5, { x: 7, y: 1, z: 0 }); step(120); out.crate = state();
       wedge(); setPlayer(-0.8, 5.6, 0); grab(0, 0.95, -0.2); key('s', true); step(60); key('s', false); step(40);
@@ -282,11 +281,13 @@ async function run() {
     console.log('[PASS] A free door still flies open or slams when thrown, and so does the hatch');
     assert.ok(r.sea.on && r.brush.on && r.nudge.on, `holds ${say([r.sea, r.brush, r.nudge])}`);
     console.log('[PASS] Rolling sea, a brush past and a nudge leave it wedged');
-    for (const k of ['knock', 'shove', 'crate', 'away']) {
+    for (const k of ['away']) {
       assert.ok(!r[k].on && Math.abs(r[k].feet - r.restFriction) < 1e-3, `${k} parts them ${say(r[k])}`);
     }
+    assert.ok(r.shove.on && r.crate.on, `shove and crate leave it ${say([r.shove, r.crate])}`);
+    console.log('[PASS] A steady shove and a hard thrown crate leave it wedged');
     assert.ok(r.away.held === 1 && r.away.tilt < 0.05 && r.away.z > 5 && r.away.door < 0.02, `dragged clear and upright ${say(r.away)}`);
-    console.log('[PASS] A hard knock, a steady shove, a thrown crate or dragging it away parts them');
+    console.log('[PASS] Dragging it away by hand parts them, upright and still held');
 
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);

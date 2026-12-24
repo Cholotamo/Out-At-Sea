@@ -12,9 +12,8 @@ export var MAGNETS = [{
   prop: "chair",
   spot: { x: 0, y: 0.465, z: -0.2125 },
   // The fixture: spot in its own space, just under the deck-side door handle,
-  // and only while it is this close to shut (radians). Centred on the door: the
-  // wide rail still reaches under the lever, and a sideways shove has room to
-  // carry it clear before the mast base braces it.
+  // and only while it is this close to shut (radians). Centred on the door,
+  // clear of the mast base; the wide rail still reaches under the lever.
   fixture: "cabin door",
   fixtureSpot: { x: 0.43, y: -0.138, z: 0.088 },
   fixtureMaxAngle: 0.05,
@@ -26,16 +25,10 @@ export var MAGNETS = [{
   // Holding it by itself: weaker and shorter, like a real magnet. Out of this
   // range they have parted.
   hold: { range: 0.085, force: 20, turn: 10 },
-  // Feet while connected (averaged with the deck's 0.85, so about 0.9; the
-  // lean needs roughly 0.65). Enough for the lean to bite harder the harder the
-  // door pushes, but not so much that the chair cannot be shoved or dragged away.
-  footFriction: 0.95,
-  // Much higher while someone works the fixture (holding or throwing it), so
-  // repeated tries cannot walk the chair along.
-  workedFriction: 2.5,
-  // You lean harder into something that grips: friction and force cap (N) of a
-  // body shove while connected.
-  shove: { mu: 1.0, maxForce: 160 },
+  // Feet for as long as they are connected (averaged with the deck's 0.85).
+  // High on purpose: neither the door nor a shove or a thrown object slides the
+  // chair out; it is taken away by hand.
+  footFriction: 2.5,
   // The handle as something solid over the rail, there only while connected and
   // out of the hand: { centre, half } in the fixture's space.
   stop: { at: { x: 0.69, y: -0.05, z: 0.07 }, half: { x: 0.1, y: 0.0175, z: 0.035 } }
