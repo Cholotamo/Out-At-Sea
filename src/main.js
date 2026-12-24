@@ -43,6 +43,7 @@ import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
 import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
+import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { installTestHook } from "./testHook.js";
 
 /* ================= Main loop ================= */
@@ -50,8 +51,9 @@ function animate() {
   requestAnimationFrame(animate);
   try {
     var now = performance.now();
-    var dt = Math.min((now - runtimeState.lastT) / 1000, 0.05);
-    watchFrameTime(now - runtimeState.lastT);
+    var frameMs = now - runtimeState.lastT;
+    var dt = Math.min(frameMs / 1000, 0.05);
+    watchFrameTime(frameMs);
     runtimeState.lastT = now;
     runtimeState.elapsed += dt;
     var prevPlayerX = player.x, prevPlayerZ = player.z;
@@ -77,6 +79,7 @@ function animate() {
     sceneState.renderer.render(sceneState.scene, sceneState.camera);
     sceneState.renderer.setRenderTarget(null);
     sceneState.renderer.render(sceneState.finalScene, sceneState.finalCam);
+    updatePerfReadout(frameMs, performance.now() - now);
   } catch (err) {
     showError((err && err.message) || String(err));
   }
@@ -117,6 +120,7 @@ function boot() {
   initAudioSystem();
 
   bindResize();
+  initPerfReadout();
   installTestHook();
 
   // Place the camera and shadow silhouette for the very first frame.

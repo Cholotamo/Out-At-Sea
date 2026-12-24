@@ -160,6 +160,15 @@ body.touch.playing #joystick { display: block; }
 }
 .grabReticle.on { display: block; }
 
+/* Opt-in speed readout (?perf=1 only; element absent in normal play). */
+#perfReadout {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  top: calc(4px + env(safe-area-inset-top, 0px));
+  padding: 4px 8px; background: rgba(0, 0, 0, 0.6); color: #e8e0c8;
+  font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre;
+  pointer-events: none;
+}
+
 /* Opt-in audio mix tuner (?audioDebug=1 only; element absent in normal play). */
 #audioDebug {
   position: fixed; z-index: 40;

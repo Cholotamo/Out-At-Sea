@@ -31,7 +31,9 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - M: mute / unmute audio
 
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
-collapsible mix tuner panel (hidden in normal play).
+collapsible mix tuner panel (hidden in normal play), or `?perf=1` for a speed
+readout: frames per second, longest frame, the game's own work per frame, draw
+calls and shadow quality.
 
 ## Development
 

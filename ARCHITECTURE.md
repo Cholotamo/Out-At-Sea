@@ -29,6 +29,7 @@ src/
   main.js                     Boot sequence (exact init order) + per-frame animate() loop
   startFlow.js                startPlay(lock) and #startBtn wiring
   testHook.js                 window.__littleTugTest (inert unless ?test=1)
+  perfReadout.js              Speed readout (absent unless ?perf=1)
 
   lib/
     three.js                  Bridge to vendored globalThis.THREE (r186)
