@@ -49,8 +49,8 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 2. **Built, awaiting phone verdict.** Furniture: bunk (0.75m, leeboards), galley
    counter, pedestal table, bookcase shelf, drawer unit, slim funnel casing.
    Fixed, with fiddles on every top. One loose wooden chair (6kg, back rest, no
-   arms) at the door end, dragged upright in one hand: lifts only when the hand
-   goes well up, bumps up and down the steps, stands up when grabbed lying down,
+   arms) at the door end, dragged upright in one hand: lifts when the hand is
+   raised quickly, wiped up, or above eye level, bumps up and down the steps, stands up when grabbed lying down,
    and on the floor the rotate gesture only turns it. No sitting yet.
    Mattress thumps; casing rings; the rest knocks like wood.
 3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,

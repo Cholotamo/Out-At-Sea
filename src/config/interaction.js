@@ -93,7 +93,12 @@ export var MANIP_SOFT_MIN = 0.1;          // outward speed factor at the edge
 export var CLUTCH_MODES = ["rotate", "window", "table"];
 
 // "dragged" hold class (the chair): slides upright on the floor, see physics/dragHold.js.
-export var DRAG_LIFT_HAND_H = 1.9;        // hand this high above the feet lifts it (looking ~15° up)
+export var DRAG_LIFT_HAND_H = 1.72;       // hand this high above the feet lifts it (just over eye level)
+export var DRAG_LIFT_RISE = 0.28;         // ...or raised this much, quickly...
+export var DRAG_LIFT_RISE_TIME = 0.4;     // ...within this many seconds...
+export var DRAG_LIFT_WIPE = 0.18;         // ...or wiped up this far in window mode
+export var DRAG_LIFT_MIN_GAP = 0.25;      // both only with the hand this far above the grip
+export var DRAG_LIFT_RAMP = 0.5;          // seconds for the hand to take its full weight
 export var DRAG_SET_DOWN_H = 0.95;        // a lowered hand sets it down again from here...
 export var DRAG_SET_DOWN_GAP = 0.18;      // ...or once its feet are this close to the floor
 export var DRAG_BODY_GAP = 0.62;          // its middle never comes closer to you than this

@@ -2,7 +2,7 @@
  * Automated Playwright regression suite for the cabin chair and the "dragged" hold
  * class: it stands still, slides upright in one hand, climbs and descends the
  * companionway, stands up when grabbed lying down, turns but never tips on the
- * floor, lifts only for a well-raised hand, and is shoved along upright by
+ * floor, lifts for a raised hand but not a slow look up, and is shoved along upright by
  * walking into it; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -168,7 +168,8 @@ async function run() {
       place(chair, 0.2, FLOOR + HALF, 0.0); setPlayer(0.2, -1.0, Math.PI); step(30);
       grab(0, 1.0, -0.2);
       out.hands = held();
-      t.player.pitch = 0;
+      const down = t.player.pitch;
+      step(60, (i) => { t.player.pitch = down * (1 - i / 59); });
       let [a, ta] = track();
       const z0 = at().z;
       key('s', true); step(80, ta); key('s', false); step(20, ta);
@@ -198,7 +199,18 @@ async function run() {
       // 4. Hand well up lifts it, lowering sets it back, and it cannot be thrown off the floor.
       fresh();
       out.throwOnFloor = t.throwHeld({ strength: 1 });
-      t.player.pitch = 0.5; step(80);
+      // Slowly up to level keeps it down; quickly to the same height lifts; so does an upward wipe.
+      const p0 = t.player.pitch;
+      step(180, (i) => { t.player.pitch = p0 * (1 - i / 179); });
+      out.slowLook = at().y - HALF - FLOOR;
+      fresh();
+      step(60, (i) => { t.player.pitch = p0 * (1 - 0.85 * Math.min(1, i / 15)); });
+      out.quickRaise = { up: at().y - HALF - FLOOR, held: held() };
+      fresh();
+      t.cycleClutchMode(); t.beginClutch(); step(60, () => t.applyClutchDrag(0, -5, 'desktop')); t.endClutch();
+      out.wipe = { up: at().y - HALF - FLOOR, held: held() };
+      fresh();
+      t.player.pitch = 0.12; step(80);
       out.lift = { up: at().y - HALF - FLOOR, held: held() };
       t.player.pitch = -0.6; step(120);
       out.setDown = { up: at().y - HALF - FLOOR, tilt: tilt(), held: held() };
@@ -260,10 +272,13 @@ async function run() {
     assert.ok(r.rotate.d > 0.4 && r.rotate.d < 1, `clutch turns it ${say(r.rotate)}`);
     console.log('[PASS] Chair slides upright, swings round with you and turns without tipping');
     assert.equal(r.throwOnFloor, false, 'no throw off the floor');
-    assert.ok(r.lift.held === 1 && r.lift.up > 0.6, `raised hand lifts it ${say(r.lift)}`);
+    assert.ok(r.slowLook < 0.02, `a slow look up keeps it down (${r.slowLook})`);
+    assert.ok(r.quickRaise.held === 1 && r.quickRaise.up > 0.2, `a quick raise lifts it ${say(r.quickRaise)}`);
+    assert.ok(r.wipe.held === 1 && r.wipe.up > 0.2, `an upward wipe lifts it ${say(r.wipe)}`);
+    assert.ok(r.lift.held === 1 && r.lift.up > 0.4, `raised hand lifts it ${say(r.lift)}`);
     assert.ok(r.setDown.held === 1 && Math.abs(r.setDown.up) < 0.01 && r.setDown.tilt < 0.02, `lowered hand sets it down ${say(r.setDown)}`);
     assert.ok(Math.abs(r.after.up) < 0.01 && r.after.tilt < 0.02, `stands after letting go ${say(r.after)}`);
-    console.log('[PASS] Only a well-raised hand lifts it, and lowering sets it back down');
+    console.log('[PASS] A quick raise, a wipe or a high hand lifts it, a slow look does not, and lowering sets it back down');
     for (const q of r.right) {
       assert.ok(q.lying > 1.2 && q.mid > 0.02 && q.tilt < 0.02 && q.rest < 0.02 && Math.abs(q.up) < 0.01 && q.held === 1, `stands up when grabbed ${say(q)}`);
     }

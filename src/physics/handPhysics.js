@@ -19,6 +19,7 @@ import {
   CONSTRAINED_HAND_REACH_MAX,
   DEPTH_MAX,
   DEPTH_MIN,
+  DRAG_LIFT_RAMP,
   FREE_BREAK_DIST,
   FREE_STRAIN_DIST,
   HAND_REACH_MAX,
@@ -528,6 +529,10 @@ export function applyHandForce(hold) {
   var fx = kp * (target.x - grabWorld.x) - kd * vpx;
   var fy = kp * (target.y - grabWorld.y) - kd * vpy;
   var fz = kp * (target.z - grabWorld.z) - kd * vpz;
+  if (hold.liftBlend < 1) {   // a chair leaving the floor takes up its weight, no jerk
+    hold.liftBlend = Math.min(1, hold.liftBlend + PHYS_DT / DRAG_LIFT_RAMP);
+    maxForce *= 0.3 + 0.7 * hold.liftBlend;
+  }
   var fl = Math.hypot(fx, fy, fz);
   if (fl > maxForce) {
     fx *= maxForce / fl; fy *= maxForce / fl; fz *= maxForce / fl;

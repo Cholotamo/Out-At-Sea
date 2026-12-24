@@ -5224,7 +5224,12 @@ three/build/three.module.js:
   var MANIP_SOFT_KNEE = 0.72;
   var MANIP_SOFT_MIN = 0.1;
   var CLUTCH_MODES = ["rotate", "window", "table"];
-  var DRAG_LIFT_HAND_H = 1.9;
+  var DRAG_LIFT_HAND_H = 1.72;
+  var DRAG_LIFT_RISE = 0.28;
+  var DRAG_LIFT_RISE_TIME = 0.4;
+  var DRAG_LIFT_WIPE = 0.18;
+  var DRAG_LIFT_MIN_GAP = 0.25;
+  var DRAG_LIFT_RAMP = 0.5;
   var DRAG_SET_DOWN_H = 0.95;
   var DRAG_SET_DOWN_GAP = 0.18;
   var DRAG_BODY_GAP = 0.62;
@@ -8701,13 +8706,22 @@ three/build/three.module.js:
   function updateDragHold(hold, target) {
     if (hold.prop.holdClass !== "dragged") return;
     var handH = boatWorldToLocalPoint(target).y - playerFeetY();
+    var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
     if (!hold.lifted) {
-      if (handH > DRAG_LIFT_HAND_H && dragTilt(hold.prop.body) < 0.35) hold.lifted = true;
+      var recent = hold.handHeights, tilted = dragTilt(hold.prop.body) >= 0.35;
+      if (tilted || Math.abs(hold.depth - hold.depthTarget) > 0.01) recent.length = 0;
+      recent.push(handH);
+      if (recent.length > DRAG_LIFT_RISE_TIME / PHYS_DT) recent.shift();
+      var raised = handH - Math.min.apply(null, recent) > DRAG_LIFT_RISE || hold.offsetVert > DRAG_LIFT_WIPE;
+      if (!tilted && (handH > DRAG_LIFT_HAND_H || raised && handH > Math.max(DRAG_SET_DOWN_H + 0.1, gripH + DRAG_LIFT_MIN_GAP))) {
+        hold.lifted = true;
+        hold.liftBlend = 0;
+      }
       return;
     }
-    var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
     if (handH < Math.max(DRAG_SET_DOWN_H, gripH + DRAG_SET_DOWN_GAP)) {
       hold.lifted = false;
+      hold.handHeights.length = 0;
       hold.uprightBlend = 0;
     }
   }
@@ -12854,10 +12868,12 @@ three/build/three.module.js:
       offsetLat: 0,
       offsetVert: 0,
       // "dragged" class only (physics/dragHold.js): off the floor yet, upright
-      // servo ramp, and whether it is being hoisted over a step.
+      // servo ramp, being hoisted over a step, and recent hand heights.
       lifted: false,
       uprightBlend: 0,
       climbing: false,
+      handHeights: [],
+      liftBlend: 1,
       // This hand until released or passed across by a
       // switch gesture. handBlend eases 0 -> side so a
       // close grab drifts to that hip instead of
@@ -13549,6 +13565,10 @@ three/build/three.module.js:
     var fx = kp * (target.x - grabWorld.x) - kd * vpx;
     var fy = kp * (target.y - grabWorld.y) - kd * vpy;
     var fz = kp * (target.z - grabWorld.z) - kd * vpz;
+    if (hold.liftBlend < 1) {
+      hold.liftBlend = Math.min(1, hold.liftBlend + PHYS_DT / DRAG_LIFT_RAMP);
+      maxForce *= 0.3 + 0.7 * hold.liftBlend;
+    }
     var fl = Math.hypot(fx, fy, fz);
     if (fl > maxForce) {
       fx *= maxForce / fl;
@@ -14366,7 +14386,7 @@ three/build/three.module.js:
       holdClass: tuning.holdClass || "free",
       // "dragged" props (the chair) slide along the floor
       // upright in one hand and leave it only when the
-      // hand goes well up (see physics/dragHold.js).
+      // hand is raised (see physics/dragHold.js).
       // Pocketable class data: small things only (the
       // wrench; a key or bottle later). Bucket, crate
       // and every constrained item stay unpocketable.

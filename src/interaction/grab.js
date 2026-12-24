@@ -183,8 +183,9 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     clutchMode: "rotate", clutchEngaged: false,
     offsetLat: 0, offsetVert: 0,
     // "dragged" class only (physics/dragHold.js): off the floor yet, upright
-    // servo ramp, and whether it is being hoisted over a step.
+    // servo ramp, being hoisted over a step, and recent hand heights.
     lifted: false, uprightBlend: 0, climbing: false,
+    handHeights: [], liftBlend: 1,
     // This hand until released or passed across by a
     // switch gesture. handBlend eases 0 -> side so a
     // close grab drifts to that hip instead of

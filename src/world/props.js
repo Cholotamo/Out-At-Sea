@@ -33,7 +33,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     holdClass: tuning.holdClass || "free",
     // "dragged" props (the chair) slide along the floor
     // upright in one hand and leave it only when the
-    // hand goes well up (see physics/dragHold.js).
+    // hand is raised (see physics/dragHold.js).
     // Pocketable class data: small things only (the
     // wrench; a key or bottle later). Bucket, crate
     // and every constrained item stay unpocketable.
@@ -390,7 +390,7 @@ export function buildProps() {
         buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 } });
   })();
   (function buildChair() {
-    // Dragged across the floor upright, lifted only when the hand goes well up.
+    // Dragged across the floor upright, lifted by raising the hand quickly or above eye level.
     var C = CHAIR, half = C.height / 2;
     var woodMat = psxMaterial({ color: 0xa67a48 });
     var frameMat = psxMaterial({ color: 0x7a5534 });

@@ -2,7 +2,7 @@
  * @module physics/dragHold
  * "dragged" hold class (the chair): one hand slides it along the floor while a
  * servo keeps it upright, stands it up if it was lying down, and bumps it up
- * companionway steps. Raising the hand well up lifts it, and from then on it
+ * companionway steps. Raising the hand quickly, or over eye level, lifts it, and from then on it
  * hangs from the grab point like any free prop until it is set down.
  */
 
@@ -13,6 +13,10 @@ import {
   DRAG_CLIMB_MAX,
   DRAG_FALL_SPEED,
   DRAG_LIFT_HAND_H,
+  DRAG_LIFT_MIN_GAP,
+  DRAG_LIFT_RISE,
+  DRAG_LIFT_RISE_TIME,
+  DRAG_LIFT_WIPE,
   DRAG_RIGHTING_MAX_TORQUE,
   DRAG_RIGHT_TIME,
   DRAG_SET_DOWN_GAP,
@@ -51,14 +55,27 @@ export function dragTilt(body) {
 export function updateDragHold(hold, target) {
   if (hold.prop.holdClass !== "dragged") return;
   var handH = boatWorldToLocalPoint(target).y - playerFeetY();
+  var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
   if (!hold.lifted) {
-    // A fallen one stands up first, whatever the hand is doing.
-    if (handH > DRAG_LIFT_HAND_H && dragTilt(hold.prop.body) < 0.35) hold.lifted = true;
+    // A slow look up while walking keeps it down; a quick raise, an upward
+    // wipe or a hand over eye level means "lift".
+    var recent = hold.handHeights, tilted = dragTilt(hold.prop.body) >= 0.35;
+    // The hand reeling in, or a fallen one standing up, is not a raise.
+    if (tilted || Math.abs(hold.depth - hold.depthTarget) > 0.01) recent.length = 0;
+    recent.push(handH);
+    if (recent.length > DRAG_LIFT_RISE_TIME / PHYS_DT) recent.shift();
+    var raised = handH - Math.min.apply(null, recent) > DRAG_LIFT_RISE ||
+      hold.offsetVert > DRAG_LIFT_WIPE;
+    if (!tilted && (handH > DRAG_LIFT_HAND_H ||
+         (raised && handH > Math.max(DRAG_SET_DOWN_H + 0.1, gripH + DRAG_LIFT_MIN_GAP)))) {
+      hold.lifted = true;
+      hold.liftBlend = 0;
+    }
     return;
   }
-  var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
   if (handH < Math.max(DRAG_SET_DOWN_H, gripH + DRAG_SET_DOWN_GAP)) {
     hold.lifted = false;
+    hold.handHeights.length = 0;
     hold.uprightBlend = 0;
   }
 }
