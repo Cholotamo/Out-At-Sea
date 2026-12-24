@@ -19,7 +19,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 - Table: centre, shifted starboard to keep walkway clear, one big chair (was two stools).
 - Shelf: port aft, by the door.
 - Drawer unit: starboard aft (static now, opening drawer is a later slice).
-- Lantern: hangs from a hook at the centre of the roof (slice 3c).
+- Lantern: hangs from a roof hook over the table (slice 3c).
 - Portholes: existing ones both sides stay; interior must line up with them.
 
 ## Sunken floor + steps
@@ -72,7 +72,7 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
   boat rocks; cut off by the player and props through the shadow map.
 - 8-10 slow dust specks per shaft, about a pixel each, still under reduced
   motion. One merged mesh for shafts, one for dust.
-- Soft edges made of three flat bands, not a smooth blend, fading a little
+- Soft edges made of three flat bands, dotted where they meet, not a smooth blend, fading a little
   towards the floor. Two and four bands and one solid crisp beam were tried and
   not chosen.
 - The haze fades out close to the eye, so standing in a shaft leaves only dust.
@@ -81,7 +81,7 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
 
 ### Loose things (slice 3b, agreed 2026-12-24)
 Two commits: mug and can first, then the pillow by itself.
-**Both built**, phone check pending.
+**Both built**, accepted on the phone (2026-12-24).
 - **Pillow:** three rigid pieces, a middle and two ends, on springy hinges under
   one smooth skin. Medium limp: held by one end, the far end hangs well down and
   wobbles; put down, it slowly springs back flat. Thrown at a wall it flops and
@@ -94,6 +94,39 @@ Two commits: mug and can first, then the pillow by itself.
   Pocketable. Starts on top of the shelf. Its top is a part of its own.
 - Build nothing for the two later features below, but the pillow's weight,
   limpness and colour must be changeable while running.
+
+### Lantern (slice 3c, agreed 2026-12-24)
+Built, phone check pending.
+- An old storm lantern in worn brass: round base, glass, wire cage, hoop handle.
+  About 30 cm tall and 1.2 kg.
+- Always lit. Overboard it goes out, sinks, and returns to its hook lit. Turning
+  it on and off is a later feature.
+- Warm light with a slow, barely noticeable flicker, steady under reduced motion.
+  The light shafts must still show beside it.
+- Its light behaves as expected: it casts real shadows, and walls, furniture and
+  loose things block it, wherever it is.
+- The light falls off in four flat bands with dots only where two meet, at the
+  middle of three strengths tried. Dots all over and bigger dots were not chosen.
+- The same dots are used everywhere light meets shade: narrow dotted edges on
+  every sun shadow, sun patch and lantern shadow, and between the light shafts'
+  bands. Wide edges lost thin shadows; stepping the sun's brightness only covered
+  flat walls in an even grid of dots.
+- The player's body casts a lantern shadow. Of the lantern itself only the base
+  does, as a small dark spot below it, drawn smaller than a real one, which
+  would darken the whole table. The cage throws no stripes.
+- If the game runs slowly, shadows give way first: cheaper dotted edges, then a
+  coarser lantern shadow map, then redrawing it a few sides at a time. Never the
+  smoothness of the game.
+- The hook is over the table, not at the centre of the roof.
+- Always held by its handle in one hand, swinging freely below it; the rotate
+  gesture turns it. Not pocketable.
+- On the hook it swings gently with the boat and its light moves with it. Bumps
+  and thrown things set it swinging but never knock it off; only the hand does.
+- The magnet helps from about 35 cm, only while it is in the hand, with a small
+  metal click. Once pulled off, it has to be moved away before it is drawn back.
+- Dropped or thrown it clanks, rolls or falls over, never breaks, and stays lit.
+  It can stand on the table or floor. Sounds are the small metal clanks, pitched a
+  little lower than the mug's.
 
 ### Later: wet cloth (design only, agreed 2026-12-24)
 - For any prop marked as cloth; the pillow is the only one so far.

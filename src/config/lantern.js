@@ -1,0 +1,40 @@
+/**
+ * @module config/lantern
+ * The cabin lantern: size, roof hook, light, and the dithered edge every shadow
+ * shares (see docs/cabin-design.md). Metres, boat-local where it is a place.
+ */
+
+import { CABIN_CEILING_Y } from "./cabin.js";
+import { TABLE } from "./furniture.js";
+
+/* ================= Object =================
+   Its middle is the middle of the flame. */
+export var LANTERN = { mass: 1.2, baseR: 0.085, bodyR: 0.066, bottom: -0.115, capTop: 0.105,
+  handleTop: 0.18 };     // underside of the hoop's top, where hook and hand hold it
+/** Where the handle rests on the roof hook: over the middle of the table. */
+export var LANTERN_HOOK = {
+  x: (TABLE.x0 + TABLE.x1) / 2, y: CABIN_CEILING_Y - 0.1, z: (TABLE.z0 + TABLE.z1) / 2
+};
+
+/* ================= Light ================= */
+export var LAMP_COLOR = [0.65, 0.403, 0.156];   // strength times warm colour
+export var LAMP_RANGE = 3.2;             // m to nothing
+export var LAMP_STEPS = 4;               // flat bands of light
+export var LAMP_BAND_DITHER = 0.35;      // share of a band that is dotted where two meet
+export var LAMP_BASE_TAN = 0.16;         // half-width of the base's dark spot per metre below: far
+                                         // narrower than a real one, which would darken the whole table
+export var LAMP_FLICKER = 0.045;         // share of the brightness that comes and goes
+export var LAMP_FAR_AWAY = 6;            // m from the eye: shadows then redrawn a side at a time
+
+/* ================= Shadows ================= */
+export var SHADOW_EDGE = 0.05;           // m either side of a shadow's edge that is dotted
+/** Cheaper and cheaper, stepped through only while the game runs slowly. */
+export var SHADOW_QUALITY = [
+  { taps: 8, size: 512, sides: 6 },
+  { taps: 4, size: 512, sides: 6 },
+  { taps: 4, size: 256, sides: 6 },
+  { taps: 4, size: 256, sides: 3 },
+  { taps: 4, size: 256, sides: 1 }
+];
+export var SLOW_FRAME_MS = 22;           // average that counts as slow
+export var SLOW_CHECK_S = 2;             // averaged over this long

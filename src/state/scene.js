@@ -28,6 +28,14 @@ export var sceneState = {
   shadowBiasMatrix: null,
   shadowDepthMat: null,
 
+  // The lantern's light (render/lampLight.js).
+  lampUniforms: null,
+  lampRT: null,
+  lampDepthMat: null,
+  lampCams: null,
+  lampSide: 0,          // last side of the lamp's shadow map drawn
+  shadowQuality: 0,     // index into SHADOW_QUALITY, raised while frames are slow
+
   finalUniforms: null,
   finalScene: null,
   finalCam: null,

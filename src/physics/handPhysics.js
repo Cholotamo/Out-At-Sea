@@ -54,7 +54,7 @@ import {
   boatPointVelocityWorld
 } from "./boatPhysics.js";
 import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
-import { magnetReach } from "./magnets.js";
+import { hookCarries, magnetReach } from "./magnets.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function applyGripServo(hold, body, r) {
@@ -483,6 +483,10 @@ export function applyHandForce(hold) {
     if (!magnetReach(prop)) applyCarryYawTorque(hold, body);
     return;
   }
+  if (hookCarries(prop, target)) {   // still on its hook: the hand only turns it
+    applyRotateTorque(hold, body, r);
+    return;
+  }
   var dist = target.distanceTo(grabWorld);
   // Grip break: wedged or walked away from, the hand slips.
   // A constrained item gets a little more strain room —
@@ -533,6 +537,9 @@ export function applyHandForce(hold) {
   var fx = kp * (target.x - grabWorld.x) - kd * vpx;
   var fy = kp * (target.y - grabWorld.y) - kd * vpy;
   var fz = kp * (target.z - grabWorld.z) - kd * vpz;
+  // Hangs from the hand: its weight is carried at the grip, so it neither sags
+  // out of the hand nor loses its swing, as support at its middle would do.
+  if (prop.tuning && prop.tuning.hangs) fy += m * 9.81;
   if (hold.liftBlend < 1) {   // a chair leaving the floor takes up its weight, no jerk
     hold.liftBlend = Math.min(1, hold.liftBlend + PHYS_DT / DRAG_LIFT_RAMP);
     maxForce *= 0.3 + 0.7 * hold.liftBlend;

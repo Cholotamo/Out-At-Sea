@@ -86,6 +86,14 @@ _Avoid_: Light spot, window shadow
 The visible column of light in the air between a porthole and its sun patch.
 _Avoid_: God ray, sunbeam, volumetric light
 
+**Lamplight**:
+The lantern's warm light. It falls off in flat bands and is blocked by whatever is in its way, unlike the sun, which is even everywhere.
+_Avoid_: Glow, lamp radius
+
+**Dotted edge**:
+The narrow strip of mixed lit and shaded pixels where any light meets its shade.
+_Avoid_: Soft shadow, blur
+
 ### Sound
 
 **Scrape**:

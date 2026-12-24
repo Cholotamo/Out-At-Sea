@@ -1,7 +1,8 @@
 /**
  * @module render/ps1Material
  * Custom PS1-style Gouraud shader material, vertex snapping, affine-like
- * lighting, dynamic depth shadow map, geometry helper, and shadow render pass.
+ * lighting, dynamic depth shadow map with dithered edges, geometry helper, and
+ * shadow render passes. The lantern's light is in render/lampLight.js.
  */
 
 import { THREE } from "../lib/three.js";
@@ -9,6 +10,8 @@ import { BOAT_SCALE, LAYER_NO_SHADOW, LAYER_SHADOW_ONLY, SHADOW_DISTANCE, SHADOW
 import { SEA_WAVES } from "../config/sea.js";
 import { sceneState } from "../state/scene.js";
 import { updateModeCue } from "../interaction/cues.js";
+import { BAYER_GLSL, PACK_DEPTH_GLSL } from "./glsl.js";
+import { initLampLight, LAMP_GLSL, renderLampShadows, SHADOW_EDGE_GLSL } from "./lampLight.js";
 
 var PSX_VERT = [
   "uniform vec2 uSnap;",
@@ -98,9 +101,10 @@ var PSX_FRAG = [
   "float unpackDepth(vec4 rgba) {",
   "  return dot(rgba, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));",
   "}",
-  // Single-tap hard shadow: 1.0 lit, 0.0 in shadow. No PCF.
-  "float shadowFactor(vec3 normal, float nDotL) {",
-  "  vec3 samplePos = vWorldPos + normal * uShadowNormalOffset;",
+  BAYER_GLSL,
+  SHADOW_EDGE_GLSL,
+  LAMP_GLSL,
+  "float sunReaches(vec3 samplePos, float nDotL) {",
   "  vec4 sc = uShadowMatrix * vec4(samplePos, 1.0);",
   "  vec3 proj = sc.xyz / sc.w;",
   "  if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 ||",
@@ -111,6 +115,15 @@ var PSX_FRAG = [
   // acne-free, without lifting contact shadows off the deck.
   "  float bias = uShadowBias + uShadowSlopeBias * (1.0 - nDotL);",
   "  return proj.z - bias > closest ? 0.0 : 1.0;",
+  "}",
+  // 1.0 lit, 0.0 in shadow, dots of both along the edge: never a blend.
+  "float shadowFactor(vec3 normal, float nDotL) {",
+  "  float lit = 0.0;",
+  "  for (int i = 0; i < 8; i++) {",
+  "    if (float(i) >= uShadowTaps) break;",
+  "    lit += sunReaches(shadowEdgePoint(vWorldPos + normal * uShadowNormalOffset, normal, float(i)), nDotL);",
+  "  }",
+  "  return shadowDots(lit / uShadowTaps);",
   "}",
   "void main() {",
   "#ifdef USE_DISCARD_RECT",
@@ -128,7 +141,7 @@ var PSX_FRAG = [
   // Only the directional term is shadowed; ambient stays, so
   // shadowed deck reads as shade, never black. Emissive (the
   // lamps) is added unshadowed, as before.
-  "  vec3 light = uAmbient + uLightColor * vDiff * shadow;",
+  "  vec3 light = uAmbient + uLightColor * vDiff * shadow + lampLight(vWorldPos, normal);",
   "  vec3 col = base * light + uEmissive;",
   "  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);",
   "  col = mix(col, uFogColor, f);",
@@ -147,8 +160,8 @@ export function initPs1AndShadows() {
      Hard and retro on purpose: a 1024x1024 depth map re-rendered
      from the sun's viewpoint EVERY frame (no caching — the flag
      already stirs, and a moving sun or bobbing hull will just
-     work), sampled with a single nearest tap and no PCF softening,
-     so edges step in chunky ~2cm texels under the 240p pass.
+     work), sampled with nearest taps and never blended: along a
+     narrow edge, lit and shaded pixels mix as dots instead.
      The orthographic frustum is sized to the 1.5x tug plus where
      her shadow lands on the water: bow/stern project to about
      +/-9.9m in light space, the mast shadow tip and hull shadow
@@ -199,21 +212,17 @@ export function initPs1AndShadows() {
     ].join("\n"),
     fragmentShader: [
       "varying float vDepth;",
-      "vec4 packDepth(float depth) {",
-      "  vec4 r = vec4(1.0, 255.0, 65025.0, 16581375.0) * depth;",
-      "  r = fract(r);",
-      "  r -= r.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);",
-      "  return r;",
-      "}",
+      PACK_DEPTH_GLSL,
       "void main() { gl_FragColor = packDepth(vDepth); }"
     ].join("\n")
   });
+  initLampLight();
 }
 
 export function psxMaterial(opts) {
   opts = opts || {};
   return new THREE.ShaderMaterial({
-    uniforms: {
+    uniforms: Object.assign({
       uMap: { value: opts.map || null },
       uColor: { value: new THREE.Color(opts.color != null ? opts.color : 0xffffff) },
       uEmissive: { value: new THREE.Color(opts.emissive || 0x000000) },
@@ -243,7 +252,7 @@ export function psxMaterial(opts) {
         return new THREE.Vector4(w.dx * w.k, w.dz * w.k, w.omega, w.amp);
       }) },
       uWavePhase: { value: SEA_WAVES.map(function (w) { return w.phase; }) }
-    },
+    }, sceneState.lampUniforms),
     defines: (function () {
       var d = {};
       if (opts.map) d.USE_MAP = 1;
@@ -267,6 +276,7 @@ export function flatGeo(geo) {
   return g;
 }
 
+/** Both shadow maps, the sun's and the lantern's: same casters, same clear. */
 export function renderShadowMap() {
   sceneState.shadowCam.position.copy(sceneState.SHADOW_CENTER)
     .addScaledVector(sceneState.LIGHT_DIR, SHADOW_DISTANCE);
@@ -283,6 +293,7 @@ export function renderShadowMap() {
   sceneState.renderer.setClearColor(0xffffff, 1);
   sceneState.renderer.setRenderTarget(sceneState.shadowRT);
   sceneState.renderer.render(sceneState.scene, sceneState.shadowCam);
+  renderLampShadows();
   sceneState.renderer.setRenderTarget(null);
   sceneState.scene.overrideMaterial = null;
   sceneState.shadowBody.visible = false;

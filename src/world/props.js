@@ -1,16 +1,18 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
 
 import { THREE } from "../lib/three.js";
-import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
+import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
-import { CABIN_FLOOR_Y } from "../config/cabin.js";
+import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
 import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
+import { LANTERN, LANTERN_HOOK } from "../config/lantern.js";
 import { attachSkin } from "../physics/floppy.js";
+import { MAGNETS } from "../config/magnets.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -250,6 +252,74 @@ function buildPillow() {
   });
   pillow.restAngDamp = 1;
   attachSkin(pillow, skin);
+}
+
+// An old storm lantern. Its light is in render/lampLight.js, its hook a magnet.
+function buildLantern() {
+  var L = LANTERN, H = LANTERN_HOOK, segs = 10;
+  var brassMat = psxMaterial({ color: 0xa8843c });
+  var wireMat = psxMaterial({ color: 0x5a4826 });
+  var glassMat = psxMaterial({ color: 0xffe2a0, emissive: 0xffb84a });
+  var g = new THREE.Group();
+  function turned(rTop, rBottom, y0, y1) {
+    return [new THREE.CylinderGeometry(rTop, rBottom, y1 - y0, segs),
+      new THREE.Matrix4().makeTranslation(0, (y0 + y1) / 2, 0)];
+  }
+  part(g, mergeGeos([
+    turned(L.baseR - 0.012, L.baseR, L.bottom, L.bottom + 0.05),          // oil tank
+    turned(0.04, 0.06, L.bottom + 0.05, L.bottom + 0.068),                // burner
+    turned(0.034, L.bodyR, 0.062, 0.088), turned(0.026, 0.03, 0.088, L.capTop)   // cap and chimney
+  ]), brassMat, 0, 0, 0);
+  part(g, flatGeo(new THREE.CylinderGeometry(0.042, 0.046, 0.115, segs)), glassMat, 0, 0.008, 0);
+  var wires = [];
+  for (var i = 0; i < 4; i++) {
+    var a = (i + 0.5) * Math.PI / 2, r = L.bodyR - 0.004;
+    wires.push([new THREE.BoxGeometry(0.007, 0.14, 0.007),
+      new THREE.Matrix4().makeTranslation(Math.cos(a) * r, 0.002, Math.sin(a) * r)]);
+  }
+  wires.push([new THREE.TorusGeometry(L.bodyR - 0.002, 0.004, 4, segs), new THREE.Matrix4().makeRotationX(Math.PI / 2)]);
+  // Hoop from the cap's sides up to where it is held.
+  var hoopR = 0.06, hoopY = L.handleTop - hoopR;
+  wires.push([new THREE.TorusGeometry(hoopR, 0.005, 4, 12, Math.PI), new THREE.Matrix4().makeTranslation(0, hoopY, 0)]);
+  [-1, 1].forEach(function (s) {
+    wires.push([new THREE.BoxGeometry(0.01, hoopY - 0.06, 0.01),
+      new THREE.Matrix4().makeTranslation(s * hoopR, (hoopY + 0.06) / 2, 0)]);
+  });
+  part(g, mergeGeos(wires), wireMat, 0, 0, 0);
+  var yaw = MAGNETS.find(function (m) { return m.prop === "lantern"; }).yaw;
+  var baseHy = 0.03, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
+  var lantern = registerProp("lantern", g, new THREE.Vector3(H.x, H.y - L.handleTop, H.z), yaw, L.mass,
+    [brassMat, wireMat], {
+      sound: "tin", pitch: 0.85, hangs: true,
+      grabAt: new THREE.Vector3(0, L.handleTop, 0),
+      // Swings below the hand, turned rather than tipped by the wrist.
+      handForceMul: 1, torqueMul: 0.07, throwMul: 0.95, minDepth: 0.5,
+      gravityComp: 0, walkLoad: 0.018, heldAngDamp: 6,
+      boundRadius: 0.22, releaseLinCap: 9.5, releaseAngCap: 10,
+      colliders: [
+        { cylinder: { r: L.baseR, hy: baseHy }, at: { x: 0, y: L.bottom + baseHy, z: 0 }, massFrac: 0.6 },
+        { cylinder: { r: L.bodyR, hy: bodyHy }, at: { x: 0, y: L.capTop - bodyHy, z: 0 }, massFrac: 0.36 },
+        { half: { x: hoopR, y: (L.handleTop - L.capTop) / 2, z: 0.007 },
+          at: { x: 0, y: (L.handleTop + L.capTop) / 2, z: 0 }, massFrac: 0.04 }
+      ],
+      colliderFriction: 0.5, colliderRestitution: 0.08, rollRadius: L.baseR,
+      pushHalf: { x: L.baseR, y: 0.15, z: L.baseR },
+      pushMu: 0.5, pushGain: 8, pushMaxForce: 35, pushSpeedFactor: 0.86, pushHeight: 0.06,
+      buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 0.4 }
+    });
+  lantern.restAngDamp = 0.5;
+  worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true };
+  // The hook: a plate on the ceiling, a rod, and a bend for the handle to sit in.
+  var bend = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
+    [new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), new THREE.Matrix4().makeTranslation(0, CABIN_CEILING_Y - H.y - 0.006, 0)],
+    [new THREE.BoxGeometry(0.012, CABIN_CEILING_Y - H.y - bend, 0.012),
+      new THREE.Matrix4().makeTranslation(-bend, (CABIN_CEILING_Y - H.y + bend) / 2, 0)],
+    [new THREE.TorusGeometry(bend, 0.006, 4, 8, Math.PI),
+      new THREE.Matrix4().makeRotationZ(Math.PI).setPosition(0, bend - 0.008, 0)]
+  ]), psxMaterial({ color: 0x5a4826 }), H.x, H.y, H.z);
+  hook.rotation.y = yaw + Math.PI / 2;
+  hook.userData.intangible = true;
+  hook.layers.set(LAYER_NO_SHADOW);   // like the cage: no wire shadows across the room
 }
 
 export function buildProps() {
@@ -601,4 +671,5 @@ export function buildProps() {
   buildMug();
   buildCan();
   buildPillow();
+  buildLantern();
 }

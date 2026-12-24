@@ -27,6 +27,7 @@ import { cameraTiltQuat } from "../player/silhouette.js";
 import {
   boatPointVelocityWorld
 } from "../physics/boatPhysics.js";
+import { takeOffHook } from "../physics/magnets.js";
 import { startJointThrow } from "../physics/jointThrow.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
@@ -264,6 +265,7 @@ export function throwHeld(gesture, hold) {
     handState.wheelDepthGuardUntil = performance.now() + 250;
     return true;
   }
+  takeOffHook(prop);
   var vBoat = boatPointVelocityWorld(grabWorld);
   var vx = (lv.x - vBoat.x) * 0.32 + dir.x * speed;
   var vy = (lv.y - vBoat.y) * 0.25 + dir.y * speed;

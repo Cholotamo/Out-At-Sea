@@ -66,5 +66,13 @@ Design notes. Status: **chair and door built, phone verdict good (2026-12-24).**
 ## Adding another
 
 Add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
-runs it. It currently binds a loose prop with compound colliders to a hinged
-fixture. The lantern's roof hook will need the fixture side to accept a fixed spot.
+runs it. An entry binds a loose prop with compound colliders either to a hinged
+`fixture`, like the chair and the door, or to a fixed `hook` on the boat.
+
+## The lantern and its roof hook
+
+- The magnet only helps the hand bring the handle to the hook, from about 35 cm.
+- On the hook the lantern hangs by a joint instead of a limited pull, unlike the
+  chair: it must swing freely and nothing but the hand may take it down.
+- The hand lifts it off by moving 42 cm from the hook, or by throwing it. It then
+  has to leave the magnet's reach before it is drawn back.

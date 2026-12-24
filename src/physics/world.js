@@ -76,7 +76,7 @@ import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { applyJointThrow } from "./jointThrow.js";
-import { applyMagnets, initMagnets, magnetReach } from "./magnets.js";
+import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
   BUCKET_TIP_UP_HIGH,
@@ -571,6 +571,7 @@ function applyWaterForces(prop) {
   // The figure does not vanish from a hand that has hold of any part of it.
   if (prop.figure && heldAsWhole(prop)) prop.overboardTimer = 0;
   else if (prop.inWater) prop.overboardTimer += PHYS_DT;
+  if (prop.inWater && prop === worldState.lantern.prop) worldState.lantern.lit = false;   // until it is back on its hook
 }
 function resetForces(prop, wake) {
   partsOf(prop).forEach(function (part) {
@@ -639,9 +640,11 @@ function respawnOne(prop) {
   }
   var respawnHold = holdForProp(prop);
   if (respawnHold) releaseGrab(false, respawnHold, true);
+  takeOffHook(prop);
   var bp = boatState.pos;
   var bq = boatState.quat;
-  var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z)
+  var spawnWorld = new THREE.Vector3(prop.spawn.x,
+    prop.spawn.y + (prop.tuning.hangs ? 0 : 0.3), prop.spawn.z)
     .applyQuaternion(bq).add(bp);
   var spawnQuat = bq.clone().multiply(prop.spawnQuat);
   var rx = spawnWorld.x - bp.x;
@@ -650,6 +653,7 @@ function respawnOne(prop) {
   var blv = boatState.linVel;
   var bav = boatState.angVel;
   setPose(prop, spawnWorld, spawnQuat);
+  hangUp(prop);
   setMotion(prop, {
     x: blv.x + bav.y * rz - bav.z * ry,
     y: blv.y + bav.z * rx - bav.x * rz,
