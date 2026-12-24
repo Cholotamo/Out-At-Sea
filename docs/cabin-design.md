@@ -64,7 +64,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
      cabin's present brightness; recheck the light shafts beside it.
 
 ### Light shafts (slice 3a, agreed 2026-12-24)
-Built, at the faintest of the three strengths tried; awaiting phone verdict.
+Built, at the faintest of the three strengths tried; phone verdict good (2026-12-24).
 - Portholes only; the four starboard ones and the aft one catch the sun.
   None from the door window or the open doorway.
 - Subtle warm haze, clearest against the green wainscot.
