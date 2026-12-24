@@ -1,7 +1,7 @@
 /**
  * @module physics/figureMotion
  * The movement the braced figure's muscles aim for: recordings of a person standing,
- * walking and turning on the spot, blended by how fast it goes and turns. It only
+ * walking and turning on the spot, blended by how fast it goes and turns, and getting up. It only
  * says how each limb should be turned; joints, balance and floor do the rest.
  * The recordings are baked by tools/figureMotion.mjs.
  */
@@ -15,8 +15,12 @@ import { boatLocalToWorldDir, boatWorldToLocalDir } from "./boatPhysics.js";
 // The order of limbs in the recordings; before them, how far the hips are to the side and how high.
 var ORDER = ["pelvis", "chest", "head", "right upper arm", "left upper arm", "right forearm", "left forearm",
   "right thigh", "left thigh", "right shin", "left shin", "right foot", "left foot"];
+// Left and right of each limb in that order, for a movement seen in a mirror.
+var OTHER = [0, 1, 2, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11];
+/** Getting up, by how it lies. Its frames start with where the hips are from where they end up. */
+export var RISES = { front: LOOPS.front, back: LOOPS.back, side: LOOPS.side };
 var UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
-var _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _v = new THREE.Vector3();
+var _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _v = new THREE.Vector3(), _hips = new THREE.Vector3();
 
 /** A figure's own place in the recordings. `turns` are limb rotations facing -z; `face` is the way it means to face, boat-local. */
 export function newMotion() {
@@ -26,6 +30,8 @@ export function newMotion() {
     // Middle of each foot from the middle of the hips, right and left, how far it is off the floor,
     // and how much it is in the air (0..1): in a walk it hardly clears the floor, so there by going forward.
     feet: [new THREE.Vector3(), new THREE.Vector3()], lift: [0, 0], swing: [0, 0],
+    // How it was turned when it got up, and how much of that is left (1..0).
+    from: ORDER.map(function () { return new THREE.Quaternion(); }), after: 0,
     stand: 0, phase: 0, walk: 0, turn: 0, legs: 0, lean: 0, look: 0, going: 0 };
 }
 
@@ -43,6 +49,18 @@ function add(motion, loop, phase, weight) {
     var w = _q.x * sum.x + _q.y * sum.y + _q.z * sum.z + _q.w * sum.w < 0 ? -weight : weight;
     sum.set(sum.x + _q.x * w, sum.y + _q.y * w, sum.z + _q.z * w, sum.w + _q.w * w);
   });
+}
+
+/** Take the pose of getting up at `clock` seconds. Returns where the hips are, facing -z. */
+export function showRise(m, name, mirror, clock) {
+  var clip = RISES[name], last = clip.frames.length - 1, at = Math.min(1, clock / clip.time) * last;
+  var i = Math.min(last - 1, Math.floor(at)), u = at - i, a = clip.frames[i], b = clip.frames[i + 1], s = mirror ? -1 : 1;
+  ORDER.forEach(function (limb, k) {
+    var j = 3 + 4 * (mirror ? OTHER[k] : k);
+    _q.set(a[j], a[j + 1] * s, a[j + 2] * s, a[j + 3]); _p.set(b[j], b[j + 1] * s, b[j + 2] * s, b[j + 3]);
+    m.from[k].copy(m.turns[limb].copy(_q).slerp(_p, u));
+  });
+  return _hips.set((a[0] + (b[0] - a[0]) * u) * s, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
 }
 
 /** Which way it faces over the deck, as a yaw in the boat's own frame. */
@@ -92,6 +110,11 @@ export function stepMotion(figure, busy) {
   ORDER.forEach(function (name) { m.turns[name].normalize(); });
   m.sway = Math.max(-0.5, Math.min(0.5, (m.side - before) / PHYS_DT));
 
+  if (m.after > 0) {   // just up: from there into standing
+    m.after = Math.max(0, m.after - PHYS_DT / M.settle);
+    var left = m.after * m.after * (3 - 2 * m.after);
+    ORDER.forEach(function (name, k) { m.turns[name].slerp(m.from[k], left); });
+  }
   placeFeet(m);
 
   // It leans into setting off and back into stopping, and looks where it is about to go.
@@ -117,7 +140,7 @@ function trailing(figure, m) {
 }
 
 /** Where the recording has the feet, from the legs' joints in config/figure.js. */
-function placeFeet(m) {
+export function placeFeet(m) {
   var low = [0, 0];
   [["right ", 1], ["left ", -1]].forEach(function (leg, i) {
     var was = m.feet[i].z, foot = m.feet[i].set(0.09 * leg[1], -0.08, 0).applyQuaternion(m.turns.pelvis), turn = m.turns[leg[0] + "foot"];

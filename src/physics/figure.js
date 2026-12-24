@@ -137,14 +137,14 @@ function reachPose(made, brace) {
   made.a.body.applyTorqueImpulse({ x: -_turn.x * k, y: -_turn.y * k, z: -_turn.z * k }, true);
 }
 
-/** On its feet, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
+/** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
 function follow(figure, made) {
-  if (!figure.braced) { made.want = null; return; }
+  if (!figure.braced && !figure.rise) { made.want = null; return; }
   wantedTurn(figure, made.a, made.b, _want);
   if (made.spec.reach) { made.want = (made.want || new THREE.Quaternion()).copy(_want); return; }
   var kind = made.b.limb.kind, legs = kind === "thigh" || kind === "shin" || kind === "foot";
   // A foot in the air is aimed at its place instead; its ankle still follows the recording.
-  var part = legs ? figure.motion.legs * (kind === "foot" ? 1 : 1 - figure.carry[made.side > 0 ? 1 : 0]) : 1, flip = _want.w < 0 ? -2 : 2;
+  var part = legs && !figure.rise ? figure.motion.legs * (kind === "foot" ? 1 : 1 - figure.carry[made.side > 0 ? 1 : 0]) : 1, flip = _want.w < 0 ? -2 : 2;
   made.axes.forEach(function (axis, i) {
     var angle = flip * Math.asin(Math.max(-1, Math.min(1, i === 0 ? _want.x : i === 1 ? _want.y : _want.z)));
     axis.aim += (Math.max(axis.lo, Math.min(axis.hi, angle)) - axis.aim) * part;

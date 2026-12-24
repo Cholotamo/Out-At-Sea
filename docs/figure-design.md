@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done in v0.9.0. Next: its phone check, then getting up (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built in v0.10.0. Next: its phone check, then hits and falls (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -85,10 +85,11 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - After a medium or strong hit it **looks towards where it came from** for about a second.
   Off once it is the player's body.
 - **Order of work**, a phone check after each: the comparison page (built); standing and
-  walking (built); getting up; hits and falls.
-- **Built from four recordings:** standing (139_02), the walk, and turning on the spot each
+  walking (built); getting up (built); hits and falls.
+- **Built from seven recordings:** standing (139_02), the walk, and turning on the spot each
   way (69_16, 69_18). Setting off and stopping are blends between them with a lean, not
-  recordings of their own. Being held back, hit reactions and falls are not redone yet.
+  recordings of their own. Getting up: 140_01 (front), 140_08 (back), 140_03 (side), each
+  about 3 s and mirrored for the other side. Being held back, hit reactions and falls are not redone yet.
 
 **Source:** the [CMU motion capture database](http://mocap.cs.cmu.edu), as BVH files by
 Bruce Hahne ([copy](https://github.com/una-dinosauria/cmu-mocap)). Free for research and
@@ -135,10 +136,16 @@ changed versions).
   overcorrects every step and they tremble.
 - A stiffer hidden push made it a statue: a hard-thrown crate did nothing and it
   slid along when walked into. It is now soft enough to sway about 8° at sea.
-- **Getting up, its hips must first come off its knees.** With its shins flat on the
-  deck its feet cannot come through. The hidden push takes nearly all its weight for
-  that moment, and the feet step in one at a time. If they cannot (a crate against
-  its knees), its weight goes back over its feet instead.
+- **Getting up starts by finding the likeliest moment.** Of each recording, its mirror image and
+  its first second, it takes the pose most like how it lies, lined up along its spine.
+- **The recorded person's hips do not fit the figure's body.** Baked, the figure's own lowest
+  point is put on the floor and whatever touches the floor stops sliding.
+- **It must be over its feet and still before it stands by itself.** Handed over with its
+  hips swinging sideways at 0.6 m/s it staggered nearly every time. The hidden push now aims
+  its weight over where its feet really are, with a lot of damping, and waits for it.
+- **What just failed is not tried again at once**, or it kept failing against the stern.
+- The deck stops 17 cm short of the stern wall, so "is there floor around it" also counts a
+  bulwark in between as safe. Before, it never got up from there at sea.
 - **Its own weight on the deck looks like a blow** while it lies there, so getting up
   only counts blows from loose objects.
 - **A walk is one long fall if you judge it by the feet.** Its weight passes well ahead of

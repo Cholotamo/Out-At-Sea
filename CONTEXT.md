@@ -59,7 +59,7 @@ Movement captured from a real person, which the figure's muscles follow as well 
 _Avoid_: Canned animation, clip, mocap
 
 **Get up**:
-What the limp figure does by itself after lying still a while: feet under it, then upright and braced.
+What the limp figure does by itself after lying still a while: from its back, front or side to its feet, then braced.
 _Avoid_: Respawn, revive, wake
 
 **Order**:

@@ -211,3 +211,56 @@ export function inStep(loop) {
   loop.frames.push(...loop.frames.splice(0, at));
   return loop;
 }
+
+// The figure's limbs from src/config/figure.js: the limb each hangs on, the joint (right side), and points on its surface.
+const ends = (r, a, b) => [new V(0, a, 0), new V(0, b, 0)].map((p) => ({ p, r }));
+const corners = (x, y, z) => [1, -1].flatMap((i) => [1, -1].flatMap((j) => [1, -1].map((k) => ({ p: new V(i * x, y[(j + 1) / 2], z[(k + 1) / 2]), r: 0 }))));
+const BODY = [
+  [-1, [0, 0, 0], corners(0.145, [-0.095, 0.095], [-0.09, 0.09])],
+  [0, [0, 0.1, 0], corners(0.16, [0.015, 0.365], [-0.1, 0.1])],
+  [1, [0, 0.4, 0], ends(0.095, 0.115, 0.165)],
+  [1, [0.215, 0.32, 0], ends(0.045, -0.245, -0.045)], [1, [-0.215, 0.32, 0], ends(0.045, -0.245, -0.045)],
+  [3, [0, -0.29, 0], ends(0.04, -0.375, -0.045)], [4, [0, -0.29, 0], ends(0.04, -0.375, -0.045)],
+  [0, [0.09, -0.08, 0], ends(0.07, -0.35, -0.07)], [0, [-0.09, -0.08, 0], ends(0.07, -0.35, -0.07)],
+  [7, [0, -0.42, 0], ends(0.052, -0.355, -0.055)], [8, [0, -0.42, 0], ends(0.052, -0.355, -0.055)],
+  [9, [0, -0.415, 0], corners(0.045, [-0.083, -0.003], [-0.175, 0.075])], [10, [0, -0.415, 0], corners(0.045, [-0.083, -0.003], [-0.175, 0.075])]
+];
+/** Points on the figure's surface relative to its hips, each at its lowest. */
+function surface(turns) {
+  const joints = [];
+  return BODY.flatMap(([on, at, points], i) => {
+    joints[i] = on < 0 ? new V() : new V(...at).applyQuaternion(turns[on]).add(joints[on]);
+    return points.map(({ p, r }) => { const q = p.clone().applyQuaternion(turns[i]).add(joints[i]); q.y -= r; return q; });
+  });
+}
+
+/**
+ * A movement from `from` to `to` seconds, `speed` times as fast, sampled at `fps`: it ends at 0, 0 facing -z.
+ * The figure's own lowest point is on the floor throughout, and what touches the floor does not slide.
+ */
+export function passage({ frames, dt }, { from, to, speed = 1, fps = 15 }) {
+  const n = Math.round((to - from) / speed * fps), last = frames[Math.round(to / dt)];
+  const yaw = new Q().setFromAxisAngle(AXES.Y, -heading(last.turns[0]));
+  const out = Array.from({ length: n + 1 }, (_, k) => {
+    const at = (from + (to - from) * k / n) / dt, i = Math.floor(at), a = frames[i], b = frames[Math.min(i + 1, frames.length - 1)];
+    return { hips: new V(), turns: a.turns.map((q, j) => yaw.clone().multiply(q.clone().slerp(b.turns[j], at - i))) };
+  });
+  hinged({ frames: out });
+  let before = null;
+  out.forEach((f, k) => {
+    const points = surface(f.turns), low = Math.min(...points.map((p) => p.y));
+    f.hips.y = -low;
+    if (before) {
+      const slip = new V(); let sum = 0;
+      points.forEach((p, i) => {
+        const w = Math.max(0, 0.04 - (p.y - low)) * Math.max(0, 0.04 - (before.points[i].y - before.low));
+        slip.addScaledVector(p.clone().sub(before.points[i]), w); sum += w;
+      });
+      f.hips.copy(out[k - 1].hips).addScaledVector(slip, -1 / sum).setY(-low);
+    }
+    before = { points, low };
+  });
+  const end = out[n].hips.clone().setY(0);
+  out.forEach((f) => f.hips.sub(end));
+  return { frames: out, dt: 1 / fps, time: n / fps };
+}

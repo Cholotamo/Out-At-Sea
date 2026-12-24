@@ -118,24 +118,26 @@ export var FIGURE_STAGGER = {
   guide: 1500, guideDrag: 40, guideMax: 90   // N/m, N per m/s, N; helps the swinging foot there
 };
 
-/* Getting up by itself: it tucks its feet under its hips, brings its torso upright
-   and straightens its legs. The hidden push is stronger here than standing. */
+/* Getting up by itself, after a recording. The hidden push is stronger here than standing. */
 export var FIGURE_RISE = {
   wait: 2.2,             // s lying still before it gets up
   waitOrdered: 0.6,      // and when it has been told to come
   stillSpeed: 0.5,       // m/s
   headroom: 1.3,         // m free above its hips, or it stays down
-  tuck: 0.9,             // s to get its feet under it
-  tuckHeight: 0.5,       // m, hips above the floor in the crouch
-  kneelHeight: 0.72,     // m, as far as they come up before both feet are under
-  stepLift: 0.1,         // m a foot comes up to step under it
-  speed: 0.55,           // m/s its hips then come up
-  ramp: 1.0,             // s for its muscles to come on
-  patience: 1.8,         // s before feet that are not quite under it will do
-  giveUp: 5,             // s, then it lies down again for a moment
+  skip: 1.0,             // s into a recording it may start, if that looks more like how it lies
+  later: 0.3,            // rad of difference each second skipped has to be worth
+  ramp: 0.6,             // s for its muscles to come on
+  behind: 0.25,          // m its hips, and
+  turned: 1.2,           // rad its torso may lag before the movement waits for it
+  slowest: 0.15,         // of its pace, at least
+  dragged: 0.25,         // m off its place before it gets up from there instead
+  up: 0.8,               // m, hips above the floor when it stands, and
+  steady: 0.2,           // m/s its weight may still be moving
+  giveUp: 2.5,           // s longer than recorded, then it lies down again for a moment
+  another: 1.5,          // rad worse another way up may look when one has just failed
   knock: 12,             // N·s of a blow that puts it down again
-  lift: 6000, liftDrag: 420, liftMax: 480,     // enough to take the weight off a foot stepping in
-  slide: 420, slideDrag: 230, slideMax: 110,
+  lift: 6000, liftDrag: 420, liftMax: 480,
+  slide: 2400, slideDrag: 800, slideMax: 260,
   turn: 200, turnDrag: 25, turnMax: 110
 };
 /* Walking to an order. */
@@ -178,5 +180,6 @@ export var FIGURE_MOTION = {
   ease: 0.05,            // m further it lets its weight wander while nothing has upset it
   clear: 0.035,          // m a foot clears the floor beyond what was recorded
   carry: 1.8,            // times as strongly as when it staggers, it brings a foot forward
+  settle: 0.6,           // s from having got up into standing
   back: 0.8              // s to be sure of itself again after a stagger
 };

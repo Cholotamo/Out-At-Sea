@@ -162,7 +162,7 @@ function swing(figure, G) {
 }
 
 /** A limited hidden pull that helps a foot to a point, riding along with the deck. */
-export function guideFoot(foot, to, part) {
+function guideFoot(foot, to, part) {
   var G = FIGURE_STAGGER, c = foot.translation(), v = foot.linvel(), deck = boatPointVelocityWorld(c);
   _v.set((to.x - c.x) * G.guide - (v.x - deck.x) * G.guideDrag,
     (to.y - c.y) * G.guide - (v.y - deck.y) * G.guideDrag,
@@ -171,10 +171,10 @@ export function guideFoot(foot, to, part) {
 }
 
 /**
- * While striding or getting up, aim each leg's joints so its foot is where it stands
+ * Aim each leg's joints so its foot is where it stands
  * or swings to. `right` is the level direction to its right.
  */
-export function bendLegs(figure, height, right) {
+function bendLegs(figure, height, right) {
   // Measured as if its hips were level, so that the joints also bring them level.
   var p = figure.byName.pelvis.body.translation();
   figure.joints.forEach(function (made) {
@@ -182,7 +182,7 @@ export function bendLegs(figure, height, right) {
     if (kind !== "thigh" && kind !== "shin" && kind !== "foot") return;
     var foot = figure.byName[(made.side > 0 ? "right " : "left ") + "foot"], carried = figure.carry[made.side > 0 ? 1 : 0] > 0.05;
     var swinging = figure.step && figure.step.foot === foot && figure.step.now;
-    _v.copy(swinging ? figure.step.now : carried ? figure.carryTo[made.side > 0 ? 1 : 0] : figure.rise ? figure.rise.feet[made.side > 0 ? 1 : 0] : foot.body.translation()).sub(p);
+    _v.copy(swinging ? figure.step.now : carried ? figure.carryTo[made.side > 0 ? 1 : 0] : foot.body.translation()).sub(p);
     if (!swinging && !carried) _v.y -= figure.tall - height;   // reach down, so it stands up tall
     var side = _v.x * right.x + _v.z * right.z - HIP.x * made.side;
     var ahead = _v.x * right.z - _v.z * right.x - ANKLE_BACK, down = HIP.y - ANKLE_UP - _v.y;

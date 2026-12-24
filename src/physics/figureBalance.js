@@ -34,6 +34,7 @@ export function goLimp(figure, daze) {
   figure.rise = null;
   figure.lie = figure.go.x = figure.go.z = figure.spin = figure.pace = figure.lookOff = figure.sure = 0;
   figure.motion.face = null;
+  figure.motion.after = 0;
   figure.carry[0] = figure.carry[1] = 0;
   figure.planted[0] = figure.planted[1] = null;
   figure.motion.walk = figure.motion.turn = figure.motion.legs = 0;

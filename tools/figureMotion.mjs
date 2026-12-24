@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ground, hinged, inStep, readBvh, repoRoot, retarget, sailor, spotLoop, walkLoop } from './motion.mjs';
+import { ground, hinged, inStep, passage, readBvh, repoRoot, retarget, sailor, spotLoop, walkLoop } from './motion.mjs';
 
 const from = process.argv[2];
 if (!from) { console.error('usage: node tools/figureMotion.mjs <folder with the .bvh files>'); process.exit(1); }
@@ -35,6 +35,17 @@ for (const name in loops) {
     frames: l.frames.map((f) => [f.hips.x, f.hips.y, ...f.turns.flatMap((q) => q.toArray())].map(round)) };
   console.log(name.padEnd(11), `${l.frames.length} frames, ${out[name].time} s, ${out[name].speed} m/s, ${out[name].spin} rad/s, seam ${l.error.toFixed(2)}`,
     'hips', Math.min(...l.frames.map((f) => f.hips.y)).toFixed(3), Math.max(...l.frames.map((f) => f.hips.y)).toFixed(3));
+}
+// Getting up: from a little before the person moves until they stand.
+const rises = {
+  front: passage(take('140_01'), { from: 1.0, to: 4.8, speed: 1.25 }),
+  back: passage(take('140_08'), { from: 1.3, to: 5.4, speed: 1.3 }),
+  side: passage(take('140_03'), { from: 1.0, to: 6.1, speed: 1.45 })
+};
+for (const name in rises) {
+  const l = rises[name];
+  out[name] = { time: round(l.time), frames: l.frames.map((f) => [...f.hips.toArray(), ...f.turns.flatMap((q) => q.toArray())].map(round)) };
+  console.log(name.padEnd(11), `${l.frames.length} frames, ${out[name].time} s`, 'hips', l.frames.filter((_, i) => i % 5 === 0).map((f) => f.hips.toArray().map((x) => x.toFixed(2)).join()).join(' '));
 }
 const file = path.join(repoRoot, 'src/assets/motion/figure.json');
 fs.writeFileSync(file, JSON.stringify(out).replace(/\[\[/g, '[\n[').replace(/\],\[/g, '],\n[') + '\n');
