@@ -16,6 +16,7 @@ import {
   POCKET_GRAB_EPS
 } from "../config/interaction.js";
 import { handState } from "../state/hands.js";
+import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import { endClutch } from "./clutch.js";
@@ -236,4 +237,11 @@ export function interactableCenter(prop) {
     .applyQuaternion(prop.group.quaternion)
     .add(prop.group.position);
 }
-
+/** How far a gripped thing tips up: a tool follows the look, a mug stays level. */
+export function gripPitch(hold) {
+  var grip = hold.prop.grip;
+  if (grip.level) return 0;
+  return Math.max(-1.0, Math.min(1.1,
+    player.pitch * grip.pitchFollow + grip.headPitch
+    + (hold.offsetVert || 0) * 0.25));
+}

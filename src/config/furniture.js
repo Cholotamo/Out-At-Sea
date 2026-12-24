@@ -46,6 +46,12 @@ export var CHAIR = { width: 0.50, depth: 0.48, seatY: 0.46, seatThick: 0.045,
   height: 1.05, leg: 0.055, backThick: 0.04, mass: 6 };
 export var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
 
+/* ================= Mug and can (loose props) ================= */
+export var MUG = { r: 0.048, h: 0.098, mass: 0.35 };
+export var MUG_SPAWN = { x: 0.68, y: TABLE_TOP_Y + MUG.h / 2, z: 0.25, yaw: 0.9 };
+export var CAN = { r: 0.045, h: 0.118, mass: 0.45 };
+export var CAN_SPAWN = { x: -1.86, y: SHELF_LEVELS_Y[2] + CAN.h / 2, z: 2.72, yaw: 0.4 };
+
 /**
  * Every solid box: x0..x1, y0..y1, z0..z1, `mat` (sceneState.materials key)
  * and `surface` (impact material; "bedding" thumps and brushes).

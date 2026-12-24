@@ -92,6 +92,8 @@ async function run() {
       const prop = (n) => t.props.find((p) => p.name === n);
       const wrench = prop('wrench'), crate = prop('crate'), bucket = prop('bucket');
       const chair = prop('chair');
+      // Off the table and shelf, which these checks use themselves.
+      ['mug', 'can'].forEach((n, i) => prop(n).body.setTranslation({ x: -2.6, y: 2.0, z: 5.2 + i * 0.4 }, true));
       t.startPlay(false);
       t.setSeaCalm(true);
 

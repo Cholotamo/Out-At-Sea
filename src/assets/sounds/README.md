@@ -57,14 +57,14 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | --- | --- | --- | --- |
 | `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | **Slice 3**: scaled by impact strength; softened on rope coil; metal accent on hard metal hits. |
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | **Slice 3**: medium/hard bucket impacts; paired with wrench/crate on prop hits. |
-| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | **Slice 3**: light bucket taps, wrench on metal (`_01` trimmed `0.35x` to match `_02`/`_03`). |
+| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | **Slice 3**: light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`) (`_01` trimmed `0.35x` to match `_02`/`_03`). |
 | `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | **Slice 3**: wood/deck drops (softened on rope coil). |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | **Slice 4**: bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | **Slice 4**: crate drag; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench & future small props on all surfaces; blended into a drag bed like the others. |
 | `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk. |
 | `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress; mids boosted for phone speakers; heavier props play lower and louder. |
-| `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling; blends with `dragging_metal` when skidding. |
+| `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## water/
 

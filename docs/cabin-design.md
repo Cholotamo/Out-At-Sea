@@ -57,7 +57,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
    the details of each step before building it.
    - **3a. Light shafts** (below). The cabin's overall brightness stays as it is.
    - **3b. Loose things:** a loose pillow (notes below), an enamel mug and a food
-     tin. No blanket, no hook rail, and the mug does not hang on anything.
+     can. No blanket, no hook rail, and the mug does not hang on anything.
    - **3c. Lantern and its roof hook:** a real lantern giving off light, taken
      down and put back with a magnet, like the chair and the door
      ([special-interactions.md](special-interactions.md)). Must read at the
@@ -80,7 +80,7 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
 - Seen from the deck too, through the open door or a porthole.
 
 ### Loose things (slice 3b, agreed 2026-12-24)
-Two commits: mug and tin first, then the pillow by itself.
+Two commits: mug and can first (**built**), then the pillow by itself.
 - **Pillow:** three rigid pieces, a middle and two ends, on springy hinges under
   one smooth skin. Medium limp: held by one end, the far end hangs well down and
   wobbles; put down, it slowly springs back flat. Counts as bedding wherever it
@@ -88,10 +88,25 @@ Two commits: mug and tin first, then the pillow by itself.
   fore end of the bunk.
 - **Mug:** enamel, held by its handle and upright wherever it is tapped; the
   rotate gesture tips it. Pocketable. Starts on the table.
-- **Tin:** held from the exact point tapped, can roll, about 11cm across.
-  Pocketable. Starts on the shelf. Its lid is shut for now.
-- **Later, design only:** the pillow gets wet and dries with time; the tin can be
-  opened. Build nothing for them yet, but leave room.
+- **Can:** a sealed food can, held from the exact point tapped, can roll.
+  Pocketable. Starts on top of the shelf. Its top is a part of its own.
+- Build nothing for the two later features below, but the pillow's weight,
+  limpness and colour must be changeable while running.
+
+### Later: wet cloth (design only, agreed 2026-12-24)
+- For any prop marked as cloth; the pillow is the only one so far.
+- Soaks gradually in the sea, about 3 seconds to soaked, and stays wet when it
+  comes back aboard.
+- Wetness makes it up to about three times heavier, limper and slower to spring
+  back, darker, and its thump lower and duller. No drips or puddles.
+- Dries in about 4 minutes, or about 1 in a sun patch or against the funnel
+  casing. Reloading resets it to dry.
+
+### Later: opening the can (design only, agreed 2026-12-24)
+- A new can opener is drawn to the rim by a magnet, then turned with the rotate
+  gesture: a special interaction, in a slice of its own.
+- The top stays attached, bent up, and stays open until reload. What is inside is
+  decided then.
 
 ### Pillow reference (slice 3b)
 The feel to aim for is the pillow early in Penumbra: Overture. Its public source

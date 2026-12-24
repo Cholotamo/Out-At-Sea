@@ -77,7 +77,6 @@ import { applyJointThrow } from "./jointThrow.js";
 import { applyMagnets, initMagnets, magnetReach } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
-  BUCKET_ROLL_RADIUS,
   BUCKET_TIP_UP_HIGH,
   BUCKET_TIP_UP_LOW,
   IMPACT_SETTLE_GRACE_MS,
@@ -323,7 +322,7 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     var propMatKind = prop.name === "bucket" ? "metal_big"
-      : prop.name === "wrench" ? "metal_small" : "wood";
+      : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small" : "wood";
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -775,7 +774,7 @@ function updateAudioMotion() {
       continue;
     }
 
-    if (prop.name === "bucket") {
+    if (prop.tuning.rollRadius) {
       var r = body.rotation();
       _amQuat.set(r.x, r.y, r.z, r.w);
       _amUpW.set(0, 1, 0).applyQuaternion(_amQuat);
@@ -791,7 +790,7 @@ function updateAudioMotion() {
       var axial = bestTvx * _amUpW.x + bestTvy * _amUpW.y + bestTvz * _amUpW.z;
       var crossSq = Math.max(0, bestTSpeed * bestTSpeed - axial * axial);
       var crossSpeed = Math.sqrt(crossSq);
-      var expectedRollV = rollSpin * BUCKET_ROLL_RADIUS;
+      var expectedRollV = rollSpin * prop.tuning.rollRadius;
       var excessCross = Math.max(0, crossSpeed - expectedRollV * 0.95);
       var tippedSlide = Math.hypot(axial, excessCross);
       am.rollSpeed = rollSpin;

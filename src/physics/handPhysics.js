@@ -36,6 +36,7 @@ import { inputState } from "../state/input.js";
 import {
   activeHeld,
   clampDepth,
+  gripPitch,
   holdList,
   holdMaxDepth,
   holdMinDepth,
@@ -63,9 +64,7 @@ export function applyGripServo(hold, body, r) {
   var yaw = player.yaw
     - hold.handBlend * grip.outward
     - Math.max(-0.8, Math.min(0.8, hold.offsetLat)) * 0.3;
-  var pitch = Math.max(-1.0, Math.min(1.1,
-    player.pitch * grip.pitchFollow + grip.headPitch
-    + hold.offsetVert * 0.25));
+  var pitch = gripPitch(hold);
   var cp = Math.cos(pitch);
   var headDir = new THREE.Vector3(
     -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);

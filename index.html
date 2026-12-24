@@ -5826,6 +5826,8 @@ three/build/three.module.js:
   var IMPACT_THUMP_RATE = 1.04;
   var IMPACT_CHAIR_MUL = 0.9;
   var IMPACT_CHAIR_RATE = 1.1;
+  var IMPACT_TIN_MUL = 0.8;
+  var IMPACT_TIN_RATE = 1.2;
   var MAGNET_KNOCK_MUL = 0.7;
   var MAGNET_CLICK_MUL = 0.45;
   var IMPACT_PAIR_SECOND_MUL = 0.72;
@@ -5909,6 +5911,8 @@ three/build/three.module.js:
   var ROLL_METAL_RATE_MAX = 1.45;
   var BUCKET_TIP_UP_LOW = 0.35;
   var BUCKET_TIP_UP_HIGH = 0.65;
+  var ROLL_TIN_MUL = 0.4;
+  var ROLL_TIN_RATE_MUL = 1.6;
   var BUCKET_ROLL_RADIUS = 0.242;
   var HINGE_MIN_OMEGA = 0.08;
   var HINGE_DOOR_MAX_OMEGA = 2.6;
@@ -7668,6 +7672,10 @@ three/build/three.module.js:
     mass: 6
   };
   var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
+  var MUG = { r: 0.048, h: 0.098, mass: 0.35 };
+  var MUG_SPAWN = { x: 0.68, y: TABLE_TOP_Y + MUG.h / 2, z: 0.25, yaw: 0.9 };
+  var CAN = { r: 0.045, h: 0.118, mass: 0.45 };
+  var CAN_SPAWN = { x: -1.86, y: SHELF_LEVELS_Y[2] + CAN.h / 2, z: 2.72, yaw: 0.4 };
   var FURNITURE_SOLIDS = [];
   function solid(x0, x1, y0, y1, z0, z1, mat, surface) {
     FURNITURE_SOLIDS.push({
@@ -9404,7 +9412,7 @@ three/build/three.module.js:
     if (!prop) return "wood";
     if (prop.name === "crate") return "wood";
     if (prop.name === "bucket") return "metal_big";
-    if (prop.name === "wrench") return "metal_small";
+    if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
     return "wood";
   }
   function isMetalSurface(mat) {
@@ -9590,6 +9598,15 @@ three/build/three.module.js:
         label: isSoft ? "wrench(soft)" : wGrp === "wrench" ? "wrench" : "wrenchClank"
       });
     }
+    if (prop && prop.tuning.sound === "tin") {
+      return playImpactGroup("metalSmall", strength, spatial, {
+        rate: IMPACT_TIN_RATE,
+        softMul,
+        lowpassHz: lpHz,
+        layerMul: layerMul * IMPACT_TIN_MUL,
+        label: isSoft ? "tin(soft)" : "tin"
+      });
+    }
     var isChair = !!prop && prop.tuning.sound === "chair";
     return playImpactGroup("crate", strength, spatial, {
       rate: isChair ? IMPACT_CHAIR_RATE : 1,
@@ -9724,7 +9741,7 @@ three/build/three.module.js:
       alwaysOutside: true,
       isDoorThreshold: false
     });
-    var isSmall = prop.name === "wrench";
+    var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin";
     var isBucket = prop.name === "bucket";
     var grpName = isSmall ? "splashSmall" : "splashBig";
     var played = playImpactGroup(grpName, strength, spatial, {
@@ -10158,7 +10175,7 @@ three/build/three.module.js:
       var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : void 0);
       var brushSpeed = 0;
       if (am && am.onBedding) {
-        brushSpeed = Math.max(slideSpeed, rollSpeed * BUCKET_ROLL_RADIUS);
+        brushSpeed = Math.max(slideSpeed, rollSpeed * (prop.tuning.rollRadius || 0));
         slideSpeed = rollSpeed = 0;
       }
       var ft = clamp01((brushSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
@@ -10177,11 +10194,20 @@ three/build/three.module.js:
         if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
           activeLabels.push(chair ? "chair" : "crate");
         }
-      } else if (prop.name === "wrench") {
+      } else if (prop.name === "wrench" || prop.tuning.sound === "tin") {
         var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
         var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
         var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
-        if (driveVoice("drag:wrench", "dragSmall", sg, sr, spatial, dt)) activeLabels.push("wrDrag");
+        if (driveVoice("drag:" + prop.name, "dragSmall", sg, sr, spatial, dt)) {
+          activeLabels.push(prop.name === "wrench" ? "wrDrag" : prop.name);
+        }
+        if (prop.tuning.rollRadius) {
+          var tinSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
+          var tt = clamp01((tinSpin - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
+          var tg = tinSpin >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * ROLL_TIN_MUL * (0.16 + 0.84 * Math.pow(tt, 0.75)) : 0;
+          var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL;
+          if (driveVoice("roll:" + prop.name, "rollMetal", tg, tr, spatial, dt)) activeLabels.push(prop.name + "Roll");
+        }
       } else if (prop.name === "bucket") {
         var rt = clamp01((rollSpeed - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
         var rg = rollSpeed >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * (0.16 + 0.84 * Math.pow(rt, 0.75)) : 0;
@@ -12621,10 +12647,7 @@ three/build/three.module.js:
   function gripPoseQuat(hold) {
     var grip = hold.prop.grip;
     var yaw = player.yaw - hold.handBlend * grip.outward - Math.max(-0.8, Math.min(0.8, hold.offsetLat || 0)) * 0.3;
-    var pitch = Math.max(-1, Math.min(
-      1.1,
-      player.pitch * grip.pitchFollow + grip.headPitch + (hold.offsetVert || 0) * 0.25
-    ));
+    var pitch = gripPitch(hold);
     var cp = Math.cos(pitch);
     var headDir = new THREE.Vector3(
       -Math.sin(yaw) * cp,
@@ -13838,7 +13861,7 @@ three/build/three.module.js:
       prop.ccdEnabled = false;
       prop.body = body;
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
-      var propMatKind = prop.name === "bucket" ? "metal_big" : prop.name === "wrench" ? "metal_small" : "wood";
+      var propMatKind = prop.name === "bucket" ? "metal_big" : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small" : "wood";
       var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
       if (prop.name === "bucket") {
         var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
@@ -14214,7 +14237,7 @@ three/build/three.module.js:
         am.rollSpeed = 0;
         continue;
       }
-      if (prop.name === "bucket") {
+      if (prop.tuning.rollRadius) {
         var r = body.rotation();
         _amQuat.set(r.x, r.y, r.z, r.w);
         _amUpW.set(0, 1, 0).applyQuaternion(_amQuat);
@@ -14228,7 +14251,7 @@ three/build/three.module.js:
         var axial = bestTvx * _amUpW.x + bestTvy * _amUpW.y + bestTvz * _amUpW.z;
         var crossSq = Math.max(0, bestTSpeed * bestTSpeed - axial * axial);
         var crossSpeed = Math.sqrt(crossSq);
-        var expectedRollV = rollSpin * BUCKET_ROLL_RADIUS;
+        var expectedRollV = rollSpin * prop.tuning.rollRadius;
         var excessCross = Math.max(0, crossSpeed - expectedRollV * 0.95);
         var tippedSlide = Math.hypot(axial, excessCross);
         am.rollSpeed = rollSpin;
@@ -14934,10 +14957,7 @@ three/build/three.module.js:
     hold.gripBlend = Math.min(1, hold.gripBlend + PHYS_DT / 0.35);
     if (hold.rotating) return;
     var yaw = player.yaw - hold.handBlend * grip.outward - Math.max(-0.8, Math.min(0.8, hold.offsetLat)) * 0.3;
-    var pitch = Math.max(-1, Math.min(
-      1.1,
-      player.pitch * grip.pitchFollow + grip.headPitch + hold.offsetVert * 0.25
-    ));
+    var pitch = gripPitch(hold);
     var cp = Math.cos(pitch);
     var headDir = new THREE.Vector3(
       -Math.sin(yaw) * cp,
@@ -15504,6 +15524,14 @@ three/build/three.module.js:
   function interactableCenter(prop) {
     if (!prop.centerOffset) return prop.group.position;
     return prop.centerOffset.clone().applyQuaternion(prop.group.quaternion).add(prop.group.position);
+  }
+  function gripPitch(hold) {
+    var grip = hold.prop.grip;
+    if (grip.level) return 0;
+    return Math.max(-1, Math.min(
+      1.1,
+      player.pitch * grip.pitchFollow + grip.headPitch + (hold.offsetVert || 0) * 0.25
+    ));
   }
   function initModeCue() {
     sceneState.modeCue = new THREE.Group();
@@ -16238,6 +16266,140 @@ three/build/three.module.js:
     worldState.props.push(prop);
     return prop;
   }
+  function smallTinTuning(size, extra) {
+    return Object.assign({
+      sound: "tin",
+      pocketable: true,
+      handForceMul: 1,
+      torqueMul: 0.04,
+      throwMul: 1.05,
+      walkLoad: 0.01,
+      heldAngDamp: 2.4,
+      boundRadius: 0.12,
+      releaseLinCap: 10.5,
+      releaseAngCap: 14,
+      colliderFriction: 0.4,
+      colliderRestitution: 0.12,
+      rollRadius: size.r,
+      pushHalf: { x: size.r, y: size.h / 2, z: size.r },
+      pushMu: 0.4,
+      pushGain: 8,
+      pushMaxForce: 25,
+      pushSpeedFactor: 0.88,
+      pushHeight: 0.05,
+      buoyancy: { floats: false, respawnDelay: 2, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5 }
+    }, extra);
+  }
+  function buildMug() {
+    var M = MUG, h = M.h / 2, segs = 10;
+    var enamelMat = psxMaterial({ color: 15131347 });
+    var rimMat = psxMaterial({ color: 3099243 });
+    var insideMat = psxMaterial({ color: 13223608, side: THREE.BackSide });
+    var g = new THREE.Group();
+    function ring(r, tube, y) {
+      return [
+        new THREE.TorusGeometry(r, tube, 4, segs),
+        new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)
+      ];
+    }
+    var at = new THREE.Matrix4();
+    part(g, mergeGeos([
+      [new THREE.CylinderGeometry(M.r, M.r * 0.94, M.h, segs, 1, true), at],
+      [
+        new THREE.CylinderGeometry(M.r * 0.94, M.r * 0.94, 4e-3, segs),
+        new THREE.Matrix4().makeTranslation(0, -h + 2e-3, 0)
+      ]
+    ]), enamelMat, 0, 0, 0);
+    part(
+      g,
+      flatGeo(new THREE.CylinderGeometry(M.r * 0.93, M.r * 0.88, M.h - 8e-3, segs, 1, true)),
+      insideMat,
+      0,
+      4e-3,
+      0
+    );
+    part(g, flatGeo(new THREE.CircleGeometry(M.r * 0.9, segs)), enamelMat, 0, -h + 8e-3, 0).rotation.x = -Math.PI / 2;
+    part(g, mergeGeos([
+      ring(M.r, 45e-4, h - 3e-3),
+      [
+        new THREE.TorusGeometry(0.03, 75e-4, 5, 8, Math.PI),
+        new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-M.r + 3e-3, 0, 0)
+      ]
+    ]), rimMat, 0, 0, 0);
+    registerProp(
+      "mug",
+      g,
+      new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z),
+      MUG_SPAWN.yaw,
+      M.mass,
+      [enamelMat, rimMat, insideMat],
+      smallTinTuning(M, {
+        // Held by the handle and kept level, whatever was tapped.
+        holdClass: "gripped-tool",
+        gravityComp: 0.92,
+        grip: {
+          zoneMin: -M.r - 0.022,
+          zoneMax: -M.r - 0.022,
+          across: 0,
+          servoKp: 0.75,
+          servoKd: 0.06,
+          servoCap: 1.2,
+          // Handle out to the holding hand's own side.
+          level: true,
+          headPitch: 0,
+          pitchFollow: 0,
+          outward: -1,
+          roll: 0
+        },
+        colliders: [
+          { cylinder: { r: M.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 0.92 },
+          { half: { x: 0.018, y: 0.034, z: 8e-3 }, at: { x: -M.r - 0.014, y: 0, z: 0 }, massFrac: 0.08 }
+        ]
+      })
+    );
+  }
+  function buildCan() {
+    var C = CAN, h = C.h / 2, segs = 12;
+    var tinMat = psxMaterial({ color: 11186352 });
+    var labelMat = psxMaterial({ color: 11747372 });
+    var stripeMat = psxMaterial({ color: 15326388 });
+    var g = new THREE.Group();
+    function band(r, height, y) {
+      return flatGeo(new THREE.CylinderGeometry(r, r, height, segs, 1, true)).translate(0, y, 0);
+    }
+    function rim(y) {
+      return [
+        new THREE.TorusGeometry(C.r - 1e-3, 3e-3, 4, segs),
+        new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)
+      ];
+    }
+    part(g, mergeGeos([
+      [new THREE.CylinderGeometry(C.r - 2e-3, C.r - 2e-3, C.h, segs, 1, true), new THREE.Matrix4()],
+      [
+        new THREE.CircleGeometry(C.r - 2e-3, segs),
+        new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -h + 2e-3, 0)
+      ],
+      rim(h - 2e-3),
+      rim(-h + 2e-3)
+    ]), tinMat, 0, 0, 0);
+    part(g, band(C.r, C.h * 0.8, 0), labelMat, 0, 0, 0);
+    part(g, band(C.r + 12e-4, C.h * 0.3, 4e-3), stripeMat, 0, 0, 0);
+    part(g, flatGeo(new THREE.CircleGeometry(C.r - 2e-3, segs)), tinMat, 0, h - 4e-3, 0).rotation.x = -Math.PI / 2;
+    registerProp(
+      "can",
+      g,
+      new THREE.Vector3(CAN_SPAWN.x, CAN_SPAWN.y, CAN_SPAWN.z),
+      CAN_SPAWN.yaw,
+      C.mass,
+      [tinMat, labelMat, stripeMat],
+      smallTinTuning(C, {
+        gravityComp: 0.35,
+        heldAngDamp: 5,
+        // so short a swing would jingle on for seconds
+        colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
+      })
+    ).restAngDamp = 0.3;
+  }
   function buildProps() {
     (function buildBucket() {
       var g = new THREE.Group();
@@ -16306,6 +16468,7 @@ three/build/three.module.js:
           torqueMul: 1,
           throwMul: 1.05,
           minDepth: 0.44,
+          rollRadius: BUCKET_ROLL_RADIUS,
           gravityComp: 0.35,
           walkLoad: 0.018,
           heldAngDamp: 1.55,
@@ -16718,6 +16881,8 @@ three/build/three.module.js:
         }
       );
     })();
+    buildMug();
+    buildCan();
   }
   function requestLock() {
     if (runtimeState.coarsePointer) return;

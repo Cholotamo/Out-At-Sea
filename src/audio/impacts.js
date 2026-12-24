@@ -55,6 +55,8 @@ import {
   IMPACT_SOFT_SURFACE_MUL,
   IMPACT_CHAIR_MUL,
   IMPACT_CHAIR_RATE,
+  IMPACT_TIN_MUL,
+  IMPACT_TIN_RATE,
   MAGNET_CLICK_MUL,
   MAGNET_KNOCK_MUL,
   IMPACT_THUMP_GAIN,
@@ -189,7 +191,7 @@ function propMaterialKind(prop) {
   if (!prop) return "wood";
   if (prop.name === "crate") return "wood";
   if (prop.name === "bucket") return "metal_big";
-  if (prop.name === "wrench") return "metal_small";
+  if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
   return "wood";
 }
 
@@ -398,6 +400,16 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
 
+  if (prop && prop.tuning.sound === "tin") {
+    return playImpactGroup("metalSmall", strength, spatial, {
+      rate: IMPACT_TIN_RATE,
+      softMul: softMul,
+      lowpassHz: lpHz,
+      layerMul: layerMul * IMPACT_TIN_MUL,
+      label: isSoft ? "tin(soft)" : "tin"
+    });
+  }
+
   var isChair = !!prop && prop.tuning.sound === "chair";
   return playImpactGroup("crate", strength, spatial, {
     rate: isChair ? IMPACT_CHAIR_RATE : 1.0,
@@ -557,7 +569,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
     isDoorThreshold: false
   });
 
-  var isSmall = prop.name === "wrench";
+  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin";
   var isBucket = prop.name === "bucket";
   var grpName = isSmall ? "splashSmall" : "splashBig";
   var played = playImpactGroup(grpName, strength, spatial, {
