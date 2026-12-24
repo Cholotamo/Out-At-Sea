@@ -50,6 +50,14 @@ _Avoid_: Active, stiff, awake
 What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or goes limp.
 _Avoid_: Stumble, trip, walk
 
+**Hit reaction**:
+What the part of the figure that is hit does at that moment: it jerks away, folds or buckles, whether or not a stagger follows.
+_Avoid_: Flinch animation, stagger
+
+**Recorded motion**:
+Movement captured from a real person, which the figure's muscles follow as well as physics lets them.
+_Avoid_: Canned animation, clip, mocap
+
 **Get up**:
 What the limp figure does by itself after lying still a while: feet under it, then upright and braced.
 _Avoid_: Respawn, revive, wake

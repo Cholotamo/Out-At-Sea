@@ -16,8 +16,12 @@ Three.js r186 and Rapier3D (WASM inlined).
   `file://`, GitHub Pages from `main:/`, and Muse app Space.
 - **Frozen baseline:** `checkpoint/index.html` is the untouched pre-refactor
   single-file game kept for diffs and automated Playwright parity tests.
+- **Choosing a walk (not part of the game):** `compare/walks.html` is a self-contained
+  page built by `node tools/walks.mjs <folder with .bvh files>` from
+  `tools/walks.template.html`. `tools/motion.mjs` turns motion-capture recordings
+  into poses of the figure and cuts walks into loops.
 - **Search hygiene:** `.ignore` and `.rgignore` exclude `./index.html`,
-  `checkpoint/`, `vendor/`, `node_modules/`, and `package-lock.json` so search
+  `checkpoint/`, `compare/`, `vendor/`, `node_modules/`, and `package-lock.json` so search
   tools stay fast and focused on `src/`.
 
 ## Directory Map

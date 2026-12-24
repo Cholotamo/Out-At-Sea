@@ -1,12 +1,13 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; staggering judged about right on the phone, slice 4's phone check pending (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Next: the user picks a walk (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
 
 - An active ragdoll: jointed limbs, and later muscles that push them towards a
-  pose. No canned animation.
+  pose. Since the redo of slice 4, recorded human motion gives that pose, and
+  physics always has the last word.
 - First a separate thing you handle; **later the player's own body.** Then the
   body follows the player: walking, camera and hands stay as they are and stay in
   charge, and the limbs chase them.
@@ -52,7 +53,49 @@ Each has its own phone check before the next.
    It walks straight and waits if something is in the way; finding a way round, or
    through the cabin door, is not planned yet. Until first handled or called it
    lies where it started, and hung over the rail it stays hung.
-5. It becomes the player's body. Its own design session first.
+5. It becomes the player's body. Its own design session first, after the redo below.
+
+## Recorded motion (agreed 2026-12-24)
+
+Slice 4's walk and getting up, made from rules alone, looked rough. The aim is the
+feel of GTA IV: heavy, with real starts, stops and turns.
+
+- **Recordings guide the muscles** for standing, starting, walking, turning, stopping
+  and getting up. The figure stays a physical body throughout.
+- **It walks like a sailor:** slower, feet wider, weight rolling from side to side. No
+  recording is one, so the user picks the nearest in `compare/walks.html` and how far
+  to push it.
+- **Getting up** takes about 3 s, from separate recordings for lying on its back,
+  front and side.
+- **It never gives up its movement because something touches it.** It keeps at it against
+  steady forces: held by one arm it strains on, slowed; two hands can stop or drag
+  it; pulled off balance it staggers, and falls only if the pull goes on.
+- **Hits, staggering and falling come from physics, not recordings**, so each answers
+  where, how hard and from which side. The stagger and fall limits of slice 3 stay.
+
+  | Hit | Response |
+  |---|---|
+  | Light (a mug, a nudge) | Carries on; the part hit gives a little |
+  | Medium (a thrown bucket) | Hit reaction, maybe one step, carries on |
+  | Strong (a hard shove) | Hit reaction, then staggers with its arms out, carries on |
+  | Too strong (a hard-thrown crate) | Loses its balance, reaches for the deck about half a second, goes limp, later gets up |
+  | Extreme (something heavy at full speed) | Limp at once |
+
+  A hit on the head snaps it back, on the belly folds it, on a leg can buckle the knee.
+- After a medium or strong hit it **looks towards where it came from** for about a second.
+  Off once it is the player's body.
+- **Order of work**, a phone check after each: the comparison page (built); standing and
+  walking; getting up; hits and falls.
+
+**Source:** the [CMU motion capture database](http://mocap.cs.cmu.edu), as BVH files by
+Bruce Hahne ([copy](https://github.com/una-dinosauria/cmu-mocap)). Free for research and
+commercial use; it asks for this text: "The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+Getting up: 140_01 and 140_02 (face down), 140_03 and 140_04 (side), 140_08 and 140_09
+(back). Turning on the spot: 69_16 to 69_19. Idle: 139_02 (shifting weight), 111_28.
+It has no one being shoved and catching themselves.
+Not usable: GTA's code or Euphoria (proprietary), Ubisoft's LAFAN1 (no commercial use or
+changed versions).
 
 ## Learned while building
 
