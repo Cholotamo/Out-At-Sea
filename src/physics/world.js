@@ -58,6 +58,7 @@ import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { heldAsWhole, initFigure, sameThing, stepFigure } from "./figure.js";
+import { goLimp, knockFigure } from "./figureBalance.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
@@ -618,7 +619,7 @@ function applyPartWaterForces(prop, body, m) {
 
 /** Back to where it starts, on the moving boat; the figure comes back whole. */
 export function respawnProp(prop) {
-  if (prop.figure) prop.figure.limbs.forEach(respawnOne);
+  if (prop.figure) { goLimp(prop.figure); prop.figure.limbs.forEach(respawnOne); }
   else respawnOne(prop);
 }
 function respawnOne(prop) {
@@ -977,6 +978,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var pB = (mB && mB.kind === "prop") ? mB.prop : null;
           if (pB && sameThing(pA, pB)) return;   // a floppy object or the figure folded onto itself
           if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
+
+          var blow = evt.totalForceMagnitude() * PHYS_DT;
+          if (pA.figure) knockFigure(pA, blow);
+          if (pB && pB.figure) knockFigure(pB, blow);
 
           var partA = mA.part || pA, partB = pB && (mB.part || pB);
           var posA = partA.body.translation();

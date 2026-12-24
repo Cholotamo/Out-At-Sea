@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slice 1 built, phone check pending (2026-12-24).** Words are defined in
+Status: **slices 1 and 2 built, phone check pending (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -41,7 +41,7 @@ Status: **slice 1 built, phone check pending (2026-12-24).** Words are defined i
 Each has its own phone check before the next.
 
 1. **Built.** Limp: grab, drag, haul, shove, tip overboard.
-2. Hauled upright with its feet under it, it takes its own weight and balances on
+2. **Built.** Hauled upright with its feet under it, it takes its own weight and balances on
    the rolling deck. A hard knock makes it limp again. The joints do the visible
    work, plus a hidden steadying push of limited strength that goes when it is
    knocked over or its feet leave the floor.
@@ -62,6 +62,20 @@ Each has its own phone check before the next.
 - Damping near a joint's stop calms it more than a stiffer push does. Over the
   same ten falls: 361 sharp knocks at the stops without either, 268 with both.
 
+- **Standing is mostly judged by the hips.** A limp chest flops forward even when
+  the figure hangs straight, and straightening it is the muscles' job.
+- **Shoulders and neck turn by the shortest way** when braced (`reach`), not axis by
+  axis: hauled by its arms they can be twisted half round, where the angles of
+  single axes point the wrong way.
+- **Braced arms pass through its own body.** Otherwise about one haul in ten left an
+  arm hooked behind its head or across its chest. Limp, they are solid again.
+- One blow is spread over several steps and limbs, so blows add up before they are
+  compared with `FIGURE_BRACE.knock`.
+- The hidden push's damping has to stay low for a limb as light as the hips, or it
+  overcorrects every step and they tremble.
+- A stiffer hidden push made it a statue: a hard-thrown crate did nothing and it
+  slid along when walked into. It is now soft enough to sway about 8° at sea.
+
 ## Reference
 
 Lincoln Margison, [Improving ragdolls forever](https://youtu.be/yY6vck8SuCY), given
@@ -72,4 +86,4 @@ what follows is our reading of the chapter titles.
   The resting angles approximate the posture people take when weightless; they are
   not taken from a published table.
 - *Thrown down the stairs*, *Explosions*: a hard fall is the way to judge limpness.
-- *Self-balancing Active Ragdolls*: for slice 2.
+- *Self-balancing Active Ragdolls*: slice 2, designed on its own from the title alone.

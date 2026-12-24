@@ -31,15 +31,18 @@ export var FIGURE_LIMBS = [
    straight ahead, so -x lowers the arm, -y swings a right arm outward, z twists.
    `hinge` bends about x only. Left limbs mirror y and z. `ease` is where the
    joint rests when nothing pulls on it: close to how a body floats when
-   weightless, a little bent everywhere. */
+   weightless, a little bent everywhere. `stand` is where it aims when
+   braced, and `hold` how hard (1/s²). A joint with `reach` (N·m per rad, and at
+   most that many N·m) turns there by the shortest way instead: arms hauled
+   overhead can be twisted half round, where single angles mean nothing. */
 export var FIGURE_JOINTS = [
-  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0] },
-  { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1.0, 1.0], z: [-0.5, 0.5], ease: [-0.35, 0, 0] },
-  { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], ease: [-0.95, -0.35, 0], sides: true },
-  { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], sides: true },
-  { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], ease: [0.8, 0, 0.15], sides: true },
-  { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], ease: [-0.8], sides: true },
-  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], ease: [-0.35, 0, 0], sides: true }
+  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0], stand: [0, 0, 0], hold: 300 },
+  { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1.0, 1.0], z: [-0.5, 0.5], ease: [-0.35, 0, 0], stand: [0, 0, 0], hold: 1200, reach: 40 },
+  { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], ease: [-0.95, -0.35, 0], stand: [-1.5, -0.1, 0], hold: 120, reach: 22, sides: true },
+  { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], stand: [0.25], hold: 120, sides: true },
+  { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], ease: [0.8, 0, 0.15], stand: [0.05, 0, 0.03], hold: 1500, sides: true },
+  { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], ease: [-0.8], stand: [-0.07], hold: 2500, sides: true },
+  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], ease: [-0.35, 0, 0], stand: [0.02, 0, -0.03], hold: 1500, sides: true }
 ];
 
 // Limp: joints only drag a little, so limbs settle instead of flapping.
@@ -70,3 +73,29 @@ export var FIGURE_WALK_LOAD = 1.1;         // walking slows by this much when a 
 export var FIGURE_TORSO_PUSH_FORCE = 300;  // N, leaning on it slowly shifts it
 export var FIGURE_LIMB_SCOOT_FORCE = 45;   // N, limbs give way underfoot
 export var FIGURE_RESPAWN_DELAY = 5.0;     // s afloat before it is back aboard
+
+/* Braced: on its feet and balancing. It braces when held up straight with a foot
+   on the floor, and goes limp when knocked, tipped too far, or off its feet. */
+export var FIGURE_BRACE = {
+  upright: 0.8,          // cosine of the lean its torso may have to start
+  fallen: 0.64,          // and at which it gives up
+  minHeight: 0.62,       // m, hips above the floor to start
+  maxHeight: 1.12,
+  dropHeight: 0.5,       // and below which it gives up
+  maxSpeed: 1.0,         // m/s over the deck, to start
+  footReach: 0.15,       // m from a foot's middle to the floor; on its toes still counts
+  settle: 0.2,           // s all of that must last
+  offFeet: 0.3,          // s with neither foot down before it gives up
+  ramp: 0.35,            // s for its muscles to come fully on
+  daze: 1.5,             // s limp after going down
+  knock: 14,             // N·s of a blow that takes its legs away
+  knockFade: 0.1         // s over which hits count as the same blow
+};
+/* The hidden steadying push, all of it limited. It shares the feet's grip on the
+   deck: off its feet there is none. */
+export var FIGURE_STEADY = {
+  height: 0.975,         // m, hips above the floor when standing
+  lift: 2600, liftDrag: 420, liftMax: 260,     // N/m, N per m/s, N; it weighs 441 N
+  slide: 420, slideDrag: 110, slideMax: 85,    // keeps its weight over its feet
+  turn: 110, turnDrag: 7, turnMax: 40          // N·m/rad, per rad/s, N·m; keeps its torso upright
+};

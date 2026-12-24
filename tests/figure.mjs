@@ -251,6 +251,37 @@ async function run() {
         .sort((a, b) => b.off - a.off);
       out.room = Math.min(...out.eased.map((m) => m.room)); out.eased = out.eased[0];
       F.limbs.forEach((p) => p.body.setGravityScale(1, true));
+      // 11. Hauled up and set on its feet, held different ways, it stands by itself.
+      out.stood = [];
+      const stand = (g, yaw) => {
+        fresh(); const c = pos('chest');
+        at(c.x + Math.sin(yaw) * 0.75, c.z + Math.cos(yaw) * 0.75, yaw, -1.05);
+        grab(g[0], -1); grab(g[1], 1); step(30); look(-1.05, 0.3, 110); look(0.3, -0.3, 150); drop(); step(200);
+        const hand = Math.max(pos('left forearm').y, pos('right forearm').y) - pos('chest').y;
+        return { g: g.join(), yaw, braced: F.braced, hip: pos('pelvis').y - 1.68, head: pos('head').y - pos('chest').y, hand };
+      };
+      for (const g of [['left upper arm', 'right upper arm'], ['left forearm', 'right forearm'], ['chest', 'right upper arm'], ['head', 'chest']])
+        for (const yaw of [-0.4, 0.4, 3]) out.stood.push(stand(g, yaw));
+      // Rolling sea: it sways but keeps its feet.
+      at(1.4, 9.6, 0, 0); t.setSeaCalm(false); out.sway = { limp: 0, lean: 0 };
+      step(1200, () => {
+        const q = L('chest').body.rotation();
+        out.sway.lean = Math.max(out.sway.lean, Math.acos(1 - 2 * (q.x * q.x + q.z * q.z)));
+        if (!F.braced) out.sway.limp++;
+      });
+      t.setSeaCalm(true); step(300);
+      // Hit from behind: a light thing bounces off, a heavy one takes its legs away.
+      const hit = (name, v) => {
+        const b = t.props.find((p) => p.name.includes(name)), c = pos('chest');
+        b.body.setTranslation({ x: c.x, y: c.y, z: c.z + 0.8 }, true); b.body.setLinvel({ x: 0, y: 0.4, z: -v }, true);
+        step(90); const r = { braced: F.braced }; step(150); r.hip = pos('pelvis').y - 1.68; t.respawnProp(b); return r;
+      };
+      out.mug = hit('mug', 5); out.crate = hit('crate', 7);
+      // Pulled off its feet it goes limp; put down again it stands.
+      stand(['left upper arm', 'right upper arm'], 0.4);
+      F.limbs.forEach((p) => { const c = p.body.translation(); p.body.setTranslation({ x: c.x, y: c.y + 3, z: c.z }, true); p.body.setLinvel(zero, true); });
+      step(30); out.lifted = F.braced;
+
       t.respawnProp(L('pelvis')); step(120); out.endGap = gap(); out.worstGap = worstGap; out.worstSpin = worstSpin;
       // 10. What a step costs with it lying there and with it in hand.
       fresh(); at(0.35, 8.5, 0, -0.9); grab('chest', 1);
@@ -288,6 +319,13 @@ async function run() {
     console.log('[PASS] Lies in the cabin and blocks the door');
     assert.ok(r.eased.off < 0.35 && r.room > 0.1, `eases into its resting pose ${JSON.stringify([r.eased, r.room])}`);
     console.log('[PASS] Weightless, it eases into a slightly bent pose');
+    for (const w of r.stood) assert.ok(w.braced && w.hip > 0.85 && w.head > 0.3 && w.hand < -0.2, `stands ${JSON.stringify(w)}`);
+    console.log('[PASS] Set on its feet however it is held, it stands with arms down and head up');
+    assert.ok(r.sway.limp === 0 && r.sway.lean > 0.03 && r.sway.lean < 0.35, JSON.stringify(r.sway));
+    console.log('[PASS] Keeps its balance in a rolling sea');
+    assert.ok(r.mug.braced && !r.crate.braced && r.crate.hip < 0.5, JSON.stringify([r.mug, r.crate]));
+    assert.equal(r.lifted, false);
+    console.log('[PASS] Shrugs off a mug; a hard-thrown crate or losing the floor makes it limp');
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     console.log('\nALL FIGURE CHECKS PASSED!');

@@ -58,7 +58,9 @@ export function buildFigure() {
   // From standing to lying on its back, then turned; everything pivots about the pelvis.
   var lie = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, S.yaw, 0, "YXZ"));
   var hub = new THREE.Vector3().fromArray(FIGURE_LIMBS[0].at);
-  var figure = { limbs: [], byName: {}, joints: [] };
+  var figure = { limbs: [], byName: {}, joints: [], passes: [], passing: false,
+    // Balance (physics/figureBalance.js): `brace` is how far its muscles are on, 0 limp to 1 braced.
+    braced: false, brace: 0, ready: 0, offFeet: 0, daze: 0, blow: 0 };
 
   FIGURE_LIMBS.forEach(function (limb) {
     (limb.sides ? [1, -1] : [0]).forEach(function (side) {
