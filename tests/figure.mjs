@@ -1,9 +1,10 @@
 /**
- * Automated Playwright suite for the figure, limp: it lies still and whole on a
+ * Automated Playwright suite for the figure: limp, it lies still and whole on a
  * calm or rolling deck, either hand holds any limb at the exact spot, one hand
  * drags it and two haul it up and over the rail, the torso stops
  * you but never traps you, limbs bend only the right way, it blocks the door,
- * goes down the steps, and comes back whole from overboard; against the built
+ * goes down the steps, and comes back whole from overboard; on its feet, it balances, staggers,
+ * gets up by itself and comes when tapped; against the built
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -85,7 +86,7 @@ async function run() {
     );
     await page.waitForTimeout(100);
 
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(async () => {
       const t = window.__littleTugTest, dt = 1 / 60, out = {}, l = t.player, F = t.figure;
       const L = (n) => F.byName[n], zero = { x: 0, y: 0, z: 0 };
       t.startPlay(false);
@@ -164,7 +165,7 @@ async function run() {
       out.haul = { held: t.holdList().length, chest: pos('chest').y - 1.68,
         feet: Math.min(pos('left foot').y, pos('right foot').y) - 1.68, w: fastest('angvel') };
       out.noThird = t.freeHandSide(1);
-      drop(); step(240);
+      drop(); F.resting = true; step(240);   // or it would be getting up by now
       out.heap = { v: fastest('linvel'), wrong: wrongWay(), chest: pos('chest').y - 1.68 };
 
       // 4. Thrown, it is only shoved.
@@ -194,6 +195,7 @@ async function run() {
       t.holdList().forEach((x) => t.setHeldDepthTarget(1.05, 'wheel', performance.now(), x)); step(90);
       look(0.55, -0.45, 60); drop(); step(60);
       out.draped = pos('chest').y - 1.68;
+      at(0, 9.8, 0, 0); step(300); out.hung = { up: F.braced || !!F.rise, hip: pos('pelvis').y - 1.68 };   // and stays so
       fresh(); shift(4.2 - pos('pelvis').x, 1, 0); step(30);
       let afloat = 0, low = 9; step(420, () => { if (L('pelvis').inWater) { afloat++; low = Math.min(low, pos('pelvis').y); } });
       step(200);
@@ -291,6 +293,46 @@ async function run() {
       };
       out.shoves = [Math.PI, 0, Math.PI / 2, -Math.PI / 2].map((a) => shove(50, a));
       out.floored = shove(130, Math.PI);
+
+      // Getting up by itself: after a fall, but not from where it started, nor when hung over the rail.
+      const until = (done, most) => { let i = 0; while (i < most && !done()) { step(1); i++; } return i / 60; };
+      out.gotUp = [];
+      for (const [push, angle] of [[130, 0], [130, Math.PI], [140, Math.PI / 2]]) {
+        shove(push, angle); at(-1.4, 10, 0, 0); const fell = !F.braced;
+        out.gotUp.push({ fell, took: until(() => F.braced, 1200), hip: 0 });
+        step(60); out.gotUp.at(-1).hip = pos('pelvis').y - 1.68;
+      }
+      fresh(); at(-1.4, 10, 0, 0); step(400); out.stayed = !F.rise && !F.braced;
+      // Hit by a crate while getting up, it goes down again.
+      fresh(); F.resting = false; at(-1.4, 10, 0, 0); until(() => F.rise && F.rise.t > 0.9, 600);
+      out.knocked = hit('crate', 6); until(() => F.braced, 1200); out.again = F.braced;
+
+      // A lone tap: it gets up, walks over and stops at arm's length. Again: it stays.
+      const tapAt = (n, type = 'touch') => {
+        const q = pos(n); t.syncCameraAndShadow(); t.camera.updateMatrixWorld(true); for (const p of F.limbs) p.group.updateMatrixWorld(true);
+        const s = vec(q).project(t.camera), el = document.elementFromPoint(640, 200);
+        const o = { bubbles: true, pointerId: 7, pointerType: type, button: 0, clientX: (s.x + 1) * innerWidth / 2, clientY: (1 - s.y) * innerHeight / 2 };
+        el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o));
+      };
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const dist = () => Math.hypot(pos('pelvis').x - l.x, pos('pelvis').z - l.z);
+      fresh(); at(-0.9, 10.2, 0, 0); l.yaw = Math.atan2(-(pos('pelvis').x - l.x), -(pos('pelvis').z - l.z)); l.pitch = -0.45;
+      const from = dist(); tapAt('pelvis'); const early = F.order; await wait(700);
+      const told = F.order; until(() => F.arrived, 1200); step(90);
+      const nose = vec(zero).set(0, 0, -1).applyQuaternion(quat(L('pelvis').body.rotation())), p = pos('pelvis');
+      out.came = { early, told, from, arrived: F.arrived, up: F.braced, dist: dist(),
+        facing: (nose.x * (l.x - p.x) + nose.z * (l.z - p.z)) / dist(), held: t.holdList().length };
+      l.pitch = -0.2; tapAt('chest'); await wait(700); out.told2 = F.order;
+      at(1.2, 6.9, 0, 0); const w0 = pos('pelvis'); step(240); out.waited = Math.hypot(pos('pelvis').x - w0.x, pos('pelvis').z - w0.z);
+      // Twice is still a grab, and a full hand gives no orders.
+      at(p.x, p.z + 1.1, 0, -0.2); tapAt('chest'); tapAt('chest'); await wait(700);
+      out.twice = { order: F.order, held: t.holdList().length };
+      tapAt('chest'); await wait(700); out.full = F.order; drop();
+      // Something in the way: it stops and waits rather than walk into it.
+      stand(['left upper arm', 'right upper arm'], 0.4); at(0, 2, 0, 0); t.orderFigure(F, true); step(900);
+      out.wall = { up: F.braced, blocked: F.blocked, stagger: F.stagger }; t.orderFigure(F, false);
+      t.setSeaCalm(false); fresh(); at(-1.2, 10, 0, 0); t.orderFigure(F, true); const took = until(() => F.arrived, 1500);
+      out.atSea = { took, up: F.braced, dist: dist() }; t.setSeaCalm(true);
       stand(['left upper arm', 'right upper arm'], 0.4); at(1.4, 9.6, 0, 0); step(60);
       out.crate = hit('crate', 8.5);
       // Pulled off its feet it goes limp; put down again it stands.
@@ -346,6 +388,18 @@ async function run() {
     assert.ok(r.shoves.reduce((n, s) => n + s.steps, 0) >= 4, JSON.stringify(r.shoves));
     assert.ok(r.floored.was && !r.floored.up, JSON.stringify(r.floored));
     console.log('[PASS] Shoved, it steps to catch itself; shoved far too hard, it goes down');
+    for (const g of r.gotUp) assert.ok(g.fell && g.took < 12 && g.hip > 0.85, `gets up ${JSON.stringify(r.gotUp)}`);
+    assert.ok(r.stayed && !r.hung.up && r.hung.hip > 0.9, JSON.stringify([r.stayed, r.hung]));
+    assert.ok(!r.knocked.braced && r.again, JSON.stringify([r.knocked, r.again]));
+    console.log('[PASS] Gets up by itself, unless hung over the rail; knocked on the way, it tries again');
+    assert.ok(!r.came.early && r.came.told && r.came.from > 1.6 && r.came.arrived && r.came.up, JSON.stringify(r.came));
+    assert.ok(r.came.dist > 0.7 && r.came.dist < 1.2 && r.came.facing > 0.95 && r.came.held === 0, JSON.stringify(r.came));
+    assert.ok(!r.told2 && r.waited < 0.15, JSON.stringify([r.told2, r.waited]));
+    assert.ok(r.atSea.up && r.atSea.took < 20 && r.atSea.dist < 1.2, JSON.stringify(r.atSea));
+    console.log('[PASS] Tapped, it comes and stops at arm\'s length; tapped again, it stays');
+    assert.deepEqual([r.twice, r.full], [{ order: false, held: 1 }, false]);
+    assert.ok(r.wall.up && r.wall.blocked && r.wall.stagger === 0, JSON.stringify(r.wall));
+    console.log('[PASS] A double tap still grabs, a full hand gives no orders, and walls stop it');
     console.log('[PASS] Shrugs off a mug; a hard-thrown crate or losing the floor makes it limp');
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);

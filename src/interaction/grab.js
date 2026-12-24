@@ -48,7 +48,7 @@ import { abortPocketScrubForHold, handoffPocketInNow } from "./pocket.js";
 import { leadWithMiddle, leadWithNearest, partsOf } from "../physics/floppy.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
-var raycaster = null;
+export var raycaster = null;
 
 export function buildGrabOccluders() {
   raycaster = new THREE.Raycaster();

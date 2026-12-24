@@ -14,6 +14,7 @@ import {
   FIGURE_LIMBS,
   FIGURE_RESPAWN_DELAY,
   FIGURE_SPAWN,
+  FIGURE_STEADY,
   FIGURE_TORSO_PUSH_FORCE
 } from "../config/figure.js";
 import { worldState } from "../state/world.js";
@@ -62,7 +63,11 @@ export function buildFigure() {
     // Balance (physics/figureBalance.js): `brace` is how far its muscles are on, 0 limp to 1 braced.
     braced: false, brace: 0, ready: 0, offFeet: 0, daze: 0, blow: 0,
     // Feet (physics/figureSteps.js): the step under way, steps in this stagger, steps ever.
-    step: null, striding: false, stagger: 0, steps: 0, calm: 0, lastFoot: 0 };
+    step: null, striding: false, stagger: 0, steps: 0, calm: 0, lastFoot: 0,
+    // Getting up (figureRise.js) and orders (figureWalk.js). `resting`: lies where it started until
+    // handled or called; `order`: told to come; `go`: the walk it wants, m/s; `spin`: the turn, rad/s.
+    resting: true, lie: 0, rise: null, tall: FIGURE_STEADY.height,
+    order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, spin: 0 };
 
   FIGURE_LIMBS.forEach(function (limb) {
     (limb.sides ? [1, -1] : [0]).forEach(function (side) {

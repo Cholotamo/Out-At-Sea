@@ -7,12 +7,15 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_BRACE, FIGURE_STEADY } from "../config/figure.js";
+import { FIGURE_BRACE, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
+import { heldAsWhole } from "./figure.js";
+import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
+import { followOrder } from "./figureWalk.js";
 
 var BOUNCE = 1.5;   // stopping it dead is 1, throwing it straight back 2
 var UP = new THREE.Vector3(0, 1, 0), DOWN = { x: 0, y: -1, z: 0 };
@@ -26,6 +29,9 @@ export function goLimp(figure, daze) {
   figure.ready = figure.offFeet = figure.blow = figure.stagger = 0;
   figure.step = null;
   figure.striding = false;
+  figure.rise = null;
+  figure.lie = figure.go.x = figure.go.z = figure.spin = 0;
+  figure.tall = FIGURE_STEADY.height;
   figure.daze = daze || 0;
 }
 /**
@@ -36,17 +42,27 @@ export function goLimp(figure, daze) {
  */
 export function knockFigure(prop, blow, by, part) {
   var figure = prop.figure;
-  if (!figure.braced || prop.limb.kind === "foot") return;
+  if (!(figure.braced || figure.rise) || prop.limb.kind === "foot") return;
+  if (figure.rise && !by) return;   // it is still lying on the deck; that is no blow
   var most = by ? by.mass * BOUNCE * Math.hypot(part.preRelVx - prop.preRelVx,
     part.preRelVy - prop.preRelVy, part.preRelVz - prop.preRelVz) : Infinity;
   figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, most));
-  if (figure.blow > FIGURE_BRACE.knock) goLimp(figure, FIGURE_BRACE.daze);
+  if (figure.blow > (figure.rise ? FIGURE_RISE : FIGURE_BRACE).knock) goLimp(figure, FIGURE_BRACE.daze);
+}
+
+/** Back where it started: lying there until handled or called. */
+export function layDown(figure) {
+  goLimp(figure);
+  figure.resting = true;
+  figure.order = figure.arrived = figure.blocked = false;
 }
 
 /** How far straight below a point the nearest thing that is not the figure is. */
-export function floorBelow(from, reach) {
+export function floorBelow(from, reach) { return clearance(from, DOWN, reach); }
+/** How far from a point the nearest solid thing that is not the figure is, along a direction. */
+export function clearance(from, dir, reach) {
   var RAPIER = globalThis.RAPIER;
-  var hit = physicsState.world.castRay(new RAPIER.Ray(from, DOWN), reach, true,
+  var hit = physicsState.world.castRay(new RAPIER.Ray(from, dir), reach, true,
     undefined, undefined, undefined, undefined, function (collider) {
       var meta = physicsState.colliderMeta.get(collider.handle);
       return !!meta && !(meta.prop && meta.prop.figure);
@@ -65,6 +81,8 @@ export function stepBalance(figure) {
   if (!figure.braced && (figure.daze || pelvis.inWater)) return;
   // Mostly by its hips: straightening a chest that flops forward is the muscles' job.
   var lean = (2 * upOf(pelvis, _up).y + upOf(chest, _spine).y) / 3;
+  if (heldAsWhole(pelvis)) figure.resting = false;
+  if (!figure.braced && stepRise(figure, lean)) return;
   if (!figure.braced && lean < B.upright) { figure.ready = 0; return; }
 
   var feet = [figure.byName["left foot"], figure.byName["right foot"]].filter(function (foot) {
@@ -78,16 +96,25 @@ export function stepBalance(figure) {
       Math.hypot(v.x - deck.x, v.y - deck.y, v.z - deck.z) < B.maxSpeed;
     figure.ready = ok ? figure.ready + PHYS_DT : 0;
     if (figure.ready < B.settle) return;
-    figure.braced = true;
-    figure.offFeet = 0;
+    stand(figure);
   }
   figure.offFeet = feet.length ? 0 : figure.offFeet + PHYS_DT;
   if (lean < B.fallen || height < B.dropHeight || pelvis.inWater) { goLimp(figure, B.daze); return; }
   if (figure.offFeet > B.offFeet) { goLimp(figure); return; }   // lifted: ready again once set down
   figure.brace = Math.min(1, figure.brace + PHYS_DT / B.ramp);
   var weight = weightOf(figure, pelvis);
+  followOrder(figure);
   if (!stepFeet(figure, feet, weight, height)) { goLimp(figure, B.daze); return; }
   if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
+}
+
+/** On its feet, muscles on. */
+export function stand(figure) {
+  figure.braced = true;
+  figure.resting = false;
+  figure.rise = null;
+  figure.offFeet = 0;
+  figure.tall = FIGURE_STEADY.height;
 }
 
 function limited(value, max) { return Math.max(-max, Math.min(max, value)); }
@@ -100,7 +127,7 @@ export function standsAt(foot) {
 }
 
 /** Where its weight is, and how it moves over the deck. */
-function weightOf(figure, pelvis) {
+export function weightOf(figure, pelvis) {
   var w = { x: 0, z: 0, vx: 0, vy: 0, vz: 0 }, mass = 0;
   figure.limbs.forEach(function (limb) {
     var c = limb.body.translation(), v = limb.body.linvel(), m = limb.mass;
@@ -121,16 +148,16 @@ function steady(figure, feet, weight, height, pelvis, chest) {
     footX += c.x / feet.length; footZ += c.z / feet.length;
   });
   // Mid-step it only slows down: its feet are not yet where its weight should go.
-  var slide = figure.step ? 0 : S.slide;
-  var fx = (footX - weight.x) * slide - weight.vx * S.slideDrag;
-  var fz = (footZ - weight.z) * slide - weight.vz * S.slideDrag;
+  var walking = figure.go.x || figure.go.z, slide = figure.step || walking ? 0 : S.slide;
+  var fx = (footX - weight.x) * slide - (weight.vx - figure.go.x) * S.slideDrag;
+  var fz = (footZ - weight.z) * slide - (weight.vz - figure.go.z) * S.slideDrag;
   var k = Math.min(1, S.slideMax / (Math.hypot(fx, fz) || 1)) * on / 2;
   var fy = Math.max(0, Math.min(S.liftMax, (S.height - height) * S.lift - weight.vy * S.liftDrag)) * on / 2;
   [pelvis, chest].forEach(function (limb) {
     limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
     var w = limb.body.angvel(), b = boatState.angVel;
     _turn.crossVectors(upOf(limb, _up), UP).multiplyScalar(S.turn);
-    _turn.x -= (w.x - b.x) * S.turnDrag; _turn.y -= (w.y - b.y) * S.turnDrag; _turn.z -= (w.z - b.z) * S.turnDrag;
+    _turn.x -= (w.x - b.x) * S.turnDrag; _turn.y -= (w.y - b.y - figure.spin) * S.turnDrag; _turn.z -= (w.z - b.z) * S.turnDrag;
     _turn.multiplyScalar(limited(S.turnMax / (_turn.length() || 1), 1) * on / 2);
     limb.body.applyTorqueImpulse(_turn, true);
   });

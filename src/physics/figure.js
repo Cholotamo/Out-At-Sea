@@ -23,7 +23,8 @@ import { stepBalance } from "./figureBalance.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
 var ANG_X = 3;
-var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion();
+var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _sway = new THREE.Quaternion();
+var X = new THREE.Vector3(1, 0, 0);
 
 /** Joint the limbs together, once their bodies stand in their starting pose. */
 export function initFigure() {
@@ -78,7 +79,7 @@ function joinLimbs(figure, spec, side) {
       stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], aim: 0, lo: lo, hi: hi, eased: false };
   });
   axes.forEach(function (axis) { axis.aim = axis.stand; });
-  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes };
+  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, swing: 0 };
   if (spec.reach) {
     made.stand = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(axes[0].stand, axes[1].stand, axes[2].stand, "YXZ"));
@@ -116,7 +117,7 @@ function reachPose(made, brace) {
     made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, -4, 4);
   });
   var p = made.a.body.rotation(), q = made.b.body.rotation();
-  _turn.set(p.x, p.y, p.z, p.w).multiply(made.stand).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
+  _turn.set(p.x, p.y, p.z, p.w).multiply(made.stand).multiply(_sway.setFromAxisAngle(X, made.swing)).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
   if (sin < 1e-4) return;
   var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * made.spec.reach * brace * PHYS_DT;
@@ -129,8 +130,9 @@ export function stepFigure() {
   var figure = worldState.figure;
   if (!figure) return;
   stepBalance(figure);
-  if (figure.passing !== figure.braced) {
-    figure.passing = figure.braced;
+  var active = figure.braced || !!figure.rise;
+  if (figure.passing !== active) {
+    figure.passing = active;
     figure.passes.forEach(function (pass) { pass.setContactsEnabled(!figure.passing); });
   }
   figure.joints.forEach(function (made) {

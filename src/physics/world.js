@@ -58,7 +58,7 @@ import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { heldAsWhole, initFigure, sameThing, stepFigure } from "./figure.js";
-import { goLimp, knockFigure } from "./figureBalance.js";
+import { knockFigure, layDown } from "./figureBalance.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
@@ -619,7 +619,7 @@ function applyPartWaterForces(prop, body, m) {
 
 /** Back to where it starts, on the moving boat; the figure comes back whole. */
 export function respawnProp(prop) {
-  if (prop.figure) { goLimp(prop.figure); prop.figure.limbs.forEach(respawnOne); }
+  if (prop.figure) { layDown(prop.figure); prop.figure.limbs.forEach(respawnOne); }
   else respawnOne(prop);
 }
 function respawnOne(prop) {

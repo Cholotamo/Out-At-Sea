@@ -25,6 +25,7 @@ export var inputState = {
   joyTouches: {},
   joyPointer: null,
   lastTap: null,
+  clickAt: 0,
   desktopGrabPointer: null,
   desktopGrabHold: null,
   grabPointerIds: {},

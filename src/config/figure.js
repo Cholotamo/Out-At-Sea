@@ -117,3 +117,39 @@ export var FIGURE_STAGGER = {
   lost: 0.8,             // m past its feet, too far for any step
   guide: 1500, guideDrag: 40, guideMax: 90   // N/m, N per m/s, N; helps the swinging foot there
 };
+
+/* Getting up by itself: it tucks its feet under its hips, brings its torso upright
+   and straightens its legs. The hidden push is stronger here than standing. */
+export var FIGURE_RISE = {
+  wait: 2.2,             // s lying still before it gets up
+  waitOrdered: 0.6,      // and when it has been told to come
+  stillSpeed: 0.5,       // m/s
+  headroom: 1.3,         // m free above its hips, or it stays down
+  tuck: 0.9,             // s to get its feet under it
+  tuckHeight: 0.5,       // m, hips above the floor in the crouch
+  kneelHeight: 0.72,     // m, as far as they come up before both feet are under
+  stepLift: 0.1,         // m a foot comes up to step under it
+  speed: 0.55,           // m/s its hips then come up
+  ramp: 1.0,             // s for its muscles to come on
+  patience: 1.8,         // s before feet that are not quite under it will do
+  giveUp: 5,             // s, then it lies down again for a moment
+  knock: 12,             // N·s of a blow that puts it down again
+  lift: 6000, liftDrag: 420, liftMax: 480,     // enough to take the weight off a foot stepping in
+  slide: 420, slideDrag: 230, slideMax: 110,
+  turn: 200, turnDrag: 25, turnMax: 110
+};
+/* Walking to an order. */
+export var FIGURE_WALK = {
+  speed: 0.75,           // m/s
+  quicken: 1.2,          // m/s², how fast it gets going and stops
+  stop: 1.05,            // m from you, arm's length
+  again: 1.5,            // m away before it follows once more
+  aligned: 0.6,          // rad off course at most while it walks; beyond, it turns first
+  turnSpeed: 1.8,        // rad/s
+  time: 0.34,            // s for a step
+  twist: 0.35,           // rad a foot may point off its hips before it is stepped round
+  armSwing: 1.1,         // rad per metre the opposite foot is ahead
+  look: 0.55,            // m ahead it checks for something in the way
+  drop: 0.3,             // m up or down it will not step
+  tapReach: 16           // m from which a tap still reaches it
+};

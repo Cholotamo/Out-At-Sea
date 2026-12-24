@@ -40,6 +40,7 @@ import {
   setActiveHand
 } from "../interaction/handHelpers.js";
 import { grabProp, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
+import { orderAt } from "../interaction/orders.js";
 import { isPocketInAbortSettle, tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import {
@@ -266,13 +267,20 @@ export function pairDoubleTapAction(midX, midY) {
   }
   setActiveHand(midX < window.innerWidth / 2 ? -1 : 1);
 }
+var DOUBLE_TAP_MS = 480;
+function loneTap(tap) {
+  inputState.lastTap = null;
+  orderAt((tap.x / window.innerWidth) * 2 - 1, -(tap.y / window.innerHeight) * 2 + 1);
+}
 export function noteTap(x, y, now) {
-  if (inputState.lastTap && now - inputState.lastTap.t <= 480 &&
+  if (inputState.lastTap && now - inputState.lastTap.t <= DOUBLE_TAP_MS &&
       Math.hypot(x - inputState.lastTap.x, y - inputState.lastTap.y) <= 85) {
     inputState.lastTap = null;
     handleDoubleTap(x, y);
   } else {
-    inputState.lastTap = { t: now, x: x, y: y };
+    var tap = inputState.lastTap = { t: now, x: x, y: y };
+    // Told apart from a double tap by waiting for the second one that does not come.
+    setTimeout(function () { if (inputState.lastTap === tap) loneTap(tap); }, DOUBLE_TAP_MS + 10);
   }
 }
 /* Two-touch classification:

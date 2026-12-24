@@ -105,6 +105,8 @@ src/
     figure.js                 The figure's joints (limits that push back softly before the hard stop, a weak pull to a bent resting pose, light drag; `stepFigure()` each physics step); held anywhere counts as held whole
     figureBalance.js          The figure on its feet: when it braces and goes limp, blows, and the limited hidden push that steadies it
     figureSteps.js            The braced figure's feet: when and where it steps to catch its weight, the swinging foot, legs bent to reach
+    figureRise.js             The figure getting up by itself: when it may, feet under it, torso upright, legs straight, and giving up
+    figureWalk.js             Orders for the figure (come here, stay) turned into a walk it wants (`go`, `spin`); stops for walls and drops
     floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 
@@ -115,6 +117,7 @@ src/
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
+    orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
 
   input/
     keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, M audio mute, Enter/Space start
@@ -193,6 +196,8 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared: `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
 | The figure, braced (`worldState.figure.braced`, `brace` 0..1): starts when held up straight with a foot on the floor; ends by a blow, a lean, or losing the floor. Joints aim for the standing pose, plus a limited hidden push | `src/config/figure.js` (`FIGURE_BRACE`, `FIGURE_STEADY`), `src/physics/figureBalance.js`, `src/physics/figure.js` |
 | The figure staggering (`figure.step`, `striding`, `stagger`, `steps`): steps when its weight heads past its feet, tidies its feet once steady, goes limp after too many | `src/config/figure.js` (`FIGURE_STAGGER`), `src/physics/figureSteps.js`, `src/physics/figureBalance.js` |
+| The figure getting up (`figure.rise`, `lie`, `resting`, `tall`): after lying still a while, unless it still lies where it started untouched (`resting`), hangs over the rail, or has no headroom. Only loose objects can knock it down meanwhile | `src/config/figure.js` (`FIGURE_RISE`), `src/physics/figureRise.js` |
+| The figure walking to an order (`figure.order`, `go`, `spin`, `arrived`, `blocked`): a lone tap toggles come / stay; it turns, walks straight, stops at arm's length and waits when something is in the way | `src/config/figure.js` (`FIGURE_WALK`), `src/physics/figureWalk.js`, `src/physics/figureSteps.js`, `src/interaction/orders.js`, `src/input/touchGestures.js` (`noteTap`), `src/input/pointerEvents.js` |
 | Lantern: `tuning.grabAt` (held by the handle), `tuning.hangs` (weight carried at the grip), `worldState.lantern.lit`; hangs by a joint from a `hook` magnet | `src/world/props.js`, `src/config/lantern.js`, `src/physics/magnets.js`, `src/physics/handPhysics.js`, `src/render/lampLight.js` |
 | Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |

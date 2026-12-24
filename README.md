@@ -19,6 +19,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap a held item: cycle rotate / window-wipe / table-wipe
 - Pull close, then push far quickly: throw
+- Tap the figure once with empty hands: it comes to you; tap again: it stays
 
 ## PC controls
 
@@ -28,6 +29,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Q / E: switch or select hand
 - T: cycle grab mode
 - R + mouse: clutch
+- Quick click on the figure with empty hands: it comes to you; again: it stays
 - M: mute / unmute audio
 
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
@@ -53,7 +55,7 @@ npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
-npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering
+npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, getting up, coming when tapped
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
 npm run test:shadows # Playwright merged-shadow checks: nothing leaves its shadow behind, draw counts, speed readout
 npm run test:lantern # Playwright lantern checks: hook, hand, throws, overboard, where the light reaches

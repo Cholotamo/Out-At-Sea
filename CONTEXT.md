@@ -50,6 +50,14 @@ _Avoid_: Active, stiff, awake
 What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or goes limp.
 _Avoid_: Stumble, trip, walk
 
+**Get up**:
+What the limp figure does by itself after lying still a while: feet under it, then upright and braced.
+_Avoid_: Respawn, revive, wake
+
+**Order**:
+A simple thing the figure is told to do (come here, stay), without knowing who tells it. Later the player's own controls give them.
+_Avoid_: Command, AI, task
+
 ### Handling
 
 **Dragged**:

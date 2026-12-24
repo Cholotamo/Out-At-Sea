@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 3 built; staggering judged about right on the phone (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; staggering judged about right on the phone, slice 4's phone check pending (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -46,7 +46,12 @@ Each has its own phone check before the next.
    work, plus a hidden steadying push of limited strength that goes when it is
    knocked over or its feet leave the floor.
 3. **Built.** Shoved, it staggers and either recovers or goes limp.
-4. It gets up by itself and walks to simple orders.
+4. **Built.** It gets up by itself about two seconds after a fall, and walks to simple
+   orders. The first order, agreed as a stand-in for testing: one tap on it with empty
+   hands and it comes to you and stops at arm's length, a second tap and it stays.
+   It walks straight and waits if something is in the way; finding a way round, or
+   through the cabin door, is not planned yet. Until first handled or called it
+   lies where it started, and hung over the rail it stays hung.
 5. It becomes the player's body. Its own design session first.
 
 ## Learned while building
@@ -84,6 +89,16 @@ Each has its own phone check before the next.
   overcorrects every step and they tremble.
 - A stiffer hidden push made it a statue: a hard-thrown crate did nothing and it
   slid along when walked into. It is now soft enough to sway about 8° at sea.
+- **Getting up, its hips must first come off its knees.** With its shins flat on the
+  deck its feet cannot come through. The hidden push takes nearly all its weight for
+  that moment, and the feet step in one at a time. If they cannot (a crate against
+  its knees), its weight goes back over its feet instead.
+- **Its own weight on the deck looks like a blow** while it lies there, so getting up
+  only counts blows from loose objects.
+- **Walking is staggering on purpose.** The same steps, placed where its weight will be
+  half a stride later; speed it means to have is left out of what it catches.
+- A lone tap is only known once no second one follows, so an order starts half a
+  second after the tap.
 
 ## Reference
 
