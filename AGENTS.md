@@ -40,5 +40,5 @@ Before finishing any code change, run `npm run build` and `npm run test:parity`.
 ## Documentation
 
 When changing files, state fields on `src/state/*`, boot order, or gameplay
-mechanics, update the relevant contextual docs (`ARCHITECTURE.md`, `README.md`,
-and affected module header comments) in the same change.
+mechanics, update the relevant contextual docs (`ARCHITECTURE.md`, `README.md`, `CONTEXT.md` for terms,
+`src/assets/sounds/README.md` for sounds, and affected module header comments) in the same change.

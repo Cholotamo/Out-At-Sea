@@ -75,8 +75,8 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented**.
 2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented**.
 3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented**.
-4. Continuous voices (crate/bucket/wrench drag beds; pre-baked seamless loops: tipped bucket roll/skid blend, door & hatch hinge creaks) — **implemented; awaiting phone test**.
-5. Player and gestures (footsteps, pocket rustles, latch) — **implemented; awaiting phone test**.
+4. Continuous voices (crate/bucket/wrench drag beds; pre-baked seamless loops: tipped bucket roll/skid blend, door & hatch hinge creaks) — **implemented**.
+5. Player and gestures (footsteps, pocket rustles, latch) — **implemented**.
 
 Phone test between slices. Retro feel comes from a gentle lowpass on the
 master bus in code (`~6.5 kHz`), not baked-in bit-crush.
