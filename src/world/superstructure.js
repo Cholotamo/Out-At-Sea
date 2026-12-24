@@ -12,6 +12,7 @@ import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { addCollider, addWorldCollider, box, cyl, localBox, part, tubeBetween } from "./buildHelpers.js";
 import { buildDeckhouseAndCabin } from "./cabin.js";
 import { buildFurniture } from "./furniture.js";
+import { buildLightShafts } from "./lightShafts.js";
 import { deckHalfWidth } from "./hull.js";
 
 export function buildSuperstructure() {
@@ -55,6 +56,7 @@ export function buildSuperstructure() {
   // constrained interactable (buildCabinDoor).
   buildDeckhouseAndCabin();
   buildFurniture();
+  buildLightShafts();
   // Skirting, split around the doorway so the threshold
   // stays a low step, not a 30cm sill.
   box(0.13, 0.2, 4.72, sceneState.materials.darkMat, -1.475, DECK_Y + 0.1, 0.3);

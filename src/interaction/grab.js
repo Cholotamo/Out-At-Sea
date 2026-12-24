@@ -54,7 +54,7 @@ export function buildGrabOccluders() {
   raycaster.layers.enable(LAYER_NO_SHADOW);   // porthole walls still block a grab
   worldState.grabOccluders.length = 0;
   sceneState.boatRoot.traverse(function (o) {
-    if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
+    if (o.isMesh && o.parent !== sceneState.flagGroup && !o.userData.intangible) worldState.grabOccluders.push(o);
   });
 }
 

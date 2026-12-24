@@ -192,6 +192,8 @@ export function installTestHook() {
       boatState: boatState,
       boatRoot: sceneState.boatRoot,
       boatWorldParts: sceneState.boatWorldParts,
+      lightShafts: sceneState.lightShafts,
+      shaftDust: sceneState.shaftDust,
       waveHeight: waveHeight,
       setSeaCalm: setSeaCalm,
       setBoatPose: setBoatPose,

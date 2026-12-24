@@ -20,6 +20,7 @@ import {
   buildFunnelAndRoofGear,
   buildSuperstructure
 } from "./world/superstructure.js";
+import { updateLightShafts } from "./world/lightShafts.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
 import { buildShadowBody, syncCameraAndShadow } from "./player/silhouette.js";
@@ -67,6 +68,7 @@ function animate() {
       sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
       sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
     }
+    updateLightShafts();
     renderShadowMap();
     sceneState.renderer.setRenderTarget(sceneState.rt);
     sceneState.renderer.render(sceneState.scene, sceneState.camera);

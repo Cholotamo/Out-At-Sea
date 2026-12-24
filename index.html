@@ -5012,6 +5012,8 @@ three/build/three.module.js:
     deckMesh: null,
     flagGroup: null,
     shadowBody: null,
+    lightShafts: null,
+    shaftDust: null,
     modeCue: null,
     modeCueParts: null,
     modeCueMat: null,
@@ -5023,7 +5025,7 @@ three/build/three.module.js:
   var DECK_Y = 1.12;
   var DECK_WORLD_Y = DECK_Y * BOAT_SCALE;
   var EYE = 1.65;
-  var RADIUS = 0.3;
+  var RADIUS$1 = 0.3;
   var WALK = 2.025;
   var START = { x: 1.4 * BOAT_SCALE, z: 6.3 * BOAT_SCALE, yaw: 0.18, pitch: 0 };
   var RT_H = 240;
@@ -5364,7 +5366,7 @@ three/build/three.module.js:
   var STEPS_Z_END = CABIN_Z_AFT - STEP_TREADS * STEP_DEPTH;
   var STEP_BOARD_THICK = 0.05;
   var STEP_BOARD_TOP_Y = DECK_WORLD_Y + 0.3;
-  var RAMP_Z_END = STEPS_Z_END - RADIUS;
+  var RAMP_Z_END = STEPS_Z_END - RADIUS$1;
   var PORTHOLE_Y = 1.92 * BOAT_SCALE;
   var PORTHOLE_R = 0.16 * BOAT_SCALE;
   var PORTHOLE_TUBE = 0.035 * BOAT_SCALE;
@@ -7829,6 +7831,228 @@ three/build/three.module.js:
       addWorldCollider(f.x0, f.x1, f.z0, f.z1);
     });
   }
+  var SHAFT_STRENGTH = 0.3;
+  var SHAFT_FLOOR_FADE = 0.45;
+  var SHAFT_NEAR_FADE = [0.15, 0.9];
+  var DUST_PER_SHAFT = 9;
+  var DUST_BRIGHTNESS = 0.4;
+  var DUST_FALL_S = 70;
+  var SEGS = 10;
+  var RADIUS = PORTHOLE_R - PORTHOLE_TUBE;
+  var COMMON = [
+    "uniform sampler2D uShadowMap;",
+    "uniform mat4 uShadowMatrix;",
+    "uniform float uFloorY;",
+    "uniform float uRadius;",
+    // Offset from the porthole's centre after following the sun back to its wall.
+    "vec3 onWall(vec3 d, vec3 n, vec3 sun) { return d - sun * (dot(d, n) / dot(sun, n)); }",
+    "float sunlit(vec3 world) {",
+    "  vec3 p = (uShadowMatrix * vec4(world, 1.0)).xyz;",
+    // orthographic: w is 1
+    "  float closest = dot(texture2D(uShadowMap, p.xy),",
+    "    vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));",
+    "  return p.z - 0.0005 > closest ? 0.0 : 1.0;",
+    "}"
+  ].join("\n");
+  var SHAFT_VERT = [
+    "uniform vec3 uLightDir;",
+    "uniform float uFloorY;",
+    "attribute vec3 aCentre;",
+    "attribute vec3 aWall;",
+    "attribute float aEnd;",
+    "varying vec3 vPos;",
+    "varying vec3 vCentre;",
+    "varying vec3 vWall;",
+    "varying vec3 vSun;",
+    "varying vec3 vEye;",
+    "void main() {",
+    "  mat3 toBoat = transpose(mat3(modelMatrix));",
+    "  vSun = toBoat * uLightDir;",
+    "  vEye = toBoat * (cameraPosition - modelMatrix[3].xyz);",
+    "  vCentre = aCentre;",
+    "  vWall = aWall;",
+    "  vPos = position - vSun * aEnd * (position.y - uFloorY) / vSun.y;",
+    "  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vPos, 1.0);",
+    "}"
+  ].join("\n");
+  var SHAFT_FRAG = [
+    COMMON,
+    "uniform vec3 uColor;",
+    "uniform float uStrength;",
+    "uniform float uFloorFade;",
+    "uniform vec2 uNearFade;",
+    "uniform mat4 uBoatMatrix;",
+    "varying vec3 vPos;",
+    "varying vec3 vCentre;",
+    "varying vec3 vWall;",
+    "varying vec3 vSun;",
+    "varying vec3 vEye;",
+    "const int TAPS = 6;",
+    "void main() {",
+    "  vec3 ray = normalize(vPos - vEye);",
+    "  vec3 o = onWall(vEye - vCentre, vWall, vSun);",
+    "  vec3 d = onWall(ray, vWall, vSun);",
+    "  float a = max(dot(d, d), 1e-6), b = dot(o, d), c = dot(o, o) - uRadius * uRadius;",
+    "  float disc = b * b - a * c;",
+    "  if (disc <= 0.0) discard;",
+    "  float root = sqrt(disc);",
+    "  float from = max((-b - root) / a, 0.0), to = (-b + root) / a;",
+    "  to = min(to, from + 3.0);",
+    "  if (to <= from) discard;",
+    "  float stepLen = (to - from) / float(TAPS);",
+    "  float jitter = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125);",
+    "  float haze = 0.0;",
+    "  for (int i = 0; i < TAPS; i++) {",
+    "    vec3 p = vEye + ray * (from + (float(i) + jitter) * stepLen);",
+    "    float up = (p.y - uFloorY) / (vCentre.y - uFloorY);",
+    "    if (up < 0.0 || dot(p - vCentre, vWall) > 0.0) continue;",
+    "    vec3 q = onWall(p - vCentre, vWall, vSun);",
+    "    float core = 1.0 - dot(q, q) / (uRadius * uRadius);",
+    "    haze += max(core, 0.0) * mix(uFloorFade, 1.0, min(up, 1.0)) *",
+    "      sunlit((uBoatMatrix * vec4(p, 1.0)).xyz);",
+    "  }",
+    // 2/3 of a diameter is the most a ray square across the middle can add up.
+    "  haze *= stepLen / (uRadius * 4.0 / 3.0);",
+    "  haze = min(haze, 1.6) * smoothstep(uNearFade.x, uNearFade.y, from);",
+    "  gl_FragColor = vec4(uColor * uStrength * haze, 1.0);",
+    "}"
+  ].join("\n");
+  var DUST_VERT = [
+    COMMON,
+    "uniform vec3 uLightDir;",
+    "uniform float uTime;",
+    "uniform float uFallS;",
+    "attribute vec3 aCentre;",
+    "attribute vec3 aWall;",
+    "attribute vec2 aSeed;",
+    // start along the shaft, wobble phase
+    "varying float vGlow;",
+    "void main() {",
+    "  float t = fract(aSeed.x + uTime / uFallS);",
+    "  vec3 p = position - uLightDir * t * (position.y - uFloorY) / uLightDir.y;",
+    "  float w = uTime * 0.35 + aSeed.y;",
+    "  p += 0.03 * vec3(sin(w), 0.6 * sin(w * 0.7 + 2.0), cos(w * 0.8));",
+    "  vec3 sun = transpose(mat3(modelMatrix)) * uLightDir;",
+    "  vec3 q = onWall(p - aCentre, aWall, sun);",
+    "  vec4 world = modelMatrix * vec4(p, 1.0);",
+    "  vGlow = (1.0 - smoothstep(0.7, 1.0, length(q) / uRadius)) * sunlit(world.xyz) *",
+    "    step(dot(p - aCentre, aWall), 0.0) * (0.65 + 0.35 * sin(w * 1.9));",
+    "  gl_Position = projectionMatrix * viewMatrix * world;",
+    "  gl_PointSize = 1.0;",
+    "}"
+  ].join("\n");
+  var DUST_FRAG = [
+    "uniform vec3 uColor;",
+    "uniform float uStrength;",
+    "varying float vGlow;",
+    "void main() { gl_FragColor = vec4(uColor * uStrength * vGlow, 1.0); }"
+  ].join("\n");
+  function sunnyPortholes() {
+    var s = BOAT_SCALE;
+    return PORTHOLES_SIDE_Z.map(function(z) {
+      return { centre: new THREE.Vector3(1.43 * s, PORTHOLE_Y, z), wall: new THREE.Vector3(1, 0, 0) };
+    }).concat(PORTHOLES_AFT_X.map(function(x) {
+      return { centre: new THREE.Vector3(x, PORTHOLE_Y, 2.555 * s), wall: new THREE.Vector3(0, 0, 1) };
+    }));
+  }
+  function geometry(attributes) {
+    var geo = new THREE.BufferGeometry();
+    Object.keys(attributes).forEach(function(name) {
+      var size = attributes[name][0];
+      geo.setAttribute(name, new THREE.Float32BufferAttribute(attributes[name][1], size));
+    });
+    return geo;
+  }
+  function rimPoint(p, r, angle) {
+    var up = new THREE.Vector3(0, 1, 0);
+    return p.centre.clone().addScaledVector(new THREE.Vector3().crossVectors(up, p.wall), Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r);
+  }
+  function shaftGeometry(portholes) {
+    var pos = [], centre = [], wall2 = [], end = [];
+    var r = RADIUS / Math.cos(Math.PI / SEGS) * 1.01;
+    portholes.forEach(function(p) {
+      function vertex(v, e) {
+        pos.push(v.x, v.y, v.z);
+        end.push(e);
+        centre.push(p.centre.x, p.centre.y, p.centre.z);
+        wall2.push(p.wall.x, p.wall.y, p.wall.z);
+      }
+      for (var i = 0; i < SEGS; i++) {
+        var a = rimPoint(p, r, i * 2 * Math.PI / SEGS), b = rimPoint(p, r, (i + 1) * 2 * Math.PI / SEGS);
+        vertex(p.centre, 0);
+        vertex(a, 0);
+        vertex(b, 0);
+        vertex(a, 0);
+        vertex(a, 1);
+        vertex(b, 1);
+        vertex(a, 0);
+        vertex(b, 1);
+        vertex(b, 0);
+      }
+    });
+    return geometry({ position: [3, pos], aCentre: [3, centre], aWall: [3, wall2], aEnd: [1, end] });
+  }
+  function dustGeometry(portholes) {
+    var pos = [], centre = [], wall2 = [], seed = [];
+    portholes.forEach(function(p, k) {
+      for (var i = 0; i < DUST_PER_SHAFT; i++) {
+        var v = rimPoint(p, RADIUS * 0.9 * Math.sqrt((i + 0.5) / DUST_PER_SHAFT), i * 2.4 + k);
+        pos.push(v.x, v.y, v.z);
+        centre.push(p.centre.x, p.centre.y, p.centre.z);
+        wall2.push(p.wall.x, p.wall.y, p.wall.z);
+        seed.push((i * 0.618 + k * 0.37) % 1, i * 1.7 + k * 2.3);
+      }
+    });
+    return geometry({ position: [3, pos], aCentre: [3, centre], aWall: [3, wall2], aSeed: [2, seed] });
+  }
+  function addGlow(object) {
+    object.layers.set(LAYER_NO_SHADOW);
+    object.frustumCulled = false;
+    object.userData.intangible = true;
+    sceneState.boatWorldParts.add(object);
+    return object;
+  }
+  function glowMaterial(vert, frag, uniforms) {
+    uniforms.uShadowMap = { value: sceneState.shadowRT.texture };
+    uniforms.uShadowMatrix = { value: sceneState.shadowMatrix };
+    uniforms.uLightDir = { value: sceneState.LIGHT_DIR };
+    uniforms.uColor = { value: new THREE.Color(1, 0.82, 0.55) };
+    uniforms.uFloorY = { value: CABIN_FLOOR_Y };
+    uniforms.uRadius = { value: RADIUS };
+    return new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: vert,
+      fragmentShader: frag,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+  }
+  function buildLightShafts() {
+    var portholes = sunnyPortholes();
+    sceneState.lightShafts = addGlow(new THREE.Mesh(
+      shaftGeometry(portholes),
+      glowMaterial(SHAFT_VERT, SHAFT_FRAG, {
+        uStrength: { value: SHAFT_STRENGTH },
+        uFloorFade: { value: SHAFT_FLOOR_FADE },
+        uNearFade: { value: new THREE.Vector2(SHAFT_NEAR_FADE[0], SHAFT_NEAR_FADE[1]) },
+        uBoatMatrix: { value: sceneState.boatWorldParts.matrixWorld }
+      })
+    ));
+    sceneState.shaftDust = addGlow(new THREE.Points(
+      dustGeometry(portholes),
+      glowMaterial(DUST_VERT, DUST_FRAG, {
+        uStrength: { value: DUST_BRIGHTNESS },
+        uTime: { value: 0 },
+        uFallS: { value: DUST_FALL_S }
+      })
+    ));
+  }
+  function updateLightShafts() {
+    if (!runtimeState.reducedMotion) {
+      sceneState.shaftDust.material.uniforms.uTime.value = runtimeState.elapsed;
+    }
+  }
   function buildSuperstructure() {
     function windowPanel(w, h, x, y, z, rotY) {
       var g = new THREE.Group();
@@ -7868,6 +8092,7 @@ three/build/three.module.js:
     }
     buildDeckhouseAndCabin();
     buildFurniture();
+    buildLightShafts();
     box(0.13, 0.2, 4.72, sceneState.materials.darkMat, -1.475, DECK_Y + 0.1, 0.3);
     box(0.13, 0.2, 4.72, sceneState.materials.darkMat, 1.475, DECK_Y + 0.1, 0.3);
     box(3.08, 0.2, 0.13, sceneState.materials.darkMat, 0, DECK_Y + 0.1, -2);
@@ -12864,7 +13089,7 @@ three/build/three.module.js:
     var cx = seg.ax + abx * u, cz = seg.az + abz * u;
     var dx = px - cx, dz = pz - cz;
     var dist = Math.hypot(dx, dz);
-    var minDist = RADIUS + (item.playerBlocker ? item.playerBlocker.radius : 0.045);
+    var minDist = RADIUS$1 + (item.playerBlocker ? item.playerBlocker.radius : 0.045);
     var gap = dist - minDist;
     var maxMargin = Math.max(cfg.contactMargin, cfg.blockMargin);
     if (gap > maxMargin) return;
@@ -13262,7 +13487,7 @@ three/build/three.module.js:
     prop.bodyPushContact = false;
     if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop)) return;
     var contact = playerPropContact(prop, px, pz);
-    if (!contact || contact.dist - RADIUS > 0.07) return;
+    if (!contact || contact.dist - RADIUS$1 > 0.07) return;
     var tW = prop.body.translation();
     var lv = prop.body.linvel();
     var bptv = boatPointVelocityWorld(tW);
@@ -13271,14 +13496,14 @@ three/build/three.module.js:
       y: lv.y - bptv.y,
       z: lv.z - bptv.z
     });
-    var pen = Math.max(0, RADIUS - contact.dist);
+    var pen = Math.max(0, RADIUS$1 - contact.dist);
     var vPropTowardPlayer = vRelLocal.x * contact.nx + vRelLocal.z * contact.nz;
     var intended = -(player.vx * contact.nx + player.vz * contact.nz);
     var playerAway = Math.max(0, -intended);
     var vImpact = Math.max(0, vPropTowardPlayer - playerAway);
     var weight = propPushWeight(prop);
     var tier = propPushTier(prop);
-    if (contact.dist - RADIUS <= 0.03 && prop.impactKnockCooldown <= 0) {
+    if (contact.dist - RADIUS$1 <= 0.03 && prop.impactKnockCooldown <= 0) {
       var momentum = weight * vImpact;
       if (momentum > PLAYER_BRACE_MOMENTUM) {
         var excess = momentum - PLAYER_BRACE_MOMENTUM;
@@ -13310,7 +13535,7 @@ three/build/three.module.js:
     var fx = 0, fz = 0;
     if (tier === "tiny") {
       var walkSpd = Math.hypot(player.vx, player.vz);
-      if (contact.dist < RADIUS + 0.02 && walkSpd > 0.1) {
+      if (contact.dist < RADIUS$1 + 0.02 && walkSpd > 0.1) {
         var wx = player.vx / walkSpd, wz = player.vz / walkSpd;
         var dirX = 0.7 * wx + 0.3 * -contact.nx;
         var dirZ = 0.7 * wz + 0.3 * -contact.nz;
@@ -14311,7 +14536,7 @@ three/build/three.module.js:
     raycaster.layers.enable(LAYER_NO_SHADOW);
     worldState.grabOccluders.length = 0;
     sceneState.boatRoot.traverse(function(o) {
-      if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
+      if (o.isMesh && o.parent !== sceneState.flagGroup && !o.userData.intangible) worldState.grabOccluders.push(o);
     });
   }
   function eyePos() {
@@ -16629,7 +16854,7 @@ three/build/three.module.js:
     return { x, z };
   }
   function clampToBulwarks() {
-    var bulwarkMargin = 0.175 * BOAT_SCALE + RADIUS;
+    var bulwarkMargin = 0.175 * BOAT_SCALE + RADIUS$1;
     player.z = Math.max(
       -6.15 * BOAT_SCALE,
       Math.min(6.45 * BOAT_SCALE, player.z)
@@ -16658,7 +16883,7 @@ three/build/three.module.js:
         ));
         var cx = seg.ax + abx * u, cz = seg.az + abz * u;
         var dx2 = player.x - cx, dz2 = player.z - cz;
-        var minDist = RADIUS + item.playerBlocker.radius;
+        var minDist = RADIUS$1 + item.playerBlocker.radius;
         var d22 = dx2 * dx2 + dz2 * dz2;
         if (d22 >= minDist * minDist) return;
         if (d22 > 1e-12) {
@@ -16674,11 +16899,11 @@ three/build/three.module.js:
       worldState.props.forEach(function(prop) {
         if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop) || propPushTier(prop) === "tiny") return;
         var contact = playerPropContact(prop, player.x, player.z);
-        if (!contact || contact.dist >= RADIUS) return;
-        var pen = RADIUS - contact.dist;
+        if (!contact || contact.dist >= RADIUS$1) return;
+        var pen = RADIUS$1 - contact.dist;
         var prevContact = playerPropContact(prop, prevX, prevZ);
-        var prevDist = prevContact ? prevContact.dist : RADIUS;
-        var inward = Math.max(0, Math.min(RADIUS, prevDist) - contact.dist);
+        var prevDist = prevContact ? prevContact.dist : RADIUS$1;
+        var inward = Math.max(0, Math.min(RADIUS$1, prevDist) - contact.dist);
         var push2 = Math.min(pen, inward);
         if (pass === 0 && allowSlowYield) {
           var weight = propPushWeight(prop);
@@ -16700,19 +16925,19 @@ three/build/three.module.js:
         var closestZ = Math.max(c.minZ, Math.min(c.maxZ, player.z));
         var dx = player.x - closestX, dz = player.z - closestZ;
         var d2 = dx * dx + dz * dz;
-        if (d2 >= RADIUS * RADIUS) continue;
+        if (d2 >= RADIUS$1 * RADIUS$1) continue;
         if (d2 > 1e-12) {
-          var d = Math.sqrt(d2), push = (RADIUS - d) / d;
+          var d = Math.sqrt(d2), push = (RADIUS$1 - d) / d;
           player.x += dx * push;
           player.z += dz * push;
         } else {
           var left = player.x - c.minX, right = c.maxX - player.x;
           var fore = player.z - c.minZ, aft = c.maxZ - player.z;
           var m = Math.min(left, right, fore, aft);
-          if (m === left) player.x = c.minX - RADIUS;
-          else if (m === right) player.x = c.maxX + RADIUS;
-          else if (m === fore) player.z = c.minZ - RADIUS;
-          else player.z = c.maxZ + RADIUS;
+          if (m === left) player.x = c.minX - RADIUS$1;
+          else if (m === right) player.x = c.maxX + RADIUS$1;
+          else if (m === fore) player.z = c.minZ - RADIUS$1;
+          else player.z = c.maxZ + RADIUS$1;
         }
       }
     }
@@ -17299,6 +17524,8 @@ three/build/three.module.js:
         boatState,
         boatRoot: sceneState.boatRoot,
         boatWorldParts: sceneState.boatWorldParts,
+        lightShafts: sceneState.lightShafts,
+        shaftDust: sceneState.shaftDust,
         waveHeight,
         setSeaCalm,
         setBoatPose,
@@ -17378,6 +17605,7 @@ three/build/three.module.js:
         sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
         sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
       }
+      updateLightShafts();
       renderShadowMap();
       sceneState.renderer.setRenderTarget(sceneState.rt);
       sceneState.renderer.render(sceneState.scene, sceneState.camera);

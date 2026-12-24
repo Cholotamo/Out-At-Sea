@@ -2,7 +2,7 @@
  * Automated Playwright regression suite for the cabin and its furniture: walking the
  * companionway in and out, props resting on its treads, carrying the crate in,
  * walls that hold thrown props and block grabs (porthole glass included), and
- * the open-door muffling fade, then furniture: every surface holds a prop within
+ * the open-door muffling fade, light shafts and what cuts them off, then furniture: every surface holds a prop within
  * reach, blocks hands and feet, and the chair is loose (more in chair.mjs); against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -345,6 +345,51 @@ async function run() {
       out.enc.sideDeck = t.getAudioState().metrics.enclosure;
       return out;
     });
+
+    // Light shafts, measured on screen: mean brightness of the wainscot behind the
+    // shaft from the third starboard porthole, with the haze on and off.
+    const light = await page.evaluate(async () => {
+      const t = window.__littleTugTest, haze = t.lightShafts.material.uniforms.uStrength;
+      const crate = t.props.find((p) => p.name === 'crate'), full = haze.value;
+      const canvas = document.querySelector('#stage canvas');
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width; copy.height = canvas.height;
+      const ctx = copy.getContext('2d', { willReadFrequently: true });
+      const at = t.camera.position.clone();
+      let block = null;
+      t.setSeaCalm(true);
+      Object.assign(t.player, { x: -0.6, z: 0.975, yaw: -Math.PI / 2, pitch: -0.25, vx: 0, vz: 0 });
+      async function measure(strength) {
+        haze.value = strength;
+        for (let i = 0; i < 4; i++) {
+          if (block) {
+            crate.body.setTranslation(block, true);
+            crate.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+            crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          }
+          await new Promise(requestAnimationFrame);
+        }
+        ctx.drawImage(canvas, 0, 0);
+        // A point 0.8m below the porthole's centre along the sun's way.
+        const v = at.set(2.145 - 0.8 * 0.641, 2.88 - 0.8, 0.975 - 0.8 * 0.449)
+          .applyMatrix4(t.boatRoot.matrixWorld).project(t.camera);
+        const px = ctx.getImageData((v.x + 1) / 2 * copy.width - 10, (1 - v.y) / 2 * copy.height - 10, 20, 20).data;
+        let sum = 0;
+        for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
+        return sum / (px.length / 4) / 3;
+      }
+      const off = await measure(0), on = await measure(full);
+      // Hold the crate in the sun's way outside that porthole.
+      block = { x: 2.145 + 0.7 * 0.641, y: 2.88 + 0.7, z: 0.975 + 0.7 * 0.449 };
+      const blockedOff = await measure(0), blockedOn = await measure(full);
+      haze.value = full;
+      return { off, on, blockedOff, blockedOn, dust: t.shaftDust.geometry.attributes.position.count,
+        moving: t.shaftDust.material.uniforms.uTime.value > 0 };
+    });
+    assert.ok(light.on - light.off > 8, `haze shows in the shaft ${JSON.stringify(light)}`);
+    assert.ok(Math.abs(light.blockedOn - light.blockedOff) < 1.5, `a crate outside cuts it off ${JSON.stringify(light)}`);
+    assert.ok(light.dust >= 40 && light.dust <= 50 && light.moving, `dust drifts ${JSON.stringify(light)}`);
+    console.log(`[PASS] Light shaft adds ${(light.on - light.off).toFixed(1)} of brightness, cut off by a crate outside`);
 
     const DECK = 1.68, FLOOR = 1.33;
     const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m}: got ${a}, expected ${b}`);

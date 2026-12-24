@@ -38,6 +38,8 @@ export var sceneState = {
   deckMesh: null,
   flagGroup: null,
   shadowBody: null,
+  lightShafts: null,
+  shaftDust: null,
 
   modeCue: null,
   modeCueParts: null,
