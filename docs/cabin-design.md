@@ -1,0 +1,60 @@
+# Cozy cabin slice — design (agreed 2026-12-24)
+
+Read AGENTS.md, ARCHITECTURE.md, CONTEXT.md first. Pull before starting.
+Build in slices, one commit each, phone verdict between slices.
+Follow repo conventions; update ARCHITECTURE.md/CONTEXT.md in the same commit.
+
+## Intent
+Expand the cabin vestibule into a cozy home inside the existing deckhouse
+footprint. Cozy first: bunk/table/shelf/portholes before functional
+drawer/stove/lantern. No hull/below-deck expansion this slice.
+
+## Layout (top-down, bow at top, door aft port)
+- Bunk: forward starboard, pillow at fore end.
+- Galley counter: forward port (stove/kettle later, counter only now).
+- Funnel casing: port side between galley and shelf. The funnel trunk from
+  the engine below must pass through the cabin; box it as an insulated
+  casing, floor to roof, warm wall. Funnel is at local x -0.85, z 0.65
+  (buildFunnelAndRoofGear in src/world/superstructure.js).
+- Table: centre, shifted starboard to keep walkway clear, two stools.
+- Shelf: port aft, by the door.
+- Drawer unit: starboard aft (static now, opening drawer is a later slice).
+- Lantern hook: centre of roof (hook only now, lantern is a later slice).
+- Portholes: existing ones both sides stay; interior must line up with them.
+
+## Sunken floor + steps
+- Cabin floor ~0.35m below deck level, two companionway steps down from
+  the door, headroom ~2.4m.
+- Player: invisible smooth ramp / step-up allowance, gentle camera dip,
+  no snagging, no jump. Feet height must follow the sunken floor
+  (floor reach is feet-relative and must keep working).
+- Props: real step box colliders with corners, so dropped items clatter
+  down tread by tread and can rest on a step. Collision groups: ramp
+  tests player only, steps test props only.
+- New walls/furniture join the grab-occlusion list (no reaching through
+  bunk or funnel casing).
+
+## Invariants
+- Unified physics hand unchanged; exact grab point sacred.
+- Floor reach unchanged (feet-relative, shape-based eligibility).
+- Cabin door behaviour unchanged (latch, barricade, body-push).
+- Ambience muffling zone must grow from vestibule to whole cabin.
+- Single-file classic build, zero external requests. Never hand-edit
+  index.html, checkpoint/, vendor/.
+
+## Slices
+1. Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
+   sunken floor + steps (player ramp + prop step colliders), colliders,
+   occlusion, muffling zone. Empty room, walk in/out, door still works.
+2. Furniture: bunk, galley counter, table+stools, shelf, drawer unit,
+   funnel casing. Static colliders; props can rest on table/bunk/shelf.
+3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,
+   lantern hook, warm interior materials/lighting within PS1 shader.
+
+## Acceptance (phone)
+- Walk in/out over steps smoothly, no stuck, no camera snap.
+- Shut door from inside; muffling still works.
+- Drop wrench on steps: clatters, rests on tread, floor-reach grabs it
+  from deck above and cabin floor below.
+- Bucket/crate carried in (crate two-hand through door + steps).
+- Nothing clips through bunk/casing when grabbed.
