@@ -62,6 +62,10 @@ _Avoid_: Canned animation, clip, mocap
 What the limp figure does by itself after lying still a while: from its back, front or side to its feet, then braced.
 _Avoid_: Respawn, revive, wake
 
+**Wriggle**:
+What the limp figure does where it cannot get up: it kicks and rolls towards a clear, safe place where it can.
+_Avoid_: Struggle, flail, crawl
+
 **Order**:
 A simple thing the figure is told to do (come here, stay), without knowing who tells it. Later the player's own controls give them.
 _Avoid_: Command, AI, task

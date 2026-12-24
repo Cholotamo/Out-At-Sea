@@ -20,7 +20,7 @@ var _v = new THREE.Vector3(), _dir = new THREE.Vector3();
 export function orderFigure(figure, come) {
   figure.order = come;
   figure.arrived = figure.blocked = false;
-  if (come) figure.resting = false;
+  if (come) { figure.resting = false; figure.rounds = figure.failed = figure.tried.length = 0; }
 }
 
 /**

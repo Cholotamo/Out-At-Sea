@@ -67,7 +67,9 @@ export function buildFigure() {
     step: null, striding: false, stagger: 0, steps: 0, calm: 0, lastFoot: 0,
     // Getting up (figureRise.js) and orders (figureWalk.js). `resting`: lies where it started until
     // handled or called; `order`: told to come; `go`: the walk it wants, m/s; `spin`: the turn, rad/s.
-    resting: true, lie: 0, rise: null, stuck: "", tall: FIGURE_STEADY.height,
+    resting: true, lie: 0, rise: null, stuck: "", failed: 0, tall: FIGURE_STEADY.height,
+    // Wriggling loose (figureWriggle.js): directions tried, and where it last lay deciding.
+    wriggle: null, rounds: 0, tried: [], rolled: false, gaveUp: new THREE.Vector3(),
     order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, pace: 0, spin: 0, lookOff: 0,
     // The recordings its muscles follow (figureMotion.js), and how surely, 0 while it staggers to 1.
     motion: newMotion(), sure: 0,

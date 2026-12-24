@@ -31,7 +31,7 @@ export function goLimp(figure, daze) {
   figure.ready = figure.offFeet = figure.blow = figure.stagger = 0;
   figure.step = null;
   figure.striding = false;
-  figure.rise = null;
+  figure.rise = figure.wriggle = null;
   figure.lie = figure.go.x = figure.go.z = figure.spin = figure.pace = figure.lookOff = figure.sure = 0;
   figure.motion.face = null;
   figure.motion.after = 0;
@@ -124,7 +124,7 @@ export function stepBalance(figure) {
 export function stand(figure) {
   figure.braced = true;
   figure.resting = false;
-  figure.rise = null;
+  figure.rise = figure.wriggle = null;
   figure.offFeet = 0;
   figure.tall = FIGURE_STEADY.height;
 }

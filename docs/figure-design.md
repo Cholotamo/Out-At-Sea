@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built in v0.10.0. Next: its phone check, then hits and falls (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0). Next: its phone check, then hits and falls (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -101,6 +101,23 @@ It has no one being shoved and catching themselves.
 Not usable: GTA's code or Euphoria (proprietary), Ubisoft's LAFAN1 (no commercial use or
 changed versions).
 
+## Wriggling (agreed 2026-12-24)
+
+Seen in other ragdolls: lying awkwardly, it kicks left and right until it rolls onto its
+belly. Ours looks first, so that it does not kick itself overboard.
+
+- **Only when it cannot get up where it lies:** wedged, on top of something, or a get-up
+  just failed. On open deck it gets up as recorded, straight away.
+- **It aims for the nearest clear, flat bit of deck**, and then prefers the push-up from its belly.
+- **Deadly is:** the sea, an open hatch, a drop of more than waist height (the cabin roof).
+  It never goes that way, and stops if it slides that way.
+- **Over the rail:** with at least 60% of its weight inboard it pulls itself in. Else it
+  keeps still, for you to haul in.
+- **Real kicks, no recording:** it draws a leg and an arm back, swings them over, rests, and
+  again harder. A small hidden push helps on the way over only.
+- After four kicks that got it nowhere it tries the next best way; after three ways it lies still
+  until moved, held or called.
+
 ## Learned while building
 
 - **Every limb is an ordinary loose prop**, joined to its neighbours, rather than
@@ -144,6 +161,13 @@ changed versions).
   hips swinging sideways at 0.6 m/s it staggered nearly every time. The hidden push now aims
   its weight over where its feet really are, with a lot of damping, and waits for it.
 - **What just failed is not tried again at once**, or it kept failing against the stern.
+- **By the sea it must not rock back:** that first swing outward threw it over the rail. There it
+  skips it, pulls harder, and heads straight away from the danger, not for the nearest spot.
+- **A get-up travels up to a metre**, back onto the hatch it had just rolled off. It now drifts
+  towards flat deck on the way. Waiting until every limb was off the hatch made that worse,
+  not better (11 falls in 144 instead of 6). Those 6, mostly by the hatch, still trip over its
+  edge just after rising, and get up again.
+- **Dropping it in random poses near walls tests nothing:** limbs start inside them and stay stuck.
 - The deck stops 17 cm short of the stern wall, so "is there floor around it" also counts a
   bulwark in between as safe. Before, it never got up from there at sea.
 - **Its own weight on the deck looks like a blow** while it lies there, so getting up
@@ -154,6 +178,9 @@ changed versions).
 - **The foot it stands on keeps the time.** Played at a fixed rate, the recording and the
   body drifted apart until it tripped. Now it steps sooner or later by where that foot is,
   and planted feet do not slide.
+- **Known slip:** in about one walk in twelve the foot it stands on rises onto its toes and
+  skids for 0.4 s, making one long stride. Pinning that foot cured most of them but made it
+  stumble instead (5 walks in 330, from 1), so it is left for when hits and falls touch the walk.
 - **The foot in the air has to be helped.** In the recording it clears the floor by a
   centimetre; the joints alone let it scuff. It is aimed at its recorded place, 3.5cm higher.
 - **Limbs weigh next to nothing about their own length.** Turning an arm as hard that way

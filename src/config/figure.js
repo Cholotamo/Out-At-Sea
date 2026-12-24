@@ -134,11 +134,35 @@ export var FIGURE_RISE = {
   up: 0.8,               // m, hips above the floor when it stands, and
   steady: 0.2,           // m/s its weight may still be moving
   giveUp: 2.5,           // s longer than recorded, then it lies down again for a moment
+  tries: 4,              // failed get-ups before it lies still until moved, held or called
+  moved: 0.5,            // m that counts as moved
+  belly: 0.7,            // rad it prefers the push-up by after wriggling loose
   another: 1.5,          // rad worse another way up may look when one has just failed
   knock: 12,             // N·s of a blow that puts it down again
   lift: 6000, liftDrag: 420, liftMax: 480,
   slide: 2400, slideDrag: 800, slideMax: 260,
   turn: 200, turnDrag: 25, turnMax: 110
+};
+/* Wriggling to where it can get up: it rocks back, swings a leg and an arm over, rests, and again harder. */
+export var FIGURE_WRIGGLE = {
+  onTop: 0.2,            // m over the deck: lying on something, not on the deck
+  reach: 2,              // m, how far it looks for a clear spot
+  drop: 1.6,             // m below its hips it dares to roll down to
+  tight: 1,              // m further it would rather go for each side of the spot that is hemmed in
+  headroom: 1.3,         // m free above that spot
+  overboard: 0.4,        // of its weight hanging over the sea, and it keeps still
+  back: 0.35, swing: 0.45, rest: 0.3,   // s of each part of a kick
+  ramp: 0.15,            // s for its muscles to come on and off
+  first: 0.5,            // how hard the first kick is; the last is 1
+  kicks: 4,              // without getting anywhere, then it gives this direction up
+  most: 9,               // kicks one way at all
+  rounds: 3,             // directions before it lies still
+  catchBreath: 1.6,      // s of the wait to get up already served once loose
+  twist: 0.4,            // rad its chest turns ahead of its hips
+  spin: 4,               // rad/s it rolls at, at most, and the hidden help with that:
+  torque: 90,            // N·m
+  push: 220, speed: 0.9, lift: 120,  // N along up to that m/s, and N taken off its weight
+  pull: 380              // N instead, pulling itself in from the edge over the sea
 };
 /* Walking to an order. */
 export var FIGURE_WALK = {

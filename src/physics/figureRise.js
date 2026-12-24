@@ -3,7 +3,8 @@
  * The figure getting up by itself. It picks the recording that starts most like it
  * lies (on its back, front or either side), and its muscles follow it from there,
  * with a limited hidden push that does the heavy part. Hindered it slows down; it
- * gives up when knocked, or when it takes too long.
+ * gives up when knocked, or when it takes too long. Where it cannot get up at all, it
+ * wriggles somewhere better first (figureWriggle.js).
  */
 
 import { THREE } from "../lib/three.js";
@@ -13,6 +14,7 @@ import { boatState } from "../state/boat.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalDir, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { clearance, floorBelow, goLimp, stand, weightOf } from "./figureBalance.js";
 import { heldAsWhole } from "./figure.js";
+import { clearSpot, onTop, startWriggle, stepWriggle } from "./figureWriggle.js";
 import { placeFeet, RISES, showRise, wantedInWorld } from "./figureMotion.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
@@ -27,6 +29,16 @@ function onFloor(hips) {
     // Against the bulwark there is nothing below, but the bulwark is in between.
     return there < Infinity || clearance(hips, { x: way[0], y: 0, z: way[1] }, 0.6) < Infinity;
   });
+}
+
+function canRise(hips) { return onFloor(hips) && clearance(hips, UP, FIGURE_RISE.headroom) >= FIGURE_RISE.headroom; }
+
+/** Forget what did not work: it lies somewhere else now, is held, or has just been called. */
+function startAfresh(figure) {
+  figure.stuck = "";
+  figure.failed = figure.rounds = 0;
+  figure.tried.length = 0;
+  figure.rolled = false;
 }
 
 /** Up as a limb has it, with no regard for which way it faces. */
@@ -50,7 +62,7 @@ function begin(figure) {
       for (var t = 0; t <= R.skip; t += 0.1) {
         showRise(m, name, mirror, t);
         // What just failed (against the bulwark, say) is not tried again at once.
-        var off = R.later * t + (figure.stuck === name + mirror ? R.another : 0);
+        var off = R.later * t + (figure.stuck === name + mirror ? R.another : 0) + (figure.rolled && name !== "front" ? R.belly : 0);
         Object.keys(up).forEach(function (limb) {
           off += upIn(m.turns[limb], _v).angleTo(up[limb]) * (limb === "pelvis" || limb === "chest" ? 1 : 0.15);
         });
@@ -63,8 +75,11 @@ function begin(figure) {
   var yaw = Math.atan2(-is.x, -is.z) - Math.atan2(-was.x, -was.z);
   figure.rise = { t: 0, name: best.name, mirror: best.mirror, clock: best.t,
     ahead: boatWorldToLocalDir(_v.set(-Math.sin(yaw), 0, -Math.cos(yaw)), new THREE.Vector3()), at: new THREE.Vector3() };
-  // Where the recording ends, so that it starts at its hips.
-  boatWorldToLocalPoint(_at.copy(at).setY(0).applyAxisAngle(UP, yaw).negate().add(figure.byName.pelvis.body.translation()), figure.rise.at);
+  // Where the recording ends, so that it starts at its hips; drifting off a hatch's edge or the like on the way.
+  var hips = figure.byName.pelvis.body.translation();
+  _at.copy(at).setY(0).applyAxisAngle(UP, yaw).negate().add(hips);
+  clearSpot(_at, hips);
+  boatWorldToLocalPoint(_at, figure.rise.at);
 }
 
 /** Wait until it may get up, then do it. Returns whether it is getting up. */
@@ -72,16 +87,35 @@ export function stepRise(figure, lean) {
   var R = FIGURE_RISE, pelvis = figure.byName.pelvis, m = figure.motion, rise = figure.rise;
   var weight = weightOf(figure, pelvis), p = pelvis.body.translation();
   if (!rise) {
+    var held = heldAsWhole(pelvis);
+    if (held || figure.resting) startAfresh(figure);
+    if (figure.wriggle) {
+      if (!held) { stepWriggle(figure, weight, canRise); return !!figure.wriggle; }
+      goLimp(figure);
+    }
     var still = Math.hypot(weight.vx, weight.vy, weight.vz) < R.stillSpeed;
-    figure.lie = still && !figure.resting && !heldAsWhole(pelvis) ? figure.lie + PHYS_DT : 0;
+    figure.lie = still && !figure.resting && !held ? figure.lie + PHYS_DT : 0;
     if (figure.lie < (figure.order ? R.waitOrdered : R.wait)) return false;
-    if (!onFloor(p) || clearance(p, UP, R.headroom) < R.headroom) { figure.lie = 0; return false; }
+    // Moved by something since it gave up: worth trying again.
+    var here = boatWorldToLocalPoint(p, _at);
+    if (here.distanceTo(figure.gaveUp) > R.moved) startAfresh(figure);
+    figure.gaveUp.copy(here);
+    var able = canRise(p);
+    if ((!able || !figure.rolled && (figure.stuck || onTop(p))) && startWriggle(figure)) return true;
+    if (!able || figure.failed >= R.tries) { figure.lie = 0; return false; }
     begin(figure);
     rise = figure.rise;
   }
   rise.t += PHYS_DT;
   var time = RISES[rise.name].time;
-  if (rise.t > time + R.giveUp) { figure.stuck = rise.name + rise.mirror; goLimp(figure, 1); return false; }
+  if (rise.t > time + R.giveUp) {
+    figure.stuck = rise.name + rise.mirror;
+    figure.failed++;
+    figure.rolled = false;
+    boatWorldToLocalPoint(_v.copy(p), figure.gaveUp);
+    goLimp(figure, 1);
+    return false;
+  }
   figure.brace = Math.min(1, figure.brace + PHYS_DT / R.ramp);
   figure.sure = figure.brace;
 
@@ -124,7 +158,7 @@ export function stepRise(figure, lean) {
   rise.clock = Math.min(time, rise.clock + PHYS_DT * Math.max(R.slowest, Math.min(1, 1.6 - behind)));
   if (rise.clock >= time && height > R.up && lean > 0.8 && Math.hypot(weight.vx, weight.vz) < R.steady) {
     m.after = 1;
-    figure.stuck = "";
+    startAfresh(figure);
     stand(figure);
   }
   return true;
