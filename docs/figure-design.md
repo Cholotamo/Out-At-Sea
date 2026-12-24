@@ -22,7 +22,9 @@ Status: **slice 1 built, phone check pending (2026-12-24).** Words are defined i
   a mitten hand, thigh, shin and foot. Separate feet, for balancing later.
 - **Look:** a plain mannequin with no face. The player's own look is decided later.
 - **Limp:** loose, but joints bend only the right way and drag a little, so it
-  settles instead of flapping.
+  settles instead of flapping. Nearing the end of its range a joint pushes back
+  more and more, instead of clacking into a stop. With nothing pulling on it, it
+  eases into a slightly bent pose, far too weakly to hold a limb up.
 - **Hands on it have a real strength.** One hand lifts a limb or drags it all, but
   cannot lift it. Two together heave it up slowly, enough to tip it over the
   rail. Held at the exact spot tapped. No pocketing, and a throw is only a shove.
@@ -57,3 +59,17 @@ Each has its own phone check before the next.
   from straight ahead, not from hanging down.
 - Continuous collision (CCD) pulls joints apart: it stops one limb short while the
   others fly on. It is off for the figure.
+- Damping near a joint's stop calms it more than a stiffer push does. Over the
+  same ten falls: 361 sharp knocks at the stops without either, 268 with both.
+
+## Reference
+
+Lincoln Margison, [Improving ragdolls forever](https://youtu.be/yY6vck8SuCY), given
+by the user on 2026-12-24. Only its chapter list could be read, not the video, so
+what follows is our reading of the chapter titles.
+
+- *Hard limits vs soft limits* and *The Neutral Body Posture*: in slice 1's joints.
+  The resting angles approximate the posture people take when weightless; they are
+  not taken from a published table.
+- *Thrown down the stairs*, *Explosions*: a hard fall is the way to judge limpness.
+- *Self-balancing Active Ragdolls*: for slice 2.

@@ -255,7 +255,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.4.0</div>
+      <div class="version" id="version">v0.4.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8947,15 +8947,20 @@ three/build/three.module.js:
     { name: "foot", at: [0.09, 0.042, -0.05], box: [0.045, 0.04, 0.125], mass: 1.2, sides: true }
   ];
   var FIGURE_JOINTS = [
-    { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45] },
-    { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1, 1], z: [-0.5, 0.5] },
-    { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], sides: true },
-    { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], sides: true },
-    { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], sides: true },
-    { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], sides: true },
-    { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], sides: true }
+    { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0] },
+    { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1, 1], z: [-0.5, 0.5], ease: [-0.35, 0, 0] },
+    { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], ease: [-0.95, -0.35, 0], sides: true },
+    { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], sides: true },
+    { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], ease: [0.8, 0, 0.15], sides: true },
+    { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], ease: [-0.8], sides: true },
+    { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], ease: [-0.35, 0, 0], sides: true }
   ];
   var FIGURE_JOINT_DRAG = 3;
+  var FIGURE_EASE_PULL = 10;
+  var FIGURE_SOFT_STOP = 0.3;
+  var FIGURE_SOFT_STOP_MAX = 0.35;
+  var FIGURE_SOFT_STOP_PULL = 100;
+  var FIGURE_SOFT_STOP_DRAG = 80;
   var FIGURE_SOLVER_ITERATIONS = 8;
   var FIGURE_SPAWN = { x: 0.35, y: DECK_WORLD_Y + 0.12, z: 7.75, yaw: 1.35 };
   var FIGURE_HAND_FORCE = 280;
@@ -9005,6 +9010,7 @@ three/build/three.module.js:
     return globalThis.RAPIER;
   }
   var ANG_X = 3;
+  var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion();
   function initFigure() {
     var figure = worldState.figure;
     if (!figure) return;
@@ -9030,22 +9036,58 @@ three/build/three.module.js:
     var data = spec.hinge ? RAPIER.JointData.revolute(anchor(a), anchor(b), { x: 1, y: 0, z: 0 }) : RAPIER.JointData.spherical(anchor(a), anchor(b));
     var joint = physicsState.world.createImpulseJoint(data, a.body, b.body, true);
     joint.setContactsEnabled(false);
-    if (spec.hinge) {
-      joint.setLimits(spec.hinge[0], spec.hinge[1]);
-      joint.configureMotorVelocity(0, FIGURE_JOINT_DRAG);
-    } else {
-      ["x", "y", "z"].forEach(function(axis, i) {
-        var lo = spec[axis][0], hi = spec[axis][1], id = ANG_X + i;
-        if (side < 0 && axis !== "x") {
-          var t = lo;
-          lo = -hi;
-          hi = -t;
-        }
-        joint.rawSet.jointSetLimits(joint.handle, id, lo, hi);
-        joint.rawSet.jointConfigureMotorVelocity(joint.handle, id, 0, FIGURE_JOINT_DRAG);
-      });
+    var axes = (spec.hinge ? [spec.hinge] : [spec.x, spec.y, spec.z]).map(function(range, i) {
+      var lo = range[0], hi = range[1], ease = spec.ease[i];
+      if (side < 0 && i > 0) {
+        var t = lo;
+        lo = -hi;
+        hi = -t;
+        ease = -ease;
+      }
+      joint.rawSet.jointSetLimits(joint.handle, ANG_X + i, lo, hi);
+      var soft = Math.min(FIGURE_SOFT_STOP_MAX, (hi - lo) * FIGURE_SOFT_STOP);
+      return {
+        id: ANG_X + i,
+        ease,
+        softLo: Math.min(lo + soft, ease),
+        softHi: Math.max(hi - soft, ease),
+        lo,
+        hi,
+        eased: false
+      };
+    });
+    var made = { joint, a, b, spec, side, axes };
+    axes.forEach(function(axis) {
+      driveAxis(made, axis, axis.ease);
+    });
+    figure.joints.push(made);
+  }
+  function driveAxis(made, axis, angle) {
+    var edge = Math.max(axis.softLo, Math.min(axis.softHi, angle)), over = angle - edge;
+    if (!over && axis.eased) return;
+    axis.eased = !over;
+    var pull = FIGURE_EASE_PULL, target = axis.ease, drag = FIGURE_JOINT_DRAG;
+    if (over) {
+      var room = over < 0 ? axis.softLo - axis.lo : axis.hi - axis.softHi;
+      pull += FIGURE_SOFT_STOP_PULL;
+      target = (FIGURE_EASE_PULL * axis.ease + FIGURE_SOFT_STOP_PULL * edge) / pull;
+      drag += FIGURE_SOFT_STOP_DRAG * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
     }
-    figure.joints.push({ joint, a, b, spec, side });
+    made.joint.rawSet.jointConfigureMotor(made.joint.handle, axis.id, target, 0, pull, drag);
+  }
+  function stepFigure() {
+    var figure = worldState.figure;
+    if (!figure) return;
+    figure.joints.forEach(function(made) {
+      if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
+      var p = made.a.body.rotation(), q = made.b.body.rotation();
+      _turn.set(-p.x, -p.y, -p.z, p.w).multiply(_child.set(q.x, q.y, q.z, q.w));
+      var flip = _turn.w < 0 ? -2 : 2;
+      made.axes.forEach(function(axis, i) {
+        var part2 = i === 0 ? _turn.x : i === 1 ? _turn.y : _turn.z;
+        driveAxis(made, axis, flip * Math.asin(Math.max(-1, Math.min(1, part2))));
+      });
+    });
   }
   function heldAsWhole(prop) {
     return prop.figure ? prop.figure.limbs.some(function(limb) {
@@ -14620,6 +14662,7 @@ three/build/three.module.js:
           item.prevJointAngle = jointAngle(item);
           item.prevJointOmega = jointOmega(item);
         });
+        stepFigure();
         if (physicsState.eventQueue) {
           physicsState.world.step(physicsState.eventQueue);
         } else {

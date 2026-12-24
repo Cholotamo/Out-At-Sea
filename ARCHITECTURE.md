@@ -97,7 +97,7 @@ src/
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
-    figure.js                 The figure's joints (ball and hinge limits, light drag); held anywhere counts as held whole
+    figure.js                 The figure's joints (limits that push back softly before the hard stop, a weak pull to a bent resting pose, light drag; `stepFigure()` each physics step); held anywhere counts as held whole
     floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 

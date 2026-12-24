@@ -57,7 +57,7 @@ import {
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
-import { heldAsWhole, initFigure, sameThing } from "./figure.js";
+import { heldAsWhole, initFigure, sameThing, stepFigure } from "./figure.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
@@ -949,6 +949,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         item.prevJointAngle = jointAngle(item);
         item.prevJointOmega = jointOmega(item);
       });
+      stepFigure();
       if (physicsState.eventQueue) {
         physicsState.world.step(physicsState.eventQueue);
       } else {

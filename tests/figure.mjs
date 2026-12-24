@@ -234,6 +234,23 @@ async function run() {
       out.blocked = push();
       t.respawnProp(L('pelvis')); step(60); out.free = push();
 
+      // 10. With no weight it swings slowly about its resting pose, bent and off every stop.
+      // Kept awake, or it would freeze mid-swing; so check the middle of the swing.
+      const awake = () => F.limbs.forEach((p) => p.body.wakeUp());
+      const middle = F.joints.flatMap((j) => j.axes.map((x, i) => ({ j, x, i, sum: 0 })));
+      fresh(); shift(0, 3, 0); F.limbs.forEach((p) => p.body.setGravityScale(0, true)); step(240, awake);
+      step(600, () => {
+        awake();
+        middle.forEach((m) => {
+          const q = t.camera.quaternion.clone().copy(m.j.a.body.rotation()).invert();
+          q.multiply(t.camera.quaternion.clone().copy(m.j.b.body.rotation()));
+          m.sum += (q.w < 0 ? -2 : 2) * Math.asin([q.x, q.y, q.z][m.i]) / 600;
+        });
+      });
+      out.eased = middle.map((m) => ({ name: m.j.b.name, axis: m.i, off: Math.abs(m.sum - m.x.ease), room: Math.min(m.sum - m.x.lo, m.x.hi - m.sum) }))
+        .sort((a, b) => b.off - a.off);
+      out.room = Math.min(...out.eased.map((m) => m.room)); out.eased = out.eased[0];
+      F.limbs.forEach((p) => p.body.setGravityScale(1, true));
       t.respawnProp(L('pelvis')); step(120); out.endGap = gap(); out.worstGap = worstGap; out.worstSpin = worstSpin;
       // 10. What a step costs with it lying there and with it in hand.
       fresh(); at(0.35, 8.5, 0, -0.9); grab('chest', 1);
@@ -269,6 +286,8 @@ async function run() {
     assert.ok(r.cabin.low > 1.3 && r.cabin.v < 0.1, JSON.stringify(r.cabin));
     assert.ok(r.free > 0.45 && r.blocked < r.free * 0.4, `blocks the door ${r.blocked} ${r.free}`);
     console.log('[PASS] Lies in the cabin and blocks the door');
+    assert.ok(r.eased.off < 0.35 && r.room > 0.1, `eases into its resting pose ${JSON.stringify([r.eased, r.room])}`);
+    console.log('[PASS] Weightless, it eases into a slightly bent pose');
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);
     console.log('\nALL FIGURE CHECKS PASSED!');

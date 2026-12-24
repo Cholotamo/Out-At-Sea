@@ -29,19 +29,27 @@ export var FIGURE_LIMBS = [
    the head and chest back), `y` twists, `z` positive swings a right limb outward.
    For the shoulder zero is
    straight ahead, so -x lowers the arm, -y swings a right arm outward, z twists.
-   `hinge` bends about x only. Left limbs mirror y and z. */
+   `hinge` bends about x only. Left limbs mirror y and z. `ease` is where the
+   joint rests when nothing pulls on it: close to how a body floats when
+   weightless, a little bent everywhere. */
 export var FIGURE_JOINTS = [
-  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45] },
-  { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1.0, 1.0], z: [-0.5, 0.5] },
-  { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], sides: true },
-  { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], sides: true },
-  { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], sides: true },
-  { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], sides: true },
-  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], sides: true }
+  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0] },
+  { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1.0, 1.0], z: [-0.5, 0.5], ease: [-0.35, 0, 0] },
+  { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], ease: [-0.95, -0.35, 0], sides: true },
+  { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], sides: true },
+  { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], ease: [0.8, 0, 0.15], sides: true },
+  { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], ease: [-0.8], sides: true },
+  { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], ease: [-0.35, 0, 0], sides: true }
 ];
 
 // Limp: joints only drag a little, so limbs settle instead of flapping.
 export var FIGURE_JOINT_DRAG = 3.0;
+/* Joint pulls are per unit of inertia (1/s²), so one number suits every limb. */
+export var FIGURE_EASE_PULL = 10;          // towards `ease`; far too weak to hold a limb up
+export var FIGURE_SOFT_STOP = 0.3;         // the last part of a joint's range, which pushes back
+export var FIGURE_SOFT_STOP_MAX = 0.35;    // rad, the most that part may be
+export var FIGURE_SOFT_STOP_PULL = 100;
+export var FIGURE_SOFT_STOP_DRAG = 80;     // added by the time it reaches the hard stop
 export var FIGURE_SOLVER_ITERATIONS = 8;   // extra, so thirteen linked limbs stay together
 
 // Lying on its back across the open aft deck, just ahead of where the player starts.
