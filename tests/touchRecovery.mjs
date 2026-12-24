@@ -67,6 +67,15 @@ async function run() {
       viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
     });
     const page = await context.newPage();
+    // These checks are about touch timing, not pictures. Without a graphics card
+    // drawing slows the page enough to read as pauses between finger moves.
+    await page.addInitScript(() => {
+      for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) {
+        for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+          if (C.prototype[k]) C.prototype[k] = () => {};
+        }
+      }
+    });
     page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
     // Swallow lifts on demand, before the game can see them.
     await page.addInitScript(() => {

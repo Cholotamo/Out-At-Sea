@@ -55,9 +55,9 @@ npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks
 npm run test:manip   # Playwright compact manipulation, reel-in, pocket & throw checks
 npm run test:audio   # Playwright audio decoding, ambience, creaks, impacts/slams/splashes, drag/roll/hinge, footsteps/rustles/latch & tuner checks
-npm run test:touch   # Playwright mobile touch gesture checks
+npm run test:touch   # Playwright mobile touch gesture checks (drawing off)
 npm run test:joystick # Playwright joystick touch-area checks
-npm run test:recovery # Playwright lost-touch recovery checks
+npm run test:recovery # Playwright lost-touch recovery checks (drawing off)
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.
