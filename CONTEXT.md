@@ -47,8 +47,12 @@ Something an object does to another object or place when the two fit together, s
 _Avoid_: Special hold, combo
 
 **Throw**:
-Pulling something close, then pushing it away fast so it leaves the hand. A door or hatch must really move to be thrown; if it is blocked, the hand keeps its hold.
+Pulling something close, then pushing it away fast so it leaves the hand. A door or hatch must really move to be thrown; if it does not, the hand keeps its hold.
 _Avoid_: Fling, launch, toss
+
+**Blocked**:
+Said of a throw that failed because a loose object is holding the door or hatch. A push that was too weak, or aimed into its own frame, is not blocked.
+_Avoid_: Stuck, jammed
 
 **Magnet**:
 The pull between two matching spots that draws them together when close and resists parting them. It is a feel, not real magnetism.

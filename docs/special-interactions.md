@@ -38,8 +38,12 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
   into the deck, so the feet grip harder the harder it is pushed.
 - Throwing the door is a short push with limited force, not an instant launch.
   If its free edge has not moved 5cm after a tenth of a second, it was not a
-  throw: it thuds and the hand keeps hold. Same for the fore hatch, and for
-  anything in the way, not only the chair. Loose objects launch as before.
+  throw and the hand keeps hold. Same for the fore hatch. Loose objects launch
+  as before.
+- A failed throw is only **blocked**, and only then thuds, if a loose object is
+  really holding it: one is touching it, and the same push would have moved it
+  if free. Pushing a shut hatch into its own frame, or too weakly to lift it, is
+  silent. The shut sound for a lid or door that really closes is separate.
 - Nothing detects a hit. The magnet always pulls with its limited strength, and
   they have parted once the chair is out of its reach. A nudge springs back.
 - Once pulled apart in the hand it is not drawn straight back in: take it out of

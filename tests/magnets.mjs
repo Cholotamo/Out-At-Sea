@@ -237,14 +237,37 @@ async function run() {
         t.grabProp({ prop: door, point: p2, dist: p2.distanceTo(e2) }, 'mouse'); t.throwHeld({ strength: 1 }); step(40); }
       out.slam = { held: doorHeld(), angle: ang() };
       // The hatch flings open from its handle, out of both hands.
-      const hatch = t.constrained.find((c) => c.name === 'fore hatch');
+      const lid = t.constrained.find((c) => c.name === 'fore hatch');
       clear(); setPlayer(0, -9.2, Math.PI, -0.4); step(20);
       { const e3 = t.eyePos(), p3 = e3.clone().set(0, 2.44, -8.145);
         t.player.yaw = Math.atan2(-(p3.x - e3.x), -(p3.z - e3.z)); t.player.pitch = Math.atan2(p3.y - e3.y, Math.hypot(p3.x - e3.x, p3.z - e3.z));
-        t.grabProp({ prop: hatch, point: p3, dist: p3.distanceTo(e3) }, 'mouse'); }
-      const pair = t.holdsForProp(hatch).length;
+        t.grabProp({ prop: lid, point: p3, dist: p3.distanceTo(e3) }, 'mouse'); }
+      const pair = t.holdsForProp(lid).length;
       step(5); t.player.pitch = 0.9; t.throwHeld({ strength: 1 }); step(90);
-      out.hatch = { pair, held: t.holdsForProp(hatch).length, angle: t.jointAngle(hatch) };
+      out.hatch = { pair, held: t.holdsForProp(lid).length, angle: t.jointAngle(lid) };
+
+      const hatch = t.constrained.find((c) => c.name === 'fore hatch');
+      // Throw the hatch from the bow, looking `deg` above level, with an
+      // optional load on the lid. Says how the throw itself ended.
+      const throwHatch = (deg, load) => {
+        clear(); place(chair, 1.5, DECK + HALF, 7);
+        hatch.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); hatch.body.setAngvel({ x: 0, y: 0, z: 0 }, true); hatch.latchEngaged = true;
+        if (load) { place(load, 0, load === crate ? 2.62 : 2.45, -7.4); step(60); }
+        setPlayer(0, -9.2, Math.PI); step(3);
+        const e = t.eyePos(), p = e.clone().set(0, 2.44, -8.145);
+        t.player.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z)); t.player.pitch = Math.atan2(p.y - e.y, Math.hypot(p.x - e.x, p.z - e.z));
+        t.grabProp({ prop: hatch, point: p, dist: p.distanceTo(e) }, 'mouse'); step(3); if (deg != null) t.player.pitch = deg / 57.3;
+        hatch.throwBlocked = null; t.throwHeld({ strength: 1 });
+        const force = hatch.throwPush.sign * hatch.throwPush.force;
+        for (let i = 0; i < 40 && hatch.throwPush; i++) step(1);
+        const o = { force: Math.round(force), held: t.holdsForProp(hatch).length, blocked: hatch.throwBlocked, angle: +t.jointAngle(hatch).toFixed(2) };
+        t.holdList().slice().forEach((h) => t.releaseGrab(false, h)); return o;
+      };
+      // Blocked only when a loose object holds it: not aimed into its own stop,
+      // not too weak a push, bare or loaded.
+      out.hatchThrows = [null, wrench].map((l) => [null, 0, 45].map((d) => throwHatch(d, l)));
+      const wedgedThrow = (turn) => { wedge(); takeInside(); t.player.yaw += turn; door.throwBlocked = null; t.throwHeld({ strength: 1 }); step(20); return door.throwBlocked; };
+      out.wedgedThrows = [wedgedThrow(0), wedgedThrow(1.5)];
 
       // 4. Rolling sea, brushing past, small knocks: still wedged.
       wedge(); t.setSeaCalm(false); setPlayer(1.5, 7.5); step(1200); t.setSeaCalm(true); out.sea = state();
@@ -279,6 +302,13 @@ async function run() {
     assert.ok(r.slam.held === 0 && r.slam.angle < 0.02, `slams ${say(r.slam)}`);
     assert.ok(r.hatch.pair === 2 && r.hatch.held === 0 && r.hatch.angle > 1.2, `hatch flies open ${say(r.hatch)}`);
     console.log('[PASS] A free door still flies open or slams when thrown, and so does the hatch');
+    for (const [down, level, up] of r.hatchThrows) {
+      assert.ok(down.held === 2 && down.blocked === false, `aimed down ${say(down)}`);
+      assert.ok(level.held === 2 && level.blocked === false, `too weak ${say(level)}`);
+      assert.ok(up.held === 0 && up.angle > 0.5, `thrown ${say(up)}`);
+    }
+    assert.deepEqual(r.wedgedThrows, [true, false], 'wedged door: blocked when really pushed, not when aimed aside');
+    console.log('[PASS] Only a loose object holding it counts as blocked');
     assert.ok(r.sea.on && r.brush.on && r.nudge.on, `holds ${say([r.sea, r.brush, r.nudge])}`);
     console.log('[PASS] Rolling sea, a brush past and a nudge leave it wedged');
     for (const k of ['away']) {

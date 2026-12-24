@@ -8196,6 +8196,8 @@ three/build/three.module.js:
       colliders: [],
       throwPush: null,
       // a throw under way (physics/jointThrow.js)
+      throwBlocked: false,
+      // the last throw was held by a loose object
       joint: {
         type: preset.jointType,
         axis: cfg.axis,
@@ -10793,9 +10795,39 @@ three/build/three.module.js:
     };
     return true;
   }
+  function pushWouldMove(item, push) {
+    var axis = boatLocalToWorldDir(item.joint.axis);
+    var anchor = boatLocalToWorldPoint(item.joint.anchor);
+    var com = item.body.worldCom();
+    var arm = new THREE.Vector3(com.x, com.y, com.z).sub(anchor);
+    var weight = arm.cross(new THREE.Vector3(0, -9.81 * item.body.mass(), 0)).dot(axis);
+    var lever = grabPoint(item, push.local).sub(anchor).cross(axis).length();
+    var torque = push.force * lever + weight * push.sign - item.jointFriction;
+    return 0.5 * torque / item.servo.inertia * JOINT_THROW_CHECK_S * JOINT_THROW_CHECK_S * item.tuning.throwEdge >= JOINT_THROW_MIN_TRAVEL;
+  }
+  function touchedByProp(item) {
+    var world = physicsState.world, touched = false;
+    function check(own) {
+      world.contactPairsWith(own, function(other) {
+        var meta = physicsState.colliderMeta.get(other.handle);
+        if (touched || !meta || meta.kind !== "prop") return;
+        world.contactPair(own, other, function(manifold) {
+          if (manifold.numContacts() > 0) touched = true;
+        });
+      });
+    }
+    for (var i = 0; i < item.body.numColliders(); i++) check(item.body.collider(i));
+    return touched;
+  }
+  function isBlocked(item, push) {
+    var angle = jointAngle(item), limits = item.joint.limits;
+    var atStop = push.sign > 0 ? angle > limits[1] - 0.01 : angle < limits[0] + 0.01;
+    return !atStop && pushWouldMove(item, push) && touchedByProp(item);
+  }
   function endThrow(item, thrown) {
-    var hold = item.throwPush.hold, holding = handState.hands[hold.handSide] === hold;
+    var push = item.throwPush, hold = push.hold, holding = handState.hands[hold.handSide] === hold;
     item.throwPush = null;
+    item.throwBlocked = false;
     if (thrown) {
       item.latchEngaged = false;
       item.latchGraceUntil = performance.now() + 700;
@@ -10807,7 +10839,8 @@ three/build/three.module.js:
       return;
     }
     var point = grabPoint(item, hold.local), at = boatWorldToLocalPoint(point);
-    notifyJointSlam(item, "close", 1, at.x, at.z);
+    item.throwBlocked = isBlocked(item, push);
+    if (item.throwBlocked) notifyJointSlam(item, "close", 1, at.x, at.z);
     if (!holding) return;
     var bav = boatState.angVel;
     item.body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);

@@ -27,6 +27,7 @@ export function defineConstrained(name, presetName, group, cfg) {
     body: null, anchorBody: null, jointHandle: null,
     colliders: [],
     throwPush: null,          // a throw under way (physics/jointThrow.js)
+    throwBlocked: false,      // the last throw was held by a loose object
     joint: { type: preset.jointType, axis: cfg.axis,
              anchor: cfg.anchor, limits: cfg.limits },
     latch: cfg.latch || null,

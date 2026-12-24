@@ -2,8 +2,8 @@
  * @module physics/jointThrow
  * Throwing something on a hinge (door, hatch): a short, limited push at the
  * grabbed point instead of an instant launch. Part way through, the free edge
- * must really have moved, or it is not a throw: whatever blocks it wins, and
- * the hand keeps its hold. See interaction/throw.js for the gesture.
+ * must really have moved, or it is not a throw and the hand keeps its hold. It
+ * thuds only if blocked, that is, if a loose object is what held it. See interaction/throw.js for the gesture.
  */
 
 import { THREE } from "../lib/three.js";
@@ -15,6 +15,7 @@ import {
   PHYS_DT
 } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
+import { physicsState } from "../state/physics.js";
 import { handState } from "../state/hands.js";
 import { clampDepth, syncPairFrom } from "../interaction/handHelpers.js";
 import { eyePos, releaseGrab } from "../interaction/grab.js";
@@ -48,9 +49,46 @@ export function startJointThrow(hold, dir, impulse) {
   return true;
 }
 
+/** Would this push have moved the item far enough with nothing in the way? */
+function pushWouldMove(item, push) {
+  var axis = boatLocalToWorldDir(item.joint.axis);
+  var anchor = boatLocalToWorldPoint(item.joint.anchor);
+  var com = item.body.worldCom();
+  var arm = new THREE.Vector3(com.x, com.y, com.z).sub(anchor);
+  var weight = arm.cross(new THREE.Vector3(0, -9.81 * item.body.mass(), 0)).dot(axis);
+  var lever = grabPoint(item, push.local).sub(anchor).cross(axis).length();
+  var torque = push.force * lever + weight * push.sign - item.jointFriction;
+  return 0.5 * torque / item.servo.inertia * JOINT_THROW_CHECK_S * JOINT_THROW_CHECK_S *
+    item.tuning.throwEdge >= JOINT_THROW_MIN_TRAVEL;
+}
+function touchedByProp(item) {
+  var world = physicsState.world, touched = false;
+  function check(own) {
+    world.contactPairsWith(own, function (other) {
+      var meta = physicsState.colliderMeta.get(other.handle);
+      if (touched || !meta || meta.kind !== "prop") return;
+      world.contactPair(own, other, function (manifold) {
+        if (manifold.numContacts() > 0) touched = true;
+      });
+    });
+  }
+  for (var i = 0; i < item.body.numColliders(); i++) check(item.body.collider(i));
+  return touched;
+}
+/**
+ * Blocked means a loose object is really holding it. Pushed into its own stop,
+ * or too weakly to move it, is only a failed throw.
+ */
+function isBlocked(item, push) {
+  var angle = jointAngle(item), limits = item.joint.limits;
+  var atStop = push.sign > 0 ? angle > limits[1] - 0.01 : angle < limits[0] + 0.01;
+  return !atStop && pushWouldMove(item, push) && touchedByProp(item);
+}
+
 function endThrow(item, thrown) {
-  var hold = item.throwPush.hold, holding = handState.hands[hold.handSide] === hold;
+  var push = item.throwPush, hold = push.hold, holding = handState.hands[hold.handSide] === hold;
   item.throwPush = null;
+  item.throwBlocked = false;
   if (thrown) {
     item.latchEngaged = false;
     item.latchGraceUntil = performance.now() + 700;
@@ -63,7 +101,8 @@ function endThrow(item, thrown) {
     return;
   }
   var point = grabPoint(item, hold.local), at = boatWorldToLocalPoint(point);
-  notifyJointSlam(item, "close", 1.0, at.x, at.z);
+  item.throwBlocked = isBlocked(item, push);
+  if (item.throwBlocked) notifyJointSlam(item, "close", 1.0, at.x, at.z);
   if (!holding) return;
   // The hand stops with it, so repeated tries do not walk the item along.
   var bav = boatState.angVel;
