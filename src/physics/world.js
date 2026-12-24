@@ -73,6 +73,7 @@ import {
 import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
+import { applyMagnets, initMagnets, magnetReach } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
   BUCKET_ROLL_RADIUS,
@@ -489,6 +490,7 @@ function setupPhysics() {
     }
     snapshotProp(item, true);
   });
+  initMagnets();
   initBoatPhysics();
   setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
   physicsState.ready = true;
@@ -911,6 +913,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           prop.ccdEnabled = wantCcd;
         }
       });
+      applyMagnets();
       worldState.constrainedInteractables.forEach(function (item) {
         if (!item.body) return;
         item.prevJointAngle = jointAngle(item);
@@ -1025,7 +1028,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       // Body-push and water forces are per-substep only: clear them so
       // contact ending never leaves a ghost force on the prop.
       worldState.props.forEach(function (prop) {
-        if ((prop.bodyPushContact || prop.waterForceActive) && prop.body) {
+        if ((prop.bodyPushContact || prop.waterForceActive || magnetReach(prop)) && prop.body) {
           prop.body.resetForces(false);
           prop.body.resetTorques(false);
         }
@@ -1109,7 +1112,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
     // A wedged prop under a steady body push is still,
     // but it is being leaned on: don't sleep it out
     // from under the force.
-    if (prop.bodyPushContact || prop.inWater) { prop.sleepTimer = 0; return; }
+    if (prop.bodyPushContact || prop.inWater || magnetReach(prop)) { prop.sleepTimer = 0; return; }
     if (!boatState.seaCalm) {
       if (body.isSleeping()) body.wakeUp();
       prop.sleepTimer = 0;

@@ -30,6 +30,8 @@ import {
 } from "./boatCreaks.js";
 import {
   notifyJointSlam,
+  notifyMagnetClick,
+  notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
   resetImpactState,
@@ -47,6 +49,8 @@ import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 export {
   notifyDeckPropLanding,
   notifyJointSlam,
+  notifyMagnetClick,
+  notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
   resetCreakCooldowns,

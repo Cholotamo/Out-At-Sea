@@ -52,6 +52,7 @@ import {
   boatPointVelocityWorld
 } from "./boatPhysics.js";
 import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
+import { magnetReach } from "./magnets.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function applyGripServo(hold, body, r) {
@@ -476,7 +477,7 @@ export function applyHandForce(hold) {
       return;
     }
     applyRotateTorque(hold, body, r);
-    applyCarryYawTorque(hold, body);
+    if (!magnetReach(prop)) applyCarryYawTorque(hold, body);
     return;
   }
   var dist = target.distanceTo(grabWorld);

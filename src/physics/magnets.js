@@ -1,0 +1,160 @@
+/**
+ * @module physics/magnets
+ * Special interactions as magnets: a limited pull between a spot on a loose
+ * object and a spot on a fixture. It starts only from the hand, then holds by
+ * itself. Nothing watches for hits: whatever moves the object out of the pull's
+ * reach has parted them. What a connection does (the wedged chair keeping the
+ * door shut) comes from contact and friction, not from locking the fixture.
+ */
+
+import { THREE } from "../lib/three.js";
+import {
+  MAGNETS,
+  MAGNET_CLICK_ANGLE,
+  MAGNET_CLICK_DIST,
+  MAGNET_DAMPING,
+  MAGNET_RATTLE_GAP_S,
+  MAGNET_RATTLE_OMEGA
+} from "../config/magnets.js";
+import { PHYS_DT } from "../config/interaction.js";
+import { GROUPS_CONSTRAINED, physicsState } from "../state/physics.js";
+import { worldState } from "../state/world.js";
+import { holdForProp } from "../interaction/handHelpers.js";
+import { notifyMagnetClick, notifyMagnetRattle } from "../audio/index.js";
+import { boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { jointAngle, jointOmega } from "./jointForces.js";
+
+function quatOf(body) {
+  var r = body.rotation();
+  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+}
+function pointOf(body, quat, local) {
+  var t = body.translation();
+  return new THREE.Vector3(local.x, local.y, local.z).applyQuaternion(quat)
+    .add(new THREE.Vector3(t.x, t.y, t.z));
+}
+
+/** Bind the pairs and build the fixtures' stops; after all bodies exist. */
+export function initMagnets() {
+  MAGNETS.forEach(function (cfg) {
+    var prop = worldState.props.find(function (p) { return p.name === cfg.prop; });
+    var fixture = worldState.constrainedInteractables.find(function (c) { return c.name === cfg.fixture; });
+    var stop = physicsState.world.createCollider(
+      globalThis.RAPIER.ColliderDesc.cuboid(cfg.stop.half.x, cfg.stop.half.y, cfg.stop.half.z)
+        .setTranslation(cfg.stop.at.x, cfg.stop.at.y, cfg.stop.at.z)
+        .setMass(0).setFriction(0.8).setCollisionGroups(GROUPS_CONSTRAINED), fixture.body);
+    stop.setEnabled(false);
+    physicsState.colliderMeta.set(stop.handle, { kind: "constrained", item: fixture, material: "metal" });
+    var magnet = {
+      cfg: cfg, prop: prop, fixture: fixture, stop: stop, stopOn: false,
+      reach: 0,             // 0 out of reach .. 1 together, scales how much the hand yields
+      connected: false, parted: false, rattleIn: 0, lastOmega: 0
+    };
+    prop.magnet = magnet;
+    worldState.magnets.push(magnet);
+  });
+}
+
+/** How strongly a magnet has hold of this prop right now, 0..1. */
+export function magnetReach(prop) {
+  return prop.magnet ? prop.magnet.reach : 0;
+}
+
+function setConnected(m, on) {
+  if (m.connected === on) return;
+  m.connected = on;
+  var rest = m.prop.colliderFriction;
+  m.prop.colliderSpecs.forEach(function (spec, i) {
+    if (spec.foot) m.prop.colliders[i].setFriction(on ? m.cfg.footFriction : rest);
+  });
+  m.prop.pushMu = on ? m.cfg.shove.mu : m.prop.tuning.pushMu;
+  m.prop.pushMaxForce = on ? m.cfg.shove.maxForce : m.prop.tuning.pushMaxForce;
+  if (on) {
+    var at = boatWorldToLocalPoint(m.prop.body.translation());
+    m.lastOmega = 0;
+    notifyMagnetClick(m.prop, at.x, at.z);
+  }
+}
+
+function applyMagnet(m) {
+  var cfg = m.cfg, prop = m.prop, body = prop.body, held = !!holdForProp(prop);
+  m.reach = 0;
+  if (!held) m.parted = false;
+  // Only the hand can bring them together.
+  if (!m.connected && (!held || jointAngle(m.fixture) > cfg.fixtureMaxAngle)) return;
+
+  var quat = quatOf(body), fixQuat = quatOf(m.fixture.body);
+  var spot = pointOf(body, quat, cfg.spot);
+  var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
+  var dist = gap.length(), pull = m.connected ? cfg.hold : cfg.draw;
+  if (dist >= pull.range) {
+    // Pulled apart in the hand, it is not drawn straight back in: it has to be
+    // taken away and brought back first.
+    m.parted = m.connected && held;
+    setConnected(m, false);
+    return;
+  }
+  if (m.parted) return;
+
+  // Turn that would bring it to rest: square on, leaning in.
+  var err = fixQuat.clone().multiply(new THREE.Quaternion()
+    .setFromAxisAngle(new THREE.Vector3(1, 0, 0), -cfg.lean)).multiply(quat.clone().invert());
+  if (err.w < 0) err.set(-err.x, -err.y, -err.z, -err.w);
+  var angle = 2 * Math.acos(Math.min(1, err.w));
+  if (!m.connected) {
+    var back = new THREE.Vector3(0, 0, -1).applyQuaternion(quat)
+      .applyQuaternion(fixQuat.clone().invert());
+    if (Math.abs(Math.atan2(back.x, -back.z)) > cfg.facing) return;
+  }
+
+  var fade = 1 - (dist / pull.range) * (dist / pull.range);
+  m.reach = fade;
+  if (dist < MAGNET_CLICK_DIST && angle < MAGNET_CLICK_ANGLE) setConnected(m, true);
+
+  var com = body.worldCom(), lv = body.linvel(), av = body.angvel(), vb = boatPointVelocityWorld(spot);
+  var arm = spot.clone().sub(new THREE.Vector3(com.x, com.y, com.z));
+  var vel = new THREE.Vector3(av.x, av.y, av.z).cross(arm)
+    .add(new THREE.Vector3(lv.x - vb.x, lv.y - vb.y, lv.z - vb.z));
+  var force = gap.multiplyScalar(pull.force * Math.min(1, dist / 0.02) / (dist || 1))
+    .addScaledVector(vel, -MAGNET_DAMPING).clampLength(0, pull.force).multiplyScalar(fade);
+  var s = Math.sqrt(Math.max(1e-9, 1 - err.w * err.w));
+  var torque = new THREE.Vector3(err.x, err.y, err.z).multiplyScalar(angle / s * pull.turn * 4)
+    .addScaledVector(new THREE.Vector3(av.x, av.y, av.z), -pull.turn * 0.4)
+    .clampLength(0, pull.turn).multiplyScalar(fade);
+  // Forces persist in Rapier; the hand or a body push has already cleared them.
+  if (!held && !prop.bodyPushContact && !prop.waterForceActive) {
+    body.resetForces(true);
+    body.resetTorques(true);
+  }
+  // The fixture feels no pull back, or dragging the chair off would open the door.
+  body.addForceAtPoint(force, spot, true);
+  body.addTorque(torque, true);
+}
+
+function updateRattle(m) {
+  m.rattleIn = Math.max(0, m.rattleIn - PHYS_DT);
+  var omega = jointOmega(m.fixture);
+  // A shake is a change of direction or a sudden stop against the rail.
+  if (m.connected && holdForProp(m.fixture) && m.rattleIn <= 0 &&
+      Math.abs(omega - m.lastOmega) > MAGNET_RATTLE_OMEGA) {
+    m.rattleIn = MAGNET_RATTLE_GAP_S;
+    var at = boatWorldToLocalPoint(m.prop.body.translation());
+    notifyMagnetRattle(m.prop, Math.abs(omega - m.lastOmega), at.x, at.z);
+  }
+  m.lastOmega = omega;
+}
+
+/** Once per substep, after hand and body-push forces and before the step. */
+export function applyMagnets() {
+  worldState.magnets.forEach(function (m) {
+    applyMagnet(m);
+    // The handle is only in the way of a door pushing the rail up, never of a
+    // hand taking the chair out from under it.
+    var wantStop = m.connected && !holdForProp(m.prop);
+    if (wantStop !== m.stopOn) {
+      m.stopOn = wantStop;
+      m.stop.setEnabled(wantStop);
+    }
+    updateRattle(m);
+  });
+}

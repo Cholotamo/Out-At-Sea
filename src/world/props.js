@@ -429,7 +429,7 @@ export function buildProps() {
     ];
     [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (l) {
       colliders.push({ half: { x: C.leg / 2, y: under / 2, z: C.leg / 2 },
-        at: { x: l[0] * legX, y: under / 2 - half, z: l[1] * legZ }, massFrac: 0.1 });
+        at: { x: l[0] * legX, y: under / 2 - half, z: l[1] * legZ }, massFrac: 0.1, foot: true });
     });
     registerProp("chair", g,
       new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z), CHAIR_SPAWN.yaw, C.mass,

@@ -1,6 +1,6 @@
 # Special interactions
 
-Design notes. Status: **in design, nothing built yet.** Words are defined in
+Design notes. Status: **chair and door built, awaiting phone verdict.** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Agreed (2026-12-24)
@@ -30,18 +30,35 @@ Design notes. Status: **in design, nothing built yet.** Words are defined in
   ordinary physics object.** Anything that moves the chair hard enough parts
   them: pulling it away by hand, shoving it with your body, throwing something
   at it. No list of allowed breakers, no per-object rules.
-- Only the chair can break it. While connected the door cannot open at all:
-  pulling or flinging its handle only rattles it.
+- Only the chair can break it. The door stays shut through friction, not a lock:
+  the door pushes the leaning chair into the deck, so its feet grip harder the
+  harder it is pushed. They grip better only while connected (about 0.9, where
+  the lean needs about 0.65), and not so much that the chair cannot be shoved.
+- Nothing detects a hit. The magnet always pulls with its limited strength, and
+  they have parted once the chair is out of its reach. A nudge springs back.
+- Once pulled apart in the hand it is not drawn straight back in: take it out of
+  reach and bring it back, or let go and take hold again.
 - When it parts, nothing scripted happens: the chair falls, slides or stands as
   physics has it, and the door is free.
 - It connects only while the chair is in the hand, then holds after letting go,
   so a loose chair can never wedge the door by itself.
 - Only with the door shut, and with the chair's back facing it within about
-  45 degrees. The pull starts around 25cm and leans the chair back to the handle.
+  45 degrees. The pull starts up to about half a metre out, so it
+  need not be lined up exactly.
+- It stands centred on the door, not on the handle: the mast base is just to
+  starboard, and closer to it a shove only braces the chair.
+- The door does not feel the magnet pull back, or dragging the chair off would
+  swing it open.
 - Rolling seas alone should never part them.
 - Feedback: the tug and the lean, a wooden knock with a small metal click made
   from existing sounds, and the rattle. No glow.
 
+## Adding another
+
+Add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
+runs it. It currently binds a loose prop with compound colliders to a hinged
+fixture. A hook on a wall will need the fixture side to accept a fixed spot.
+
 ## Open
 
-Nothing for the chair. Pull strength and distances are to be tuned on a phone.
+Pull strength and distances are to be tuned on a phone.

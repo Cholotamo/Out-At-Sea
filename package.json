@@ -13,6 +13,7 @@
     "test:door": "node tests/cabinDoor.mjs",
     "test:cabin": "node tests/cabin.mjs",
     "test:chair": "node tests/chair.mjs",
+    "test:magnets": "node tests/magnets.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:joystick": "node tests/joystickArea.mjs",
     "test:recovery": "node tests/touchRecovery.mjs",

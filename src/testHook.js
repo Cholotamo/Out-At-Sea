@@ -188,6 +188,7 @@ export function installTestHook() {
         syncCameraAndShadow();
       },
       playerFeetWorld: playerFeetWorld,
+      magnets: worldState.magnets,
       boatState: boatState,
       boatRoot: sceneState.boatRoot,
       boatWorldParts: sceneState.boatWorldParts,

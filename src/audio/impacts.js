@@ -55,6 +55,8 @@ import {
   IMPACT_SOFT_SURFACE_MUL,
   IMPACT_CHAIR_MUL,
   IMPACT_CHAIR_RATE,
+  MAGNET_CLICK_MUL,
+  MAGNET_KNOCK_MUL,
   IMPACT_THUMP_GAIN,
   IMPACT_THUMP_MASS_BASE,
   IMPACT_THUMP_MASS_SLOPE,
@@ -461,6 +463,23 @@ export function notifyPropImpact(info) {
     if (info.propB) imp.propCooldownUntil.set(info.propB, now + cooldownMs);
   }
   return played;
+}
+
+// Two matching spots meeting (the chair's rail under the door handle): the
+// prop's own knock with a small metal click on top.
+function playMagnet(prop, knock, click, localX, localZ, label) {
+  if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
+  var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
+  var a = playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
+  var b = playImpactGroup("metalSmall", click, spatial, { layerMul: MAGNET_CLICK_MUL, label: label });
+  return a || b;
+}
+export function notifyMagnetClick(prop, localX, localZ) {
+  return playMagnet(prop, 0.4, 0.3, localX, localZ, "magnet");
+}
+export function notifyMagnetRattle(prop, shake, localX, localZ) {
+  var strength = clamp01(0.1 + shake * 0.35);
+  return playMagnet(prop, strength, strength, localX, localZ, "rattle");
 }
 
 export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) {

@@ -29,8 +29,10 @@ import {
   FREE_STRAIN_DIST,
   PHYS_DT
 } from "../config/interaction.js";
+import { MAGNET_HAND_SLACK } from "../config/magnets.js";
 import { player } from "../state/player.js";
 import { playerFeetY } from "../player/silhouette.js";
+import { magnetReach } from "./magnets.js";
 import {
   boatLocalToWorldDir,
   boatPointVelocityWorld,
@@ -101,6 +103,7 @@ export function applyDragForce(hold, body, grabWorld, target, r) {
   var grab = boatWorldToLocalPoint(grabWorld);
   var want = boatWorldToLocalPoint(target);
   var tilt = dragTilt(body);
+  var magnet = magnetReach(prop);   // a magnet in reach leans it over: give way
 
   // Keep its middle clear of your body: looking down shortens the reach.
   var cx = want.x + centre.x - grab.x - player.x;
@@ -125,14 +128,24 @@ export function applyDragForce(hold, body, grabWorld, target, r) {
 
   var vb = boatPointVelocityWorld(com);
   var v = boatWorldToLocalDir({ x: lv.x - vb.x, y: lv.y - vb.y, z: lv.z - vb.z });
-  var fx = m * (60 * ex - 9 * v.x), fz = m * (60 * ez - 9 * v.z);
+  // Together with its other half, a resting hand must not tease it out again:
+  // only a hand that has really moved off pulls.
+  var together = magnet && prop.magnet.connected;
+  var slack = together ? Math.max(0, 1 - MAGNET_HAND_SLACK / (dist || 1)) : 1;
+  var fx = m * (60 * ex * slack - 9 * v.x), fz = m * (60 * ez * slack - 9 * v.z);
   var fl = Math.hypot(fx, fz), cap = m * 9.81 * 2;
   if (fl > cap) { fx *= cap / fl; fz *= cap / fl; }
+
+  // Let it draw the object in.
+  if (magnet && !together) {
+    var give = 1 - 0.9 * Math.min(1, 2 * magnet);
+    fx *= give; fz *= give;
+  }
 
   // Steps: once a foot is about to meet a riser, hoist just over it and let
   // it drop, so every step knocks. Only in line with the doorway.
   var fy = 0;
-  if (tilt < 0.8 && centre.x > DOORWAY_X_MIN && centre.x < DOORWAY_X_MAX) {
+  if (!magnet && tilt < 0.8 && centre.x > DOORWAY_X_MIN && centre.x < DOORWAY_X_MAX) {
     var lead = dist > 0.03 ? 0.06 / dist : 0;
     var rise = footRise(prop, centre, quat, ex * lead, ez * lead);
     if (rise < DRAG_CLIMB_MAX && rise > (hold.climbing ? -0.01 : 0.012)) {
@@ -165,7 +178,8 @@ export function applyDragForce(hold, body, grabWorld, target, r) {
   var spin = new THREE.Vector3(av.x, av.y, av.z);
   spin.addScaledVector(up, -spin.dot(up));   // yaw belongs to the carry servo
   var tq = axis.multiplyScalar(kp * tilt).addScaledVector(spin, -kd)
-    .clampLength(0, (tilt > 0.5 ? DRAG_RIGHTING_MAX_TORQUE : DRAG_UPRIGHT_MAX_TORQUE) * m);
+    .clampLength(0, (tilt > 0.5 ? DRAG_RIGHTING_MAX_TORQUE : DRAG_UPRIGHT_MAX_TORQUE) * m)
+    .multiplyScalar(Math.max(0, 1 - 6 * magnet));
   body.addTorque({ x: tq.x, y: tq.y, z: tq.z }, true);
   return true;
 }
