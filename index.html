@@ -115,6 +115,10 @@ body.touch.playing #joystick { display: block; }
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .overlay[hidden] { display: none; }
+.version {
+  position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(6px + var(--bottom-pad));
+  color: var(--ink-dim); opacity: 0.7; font-size: 11px; line-height: 1; letter-spacing: 0.08em;
+}
 .card {
   width: min(350px, 100%);
   background: var(--plate);
@@ -251,6 +255,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
+      <div class="version" id="version">v0.3.0</div>
     </div>
 
     <div id="errorBox" hidden></div>

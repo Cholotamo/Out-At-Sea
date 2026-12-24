@@ -8,16 +8,22 @@ const srcDir = path.join(repoRoot, 'src');
 const vendorDir = path.join(repoRoot, 'vendor');
 const tmpOutDir = path.join(repoRoot, '.vite-tmp');
 
+const stampVersion = (html) => html.replace('%VERSION%',
+  JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version);
+
 /**
  * Vite plugin that:
  * 1. Serves `/vendor/three.min.js` and `/vendor/rapier.min.js` in dev mode.
  * 2. On build, writes a single self-contained classic-script `index.html` at the
  *    repo root (inlining CSS, vendor bundles including Rapier WASM, and the IIFE
  *    app bundle) with zero external requests and zero `type="module"` scripts.
+ * 3. Puts the version from package.json on the start screen, in dev and build.
  */
 function singleFileClassicBuild() {
   return {
     name: 'out-at-sea-single-file-classic',
+
+    transformIndexHtml: stampVersion,
 
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -61,7 +67,7 @@ function singleFileClassicBuild() {
       }
 
       // Use replacer functions so `$&`, `$'`, etc. inside minified bundles are never interpreted.
-      let html = template;
+      let html = stampVersion(template);
       const replacements = [
         [
           '<link rel="stylesheet" href="/styles.css" />',
