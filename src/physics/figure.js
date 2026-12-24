@@ -75,9 +75,10 @@ function joinLimbs(figure, spec, side) {
     // never so early that the resting pose is inside that part.
     var soft = Math.min(FIGURE_SOFT_STOP_MAX, (hi - lo) * FIGURE_SOFT_STOP);
     return { id: ANG_X + i, ease: ease, softLo: Math.min(lo + soft, ease), softHi: Math.max(hi - soft, ease),
-      stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], lo: lo, hi: hi, eased: false };
+      stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], aim: 0, lo: lo, hi: hi, eased: false };
   });
-  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, free: false };
+  axes.forEach(function (axis) { axis.aim = axis.stand; });
+  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes };
   if (spec.reach) {
     made.stand = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(axes[0].stand, axes[1].stand, axes[2].stand, "YXZ"));
@@ -103,19 +104,17 @@ function driveAxis(made, axis, angle, brace) {
   }
   var pull = Math.max(ease + hold + soft, 1e-6);
   made.joint.rawSet.jointConfigureMotor(made.joint.handle, axis.id,
-    (ease * axis.ease + hold * axis.stand + soft * edge) / pull, 0, pull, drag);
+    (ease * axis.ease + hold * axis.aim + soft * edge) / pull, 0, pull, drag);
 }
 
 /** Turn a braced shoulder or neck towards its standing pose by the shortest way, its limits out of the way. */
 function reachPose(made, brace) {
-  var free = brace > 0;
-  if (free !== made.free) {
-    made.free = free;
-    made.axes.forEach(function (axis) {
-      made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, free ? -4 : axis.lo, free ? 4 : axis.hi);
-    });
-  }
-  if (!free) return;
+  if (!brace) return;
+  made.axes.forEach(function (axis) {
+    if (axis.wide) return;
+    axis.wide = true;
+    made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, -4, 4);
+  });
   var p = made.a.body.rotation(), q = made.b.body.rotation();
   _turn.set(p.x, p.y, p.z, p.w).multiply(made.stand).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
@@ -142,7 +141,14 @@ export function stepFigure() {
     var flip = _turn.w < 0 ? -2 : 2;
     made.axes.forEach(function (axis, i) {
       var part = i === 0 ? _turn.x : i === 1 ? _turn.y : _turn.z;
-      driveAxis(made, axis, flip * Math.asin(Math.max(-1, Math.min(1, part))), figure.brace);
+      var angle = flip * Math.asin(Math.max(-1, Math.min(1, part)));
+      // Limp again: a limit comes back only once the limb is inside it, or it would
+      // wrench the joint apart. Until then the soft stop pushes it there.
+      if (axis.wide && !figure.brace && angle > axis.lo && angle < axis.hi) {
+        axis.wide = false;
+        made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, axis.lo, axis.hi);
+      }
+      driveAxis(made, axis, angle, figure.brace);
     });
   });
 }

@@ -2,7 +2,8 @@
  * @module physics/figureBalance
  * The figure on its feet: when it braces and when it goes limp, and the hidden
  * steadying push that helps its joints keep it up. The push is limited and needs
- * a foot on the floor, so a hard enough shove always wins.
+ * a foot on the floor, so a hard enough shove always wins. Stepping to catch
+ * itself is in figureSteps.js.
  */
 
 import { THREE } from "../lib/three.js";
@@ -11,7 +12,9 @@ import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
+import { stepFeet } from "./figureSteps.js";
 
+var BOUNCE = 1.5;   // stopping it dead is 1, throwing it straight back 2
 var UP = new THREE.Vector3(0, 1, 0), DOWN = { x: 0, y: -1, z: 0 };
 var _up = new THREE.Vector3(), _spine = new THREE.Vector3(), _turn = new THREE.Vector3();
 var _q = new THREE.Quaternion();
@@ -20,24 +23,30 @@ var _q = new THREE.Quaternion();
 export function goLimp(figure, daze) {
   figure.braced = false;
   figure.brace = 0;
-  figure.ready = figure.offFeet = figure.blow = 0;
+  figure.ready = figure.offFeet = figure.blow = figure.stagger = 0;
+  figure.step = null;
+  figure.striding = false;
   figure.daze = daze || 0;
 }
 /**
  * A blow on one of its limbs, in N·s. One hit lands over several steps and limbs,
- * so they add up and fade. Its feet are meant to be hit by the floor.
+ * so they add up and fade. Its feet are meant to be hit by the floor. `by` is the
+ * loose object that hit it, if one did: contact forces overshoot when thin walls
+ * dig in, so it counts for no more than its own weight and speed can deliver.
  */
-export function knockFigure(prop, blow) {
+export function knockFigure(prop, blow, by, part) {
   var figure = prop.figure;
   if (!figure.braced || prop.limb.kind === "foot") return;
-  figure.blow += blow;
+  var most = by ? by.mass * BOUNCE * Math.hypot(part.preRelVx - prop.preRelVx,
+    part.preRelVy - prop.preRelVy, part.preRelVz - prop.preRelVz) : Infinity;
+  figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, most));
   if (figure.blow > FIGURE_BRACE.knock) goLimp(figure, FIGURE_BRACE.daze);
 }
 
-/** How far straight below a limb's middle the nearest thing that is not the figure is. */
-function floorBelow(prop, reach) {
+/** How far straight below a point the nearest thing that is not the figure is. */
+export function floorBelow(from, reach) {
   var RAPIER = globalThis.RAPIER;
-  var hit = physicsState.world.castRay(new RAPIER.Ray(prop.body.translation(), DOWN), reach, true,
+  var hit = physicsState.world.castRay(new RAPIER.Ray(from, DOWN), reach, true,
     undefined, undefined, undefined, undefined, function (collider) {
       var meta = physicsState.colliderMeta.get(collider.handle);
       return !!meta && !(meta.prop && meta.prop.figure);
@@ -59,9 +68,9 @@ export function stepBalance(figure) {
   if (!figure.braced && lean < B.upright) { figure.ready = 0; return; }
 
   var feet = [figure.byName["left foot"], figure.byName["right foot"]].filter(function (foot) {
-    return floorBelow(foot, B.footReach) < Infinity;
+    return floorBelow(foot.body.translation(), B.footReach) < Infinity;
   });
-  var height = floorBelow(pelvis, B.maxHeight + 0.2);
+  var height = floorBelow(pelvis.body.translation(), B.maxHeight + 0.2);
 
   if (!figure.braced) {
     var p = pelvis.body.translation(), v = pelvis.body.linvel(), deck = boatPointVelocityWorld(p);
@@ -76,29 +85,47 @@ export function stepBalance(figure) {
   if (lean < B.fallen || height < B.dropHeight || pelvis.inWater) { goLimp(figure, B.daze); return; }
   if (figure.offFeet > B.offFeet) { goLimp(figure); return; }   // lifted: ready again once set down
   figure.brace = Math.min(1, figure.brace + PHYS_DT / B.ramp);
-  if (feet.length) steady(figure, feet, height, pelvis, chest);
+  var weight = weightOf(figure, pelvis);
+  if (!stepFeet(figure, feet, weight, height)) { goLimp(figure, B.daze); return; }
+  if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
 }
 
 function limited(value, max) { return Math.max(-max, Math.min(max, value)); }
 
-/** The hidden push: weight over the feet, hips at standing height, torso upright. */
-function steady(figure, feet, height, pelvis, chest) {
-  var S = FIGURE_STEADY, on = figure.brace * PHYS_DT;
-  var x = 0, z = 0, vx = 0, vy = 0, vz = 0, mass = 0;
+/** Where a foot carries the weight: under its ankle, not in the middle of its sole. */
+export function standsAt(foot) {
+  var r = foot.body.rotation(), c = foot.body.translation();
+  _up.set(0, 0, 1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)).setY(0).setLength(FIGURE_STEADY.heel);
+  return { x: c.x + _up.x, y: c.y, z: c.z + _up.z };
+}
+
+/** Where its weight is, and how it moves over the deck. */
+function weightOf(figure, pelvis) {
+  var w = { x: 0, z: 0, vx: 0, vy: 0, vz: 0 }, mass = 0;
   figure.limbs.forEach(function (limb) {
     var c = limb.body.translation(), v = limb.body.linvel(), m = limb.mass;
-    x += c.x * m; z += c.z * m; vx += v.x * m; vy += v.y * m; vz += v.z * m; mass += m;
+    w.x += c.x * m; w.z += c.z * m; w.vx += v.x * m; w.vy += v.y * m; w.vz += v.z * m; mass += m;
   });
+  for (var key in w) w[key] /= mass;
+  var deck = boatPointVelocityWorld(pelvis.body.translation());
+  w.vx -= deck.x; w.vy -= deck.y; w.vz -= deck.z;
+  return w;
+}
+
+/** The hidden push: weight over the feet, hips at standing height, torso upright. */
+function steady(figure, feet, weight, height, pelvis, chest) {
+  var S = FIGURE_STEADY, on = figure.brace * PHYS_DT;
   var footX = 0, footZ = 0;
   feet.forEach(function (foot) {
-    var c = foot.body.translation();
+    var c = standsAt(foot);
     footX += c.x / feet.length; footZ += c.z / feet.length;
   });
-  var deck = boatPointVelocityWorld(pelvis.body.translation());
-  var fx = (footX - x / mass) * S.slide - (vx / mass - deck.x) * S.slideDrag;
-  var fz = (footZ - z / mass) * S.slide - (vz / mass - deck.z) * S.slideDrag;
+  // Mid-step it only slows down: its feet are not yet where its weight should go.
+  var slide = figure.step ? 0 : S.slide;
+  var fx = (footX - weight.x) * slide - weight.vx * S.slideDrag;
+  var fz = (footZ - weight.z) * slide - weight.vz * S.slideDrag;
   var k = Math.min(1, S.slideMax / (Math.hypot(fx, fz) || 1)) * on / 2;
-  var fy = Math.max(0, Math.min(S.liftMax, (S.height - height) * S.lift - (vy / mass - deck.y) * S.liftDrag)) * on / 2;
+  var fy = Math.max(0, Math.min(S.liftMax, (S.height - height) * S.lift - weight.vy * S.liftDrag)) * on / 2;
   [pelvis, chest].forEach(function (limb) {
     limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
     var w = limb.body.angvel(), b = boatState.angVel;

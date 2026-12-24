@@ -46,6 +46,10 @@ _Avoid_: Ragdolled, unconscious, dead
 Said of the figure when its muscles are on and working to hold a pose or keep its balance.
 _Avoid_: Active, stiff, awake
 
+**Stagger**:
+What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or goes limp.
+_Avoid_: Stumble, trip, walk
+
 ### Handling
 
 **Dragged**:

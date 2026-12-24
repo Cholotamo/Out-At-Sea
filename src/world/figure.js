@@ -60,7 +60,9 @@ export function buildFigure() {
   var hub = new THREE.Vector3().fromArray(FIGURE_LIMBS[0].at);
   var figure = { limbs: [], byName: {}, joints: [], passes: [], passing: false,
     // Balance (physics/figureBalance.js): `brace` is how far its muscles are on, 0 limp to 1 braced.
-    braced: false, brace: 0, ready: 0, offFeet: 0, daze: 0, blow: 0 };
+    braced: false, brace: 0, ready: 0, offFeet: 0, daze: 0, blow: 0,
+    // Feet (physics/figureSteps.js): the step under way, steps in this stagger, steps ever.
+    step: null, striding: false, stagger: 0, steps: 0, calm: 0, lastFoot: 0 };
 
   FIGURE_LIMBS.forEach(function (limb) {
     (limb.sides ? [1, -1] : [0]).forEach(function (side) {

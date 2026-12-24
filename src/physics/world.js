@@ -979,11 +979,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           if (pB && sameThing(pA, pB)) return;   // a floppy object or the figure folded onto itself
           if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
 
-          var blow = evt.totalForceMagnitude() * PHYS_DT;
-          if (pA.figure) knockFigure(pA, blow);
-          if (pB && pB.figure) knockFigure(pB, blow);
-
           var partA = mA.part || pA, partB = pB && (mB.part || pB);
+          var blow = evt.totalForceMagnitude() * PHYS_DT;
+          if (pA.figure) knockFigure(pA, blow, pB, partB);
+          if (pB && pB.figure) knockFigure(pB, blow, pA, partA);
           var posA = partA.body.translation();
           var lvA = partA.body.linvel();
           var bvA = boatPointVelocityWorld(posA);

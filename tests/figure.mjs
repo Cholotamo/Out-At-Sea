@@ -276,7 +276,23 @@ async function run() {
         b.body.setTranslation({ x: c.x, y: c.y, z: c.z + 0.8 }, true); b.body.setLinvel({ x: 0, y: 0.4, z: -v }, true);
         step(90); const r = { braced: F.braced }; step(150); r.hip = pos('pelvis').y - 1.68; t.respawnProp(b); return r;
       };
-      out.mug = hit('mug', 5); out.crate = hit('crate', 7);
+      out.mug = hit('mug', 5);
+      // Left alone it stands still. Shoved from any side it steps to catch itself; far too hard, it goes down.
+      let steps0 = F.steps; step(600); out.quiet = F.steps - steps0;
+      const shove = (push, angle) => {   // N·s on the torso over 0.2 s
+        if (!F.braced) stand(['left upper arm', 'right upper arm'], 0.4);
+        at(1.4, 9.6, 0, 0); const b0 = pos('pelvis'), n = F.steps, was = F.braced;
+        for (let i = 0; i < 12; i++) {
+          for (const k of ['pelvis', 'chest']) L(k).body.applyImpulse({ x: Math.sin(angle) * push / 24, y: 0, z: Math.cos(angle) * push / 24 }, true);
+          step(1);
+        }
+        step(240);
+        return { push, angle, was, up: F.braced, steps: F.steps - n, moved: Math.hypot(pos('pelvis').x - b0.x, pos('pelvis').z - b0.z), v: fastest('linvel') };
+      };
+      out.shoves = [Math.PI, 0, Math.PI / 2, -Math.PI / 2].map((a) => shove(50, a));
+      out.floored = shove(130, Math.PI);
+      stand(['left upper arm', 'right upper arm'], 0.4); at(1.4, 9.6, 0, 0); step(60);
+      out.crate = hit('crate', 8.5);
       // Pulled off its feet it goes limp; put down again it stands.
       stand(['left upper arm', 'right upper arm'], 0.4);
       F.limbs.forEach((p) => { const c = p.body.translation(); p.body.setTranslation({ x: c.x, y: c.y + 3, z: c.z }, true); p.body.setLinvel(zero, true); });
@@ -325,6 +341,11 @@ async function run() {
     console.log('[PASS] Keeps its balance in a rolling sea');
     assert.ok(r.mug.braced && !r.crate.braced && r.crate.hip < 0.5, JSON.stringify([r.mug, r.crate]));
     assert.equal(r.lifted, false);
+    assert.ok(r.quiet <= 1, `stands still ${r.quiet}`);
+    for (const s of r.shoves) assert.ok(s.was && s.up && s.moved < 1.2 && s.v < 0.8, JSON.stringify(s));
+    assert.ok(r.shoves.reduce((n, s) => n + s.steps, 0) >= 4, JSON.stringify(r.shoves));
+    assert.ok(r.floored.was && !r.floored.up, JSON.stringify(r.floored));
+    console.log('[PASS] Shoved, it steps to catch itself; shoved far too hard, it goes down');
     console.log('[PASS] Shrugs off a mug; a hard-thrown crate or losing the floor makes it limp');
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(consoleErrors, []);

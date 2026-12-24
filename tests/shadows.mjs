@@ -98,7 +98,9 @@ try {
   console.log(JSON.stringify(r));
   assert.deepEqual(errors, []);
 
-  assert.deepEqual(r.ownBlocks, ['bucket', 'cabin door', 'can', 'chair', 'crate', 'fore hatch', 'lantern', 'mug', 'wrench']);
+  const figure = r.ownBlocks.filter((n) => n.startsWith('figure '));
+  assert.equal(figure.length, 13, 'each of the figure\'s limbs casts its own shadow');
+  assert.deepEqual(r.ownBlocks.filter((n) => !n.startsWith('figure ')), ['bucket', 'cabin door', 'can', 'chair', 'crate', 'fore hatch', 'lantern', 'mug', 'wrench']);
   assert.ok(r.unseen && r.boatBlocks > 3 && r.boatBlocks < 40, `boat blocks ${r.boatBlocks}`);
   assert.equal(r.loose, 0, 'every fixed part shares the merged shadow');
   assert.ok(r.flag > 0 && r.pillow, 'the waving flag and bending pillow keep their own shadow');

@@ -36,7 +36,7 @@ export var FIGURE_LIMBS = [
    most that many N·m) turns there by the shortest way instead: arms hauled
    overhead can be twisted half round, where single angles mean nothing. */
 export var FIGURE_JOINTS = [
-  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0], stand: [0, 0, 0], hold: 300 },
+  { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1.0, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45], ease: [-0.12, 0, 0], stand: [0, 0, 0], hold: 700 },
   { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1.0, 1.0], z: [-0.5, 0.5], ease: [-0.35, 0, 0], stand: [0, 0, 0], hold: 1200, reach: 40 },
   { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], ease: [-0.95, -0.35, 0], stand: [-1.5, -0.1, 0], hold: 120, reach: 22, sides: true },
   { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], ease: [1.2], stand: [0.25], hold: 120, sides: true },
@@ -88,14 +88,32 @@ export var FIGURE_BRACE = {
   offFeet: 0.3,          // s with neither foot down before it gives up
   ramp: 0.35,            // s for its muscles to come fully on
   daze: 1.5,             // s limp after going down
-  knock: 14,             // N·s of a blow that takes its legs away
+  knock: 28,             // N·s of a blow that takes its legs away
   knockFade: 0.1         // s over which hits count as the same blow
 };
 /* The hidden steadying push, all of it limited. It shares the feet's grip on the
    deck: off its feet there is none. */
 export var FIGURE_STEADY = {
+  heel: 0.045,           // m from the middle of a foot back to where it carries the weight
   height: 0.975,         // m, hips above the floor when standing
   lift: 2600, liftDrag: 420, liftMax: 260,     // N/m, N per m/s, N; it weighs 441 N
-  slide: 420, slideDrag: 110, slideMax: 85,    // keeps its weight over its feet
+  slide: 420, slideDrag: 230, slideMax: 85,    // keeps its weight over its feet
   turn: 110, turnDrag: 7, turnMax: 40          // N·m/rad, per rad/s, N·m; keeps its torso upright
+};
+
+/* Staggering: when its weight is heading past its feet it steps to catch it. */
+export var FIGURE_STAGGER = {
+  foresee: 0.3,          // s of its own speed it looks ahead; about how fast something its height tips
+  reach: 0.12,           // m its weight may head past the middle of its feet before it steps
+  tidy: 0.17,            // m a foot may be out of place once it is steady before it is brought in
+  steadySpeed: 0.2,      // m/s, below which it counts as steady
+  time: 0.22,            // s for a step
+  lift: 0.07,            // m the foot comes up
+  long: 0.55,            // m, the longest step ahead of its weight
+  extra: 0.04,           // m beyond, so the step stops it
+  halfStance: 0.1,       // m from its middle to each foot
+  most: 7,               // steps in one stagger before its legs give way
+  recover: 0.8,          // s steady before that count starts again
+  lost: 0.8,             // m past its feet, too far for any step
+  guide: 1500, guideDrag: 40, guideMax: 90   // N/m, N per m/s, N; helps the swinging foot there
 };

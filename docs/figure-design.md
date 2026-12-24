@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 and 2 built, phone check pending (2026-12-24).** Words are defined in
+Status: **slices 1 to 3 built, phone check pending (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -45,7 +45,7 @@ Each has its own phone check before the next.
    the rolling deck. A hard knock makes it limp again. The joints do the visible
    work, plus a hidden steadying push of limited strength that goes when it is
    knocked over or its feet leave the floor.
-3. Shoved, it staggers and either recovers or goes limp.
+3. **Built.** Shoved, it staggers and either recovers or goes limp.
 4. It gets up by itself and walks to simple orders.
 5. It becomes the player's body. Its own design session first.
 
@@ -70,7 +70,16 @@ Each has its own phone check before the next.
 - **Braced arms pass through its own body.** Otherwise about one haul in ten left an
   arm hooked behind its head or across its chest. Limp, they are solid again.
 - One blow is spread over several steps and limbs, so blows add up before they are
-  compared with `FIGURE_BRACE.knock`.
+  compared with `FIGURE_BRACE.knock`. A loose object's blow is capped by its own
+  weight and speed: contact forces overshoot when thin walls dig in, and a tossed
+  bucket once counted for five times what it carried.
+- **It steps where its weight is heading**, 0.3 s of its own speed ahead, not where it
+  is. Shoved for 0.2 s it catches itself up to about 75 N·s, may fall at 90, and
+  falls at 110. After seven steps without settling its legs give way.
+- **Legs aim as if the hips were level.** Aimed from the hips as they are, nothing
+  brings tilted hips back, and it leaned and stepped for ever.
+- **A foot carries weight under its ankle**, 4.5cm behind the middle of the sole.
+  Balanced over the middle it crept forward and kept stepping.
 - The hidden push's damping has to stay low for a limb as light as the hips, or it
   overcorrects every step and they tremble.
 - A stiffer hidden push made it a statue: a hard-thrown crate did nothing and it
