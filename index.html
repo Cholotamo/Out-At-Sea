@@ -5400,6 +5400,7 @@ three/build/three.module.js:
     props: [],
     constrainedInteractables: [],
     magnets: [],
+    figure: null,
     grabOccluders: [],
     HULL_STATIONS: []
   };
@@ -7032,6 +7033,9 @@ three/build/three.module.js:
       }
     }
   }
+  function payloadGain(prop) {
+    return prop.tuning && prop.tuning.payloadGain || CARGO_WEIGHT_GAIN;
+  }
   function stepBoatBuoyancy(dt) {
     var body = physicsState.boatBody;
     if (!body) return;
@@ -7092,7 +7096,7 @@ three/build/three.module.js:
       var h = handState.hands[side];
       if (h && h.prop && h.prop.kind === "free") {
         var frac = h.pairPartner ? 0.5 : 1;
-        playerWeight += h.prop.mass * frac * CARGO_WEIGHT_GAIN * 9.81;
+        playerWeight += h.prop.mass * frac * payloadGain(h.prop) * 9.81;
       }
     });
     payTauX += -_tmpVec.z * -playerWeight;
@@ -7109,7 +7113,7 @@ three/build/three.module.js:
       var halfW = deckHalfWidthWorld(_tmpVec2.z);
       if (Math.abs(_tmpVec2.x) <= halfW && _tmpVec2.y >= DECK_WORLD_Y - 0.5) {
         _tmpVec.set(pt.x, pt.y, pt.z).sub(bp);
-        var pw = prop.mass * CARGO_WEIGHT_GAIN * 9.81;
+        var pw = prop.mass * payloadGain(prop) * 9.81;
         payTauX += -_tmpVec.z * -pw;
         payTauZ += _tmpVec.x * -pw;
         var plv = prop.body.linvel();
@@ -8927,6 +8931,38 @@ three/build/three.module.js:
     bollard(1.55, 5.6);
     ropeCoil(-1.5, 4.35, 0.38);
   }
+  var FIGURE_LIMBS = [
+    { name: "pelvis", at: [0, 1, 0], box: [0.145, 0.095, 0.09], mass: 7.4, torso: true },
+    { name: "chest", at: [0, 1.29, 0], box: [0.16, 0.175, 0.1], mass: 11.4, torso: true },
+    { name: "head", at: [0, 1.64, -0.01], capsule: [0.095, 0.025], mass: 3.6 },
+    { name: "upper arm", at: [0.215, 1.275, 0], capsule: [0.045, 0.1], mass: 1.6, sides: true, ahead: true },
+    { name: "forearm", at: [0.215, 0.92, 0], capsule: [0.04, 0.165], mass: 1.4, sides: true, ahead: true },
+    { name: "thigh", at: [0.09, 0.71, 0], capsule: [0.07, 0.14], mass: 4.6, sides: true },
+    { name: "shin", at: [0.09, 0.295, 0], capsule: [0.052, 0.15], mass: 2.5, sides: true },
+    { name: "foot", at: [0.09, 0.042, -0.05], box: [0.045, 0.04, 0.125], mass: 1.2, sides: true }
+  ];
+  var FIGURE_JOINTS = [
+    { a: "pelvis", b: "chest", at: [0, 1.1, 0], x: [-1, 0.35], y: [-0.5, 0.5], z: [-0.45, 0.45] },
+    { a: "chest", b: "head", at: [0, 1.5, 0], x: [-0.8, 0.6], y: [-1, 1], z: [-0.5, 0.5] },
+    { a: "chest", b: "upper arm", at: [0.215, 1.42, 0], x: [-2.3, 1.5], y: [-1.9, 0.7], z: [-1.2, 1.2], sides: true },
+    { a: "upper arm", b: "forearm", at: [0.215, 1.13, 0], hinge: [0, 2.4], sides: true },
+    { a: "pelvis", b: "thigh", at: [0.09, 0.92, 0], x: [-0.4, 1.9], y: [-0.5, 0.5], z: [-0.2, 0.8], sides: true },
+    { a: "thigh", b: "shin", at: [0.09, 0.5, 0], hinge: [-2.3, 0], sides: true },
+    { a: "shin", b: "foot", at: [0.09, 0.085, 0], x: [-0.6, 0.5], y: [-0.2, 0.2], z: [-0.25, 0.25], sides: true }
+  ];
+  var FIGURE_JOINT_DRAG = 3;
+  var FIGURE_SOLVER_ITERATIONS = 8;
+  var FIGURE_SPAWN = { x: 0.35, y: DECK_WORLD_Y + 0.12, z: 7.75, yaw: 1.35 };
+  var FIGURE_HAND_FORCE = 280;
+  var FIGURE_HAND_KP = 1100;
+  var FIGURE_HAND_KD_MAX = 90;
+  var FIGURE_STRAIN_DIST = 1.15;
+  var FIGURE_STRAIN_TIME = 0.9;
+  var FIGURE_BREAK_DIST = 1.6;
+  var FIGURE_WALK_LOAD = 1.1;
+  var FIGURE_TORSO_PUSH_FORCE = 300;
+  var FIGURE_LIMB_SCOOT_FORCE = 45;
+  var FIGURE_RESPAWN_DELAY = 5;
   var inputState = {
     keys: {},
     locked: false,
@@ -8962,6 +8998,57 @@ three/build/three.module.js:
   }
   function getRapier() {
     return globalThis.RAPIER;
+  }
+  var ANG_X = 3;
+  function initFigure() {
+    var figure = worldState.figure;
+    if (!figure) return;
+    figure.limbs.forEach(function(prop) {
+      prop.body.setAdditionalSolverIterations(FIGURE_SOLVER_ITERATIONS);
+    });
+    FIGURE_JOINTS.forEach(function(spec) {
+      (spec.sides ? [1, -1] : [0]).forEach(function(side) {
+        joinLimbs(figure, spec, side);
+      });
+    });
+  }
+  function joinLimbs(figure, spec, side) {
+    var RAPIER = globalThis.RAPIER, prefix = side > 0 ? "right " : "left ";
+    function limb(name) {
+      return figure.byName[name] || figure.byName[prefix + name];
+    }
+    var a = limb(spec.a), b = limb(spec.b);
+    function anchor(prop) {
+      var c = prop.limb.rest;
+      return new THREE.Vector3(side < 0 ? -spec.at[0] : spec.at[0], spec.at[1], spec.at[2]).sub(c).applyQuaternion(prop.limb.stand.clone().invert());
+    }
+    var data = spec.hinge ? RAPIER.JointData.revolute(anchor(a), anchor(b), { x: 1, y: 0, z: 0 }) : RAPIER.JointData.spherical(anchor(a), anchor(b));
+    var joint = physicsState.world.createImpulseJoint(data, a.body, b.body, true);
+    joint.setContactsEnabled(false);
+    if (spec.hinge) {
+      joint.setLimits(spec.hinge[0], spec.hinge[1]);
+      joint.configureMotorVelocity(0, FIGURE_JOINT_DRAG);
+    } else {
+      ["x", "y", "z"].forEach(function(axis, i) {
+        var lo = spec[axis][0], hi = spec[axis][1], id = ANG_X + i;
+        if (side < 0 && axis !== "x") {
+          var t = lo;
+          lo = -hi;
+          hi = -t;
+        }
+        joint.rawSet.jointSetLimits(joint.handle, id, lo, hi);
+        joint.rawSet.jointConfigureMotorVelocity(joint.handle, id, 0, FIGURE_JOINT_DRAG);
+      });
+    }
+    figure.joints.push({ joint, a, b, spec, side });
+  }
+  function heldAsWhole(prop) {
+    return prop.figure ? prop.figure.limbs.some(function(limb) {
+      return !!holdForProp(limb);
+    }) : !!holdForProp(prop);
+  }
+  function sameThing(a, b) {
+    return a === b || !!(a.figure && a.figure === b.figure);
   }
   function partsOf(prop) {
     return prop.pieces || [prop];
@@ -9742,6 +9829,9 @@ three/build/three.module.js:
       label: isChair ? "chair" : "prop"
     });
   }
+  function cooldownKey(prop) {
+    return prop && prop.figure && !prop.limb.torso ? prop.figure : prop;
+  }
   function notifyPropImpact(info) {
     if (!info || !info.propA || !audioState.started || !audioState.impactBuffersReady) {
       return false;
@@ -9754,11 +9844,12 @@ three/build/three.module.js:
     var minSpeed = anyHeld2 ? IMPACT_HELD_MIN_SPEED : IMPACT_UNHELD_MIN_SPEED;
     if (!force && !(info.impactSpeed >= minSpeed)) return false;
     var cooldownMs = anyHeld2 ? IMPACT_HELD_COOLDOWN_MS : IMPACT_UNHELD_COOLDOWN_MS;
+    var keyA = cooldownKey(info.propA), keyB = cooldownKey(info.propB);
     if (!force) {
-      var untilA = imp.propCooldownUntil.get(info.propA) || 0;
+      var untilA = imp.propCooldownUntil.get(keyA) || 0;
       if (now < untilA) return false;
       if (info.propB) {
-        var untilB = imp.propCooldownUntil.get(info.propB) || 0;
+        var untilB = imp.propCooldownUntil.get(keyB) || 0;
         if (now < untilB) return false;
       }
     }
@@ -9787,8 +9878,8 @@ three/build/three.module.js:
       });
     }
     if (played) {
-      imp.propCooldownUntil.set(info.propA, now + cooldownMs);
-      if (info.propB) imp.propCooldownUntil.set(info.propB, now + cooldownMs);
+      imp.propCooldownUntil.set(keyA, now + cooldownMs);
+      if (info.propB) imp.propCooldownUntil.set(keyB, now + cooldownMs);
     }
     return played;
   }
@@ -13572,6 +13663,10 @@ three/build/three.module.js:
     return { hull, minY, maxY };
   }
   function playerPropContact(prop, px, pz) {
+    if (prop.figure) {
+      var c = boatWorldToLocalPoint(prop.body.translation());
+      if (Math.hypot(c.x - px, c.z - pz) > prop.boundRadius + RADIUS$1 + 0.1) return null;
+    }
     var fp = propFootprint(prop);
     if (!fp) return null;
     var hull = fp.hull, inside = true;
@@ -13639,7 +13734,7 @@ three/build/three.module.js:
       prop.impactKnockCooldown = Math.max(0, prop.impactKnockCooldown - PHYS_DT);
     }
     prop.bodyPushContact = false;
-    if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop)) return;
+    if (!prop.body || prop.releaseGrace || prop.pocketedSide || heldAsWhole(prop)) return;
     var contact = playerPropContact(prop, px, pz);
     if (!contact || contact.dist - RADIUS$1 > 0.07) return;
     var tW = prop.body.translation();
@@ -13698,7 +13793,7 @@ three/build/three.module.js:
         dirZ /= dirLen;
         var vAlongDir = vRelLocal.x * dirX + vRelLocal.z * dirZ;
         var dvTiny = Math.max(0, 0.35 * walkSpd - vAlongDir);
-        var scootCap = Math.min(prop.pushMaxForce, 6);
+        var scootCap = Math.min(prop.pushMaxForce, prop.tuning.scootForce || 6);
         var tinyForce = Math.min(
           scootCap,
           prop.mass * 5 * dvTiny + prop.pushMu * prop.mass * 9.81 * Math.min(1, dvTiny / 0.25)
@@ -13990,7 +14085,7 @@ three/build/three.module.js:
       }
       if (prop.tuning.floppy) createPieces(prop, createBody);
       else prop.body = createBody();
-      setPose(prop, prop.spawn, new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2)));
+      setPose(prop, prop.spawn, prop.spawnQuat);
       var body = prop.body;
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
       var propMatKind = prop.name === "bucket" ? "metal_big" : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small" : prop.tuning.sound === "bedding" ? "bedding" : "wood";
@@ -14022,9 +14117,10 @@ three/build/three.module.js:
         prop.rimEnabled = true;
       } else if (prop.colliderSpecs) {
         prop.colliderSpecs.forEach(function(spec) {
-          var shape = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) : globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
+          var shape = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) : spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) : globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
           var desc = shape.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
           if (combineRule != null) desc.setFrictionCombineRule(combineRule);
+          if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
           if (spec.rotY) {
             desc.setRotation({
               x: 0,
@@ -14047,7 +14143,7 @@ three/build/three.module.js:
         prop.colliders.push(boxCol);
         physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop, material: propMatKind });
       }
-      prop.audioMotion = {
+      if (!prop.figure || prop.limb.kind === "pelvis") prop.audioMotion = {
         contactActive: false,
         onBedding: false,
         slideSpeed: 0,
@@ -14103,6 +14199,7 @@ three/build/three.module.js:
       }
       snapshotProp(item, true);
     });
+    initFigure();
     initMagnets();
     initBoatPhysics();
     setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
@@ -14154,7 +14251,7 @@ three/build/three.module.js:
     var t = prop.body.translation();
     var tLocal = boatWorldToLocalPoint(t);
     var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 && Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
-    var overboard = !insideHullXZ || tLocal.y < -1.2;
+    var overboard = !insideHullXZ || tLocal.y < 0.8;
     if (!overboard) {
       prop.inWater = false;
       prop.overboardTimer = 0;
@@ -14164,7 +14261,8 @@ three/build/three.module.js:
     partsOf(prop).forEach(function(part2) {
       applyPartWaterForces(prop, part2.body, prop.mass / partsOf(prop).length);
     });
-    if (prop.inWater) prop.overboardTimer += PHYS_DT;
+    if (prop.figure && heldAsWhole(prop)) prop.overboardTimer = 0;
+    else if (prop.inWater) prop.overboardTimer += PHYS_DT;
   }
   function resetForces(prop, wake) {
     partsOf(prop).forEach(function(part2) {
@@ -14209,6 +14307,10 @@ three/build/three.module.js:
     }
   }
   function respawnProp(prop) {
+    if (prop.figure) prop.figure.limbs.forEach(respawnOne);
+    else respawnOne(prop);
+  }
+  function respawnOne(prop) {
     [-1, 1].forEach(function(side) {
       if (handState.pocketAnims[side] && handState.pocketAnims[side].prop === prop) {
         handState.pocketAnims[side] = null;
@@ -14228,9 +14330,7 @@ three/build/three.module.js:
     var bp = boatState.pos;
     var bq = boatState.quat;
     var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z).applyQuaternion(bq).add(bp);
-    var spawnQuat = bq.clone().multiply(
-      new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2))
-    );
+    var spawnQuat = bq.clone().multiply(prop.spawnQuat);
     var rx = spawnWorld.x - bp.x;
     var ry = spawnWorld.y - bp.y;
     var rz = spawnWorld.z - bp.z;
@@ -14487,6 +14587,7 @@ three/build/three.module.js:
             var cAv = part2.body.angvel();
             var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
             var wantCcd = part2.ccdEnabled ? cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN : cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN;
+            if (prop.figure) wantCcd = false;
             if (wantCcd !== part2.ccdEnabled) {
               part2.body.enableCcd(wantCcd);
               part2.ccdEnabled = wantCcd;
@@ -14522,7 +14623,7 @@ three/build/three.module.js:
             var pA = mA.prop;
             if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
             var pB = mB && mB.kind === "prop" ? mB.prop : null;
-            if (pB === pA) return;
+            if (pB && sameThing(pA, pB)) return;
             if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
             var partA = mA.part || pA, partB = pB && (mB.part || pB);
             var posA = partA.body.translation();
@@ -14571,8 +14672,8 @@ three/build/three.module.js:
               localX: localHit.x,
               localZ: localHit.z,
               localY: localHit.y,
-              isHeldA: !!holdForProp(hit.propA),
-              isHeldB: !!(hit.propB && holdForProp(hit.propB))
+              isHeldA: heldAsWhole(hit.propA),
+              isHeldB: !!(hit.propB && heldAsWhole(hit.propB))
             });
           }
         }
@@ -14665,7 +14766,7 @@ three/build/three.module.js:
         }
       }
       var body = prop.body, t = body.translation();
-      if (!isFinite(t.x + t.y + t.z) || t.y < -15 || Math.hypot(t.x, t.z) > 45 || prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay) {
+      if (!isFinite(t.x + t.y + t.z) || t.y < -15 || Math.hypot(t.x, t.z) > 45 || prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay && (!prop.figure || prop.limb.torso)) {
         respawnProp(prop);
         return;
       }
@@ -14682,6 +14783,7 @@ three/build/three.module.js:
         speed = Math.max(speed, v);
         spin = Math.max(spin, w);
       });
+      if (prop.figure && boatState.seaCalm) return;
       if (holdForProp(prop)) {
         prop.sleepTimer = 0;
         return;
@@ -14832,6 +14934,8 @@ three/build/three.module.js:
       // velocity-servo, plus its smoothed desired speed.
       prevTarget: null,
       targetVel: new THREE.Vector3(),
+      pull: 0,
+      // how hard the hand pulls the figure, 0..1, smoothed
       servoOmega: 0,
       servoHold: 0,
       // Gripped-tool state: servo strength ramps in
@@ -15241,7 +15345,7 @@ three/build/three.module.js:
     }
   }
   function applyCarryYawTorque(hold, body) {
-    if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip) return;
+    if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip || hold.prop.figure) return;
     if (hold.rotating || hold.rotateSettleUntil) return;
     var errY = hold.carryYaw.err;
     var av = body.angvel();
@@ -15476,9 +15580,9 @@ three/build/three.module.js:
     }
     var dist = target.distanceTo(grabWorld);
     var constrained = prop.kind === "constrained";
-    var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
-    var strainDist = constrained ? 1.12 : FREE_STRAIN_DIST;
-    var strainTime = constrained ? 0.45 : 0.3;
+    var breakDist = constrained ? 1.7 : prop.figure ? FIGURE_BREAK_DIST : FREE_BREAK_DIST;
+    var strainDist = constrained ? 1.12 : prop.figure ? FIGURE_STRAIN_DIST : FREE_STRAIN_DIST;
+    var strainTime = constrained ? 0.45 : prop.figure ? FIGURE_STRAIN_TIME : 0.3;
     if (dist > breakDist) {
       releaseGrab(false, hold);
       return;
@@ -15514,6 +15618,7 @@ three/build/three.module.js:
       maxForce *= 0.3 + 0.7 * hold.liftBlend;
     }
     var fl = Math.hypot(fx, fy, fz);
+    if (prop.figure) hold.pull += (Math.min(1, fl / maxForce) - hold.pull) * 0.12;
     if (fl > maxForce) {
       fx *= maxForce / fl;
       fy *= maxForce / fl;
@@ -16371,7 +16476,7 @@ three/build/three.module.js:
       pairGrip: tuning.pairGrip || null,
       grip: tuning.grip || null,
       // Optional compound collider spec list
-      // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}}
+      // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}} or {capsule: {r, hy}}
       // in place of half); null keeps the
       // single cuboid from colliderHalf.
       colliderSpecs: tuning.colliders || null,
@@ -16384,6 +16489,9 @@ three/build/three.module.js:
       group,
       spawn: spawn.clone(),
       spawnYaw,
+      spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
+      figure: null,
+      // the whole this limb belongs to (world/figure.js)
       mass,
       cueMats,
       body: null,
@@ -17125,6 +17233,119 @@ three/build/three.module.js:
     buildCan();
     buildPillow();
   }
+  var PALE = 15327952, DARK = 11904652;
+  function moved(geo, x, y, z) {
+    return [geo, new THREE.Matrix4().makeTranslation(x, y, z)];
+  }
+  function ball(r, x, y, z) {
+    return moved(new THREE.IcosahedronGeometry(r, 1), x, y, z);
+  }
+  function taper(r0, r1, h, y) {
+    return moved(new THREE.CylinderGeometry(r0, r1, h, 8), 0, y || 0, 0);
+  }
+  function squashed(entry, x, y, z) {
+    entry[1].multiply(new THREE.Matrix4().makeScale(x, y, z));
+    return entry;
+  }
+  var SHAPES = {
+    pelvis: [squashed(taper(0.13, 0.155, 0.19, -5e-3), 1, 1, 0.68), squashed(ball(0.115, 0, 0.1, 0), 1, 0.8, 0.8)],
+    chest: [
+      squashed(taper(0.18, 0.13, 0.3, 0), 1.05, 1, 0.62),
+      squashed(ball(0.178, 0, 0.13, 0), 1.05, 0.45, 0.6),
+      taper(0.05, 0.058, 0.12, 0.215)
+    ],
+    head: [squashed(ball(0.106, 0, 0.012, 5e-3), 0.88, 1.02, 1), squashed(ball(0.078, 0, -0.045, -0.018), 0.88, 0.95, 1)],
+    "upper arm": [ball(0.066, 0, 0.145, 0), taper(0.056, 0.043, 0.28, 0)],
+    forearm: [
+      ball(0.047, 0, 0.21, 0),
+      taper(0.045, 0.031, 0.27, 0.075),
+      squashed(ball(0.062, 0, -0.13, 0), 0.5, 1.35, 0.85)
+    ],
+    thigh: [ball(0.09, 0, 0.205, 0), taper(0.086, 0.06, 0.41, 0)],
+    shin: [ball(0.063, 0, 0.205, 0), taper(0.06, 0.038, 0.4, 0)],
+    foot: [
+      ball(0.047, 0, 0.043, 0.05),
+      moved(new THREE.BoxGeometry(0.092, 0.058, 0.2), 0, -0.012, 0.02),
+      squashed(ball(0.048, 0, -6e-3, -0.085), 1, 0.7, 1)
+    ]
+  };
+  function buildFigure() {
+    var S = FIGURE_SPAWN;
+    var lie = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, S.yaw, 0, "YXZ"));
+    var hub = new THREE.Vector3().fromArray(FIGURE_LIMBS[0].at);
+    var figure = { limbs: [], byName: {}, joints: [] };
+    FIGURE_LIMBS.forEach(function(limb) {
+      (limb.sides ? [1, -1] : [0]).forEach(function(side) {
+        var name = side ? (side > 0 ? "right " : "left ") + limb.name : limb.name;
+        var rest = new THREE.Vector3().fromArray(limb.at);
+        if (side < 0) rest.x = -rest.x;
+        var half = limb.box ? { x: limb.box[0], y: limb.box[1], z: limb.box[2] } : { x: limb.capsule[0], y: limb.capsule[0] + limb.capsule[1], z: limb.capsule[0] };
+        var raise = new THREE.Matrix4(), stand = new THREE.Quaternion();
+        if (limb.ahead) {
+          raise.makeRotationX(Math.PI / 2);
+          stand.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+          half = { x: half.x, y: half.z, z: half.y };
+        }
+        var mat = psxMaterial({ color: /forearm|foot|pelvis/.test(limb.name) ? DARK : PALE });
+        var g = new THREE.Group();
+        part(g, mergeGeos(SHAPES[limb.name]).applyMatrix4(raise), mat, 0, 0, 0);
+        var spawn = rest.clone().sub(hub).applyQuaternion(lie).add(new THREE.Vector3(S.x, S.y, S.z));
+        var prop = registerProp("figure " + name, g, spawn, S.yaw, limb.mass, [mat], {
+          sound: "bedding",
+          // lands with a thump and drags with a brush of cloth
+          heldAngDamp: 2.5,
+          torqueMul: 0.6,
+          walkLoad: 0,
+          minDepth: 0.45,
+          maxDepth: 1.05,
+          boundRadius: Math.hypot(half.x, half.y, half.z),
+          releaseLinCap: 7,
+          releaseAngCap: 12,
+          colliderFriction: 0.6,
+          colliderRestitution: 0,
+          colliders: [Object.assign({ at: { x: 0, y: 0, z: 0 }, massFrac: 1 }, limb.box ? { half } : {
+            capsule: { r: limb.capsule[0], hy: limb.capsule[1] },
+            rot: stand.clone().invert()
+          })],
+          // The torso stops your shins like heavy cargo; limbs give way underfoot.
+          pushHalf: half,
+          pushTier: limb.torso ? "heavy" : "tiny",
+          pushWeight: limb.torso ? 45 : limb.mass,
+          pushMu: 2.2,
+          pushGain: 14,
+          pushSpeedFactor: 0.2,
+          pushHeight: 0.15,
+          pushMaxForce: limb.torso ? FIGURE_TORSO_PUSH_FORCE : FIGURE_LIMB_SCOOT_FORCE,
+          scootForce: FIGURE_LIMB_SCOOT_FORCE,
+          payloadGain: 1,
+          // leans the boat as much as the player does
+          buoyancy: {
+            floats: true,
+            respawnDelay: FIGURE_RESPAWN_DELAY,
+            draftOffset: 0.03,
+            eqDraft: 0.13,
+            linDrag: 2.5,
+            angDrag: 0.05
+          }
+        });
+        [prop.spawnQuat, prop.prevQuat, prop.currQuat, g.quaternion].forEach(function(q) {
+          q.copy(lie).multiply(stand);
+        });
+        prop.restLinDamp = 0.05;
+        prop.restAngDamp = 0.6;
+        prop.hand = {
+          kp: FIGURE_HAND_KP,
+          kd: Math.min(FIGURE_HAND_KD_MAX, 18 * limb.mass),
+          maxForce: FIGURE_HAND_FORCE
+        };
+        prop.figure = figure;
+        prop.limb = { name, kind: limb.name, side, rest, stand, torso: !!limb.torso };
+        figure.limbs.push(prop);
+        figure.byName[name] = prop;
+      });
+    });
+    worldState.figure = figure;
+  }
   function requestLock() {
     if (runtimeState.coarsePointer) return;
     var el = sceneState.renderer.domElement;
@@ -17307,7 +17528,7 @@ three/build/three.module.js:
         }
       });
       worldState.props.forEach(function(prop) {
-        if (!prop.body || prop.releaseGrace || prop.pocketedSide || holdForProp(prop) || propPushTier(prop) === "tiny") return;
+        if (!prop.body || prop.releaseGrace || prop.pocketedSide || heldAsWhole(prop) || propPushTier(prop) === "tiny") return;
         var contact = playerPropContact(prop, player.x, player.z);
         if (!contact || contact.dist >= RADIUS$1) return;
         var pen = RADIUS$1 - contact.dist;
@@ -17368,6 +17589,10 @@ three/build/three.module.js:
     var total = 0;
     holdList().forEach(function(hold) {
       if (hold.prop.kind !== "free") return;
+      if (hold.prop.figure) {
+        total += FIGURE_WALK_LOAD * hold.pull;
+        return;
+      }
       var load = hold.prop.tuning && hold.prop.tuning.walkLoad || 0;
       total += hold.prop.mass * load;
     });
@@ -17833,6 +18058,8 @@ three/build/three.module.js:
         props: worldState.props,
         camera: sceneState.camera,
         constrained: worldState.constrainedInteractables,
+        figure: worldState.figure,
+        respawnProp,
         getHeld: function() {
           return activeHeld();
         },
@@ -18040,6 +18267,7 @@ three/build/three.module.js:
     buildDeckGear();
     buildInteractables();
     buildProps();
+    buildFigure();
     buildFenders();
     buildShadowBody();
     initModeCue();

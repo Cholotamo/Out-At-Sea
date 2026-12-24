@@ -7,6 +7,8 @@
 
 import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
 import { standingLevelY } from "../config/cabin.js";
+import { FIGURE_WALK_LOAD } from "../config/figure.js";
+import { heldAsWhole } from "../physics/figure.js";
 import { PLAYER_KNOCKBACK_DECAY, PROP_HEAVY_YIELD_MASS } from "../config/interaction.js";
 import {
   FOOTING_DEADZONE_G,
@@ -95,7 +97,7 @@ export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
     // the boat always has the final word in a crush.
     worldState.props.forEach(function (prop) {
       if (!prop.body || prop.releaseGrace ||
-          prop.pocketedSide || holdForProp(prop) ||
+          prop.pocketedSide || heldAsWhole(prop) ||
           propPushTier(prop) === "tiny") return;
       var contact = playerPropContact(prop, player.x, player.z);
       if (!contact || contact.dist >= RADIUS) return;
@@ -171,6 +173,8 @@ export function heldWalkFactor() {
   var total = 0;
   holdList().forEach(function (hold) {
     if (hold.prop.kind !== "free") return;
+    // The figure slows you by how hard you are pulling, not by what you hold.
+    if (hold.prop.figure) { total += FIGURE_WALK_LOAD * hold.pull; return; }
     var load = (hold.prop.tuning &&
       hold.prop.tuning.walkLoad) || 0;
     total += hold.prop.mass * load;

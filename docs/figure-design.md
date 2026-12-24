@@ -1,0 +1,59 @@
+# The figure: design notes
+
+Status: **slice 1 built, phone check pending (2026-12-24).** Words are defined in
+[CONTEXT.md](../CONTEXT.md).
+
+## Intent (agreed 2026-12-24)
+
+- An active ragdoll: jointed limbs, and later muscles that push them towards a
+  pose. No canned animation.
+- First a separate thing you handle; **later the player's own body.** Then the
+  body follows the player: walking, camera and hands stay as they are and stay in
+  charge, and the limbs chase them.
+- So it takes simple orders (go this way, look there, reach here) without knowing
+  who gives them: a script first, the player later.
+- Grounded and believable, slightly clumsy.
+
+## Agreed
+
+- **Size:** its eyes are at the player's eye height, 1.65m. The shadow figure is
+  not a reference. 45kg, the weight the boat gives the player.
+- **Thirteen limbs:** head, chest, pelvis, and two each of upper arm, forearm with
+  a mitten hand, thigh, shin and foot. Separate feet, for balancing later.
+- **Look:** a plain mannequin with no face. The player's own look is decided later.
+- **Limp:** loose, but joints bend only the right way and drag a little, so it
+  settles instead of flapping.
+- **Hands on it have a real strength.** One hand lifts a limb or drags it all, but
+  cannot lift it. Two together heave it up slowly, enough to tip it over the
+  rail. Held at the exact spot tapped. No pocketing, and a throw is only a shove.
+- **Walking into it:** limbs give way; the torso stops you but slowly shifts, so
+  it can never trap you.
+- **Solid everywhere:** door, steps, furniture, props and its own limbs. No special
+  interactions (sitting, gripping) for now.
+- **Sound:** thumps and a cloth brush, from the existing recordings. No voice.
+- **Start:** lying on the aft deck near the player's start. Overboard it floats a
+  few seconds, then is back there, but never vanishes from a hand holding it.
+
+## Slices
+
+Each has its own phone check before the next.
+
+1. **Built.** Limp: grab, drag, haul, shove, tip overboard.
+2. Hauled upright with its feet under it, it takes its own weight and balances on
+   the rolling deck. A hard knock makes it limp again. The joints do the visible
+   work, plus a hidden steadying push of limited strength that goes when it is
+   knocked over or its feet leave the floor.
+3. Shoved, it staggers and either recovers or goes limp.
+4. It gets up by itself and walks to simple orders.
+5. It becomes the player's body. Its own design session first.
+
+## Learned while building
+
+- **Every limb is an ordinary loose prop**, joined to its neighbours, rather than
+  one prop with pieces like the pillow, whose hands can only hold one piece.
+- Rapier's ball joints do have limits and motors on each axis, but only through
+  the joint set underneath (`joint.rawSet`).
+- Those limits go wrong near half a turn from zero, so arms measure their angles
+  from straight ahead, not from hanging down.
+- Continuous collision (CCD) pulls joints apart: it stops one limb short while the
+  others fly on. It is off for the figure.

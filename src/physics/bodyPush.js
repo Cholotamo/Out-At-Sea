@@ -31,6 +31,7 @@ import {
   boatWorldToLocalDir,
   boatWorldToLocalPoint
 } from "./boatPhysics.js";
+import { heldAsWhole } from "./figure.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function colliderBoxSDF(spec, px, py, pz) {
@@ -454,6 +455,10 @@ export function propFootprint(prop) {
 // prop toward the player; (cx,cz) is the closest
 // footprint point, where the push force is applied.
 export function playerPropContact(prop, px, pz) {
+  if (prop.figure) {   // thirteen limbs: skip the ones that are nowhere near
+    var c = boatWorldToLocalPoint(prop.body.translation());
+    if (Math.hypot(c.x - px, c.z - pz) > prop.boundRadius + RADIUS + 0.1) return null;
+  }
   var fp = propFootprint(prop);
   if (!fp) return null;
   var hull = fp.hull, inside = true;
@@ -506,7 +511,7 @@ export function applyPropBodyPush(prop, px, pz) {
   }
   prop.bodyPushContact = false;
   if (!prop.body || prop.releaseGrace ||
-      prop.pocketedSide || holdForProp(prop)) return;
+      prop.pocketedSide || heldAsWhole(prop)) return;
   var contact = playerPropContact(prop, px, pz);
   if (!contact || contact.dist - RADIUS > 0.07) return;
   var tW = prop.body.translation();
@@ -570,7 +575,7 @@ export function applyPropBodyPush(prop, px, pz) {
       dirX /= dirLen; dirZ /= dirLen;
       var vAlongDir = vRelLocal.x * dirX + vRelLocal.z * dirZ;
       var dvTiny = Math.max(0, 0.35 * walkSpd - vAlongDir);
-      var scootCap = Math.min(prop.pushMaxForce, 6.0);
+      var scootCap = Math.min(prop.pushMaxForce, prop.tuning.scootForce || 6.0);
       var tinyForce = Math.min(scootCap,
         prop.mass * 5.0 * dvTiny +
         prop.pushMu * prop.mass * 9.81 * Math.min(1, dvTiny / 0.25));

@@ -38,7 +38,7 @@ import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { applyPropBodyPush, playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
 import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
-import { stepPhysics, syncPropMeshes } from "./physics/world.js";
+import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
   freeHandSide,
@@ -103,6 +103,7 @@ export function installTestHook() {
     window.__littleTugTest = {
       player: player, props: worldState.props, camera: sceneState.camera,
       constrained: worldState.constrainedInteractables,
+      figure: worldState.figure, respawnProp: respawnProp,
       getHeld: function () { return activeHeld(); },
       getHands: function () {
         return { "-1": handState.hands[-1], "1": handState.hands[1] };

@@ -203,6 +203,11 @@ function detectCalmDeckLandings() {
   }
 }
 
+// Light props lean the boat more than they should, to be noticed.
+function payloadGain(prop) {
+  return (prop.tuning && prop.tuning.payloadGain) || CARGO_WEIGHT_GAIN;
+}
+
 export function stepBoatBuoyancy(dt) {
   var body = physicsState.boatBody;
   if (!body) return;
@@ -279,7 +284,7 @@ export function stepBoatBuoyancy(dt) {
     var h = handState.hands[side];
     if (h && h.prop && h.prop.kind === "free") {
       var frac = h.pairPartner ? 0.5 : 1.0;
-      playerWeight += h.prop.mass * frac * CARGO_WEIGHT_GAIN * 9.81;
+      playerWeight += h.prop.mass * frac * payloadGain(h.prop) * 9.81;
     }
   });
   payTauX += -_tmpVec.z * (-playerWeight);
@@ -298,7 +303,7 @@ export function stepBoatBuoyancy(dt) {
     var halfW = deckHalfWidthWorld(_tmpVec2.z);
     if (Math.abs(_tmpVec2.x) <= halfW && _tmpVec2.y >= DECK_WORLD_Y - 0.5) {
       _tmpVec.set(pt.x, pt.y, pt.z).sub(bp);
-      var pw = prop.mass * CARGO_WEIGHT_GAIN * 9.81;
+      var pw = prop.mass * payloadGain(prop) * 9.81;
       payTauX += -_tmpVec.z * (-pw);
       payTauZ += _tmpVec.x * (-pw);
 

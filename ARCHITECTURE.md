@@ -40,6 +40,7 @@ src/
     lightShafts.js            Light shaft strength, fades and dust amounts
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
+    figure.js                 The figure: limbs, joints and their limits, weight, hand strength on it, spawn
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
@@ -80,6 +81,7 @@ src/
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
+    figure.js                 The figure, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.figure` and `prop.limb`
     props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
@@ -95,6 +97,7 @@ src/
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
+    figure.js                 The figure's joints (ball and hinge limits, light drag); held anywhere counts as held whole
     floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 
@@ -125,7 +128,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
 | `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
-| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
+| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
@@ -135,7 +138,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
-3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFenders()`
+3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFigure()`, `buildFenders()`
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`)
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
@@ -180,6 +183,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Cabin & companionway: player walks a smooth slope (`standingLevelY()`), props hit real stepped colliders | `src/config/cabin.js`, `src/world/cabin.js`, `src/player/movement.js`, `src/physics/world.js` |
 | Cabin furniture: bunk, counter, funnel casing, table, shelf, drawer unit (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
+| The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared: `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
 | Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |
 | Bucket (6-sided hex rolling collider, held-disabled rim), crate, 5-box wrench, calm-sea friction, buoyancy & speed-gated CCD | `src/world/props.js`, `src/physics/world.js`, `src/state/physics.js`, `src/config/sea.js`, `src/config/interaction.js` |

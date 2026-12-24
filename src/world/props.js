@@ -52,7 +52,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pairGrip: tuning.pairGrip || null,
     grip: tuning.grip || null,
     // Optional compound collider spec list
-    // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}}
+    // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}} or {capsule: {r, hy}}
     // in place of half); null keeps the
     // single cuboid from colliderHalf.
     colliderSpecs: tuning.colliders || null,
@@ -62,6 +62,8 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // than the crate, both still dangle from the grab.
     heldAngDamp: tuning.heldAngDamp || 1.1,
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
+    spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
+    figure: null,   // the whole this limb belongs to (world/figure.js)
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     rimEnabled: true, ccdEnabled: false,
     // Per-object tuning data: hand/torque/throw

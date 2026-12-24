@@ -23,6 +23,7 @@ import {
 import { updateLightShafts } from "./world/lightShafts.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
+import { buildFigure } from "./world/figure.js";
 import { buildShadowBody, syncCameraAndShadow } from "./player/silhouette.js";
 import { updatePlayer } from "./player/movement.js";
 import { syncBoatVisual } from "./physics/boatPhysics.js";
@@ -95,6 +96,7 @@ function boot() {
   buildDeckGear();
   buildInteractables();
   buildProps();
+  buildFigure();
   buildFenders();
 
   buildShadowBody();

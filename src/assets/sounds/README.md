@@ -62,8 +62,8 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | **Slice 4**: bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | **Slice 4**: crate drag; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench & future small props on all surfaces; blended into a drag bed like the others. |
-| `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the pillow's only sliding sound. |
-| `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. |
+| `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the only sliding sound of the pillow and the figure. |
+| `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## water/

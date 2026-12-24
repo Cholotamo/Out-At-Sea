@@ -1,0 +1,284 @@
+/**
+ * Automated Playwright suite for the figure, limp: it lies still and whole on a
+ * calm or rolling deck, either hand holds any limb at the exact spot, one hand
+ * drags it and two haul it up and over the rail, the torso stops
+ * you but never traps you, limbs bend only the right way, it blocks the door,
+ * goes down the steps, and comes back whole from overboard; against the built
+ * ./index.html?test=1.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const builtHtmlPath = path.join(repoRoot, 'index.html');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+};
+
+function startStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
+      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.statusCode = 200;
+      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, port: server.address().port });
+    });
+  });
+}
+
+async function launchBrowser() {
+  return chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: [
+      '--disable-gpu-sandbox',
+      '--ignore-gpu-blocklist',
+      '--enable-webgl',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+    ],
+  });
+}
+
+async function run() {
+  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
+  const { server, port } = await startStaticServer(repoRoot);
+  const browser = await launchBrowser();
+
+  const pageErrors = [];
+  const consoleErrors = [];
+
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+
+    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
+    await page.waitForFunction(
+      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
+      null,
+      { timeout: 15000 }
+    );
+    await page.waitForTimeout(100);
+
+    const r = await page.evaluate(() => {
+      const t = window.__littleTugTest, dt = 1 / 60, out = {}, l = t.player, F = t.figure;
+      const L = (n) => F.byName[n], zero = { x: 0, y: 0, z: 0 };
+      t.startPlay(false);
+      t.setSeaCalm(true);
+      const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(3).toLowerCase(), bubbles: true }));
+      const vec = (p) => t.camera.position.clone().set(p.x, p.y, p.z);
+      const quat = (q) => t.camera.quaternion.clone().set(q.x, q.y, q.z, q.w);
+      const world = (b, a) => vec(a).applyQuaternion(quat(b.rotation())).add(b.translation());
+      const gap = () => Math.max(...F.joints.map((j) => world(j.a.body, j.joint.anchor1()).distanceTo(world(j.b.body, j.joint.anchor2()))));
+      const fastest = (f) => Math.max(...F.limbs.map((p) => { const v = p.body[f](); return Math.hypot(v.x, v.y, v.z); }));
+      const pos = (n) => { const p = L(n).body.translation(); return { x: p.x, y: p.y, z: p.z }; };
+      let worstGap = 0, worstSpin = 0;
+      const step = (n, each) => {
+        for (let i = 0; i < n; i++) {
+          t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, l.x, l.z); t.syncPropMeshes();
+          worstGap = Math.max(worstGap, gap()); worstSpin = Math.max(worstSpin, fastest('angvel'));
+          if (each) each(i);
+        }
+      };
+      const at = (x, z, yaw, pitch) => { Object.assign(l, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 }); t.updatePlayer(0); t.syncCameraAndShadow(); };
+      const drop = () => { t.releaseGrab(false); t.releaseGrab(false); };
+      const fresh = () => { drop(); t.respawnProp(L('pelvis')); step(150); };
+      const grab = (n, side) => { const c = L(n).group.position.clone(); return t.grabProp({ prop: L(n), point: c, dist: Math.min(2, t.eyePos().distanceTo(c)) }, 'mouse', side); };
+      const look = (from, to, n) => step(n, (i) => { l.pitch = from + (to - from) * (i + 1) / n; });
+      // Bend of each hinge: forearms forward and shins back, never the other way.
+      const wrongWay = () => Math.max(...F.joints.filter((j) => j.spec.hinge).map((j) => {
+        const q = quat(j.a.body.rotation()).invert().multiply(quat(j.b.body.rotation()));
+        let a = 2 * Math.atan2(q.x, q.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
+        return Math.max(j.spec.hinge[0] - a, a - j.spec.hinge[1]);
+      }));
+      const shift = (dx, dy, dz, v = zero) => {   // the whole of it, as it lies
+        for (const p of F.limbs) {
+          const c = p.body.translation();
+          p.body.setTranslation({ x: c.x + dx, y: c.y + dy, z: c.z + dz }, true);
+          p.body.setLinvel(v, true); p.body.setAngvel(zero, true);
+        }
+      };
+
+      // 1. At rest, calm and rolling.
+      step(200);
+      out.mass = F.limbs.reduce((m, p) => m + p.body.mass(), 0);
+      out.rest = { v: fastest('linvel'), w: fastest('angvel'), y: pos('pelvis').y };
+      t.setSeaCalm(false); step(200);
+      const a0 = L('pelvis').audioMotion;
+      const b0 = { x: a0.localX, z: a0.localZ };
+      step(1200);
+      out.sea = { slid: Math.hypot(a0.localX - b0.x, a0.localZ - b0.z), w: fastest('angvel') };
+      t.setSeaCalm(true); step(60);
+
+      // 2. One hand: a limb lifts, the rest does not; then dragged.
+      fresh();
+      at(0.35, 8.5, 0, -0.9);
+      const f = pos('right forearm').y;
+      out.took = !!grab('right forearm', 1);
+      step(120);
+      const h = t.getHeld();
+      out.lift = { limb: pos('right forearm').y - f, hip: pos('pelvis').y - 1.68,
+        gap: world(h.prop.body, h.local).distanceTo(t.computeHandTarget(h)), still: fastest('linvel') };
+      look(-0.9, 0.4, 60); step(120);
+      out.high = { held: !!t.getHeld(), hip: pos('pelvis').y - 1.68 };
+      look(0.4, -0.3, 30);
+      fresh(); at(0.35, 7.0, Math.PI, -0.9); grab('left forearm', 1); step(60); look(-0.9, -0.4, 20);
+      const d0 = pos('pelvis'); key('keydown', 'KeyS'); step(110); key('keyup', 'KeyS');
+      const d1 = pos('pelvis');
+      out.drag = { held: !!t.getHeld(), moved: Math.hypot(d1.x - d0.x, d1.z - d0.z) };
+      // Turning about with it.
+      step(60, () => { l.yaw += 0.03; }); step(420);
+      out.turned = { w: fastest('angvel') };
+
+      // 3. Two hands under the arms: up, but not off its feet; then it falls in a heap.
+      fresh();
+      const c = pos('chest');
+      at(c.x, Math.min(9.6, c.z + 0.75), 0, -1);
+      out.both = [!!grab('left upper arm', -1), !!grab('right upper arm', 1)];
+      step(60); look(-1, 0.6, 120); step(240);
+      out.haul = { held: t.holdList().length, chest: pos('chest').y - 1.68,
+        feet: Math.min(pos('left foot').y, pos('right foot').y) - 1.68, w: fastest('angvel') };
+      out.noThird = t.freeHandSide(1);
+      drop(); step(240);
+      out.heap = { v: fastest('linvel'), wrong: wrongWay(), chest: pos('chest').y - 1.68 };
+
+      // 4. Thrown, it is only shoved.
+      fresh(); at(0.35, 8.5, 0, -0.6); grab('chest', 1); step(60);
+      const s0 = pos('pelvis'); t.throwHeld({ strength: 1 }, t.getHeld()); step(180);
+      const s1 = pos('pelvis'); out.shove = Math.hypot(s1.x - s0.x, s1.z - s0.z);
+
+      // 5. Walking into the torso: stopped, but it gives way slowly.
+      fresh(); const p0 = pos('chest');
+      at(p0.x, p0.z + 0.75, 0, -0.3); key('keydown', 'KeyW'); step(60);
+      out.stopped = p0.z + 0.75 - l.z; step(240); key('keyup', 'KeyW');
+      out.shifted = p0.z - pos('chest').z;
+
+      // 6. Aimed at from standing, it is picked by the limb you look at.
+      fresh(); out.picks = {};
+      for (const n of ['chest', 'head', 'left thigh', 'right foot']) {
+        const q = pos(n); at(q.x, q.z + 0.8, 0, -Math.atan2(l.feetY + 1.65 - q.y, 0.8));
+        t.camera.updateMatrixWorld(true); for (const p of F.limbs) p.group.updateMatrixWorld(true);   // drawing does this in play
+        const k = t.pickProp(0, 0); out.picks[n] = k && k.prop.name;
+      }
+
+      // 7. Heaved up to hang over the rail with ordinary moves. Then dropped in the sea: afloat, and back on deck whole.
+      fresh(); shift(1.6, 0.05, 0); step(60);
+      const q = pos('chest'); at(q.x - 0.75, q.z, -Math.PI / 2, -1.05);
+      grab('left upper arm', -1); grab('right upper arm', 1); step(40);
+      look(-1.05, 0.55, 90); step(60); key('keydown', 'KeyW'); step(90); key('keyup', 'KeyW');
+      t.holdList().forEach((x) => t.setHeldDepthTarget(1.05, 'wheel', performance.now(), x)); step(90);
+      look(0.55, -0.45, 60); drop(); step(60);
+      out.draped = pos('chest').y - 1.68;
+      fresh(); shift(4.2 - pos('pelvis').x, 1, 0); step(30);
+      let afloat = 0, low = 9; step(420, () => { if (L('pelvis').inWater) { afloat++; low = Math.min(low, pos('pelvis').y); } });
+      step(200);
+      out.over = { afloat, low, back: Math.hypot(pos('pelvis').x - 0.35, pos('pelvis').z - 7.75), y: pos('pelvis').y };
+
+      // 8. Hard throws at everything: nothing passes through or comes apart.
+      out.escaped = [];
+      worstSpin = 0;
+      at(1.4, 9.6, 0, 0);
+      for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, -1], [0, 0, 1], [0, -1, 0], [1, 0.2, -1], [-1, 0.2, 1]]) {
+        const v = 9 / Math.hypot(...d);
+        t.respawnProp(L('pelvis')); shift(0, 0.2, -0.6, { x: d[0] * v, y: d[1] * v, z: d[2] * v });
+        step(90);
+        for (const p of F.limbs) {
+          const q = p.body.translation();
+          if (Math.abs(q.x) < 3 && q.y < 1.66) out.escaped.push({ d, limb: p.name, ...q });
+        }
+      }
+
+      // 9. In the cabin: lying against the steps and on the bunk side, then blocking the door.
+      t.respawnProp(L('pelvis')); shift(0 - 0.35, 0.3, 1.2 - 7.75); step(200);
+      out.cabin = { low: Math.min(...F.limbs.map((p) => p.body.translation().y)), v: fastest('linvel') };
+      const door = t.constrained.find((x) => x.name === 'cabin door');
+      const push = () => {   // swung open at 4 rad/s, unlatched
+        const ax = t.camera.position.clone().set(0, door.joint.axis.y * 4, 0);
+        const from = vec(door.body.translation()).sub(vec(door.joint.anchor)), v = ax.clone().cross(from);
+        door.latchEngaged = false; door.latchGraceUntil = performance.now() + 5000;
+        door.body.setAngvel({ x: 0, y: ax.y, z: 0 }, true); door.body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
+        step(90);
+        const open = t.jointAngle(door);
+        door.body.setTranslation(door.joint.anchor, true); door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+        door.body.setLinvel(zero, true); door.body.setAngvel(zero, true); door.latchEngaged = true;
+        step(5);
+        return open;
+      };
+      const dp = door.joint.anchor;
+      t.respawnProp(L('pelvis')); shift(dp.x + 0.45 - 0.35, 0, dp.z + 0.35 - 7.75); at(1.4, 9.6, 0, 0); step(120);
+      out.blocked = push();
+      t.respawnProp(L('pelvis')); step(60); out.free = push();
+
+      t.respawnProp(L('pelvis')); step(120); out.endGap = gap(); out.worstGap = worstGap; out.worstSpin = worstSpin;
+      // 10. What a step costs with it lying there and with it in hand.
+      fresh(); at(0.35, 8.5, 0, -0.9); grab('chest', 1);
+      const t0 = performance.now(); for (let i = 0; i < 300; i++) { t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, l.x, l.z); t.syncPropMeshes(); }
+      out.ms = (performance.now() - t0) / 300;
+      return out;
+    });
+    console.log(JSON.stringify(r));
+
+    assert.ok(Math.abs(r.mass - 45) < 0.1, `weighs 45 kg ${r.mass}`);
+    assert.ok(r.rest.v < 0.02 && r.sea.w < 2.5 && r.sea.slid < 0.6, JSON.stringify([r.rest, r.sea]));
+    console.log('[PASS] Lies still, calm or rolling');
+    assert.ok(r.took && r.lift.limb > 0.35 && r.lift.hip < 0.35 && r.lift.gap < 0.35, JSON.stringify(r.lift));
+    assert.ok(r.high.held && r.high.hip < 0.45, `one hand cannot lift it ${JSON.stringify(r.high)}`);
+    assert.ok(r.drag.held && r.drag.moved > 0.4, JSON.stringify(r.drag));
+    assert.ok(r.turned.w < 3, JSON.stringify(r.turned));
+    console.log('[PASS] One hand lifts a limb and drags the rest');
+    assert.deepEqual(r.both, [true, true]);
+    assert.ok(r.haul.held === 2 && r.haul.chest > 0.9 && r.haul.w < 4, JSON.stringify(r.haul));
+    assert.ok(r.heap.v < 0.1 && r.heap.wrong < 0.12 && r.heap.chest < 0.6, JSON.stringify(r.heap));
+    console.log('[PASS] Two hands haul it up on its feet, and it falls in a heap');
+    assert.ok(r.shove < 1.5, `a throw is a shove ${r.shove}`);
+    assert.ok(r.stopped < 0.8 && r.shifted > 0.15 && r.shifted < 2, JSON.stringify([r.stopped, r.shifted]));
+    console.log('[PASS] The torso stops you but gives way');
+    for (const n in r.picks) assert.equal(r.picks[n], 'figure ' + n);
+    assert.ok(r.draped > 0.9, `hangs over the rail ${r.draped}`);
+    console.log('[PASS] Picked by the limb you look at, and hung over the rail');
+    assert.ok(r.over.afloat > 120 && r.over.low > -1.2 && r.over.back < 0.5, JSON.stringify(r.over));
+    console.log('[PASS] Floats, then comes back whole');
+    assert.deepEqual(r.escaped, []);
+    assert.ok(r.worstGap < 0.06 && r.endGap < 0.003, `joints hold ${r.worstGap} ${r.endGap}`);
+    console.log('[PASS] Hard throws stay on deck and in one piece');
+    assert.ok(r.cabin.low > 1.3 && r.cabin.v < 0.1, JSON.stringify(r.cabin));
+    assert.ok(r.free > 0.45 && r.blocked < r.free * 0.4, `blocks the door ${r.blocked} ${r.free}`);
+    console.log('[PASS] Lies in the cabin and blocks the door');
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(consoleErrors, []);
+    console.log('\nALL FIGURE CHECKS PASSED!');
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

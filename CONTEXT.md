@@ -97,7 +97,7 @@ The steady, continuous sound of a prop sliding, made from several scrapes of the
 _Avoid_: Drag loop, scrape loop
 
 **Thump**:
-The dull sound of anything landing on bedding, or of bedding landing on anything. It is the same for every prop, only deeper and louder for heavier ones, because bedding swallows the prop's own sound. The mattress and the pillow are both bedding.
+The dull sound of anything landing on something soft, or of something soft landing on anything. It is the same for every prop, only deeper and louder for heavier ones, because softness swallows the prop's own sound. Bedding (the mattress and the pillow) and the figure are soft.
 _Avoid_: Soft impact, mattress sound
 
 **Footfall**:

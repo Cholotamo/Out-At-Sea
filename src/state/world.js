@@ -12,6 +12,7 @@
  * @property {Array<any>} constrainedInteractables - Jointed fixtures (hatch, door)
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {Array<any>} grabOccluders - Boat meshes that block line-of-sight grabs
+ * @property {any} figure - The figure: `limbs` (its props), `byName`, `joints` (physics/figure.js)
  * @property {Array<Array<number>>} HULL_STATIONS - Hull cross-section control points
  */
 
@@ -21,6 +22,7 @@ export var worldState = {
   props: [],
   constrainedInteractables: [],
   magnets: [],
+  figure: null,
   grabOccluders: [],
   HULL_STATIONS: []
 };
