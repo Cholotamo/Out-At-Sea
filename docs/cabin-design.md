@@ -19,7 +19,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 - Table: centre, shifted starboard to keep walkway clear, one big chair (was two stools).
 - Shelf: port aft, by the door.
 - Drawer unit: starboard aft (static now, opening drawer is a later slice).
-- Lantern hook: centre of roof (hook only now, lantern is a later slice).
+- Lantern: hangs from a hook at the centre of the roof (slice 3c).
 - Portholes: existing ones both sides stay; interior must line up with them.
 
 ## Sunken floor + steps
@@ -46,25 +46,44 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 1. **Built.** Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
    sunken floor + steps (player ramp + prop step colliders), colliders,
    occlusion, muffling zone. Empty room, walk in/out, door still works.
-2. **Built, awaiting phone verdict.** Furniture: bunk (0.75m, leeboards), galley
+2. **Built, phone verdict good (2026-12-24).** Furniture: bunk (0.75m, leeboards), galley
    counter, pedestal table, bookcase shelf, drawer unit, slim funnel casing.
    Fixed, with fiddles on every top. One loose wooden chair (6kg, back rest, no
    arms) at the door end, dragged upright in one hand: lifts when the hand is
    raised quickly, wiped up, or above eye level, bumps up and down the steps, stands up when grabbed lying down,
    and on the floor the rotate gesture only turns it. No sitting yet.
    Mattress thumps; casing rings; the rest knocks like wood.
-3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,
-   lantern hook, warm interior materials/lighting within PS1 shader.
+3. Cozy dressing, in three steps, each its own commit and phone check. Grill
+   the details of each step before building it.
+   - **3a. Light shafts** (below). The cabin's overall brightness stays as it is.
+   - **3b. Loose things:** a loose pillow (notes below), an enamel mug and a food
+     tin. No blanket, no hook rail, and the mug does not hang on anything.
+   - **3c. Lantern and its roof hook:** a real lantern giving off light, taken
+     down and put back with a magnet, like the chair and the door
+     ([special-interactions.md](special-interactions.md)). Must read at the
+     cabin's present brightness; recheck the light shafts beside it.
 
-### Light shafts (slice 3, agreed 2026-12-24)
+### Light shafts (slice 3a, agreed 2026-12-24)
 - Portholes only; the four starboard ones and the aft one catch the sun.
   None from the door window or the open doorway.
-- Subtle warm haze, clearest against the green wainscot. Set its strength
-  together with the lantern's.
+- Subtle warm haze, clearest against the green wainscot.
 - Live: follows the sun direction and stays joined to its sun patch as the
   boat rocks; cut off by the player and props through the shadow map.
 - 8-10 slow dust specks per shaft, about a pixel each, still under reduced
   motion. One merged mesh for shafts, one for dust.
+
+### Pillow (slice 3b, reference only, not yet designed)
+The feel to aim for is the pillow early in Penumbra: Overture. Its public source
+(GPL v3: borrow ideas, never code) has the game code but no pillow model or
+object file, so how that pillow was built is not confirmed. What it does show:
+- No soft bodies or cloth. A floppy object can be made of several rigid pieces
+  on joints, with one mesh skinned over them (HPL1Engine `EntityLoader_Object`,
+  `cMesh::CreateJointsAndBodies`).
+- The hand (`cPlayerState_Grab`) pulls the exact grabbed point with a capped
+  spring, so the rest hangs and lags behind. Gravity is cancelled, spin is
+  damped, and the held object weighs a fifth of normal unless set otherwise.
+- Our hand already works much like that, so the difference to make is the
+  floppiness of the pillow itself.
 
 ## Acceptance (phone)
 - Walk in/out over steps smoothly, no stuck, no camera snap.

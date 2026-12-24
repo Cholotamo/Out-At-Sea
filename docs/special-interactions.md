@@ -1,6 +1,6 @@
 # Special interactions
 
-Design notes. Status: **chair and door built, awaiting phone verdict.** Words are defined in
+Design notes. Status: **chair and door built, phone verdict good (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Agreed (2026-12-24)
@@ -16,8 +16,8 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
 - **Nothing existing moves in.** Pocketing, the door and hatch latches, and
   bedding sounds stay as they are.
 - **Each special interaction says**: which object, which spot it fits, when it
-  takes hold, what it does, and what releases it. Expected next users: mug and
-  lantern on hooks (cabin slice 3).
+  takes hold, what it does, and what releases it. Next user: the lantern on
+  its roof hook (cabin slice 3c).
 
 ## First one: chair wedged against the cabin door
 
@@ -67,8 +67,4 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
 
 Add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
 runs it. It currently binds a loose prop with compound colliders to a hinged
-fixture. A hook on a wall will need the fixture side to accept a fixed spot.
-
-## Open
-
-Pull strength and distances are to be tuned on a phone.
+fixture. The lantern's roof hook will need the fixture side to accept a fixed spot.
