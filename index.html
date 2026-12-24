@@ -255,7 +255,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.3.0</div>
+      <div class="version" id="version">v0.4.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5008,6 +5008,15 @@ three/build/three.module.js:
     shadowMatrix: null,
     shadowBiasMatrix: null,
     shadowDepthMat: null,
+    // The lantern's light (render/lampLight.js).
+    lampUniforms: null,
+    lampRT: null,
+    lampDepthMat: null,
+    lampCams: null,
+    lampSide: 0,
+    // last side of the lamp's shadow map drawn
+    shadowQuality: 0,
+    // index into SHADOW_QUALITY, raised while frames are slow
     finalUniforms: null,
     finalScene: null,
     finalCam: null,
@@ -5405,6 +5414,7 @@ three/build/three.module.js:
     props: [],
     constrainedInteractables: [],
     magnets: [],
+    lantern: null,
     grabOccluders: [],
     HULL_STATIONS: []
   };
@@ -7864,6 +7874,59 @@ three/build/three.module.js:
   var DUST_PER_SHAFT = 9;
   var DUST_BRIGHTNESS = 0.4;
   var DUST_FALL_S = 70;
+  var LANTERN = {
+    mass: 1.2,
+    baseR: 0.085,
+    bodyR: 0.066,
+    bottom: -0.115,
+    capTop: 0.105,
+    handleTop: 0.18
+  };
+  var LANTERN_HOOK = {
+    x: (TABLE.x0 + TABLE.x1) / 2,
+    y: CABIN_CEILING_Y - 0.1,
+    z: (TABLE.z0 + TABLE.z1) / 2
+  };
+  var LAMP_COLOR = [0.65, 0.403, 0.156];
+  var LAMP_RANGE = 3.2;
+  var LAMP_STEPS = 4;
+  var LAMP_BAND_DITHER = 0.35;
+  var LAMP_BASE_TAN = 0.16;
+  var LAMP_FLICKER = 0.045;
+  var LAMP_FAR_AWAY = 6;
+  var SHADOW_EDGE = 0.05;
+  var SHADOW_QUALITY = [
+    { taps: 8, size: 512, sides: 6 },
+    { taps: 4, size: 512, sides: 6 },
+    { taps: 4, size: 256, sides: 6 },
+    { taps: 4, size: 256, sides: 3 },
+    { taps: 4, size: 256, sides: 1 }
+  ];
+  var SLOW_FRAME_MS = 22;
+  var SLOW_CHECK_S = 2;
+  var PACK_DEPTH_GLSL = [
+    "vec4 packDepth(float depth) {",
+    "  vec4 r = vec4(1.0, 255.0, 65025.0, 16581375.0) * depth;",
+    "  r = fract(r);",
+    "  r -= r.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);",
+    "  return r;",
+    "}"
+  ].join("\n");
+  var BAYER_GLSL = [
+    "float bayer2(vec2 a) {",
+    "  a = floor(a);",
+    "  return fract(a.x * 0.5 + a.y * a.y * 0.75);",
+    "}",
+    "float bayer4(vec2 a) {",
+    // 0 .. 15/16
+    "  return bayer2(a * 0.5) * 0.25 + bayer2(a);",
+    "}",
+    // 0..1 cut into flat steps, dotted over `width` of a step where two meet.
+    "float ditherSteps(float v, float steps, float width) {",
+    "  float k = min(v, 1.0) * steps, e = floor(k);",
+    "  return (e + (k - e > 0.5 + (bayer4(gl_FragCoord.xy) - 0.47) * width ? 1.0 : 0.0)) / steps;",
+    "}"
+  ].join("\n");
   var SEGS = 10;
   var RADIUS = PORTHOLE_R - PORTHOLE_TUBE;
   var COMMON = [
@@ -7907,6 +7970,8 @@ three/build/three.module.js:
     "uniform vec3 uColor;",
     "uniform float uStrength;",
     "uniform float uSteps;",
+    "uniform float uBandDither;",
+    BAYER_GLSL,
     "uniform float uFloorFade;",
     "uniform vec2 uNearFade;",
     "uniform mat4 uBoatMatrix;",
@@ -7939,7 +8004,7 @@ three/build/three.module.js:
     "  }",
     // 2/3 of a diameter is the most a ray square across the middle can add up.
     "  haze *= stepLen / (uRadius * 4.0 / 3.0);",
-    "  haze = floor(min(haze, 1.0) * uSteps + 0.5) / uSteps;",
+    "  haze = ditherSteps(haze, uSteps, uBandDither);",
     // The fades stay outside the bands, so these run straight down the shaft.
     "  float high = (vEye.y + ray.y * (from + to) * 0.5 - uFloorY) / (vCentre.y - uFloorY);",
     "  haze *= mix(uFloorFade, 1.0, clamp(high, 0.0, 1.0)) * smoothstep(uNearFade.x, uNearFade.y, from);",
@@ -8064,6 +8129,7 @@ three/build/three.module.js:
       glowMaterial(SHAFT_VERT, SHAFT_FRAG, {
         uStrength: { value: SHAFT_STRENGTH },
         uSteps: { value: SHAFT_STEPS },
+        uBandDither: { value: LAMP_BAND_DITHER },
         uFloorFade: { value: SHAFT_FLOOR_FADE },
         uNearFade: { value: new THREE.Vector2(SHAFT_NEAR_FADE[0], SHAFT_NEAR_FADE[1]) },
         uBoatMatrix: { value: sceneState.boatWorldParts.matrixWorld }
@@ -9123,9 +9189,23 @@ three/build/three.module.js:
     // The handle as something solid over the rail, there only while connected and
     // out of the hand: { centre, half } in the fixture's space.
     stop: { at: { x: 0.69, y: -0.05, z: 0.07 }, half: { x: 0.1, y: 0.0175, z: 0.035 } }
+  }, {
+    name: "lantern hook",
+    prop: "lantern",
+    spot: { x: 0, y: LANTERN.handleTop, z: 0 },
+    hook: LANTERN_HOOK,
+    yaw: 0.5,
+    // the handle hangs across the hook, this far round
+    // Drawn in only while in the hand. Once on, it hangs from the hook whatever hits
+    // it, and comes off when the hand has gone `handSlack` metres from the hook.
+    draw: { range: 0.35, force: 26 },
+    handSlack: 0.42
   }];
   var MAGNET_CLICK_DIST = 0.05;
   var MAGNET_CLICK_ANGLE = 0.2;
+  var HOOK_CATCH_DIST = 0.03;
+  var HOOK_YAW = { spring: 0.03, damp: 0.012 };
+  var HOOK_SWING_DAMP = 7;
   var MAGNET_HAND_SLACK = 0.3;
   var MAGNET_RATTLE_OMEGA = 0.06;
   var MAGNET_RATTLE_GAP_S = 0.16;
@@ -9746,7 +9826,7 @@ three/build/three.module.js:
     }
     if (prop && prop.tuning.sound === "tin") {
       return playImpactGroup("metalSmall", strength, spatial, {
-        rate: IMPACT_TIN_RATE,
+        rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
         softMul,
         lowpassHz: lpHz,
         layerMul: layerMul * IMPACT_TIN_MUL,
@@ -9815,7 +9895,7 @@ three/build/three.module.js:
   function playMagnet(prop, knock, click, localX, localZ, label) {
     if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
     var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
-    var a = playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
+    var a = prop.tuning.sound !== "tin" && playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
     var b = playImpactGroup("metalSmall", click, spatial, { layerMul: MAGNET_CLICK_MUL, label });
     return a || b;
   }
@@ -10351,7 +10431,7 @@ three/build/three.module.js:
           var tinSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
           var tt = clamp01((tinSpin - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
           var tg = tinSpin >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * ROLL_TIN_MUL * (0.16 + 0.84 * Math.pow(tt, 0.75)) : 0;
-          var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL;
+          var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL * (prop.tuning.pitch || 1);
           if (driveVoice("roll:" + prop.name, "rollMetal", tg, tr, spatial, dt)) activeLabels.push(prop.name + "Roll");
         }
       } else if (prop.name === "bucket") {
@@ -10402,7 +10482,7 @@ three/build/three.module.js:
     cloth: { keys: ["cloth_rustle"], urls: [clothUrl] },
     latch: { keys: ["door_latch"], urls: [latchUrl] }
   };
-  var SIDES = [-1, 1];
+  var SIDES$1 = [-1, 1];
   function measureClip(buffer, fromSec, toSec) {
     var data = buffer.getChannelData(0);
     var sr = buffer.sampleRate;
@@ -10501,8 +10581,8 @@ three/build/three.module.js:
   }
   function updateRustles(ready) {
     var ps = audioState.player;
-    for (var i = 0; i < SIDES.length; i++) {
-      var side = SIDES[i];
+    for (var i = 0; i < SIDES$1.length; i++) {
+      var side = SIDES$1[i];
       var was = ps.stowed[side];
       var now = stowedProp(side);
       ps.stowed[side] = now;
@@ -10953,6 +11033,12 @@ three/build/three.module.js:
       var prop = worldState.props.find(function(p) {
         return p.name === cfg.prop;
       });
+      if (cfg.hook) {
+        prop.magnet = { cfg, prop, reach: 0, connected: false, parted: false, joint: null };
+        worldState.magnets.push(prop.magnet);
+        hangUp(prop);
+        return;
+      }
       var fixture = worldState.constrainedInteractables.find(function(c) {
         return c.name === cfg.fixture;
       });
@@ -11033,6 +11119,70 @@ three/build/three.module.js:
     body.addForceAtPoint(force, spot, true);
     body.addTorque(torque, true);
   }
+  function hangUp(prop) {
+    var m = prop.magnet;
+    if (!m || !m.cfg.hook || m.connected) return;
+    m.connected = true;
+    m.parted = false;
+    if (prop === worldState.lantern.prop) worldState.lantern.lit = true;
+    m.joint = physicsState.world.createImpulseJoint(
+      globalThis.RAPIER.JointData.spherical(m.cfg.hook, m.cfg.spot),
+      physicsState.boatBody,
+      prop.body,
+      true
+    );
+  }
+  function takeOffHook(prop) {
+    var m = prop.magnet;
+    if (!m || !m.joint) return;
+    physicsState.world.removeImpulseJoint(m.joint, true);
+    m.joint = null;
+    prop.body.setAngularDamping(holdForProp(prop) ? prop.heldAngDamp : prop.restAngDamp);
+    m.connected = false;
+    m.parted = true;
+  }
+  function handGap(m, target) {
+    return target.distanceTo(boatLocalToWorldPoint(m.cfg.hook));
+  }
+  function hookCarries(prop, handTarget) {
+    var m = prop.magnet;
+    if (!m || !m.joint) return false;
+    if (handGap(m, handTarget) <= m.cfg.handSlack) return true;
+    takeOffHook(prop);
+    return false;
+  }
+  function applyHook(m) {
+    var cfg = m.cfg, body = m.prop.body, hold = holdForProp(m.prop);
+    m.reach = 0;
+    if (!hold) m.parted = false;
+    if (m.joint) {
+      if (hold) return;
+      body.setAngularDamping(HOOK_SWING_DAMP);
+      var av = body.angvel(), rel = quatOf(physicsState.boatBody).invert().multiply(quatOf(body));
+      var yaw = 2 * Math.atan2(rel.y, rel.w) - cfg.yaw;
+      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      if (Math.abs(yaw) > 0.01 || Math.abs(av.y) > 0.01) {
+        body.applyTorqueImpulse({ x: 0, y: -(HOOK_YAW.spring * yaw + HOOK_YAW.damp * av.y) * PHYS_DT, z: 0 }, false);
+      }
+      return;
+    }
+    if (!hold) return;
+    var spot = pointOf(body, quatOf(body), cfg.spot);
+    var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
+    if (dist >= cfg.draw.range) {
+      m.parted = false;
+      return;
+    }
+    if (m.parted || handGap(m, computeHandTarget(hold)) > cfg.handSlack) return;
+    m.reach = 1 - dist / cfg.draw.range * (dist / cfg.draw.range);
+    if (dist < HOOK_CATCH_DIST) {
+      hangUp(m.prop);
+      var at = boatWorldToLocalPoint(body.translation());
+      notifyMagnetClick(m.prop, at.x, at.z);
+      return;
+    }
+    body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
+  }
   function updateRattle(m) {
     m.rattleIn = Math.max(0, m.rattleIn - PHYS_DT);
     var omega = jointOmega(m.fixture);
@@ -11045,6 +11195,10 @@ three/build/three.module.js:
   }
   function applyMagnets() {
     worldState.magnets.forEach(function(m) {
+      if (m.cfg.hook) {
+        applyHook(m);
+        return;
+      }
       applyMagnet(m);
       var wantStop = m.connected && !holdForProp(m.prop);
       if (wantStop !== m.stopOn) {
@@ -11409,6 +11563,7 @@ three/build/three.module.js:
       handState.wheelDepthGuardUntil = performance.now() + 250;
       return true;
     }
+    takeOffHook(prop);
     var vBoat = boatPointVelocityWorld(grabWorld);
     var vx = (lv.x - vBoat.x) * 0.32 + dir.x * speed;
     var vy = (lv.y - vBoat.y) * 0.25 + dir.y * speed;
@@ -14184,7 +14339,10 @@ three/build/three.module.js:
     partsOf(prop).forEach(function(part2) {
       applyPartWaterForces(prop, part2.body, prop.mass / partsOf(prop).length);
     });
-    if (prop.inWater) prop.overboardTimer += PHYS_DT;
+    if (prop.inWater) {
+      prop.overboardTimer += PHYS_DT;
+      if (prop === worldState.lantern.prop) worldState.lantern.lit = false;
+    }
   }
   function resetForces(prop, wake) {
     partsOf(prop).forEach(function(part2) {
@@ -14245,9 +14403,14 @@ three/build/three.module.js:
     }
     var respawnHold = holdForProp(prop);
     if (respawnHold) releaseGrab(false, respawnHold, true);
+    takeOffHook(prop);
     var bp = boatState.pos;
     var bq = boatState.quat;
-    var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z).applyQuaternion(bq).add(bp);
+    var spawnWorld = new THREE.Vector3(
+      prop.spawn.x,
+      prop.spawn.y + (prop.tuning.hangs ? 0 : 0.3),
+      prop.spawn.z
+    ).applyQuaternion(bq).add(bp);
     var spawnQuat = bq.clone().multiply(
       new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2))
     );
@@ -14257,6 +14420,7 @@ three/build/three.module.js:
     var blv = boatState.linVel;
     var bav = boatState.angVel;
     setPose(prop, spawnWorld, spawnQuat);
+    hangUp(prop);
     setMotion(prop, {
       x: blv.x + bav.y * rz - bav.z * ry,
       y: blv.y + bav.z * rx - bav.x * rz,
@@ -14918,7 +15082,9 @@ three/build/three.module.js:
     var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
     var invQ = quat.clone().invert();
     var local = pick.point.clone().sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-    if (prop.grip) {
+    if (prop.tuning.grabAt) {
+      local.copy(prop.tuning.grabAt);
+    } else if (prop.grip) {
       local.x = Math.max(
         prop.grip.zoneMin,
         Math.min(prop.grip.zoneMax, local.x)
@@ -15498,6 +15664,10 @@ three/build/three.module.js:
       if (!magnetReach(prop)) applyCarryYawTorque(hold, body);
       return;
     }
+    if (hookCarries(prop, target)) {
+      applyRotateTorque(hold, body, r);
+      return;
+    }
     var dist = target.distanceTo(grabWorld);
     var constrained = prop.kind === "constrained";
     var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
@@ -15533,6 +15703,7 @@ three/build/three.module.js:
     var fx = kp * (target.x - grabWorld.x) - kd * vpx;
     var fy = kp * (target.y - grabWorld.y) - kd * vpy;
     var fz = kp * (target.z - grabWorld.z) - kd * vpz;
+    if (prop.tuning && prop.tuning.hangs) fy += m * 9.81;
     if (hold.liftBlend < 1) {
       hold.liftBlend = Math.min(1, hold.liftBlend + PHYS_DT / DRAG_LIFT_RAMP);
       maxForce *= 0.3 + 0.7 * hold.liftBlend;
@@ -15876,6 +16047,192 @@ three/build/three.module.js:
     updateModeCue();
     updateGrabReticles();
   }
+  var SIDES = [
+    [[1, 0, 0], [0, 1, 0]],
+    [[-1, 0, 0], [0, 1, 0]],
+    [[0, 1, 0], [0, 0, 1]],
+    [[0, -1, 0], [0, 0, 1]],
+    [[0, 0, 1], [0, 1, 0]],
+    [[0, 0, -1], [0, 1, 0]]
+  ];
+  function glslFloat(v) {
+    return v.toFixed(5);
+  }
+  var LAMP_GLSL = [
+    "uniform sampler2D uLampMap;",
+    "uniform mat4 uLampFrame;",
+    // world to boat
+    "uniform vec3 uLampPos;",
+    // these three in the boat's frame
+    "uniform vec3 uLampFrom[6];",
+    // where the flame was when each side was drawn
+    "uniform vec3 uLampDown;",
+    "uniform vec3 uLampColor;",
+    // A point as seen by one side's camera: right, up, ahead.
+    "vec3 sideView(int side, vec3 q) {",
+    "  if (side == 0) return vec3(q.z, q.y, q.x);",
+    "  if (side == 1) return vec3(-q.z, q.y, -q.x);",
+    "  if (side == 2) return vec3(q.x, q.z, q.y);",
+    "  if (side == 3) return vec3(-q.x, q.z, -q.y);",
+    "  if (side == 4) return vec3(-q.x, q.y, q.z);",
+    "  return vec3(q.x, q.y, -q.z);",
+    "}",
+    "float lampReaches(vec3 p) {",
+    "  vec3 d = p - uLampPos, a = abs(d);",
+    "  float below = dot(d, uLampDown);",
+    "  if (below > 0.0 && length(d - uLampDown * below) < below * " + glslFloat(LAMP_BASE_TAN) + ") return 0.0;",
+    "  int side = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0 : 1) :",
+    "    a.y > a.z ? (d.y > 0.0 ? 2 : 3) : (d.z > 0.0 ? 4 : 5);",
+    "  vec3 q = p - uLampFrom[side], s = sideView(side, q);",
+    "  vec2 uv = clamp(s.xy / max(s.z, 1e-4) * 0.5 + 0.5, 0.002, 0.998);",
+    "  vec2 cell = vec2(mod(float(side), 3.0), floor(float(side) / 3.0));",
+    "  float nearest = unpackDepth(texture2D(uLampMap, (cell + uv) / vec2(3.0, 2.0)));",
+    "  return length(q) - 0.035 > nearest * " + glslFloat(LAMP_RANGE) + " ? 0.0 : 1.0;",
+    "}",
+    "vec3 lampLight(vec3 worldPos, vec3 normal) {",
+    "  if (uLampColor.r <= 0.0) return vec3(0.0);",
+    "  vec3 p = (uLampFrame * vec4(worldPos, 1.0)).xyz;",
+    "  vec3 n = mat3(uLampFrame) * (gl_FrontFacing ? normal : -normal);",
+    "  vec3 to = uLampPos - p;",
+    "  float dist = length(to), facing = dot(n, to) / dist;",
+    "  if (dist >= " + glslFloat(LAMP_RANGE) + " || facing <= 0.001) return vec3(0.0);",
+    "  float fall = 1.0 - dist / " + glslFloat(LAMP_RANGE) + ";",
+    "  float v = ditherSteps(1.6 * fall * fall * (0.35 + 0.65 * facing), " + glslFloat(LAMP_STEPS) + ", " + glslFloat(LAMP_BAND_DITHER) + ");",
+    "  if (v <= 0.0) return vec3(0.0);",
+    "  float lit = 0.0;",
+    "  for (int i = 0; i < 8; i++) {",
+    "    if (float(i) >= uShadowTaps) break;",
+    "    lit += lampReaches(shadowEdgePoint(p + n * 0.03, n, float(i)));",
+    "  }",
+    "  return uLampColor * v * shadowDots(lit / uShadowTaps);",
+    "}"
+  ].join("\n");
+  var SHADOW_EDGE_GLSL = [
+    "uniform float uShadowTaps;",
+    // Spread in the surface's own plane, so a surface never shades itself.
+    "vec3 shadowEdgePoint(vec3 p, vec3 n, float i) {",
+    "  vec3 a = normalize(abs(n.y) < 0.9 ? vec3(-n.z, 0.0, n.x) : vec3(0.0, n.z, -n.y));",
+    "  float r = sqrt((i + 0.5) / uShadowTaps) * " + glslFloat(SHADOW_EDGE) + ", t = i * 2.4;",
+    "  return p + (a * cos(t) + cross(n, a) * sin(t)) * r;",
+    "}",
+    "float shadowDots(float lit) {",
+    "  return lit > 0.06 + 0.82 * bayer4(gl_FragCoord.xy) ? 1.0 : 0.0;",
+    "}"
+  ].join("\n");
+  function initLampLight() {
+    var q = SHADOW_QUALITY[0];
+    sceneState.lampRT = new THREE.WebGLRenderTarget(q.size * 3, q.size * 2, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      generateMipmaps: false,
+      stencilBuffer: false
+    });
+    sceneState.lampUniforms = {
+      uShadowTaps: { value: q.taps },
+      uLampMap: { value: sceneState.lampRT.texture },
+      uLampFrame: { value: new THREE.Matrix4() },
+      uLampPos: { value: new THREE.Vector3() },
+      uLampFrom: { value: SIDES.map(function() {
+        return new THREE.Vector3();
+      }) },
+      uLampDown: { value: new THREE.Vector3(0, -1, 0) },
+      uLampColor: { value: new THREE.Vector3() }
+    };
+    sceneState.lampDepthMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { uFrom: { value: new THREE.Vector3() } },
+      vertexShader: [
+        "varying vec3 vPos;",
+        "void main() {",
+        "  vec4 world = modelMatrix * vec4(position, 1.0);",
+        "  vPos = world.xyz;",
+        "  gl_Position = projectionMatrix * viewMatrix * world;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "varying vec3 vPos;",
+        "uniform vec3 uFrom;",
+        PACK_DEPTH_GLSL,
+        "void main() {",
+        "  gl_FragColor = packDepth(min(distance(vPos, uFrom) / " + glslFloat(LAMP_RANGE) + ", 0.9999));",
+        "}"
+      ].join("\n")
+    });
+    sceneState.lampCams = SIDES.map(function(side) {
+      var cam = new THREE.PerspectiveCamera(90, 1, 0.05, LAMP_RANGE);
+      cam.layers.enable(LAYER_SHADOW_ONLY);
+      cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
+      cam.up.fromArray(side[1]);
+      cam.lookAt(new THREE.Vector3().fromArray(side[0]));
+      return cam;
+    });
+  }
+  function updateLampLight() {
+    var u = sceneState.lampUniforms, lantern = worldState.lantern, group = lantern.prop.group;
+    var t = runtimeState.elapsed;
+    var k = !lantern.lit ? 0 : runtimeState.reducedMotion ? 1 : 1 + LAMP_FLICKER * (0.6 * Math.sin(t * 1.7) + 0.4 * Math.sin(t * 2.9 + 1.3));
+    u.uLampColor.value.fromArray(LAMP_COLOR).multiplyScalar(k);
+    lantern.glassMat.uniforms.uEmissive.value.setHex(lantern.lit ? 16758858 : 0);
+    lantern.glassMat.uniforms.uColor.value.setHex(lantern.lit ? 16769696 : 6121056);
+    if (!lantern.lit) return;
+    sceneState.boatRoot.updateMatrixWorld();
+    u.uLampFrame.value.copy(sceneState.boatRoot.matrixWorld).invert();
+    u.uLampPos.value.copy(group.position).applyMatrix4(u.uLampFrame.value);
+    u.uLampDown.value.set(0, -1, 0).applyQuaternion(group.quaternion).transformDirection(u.uLampFrame.value);
+  }
+  function renderLampShadows() {
+    var lantern = worldState.lantern;
+    if (!lantern.lit) return;
+    var u = sceneState.lampUniforms, group = lantern.prop.group, renderer = sceneState.renderer;
+    var rt = sceneState.lampRT, q = SHADOW_QUALITY[sceneState.shadowQuality];
+    if (rt.width !== q.size * 3) rt.setSize(q.size * 3, q.size * 2);
+    var sides = sceneState.camera.position.distanceTo(group.position) > LAMP_FAR_AWAY ? 1 : q.sides;
+    group.visible = false;
+    var body = sceneState.shadowBody, hadBody = body.visible;
+    if (Math.hypot(body.position.x - group.position.x, body.position.z - group.position.z) < 0.34) {
+      body.visible = false;
+    }
+    var auto = sceneState.scene.matrixWorldAutoUpdate;
+    sceneState.scene.matrixWorldAutoUpdate = false;
+    sceneState.scene.overrideMaterial = sceneState.lampDepthMat;
+    sceneState.lampDepthMat.uniforms.uFrom.value.copy(group.position);
+    rt.scissorTest = true;
+    for (var i = 0; i < sides; i++) {
+      var side = sceneState.lampSide = (sceneState.lampSide + 1) % 6;
+      var cam = sceneState.lampCams[side];
+      cam.position.copy(u.uLampPos.value);
+      cam.updateMatrix();
+      cam.matrixWorld.multiplyMatrices(sceneState.boatRoot.matrixWorld, cam.matrix);
+      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      u.uLampFrom.value[side].copy(u.uLampPos.value);
+      var x = side % 3 * q.size, y = Math.floor(side / 3) * q.size;
+      rt.viewport.set(x, y, q.size, q.size);
+      rt.scissor.set(x, y, q.size, q.size);
+      renderer.setRenderTarget(rt);
+      renderer.render(sceneState.scene, cam);
+    }
+    sceneState.scene.matrixWorldAutoUpdate = auto;
+    group.visible = true;
+    body.visible = hadBody;
+  }
+  var slow = { time: 0, frames: 0, first: 0, done: false };
+  function watchFrameTime(ms) {
+    if (slow.done || !runtimeState.started || ms > 250) return;
+    slow.time += ms;
+    slow.frames++;
+    if (slow.time < SLOW_CHECK_S * 1e3) return;
+    var average = slow.time / slow.frames;
+    slow.time = slow.frames = 0;
+    if (average < SLOW_FRAME_MS) return;
+    if (!slow.first) slow.first = average;
+    if (sceneState.shadowQuality < SHADOW_QUALITY.length - 1) {
+      sceneState.shadowQuality++;
+    } else {
+      slow.done = true;
+      if (average > slow.first * 0.9) sceneState.shadowQuality = 0;
+    }
+    sceneState.lampUniforms.uShadowTaps.value = SHADOW_QUALITY[sceneState.shadowQuality].taps;
+  }
   var PSX_VERT = [
     "uniform vec2 uSnap;",
     "uniform vec3 uLightDir;",
@@ -15963,9 +16320,10 @@ three/build/three.module.js:
     "float unpackDepth(vec4 rgba) {",
     "  return dot(rgba, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0));",
     "}",
-    // Single-tap hard shadow: 1.0 lit, 0.0 in shadow. No PCF.
-    "float shadowFactor(vec3 normal, float nDotL) {",
-    "  vec3 samplePos = vWorldPos + normal * uShadowNormalOffset;",
+    BAYER_GLSL,
+    SHADOW_EDGE_GLSL,
+    LAMP_GLSL,
+    "float sunReaches(vec3 samplePos, float nDotL) {",
     "  vec4 sc = uShadowMatrix * vec4(samplePos, 1.0);",
     "  vec3 proj = sc.xyz / sc.w;",
     "  if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 ||",
@@ -15976,6 +16334,15 @@ three/build/three.module.js:
     // acne-free, without lifting contact shadows off the deck.
     "  float bias = uShadowBias + uShadowSlopeBias * (1.0 - nDotL);",
     "  return proj.z - bias > closest ? 0.0 : 1.0;",
+    "}",
+    // 1.0 lit, 0.0 in shadow, dots of both along the edge: never a blend.
+    "float shadowFactor(vec3 normal, float nDotL) {",
+    "  float lit = 0.0;",
+    "  for (int i = 0; i < 8; i++) {",
+    "    if (float(i) >= uShadowTaps) break;",
+    "    lit += sunReaches(shadowEdgePoint(vWorldPos + normal * uShadowNormalOffset, normal, float(i)), nDotL);",
+    "  }",
+    "  return shadowDots(lit / uShadowTaps);",
     "}",
     "void main() {",
     "#ifdef USE_DISCARD_RECT",
@@ -15993,7 +16360,7 @@ three/build/three.module.js:
     // Only the directional term is shadowed; ambient stays, so
     // shadowed deck reads as shade, never black. Emissive (the
     // lamps) is added unshadowed, as before.
-    "  vec3 light = uAmbient + uLightColor * vDiff * shadow;",
+    "  vec3 light = uAmbient + uLightColor * vDiff * shadow + lampLight(vWorldPos, normal);",
     "  vec3 col = base * light + uEmissive;",
     "  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);",
     "  col = mix(col, uFogColor, f);",
@@ -16057,20 +16424,16 @@ three/build/three.module.js:
       ].join("\n"),
       fragmentShader: [
         "varying float vDepth;",
-        "vec4 packDepth(float depth) {",
-        "  vec4 r = vec4(1.0, 255.0, 65025.0, 16581375.0) * depth;",
-        "  r = fract(r);",
-        "  r -= r.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);",
-        "  return r;",
-        "}",
+        PACK_DEPTH_GLSL,
         "void main() { gl_FragColor = packDepth(vDepth); }"
       ].join("\n")
     });
+    initLampLight();
   }
   function psxMaterial(opts) {
     opts = opts || {};
     return new THREE.ShaderMaterial({
-      uniforms: {
+      uniforms: Object.assign({
         uMap: { value: opts.map || null },
         uColor: { value: new THREE.Color(opts.color != null ? opts.color : 16777215) },
         uEmissive: { value: new THREE.Color(opts.emissive || 0) },
@@ -16104,7 +16467,7 @@ three/build/three.module.js:
         uWavePhase: { value: SEA_WAVES.map(function(w) {
           return w.phase;
         }) }
-      },
+      }, sceneState.lampUniforms),
       defines: (function() {
         var d = {};
         if (opts.map) d.USE_MAP = 1;
@@ -16140,6 +16503,7 @@ three/build/three.module.js:
     sceneState.renderer.setClearColor(16777215, 1);
     sceneState.renderer.setRenderTarget(sceneState.shadowRT);
     sceneState.renderer.render(sceneState.scene, sceneState.shadowCam);
+    renderLampShadows();
     sceneState.renderer.setRenderTarget(null);
     sceneState.scene.overrideMaterial = null;
     sceneState.shadowBody.visible = false;
@@ -16171,13 +16535,7 @@ three/build/three.module.js:
           "uniform sampler2D uTex;",
           "uniform vec2 uRtSize;",
           "varying vec2 vUv;",
-          "float bayer2(vec2 a) {",
-          "  a = floor(a);",
-          "  return fract(a.x * 0.5 + a.y * a.y * 0.75);",
-          "}",
-          "float bayer4(vec2 a) {",
-          "  return bayer2(a * 0.5) * 0.25 + bayer2(a);",
-          "}",
+          BAYER_GLSL,
           "void main() {",
           "  vec3 col = texture2D(uTex, vUv).rgb;",
           "  float luma = dot(col, vec3(0.299, 0.587, 0.114));",
@@ -16664,6 +17022,111 @@ three/build/three.module.js:
     pillow.restAngDamp = 1;
     attachSkin(pillow, skin);
   }
+  function buildLantern() {
+    var L = LANTERN, H = LANTERN_HOOK, segs = 10;
+    var brassMat = psxMaterial({ color: 11043900 });
+    var wireMat = psxMaterial({ color: 5916710 });
+    var glassMat = psxMaterial({ color: 16769696, emissive: 16758858 });
+    var g = new THREE.Group();
+    function turned(rTop, rBottom, y0, y1) {
+      return [
+        new THREE.CylinderGeometry(rTop, rBottom, y1 - y0, segs),
+        new THREE.Matrix4().makeTranslation(0, (y0 + y1) / 2, 0)
+      ];
+    }
+    part(g, mergeGeos([
+      turned(L.baseR - 0.012, L.baseR, L.bottom, L.bottom + 0.05),
+      // oil tank
+      turned(0.04, 0.06, L.bottom + 0.05, L.bottom + 0.068),
+      // burner
+      turned(0.034, L.bodyR, 0.062, 0.088),
+      turned(0.026, 0.03, 0.088, L.capTop)
+      // cap and chimney
+    ]), brassMat, 0, 0, 0);
+    part(g, flatGeo(new THREE.CylinderGeometry(0.042, 0.046, 0.115, segs)), glassMat, 0, 8e-3, 0);
+    var wires = [];
+    for (var i = 0; i < 4; i++) {
+      var a = (i + 0.5) * Math.PI / 2, r = L.bodyR - 4e-3;
+      wires.push([
+        new THREE.BoxGeometry(7e-3, 0.14, 7e-3),
+        new THREE.Matrix4().makeTranslation(Math.cos(a) * r, 2e-3, Math.sin(a) * r)
+      ]);
+    }
+    wires.push([new THREE.TorusGeometry(L.bodyR - 2e-3, 4e-3, 4, segs), new THREE.Matrix4().makeRotationX(Math.PI / 2)]);
+    var hoopR = 0.06, hoopY = L.handleTop - hoopR;
+    wires.push([new THREE.TorusGeometry(hoopR, 5e-3, 4, 12, Math.PI), new THREE.Matrix4().makeTranslation(0, hoopY, 0)]);
+    [-1, 1].forEach(function(s) {
+      wires.push([
+        new THREE.BoxGeometry(0.01, hoopY - 0.06, 0.01),
+        new THREE.Matrix4().makeTranslation(s * hoopR, (hoopY + 0.06) / 2, 0)
+      ]);
+    });
+    part(g, mergeGeos(wires), wireMat, 0, 0, 0);
+    var yaw = MAGNETS.find(function(m) {
+      return m.prop === "lantern";
+    }).yaw;
+    var baseHy = 0.03, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
+    var lantern = registerProp(
+      "lantern",
+      g,
+      new THREE.Vector3(H.x, H.y - L.handleTop, H.z),
+      yaw,
+      L.mass,
+      [brassMat, wireMat],
+      {
+        sound: "tin",
+        pitch: 0.85,
+        hangs: true,
+        grabAt: new THREE.Vector3(0, L.handleTop, 0),
+        // Swings below the hand, turned rather than tipped by the wrist.
+        handForceMul: 1,
+        torqueMul: 0.07,
+        throwMul: 0.95,
+        minDepth: 0.5,
+        gravityComp: 0,
+        walkLoad: 0.018,
+        heldAngDamp: 6,
+        boundRadius: 0.22,
+        releaseLinCap: 9.5,
+        releaseAngCap: 10,
+        colliders: [
+          { cylinder: { r: L.baseR, hy: baseHy }, at: { x: 0, y: L.bottom + baseHy, z: 0 }, massFrac: 0.6 },
+          { cylinder: { r: L.bodyR, hy: bodyHy }, at: { x: 0, y: L.capTop - bodyHy, z: 0 }, massFrac: 0.36 },
+          {
+            half: { x: hoopR, y: (L.handleTop - L.capTop) / 2, z: 7e-3 },
+            at: { x: 0, y: (L.handleTop + L.capTop) / 2, z: 0 },
+            massFrac: 0.04
+          }
+        ],
+        colliderFriction: 0.5,
+        colliderRestitution: 0.08,
+        rollRadius: L.baseR,
+        pushHalf: { x: L.baseR, y: 0.15, z: L.baseR },
+        pushMu: 0.5,
+        pushGain: 8,
+        pushMaxForce: 35,
+        pushSpeedFactor: 0.86,
+        pushHeight: 0.06,
+        buoyancy: { floats: false, respawnDelay: 2, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 0.4 }
+      }
+    );
+    lantern.restAngDamp = 0.5;
+    worldState.lantern = { prop: lantern, glassMat, lit: true };
+    var bend = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
+      [new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), new THREE.Matrix4().makeTranslation(0, CABIN_CEILING_Y - H.y - 6e-3, 0)],
+      [
+        new THREE.BoxGeometry(0.012, CABIN_CEILING_Y - H.y - bend, 0.012),
+        new THREE.Matrix4().makeTranslation(-bend, (CABIN_CEILING_Y - H.y + bend) / 2, 0)
+      ],
+      [
+        new THREE.TorusGeometry(bend, 6e-3, 4, 8, Math.PI),
+        new THREE.Matrix4().makeRotationZ(Math.PI).setPosition(0, bend - 8e-3, 0)
+      ]
+    ]), psxMaterial({ color: 5916710 }), H.x, H.y, H.z);
+    hook.rotation.y = yaw + Math.PI / 2;
+    hook.userData.intangible = true;
+    hook.layers.set(LAYER_NO_SHADOW);
+  }
   function buildProps() {
     (function buildBucket() {
       var g = new THREE.Group();
@@ -17148,6 +17611,7 @@ three/build/three.module.js:
     buildMug();
     buildCan();
     buildPillow();
+    buildLantern();
   }
   function requestLock() {
     if (runtimeState.coarsePointer) return;
@@ -17955,6 +18419,11 @@ three/build/three.module.js:
         },
         playerFeetWorld,
         magnets: worldState.magnets,
+        lantern: worldState.lantern,
+        sceneState,
+        respawnProp,
+        renderShadowMap,
+        updateLampLight,
         boatState,
         boatRoot: sceneState.boatRoot,
         boatWorldParts: sceneState.boatWorldParts,
@@ -18022,6 +18491,7 @@ three/build/three.module.js:
     try {
       var now = performance.now();
       var dt = Math.min((now - runtimeState.lastT) / 1e3, 0.05);
+      watchFrameTime(now - runtimeState.lastT);
       runtimeState.lastT = now;
       runtimeState.elapsed += dt;
       var prevPlayerX = player.x, prevPlayerZ = player.z;
@@ -18041,6 +18511,7 @@ three/build/three.module.js:
         sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
       }
       updateLightShafts();
+      updateLampLight();
       renderShadowMap();
       sceneState.renderer.setRenderTarget(sceneState.rt);
       sceneState.renderer.render(sceneState.scene, sceneState.camera);

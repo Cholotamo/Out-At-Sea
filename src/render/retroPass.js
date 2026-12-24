@@ -7,6 +7,7 @@
 import { THREE } from "../lib/three.js";
 import { RT_H } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
+import { BAYER_GLSL } from "./glsl.js";
 
 export function initRetroPass() {
   sceneState.finalUniforms = {
@@ -32,13 +33,7 @@ export function initRetroPass() {
         "uniform sampler2D uTex;",
         "uniform vec2 uRtSize;",
         "varying vec2 vUv;",
-        "float bayer2(vec2 a) {",
-        "  a = floor(a);",
-        "  return fract(a.x * 0.5 + a.y * a.y * 0.75);",
-        "}",
-        "float bayer4(vec2 a) {",
-        "  return bayer2(a * 0.5) * 0.25 + bayer2(a);",
-        "}",
+        BAYER_GLSL,
         "void main() {",
         "  vec3 col = texture2D(uTex, vUv).rgb;",
         "  float luma = dot(col, vec3(0.299, 0.587, 0.114));",

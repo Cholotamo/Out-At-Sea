@@ -25,6 +25,8 @@ import {
   SHAFT_STEPS,
   SHAFT_STRENGTH
 } from "../config/lightShafts.js";
+import { LAMP_BAND_DITHER } from "../config/lantern.js";
+import { BAYER_GLSL } from "../render/glsl.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 
@@ -70,12 +72,15 @@ var SHAFT_VERT = [
 ].join("\n");
 
 // Adds up the lit haze along the view ray, between where it enters and leaves
-// the shaft. The thin sides of the round give a soft edge, cut into flat bands.
+// the shaft. The thin sides of the round give a soft edge, cut into flat bands
+// that meet in dots, like the lantern's.
 var SHAFT_FRAG = [
   COMMON,
   "uniform vec3 uColor;",
   "uniform float uStrength;",
   "uniform float uSteps;",
+  "uniform float uBandDither;",
+  BAYER_GLSL,
   "uniform float uFloorFade;",
   "uniform vec2 uNearFade;",
   "uniform mat4 uBoatMatrix;",
@@ -108,7 +113,7 @@ var SHAFT_FRAG = [
   "  }",
   // 2/3 of a diameter is the most a ray square across the middle can add up.
   "  haze *= stepLen / (uRadius * 4.0 / 3.0);",
-  "  haze = floor(min(haze, 1.0) * uSteps + 0.5) / uSteps;",
+  "  haze = ditherSteps(haze, uSteps, uBandDither);",
   // The fades stay outside the bands, so these run straight down the shaft.
   "  float high = (vEye.y + ray.y * (from + to) * 0.5 - uFloorY) / (vCentre.y - uFloorY);",
   "  haze *= mix(uFloorFade, 1.0, clamp(high, 0.0, 1.0)) * smoothstep(uNearFade.x, uNearFade.y, from);",
@@ -231,6 +236,7 @@ export function buildLightShafts() {
     glowMaterial(SHAFT_VERT, SHAFT_FRAG, {
       uStrength: { value: SHAFT_STRENGTH },
       uSteps: { value: SHAFT_STEPS },
+      uBandDither: { value: LAMP_BAND_DITHER },
       uFloorFade: { value: SHAFT_FLOOR_FADE },
       uNearFade: { value: new THREE.Vector2(SHAFT_NEAR_FADE[0], SHAFT_NEAR_FADE[1]) },
       uBoatMatrix: { value: sceneState.boatWorldParts.matrixWorld }

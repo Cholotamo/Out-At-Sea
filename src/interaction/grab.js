@@ -282,7 +282,9 @@ export function grabProp(pick, mode, preferredSide) {
   var invQ = quat.clone().invert();
   var local = pick.point.clone()
     .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-  if (prop.grip) {
+  if (prop.tuning.grabAt) {
+    local.copy(prop.tuning.grabAt);   // the lantern: by the handle, wherever it was tapped
+  } else if (prop.grip) {
     // Gripped tool: the hand takes the handle, not
     // wherever the tap landed. A tap along the
     // handle keeps its spot; a tap on the jaw head

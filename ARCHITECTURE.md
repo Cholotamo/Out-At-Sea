@@ -38,6 +38,7 @@ src/
     boat.js                   Scale, deck height, player dimensions, spawn, RT/shadow, bob, pitch
     cabin.js                  Cabin/companionway/porthole dimensions, isInsideCabin(), standingLevelY() (deck, steps slope, cabin floor)
     lightShafts.js            Light shaft strength, fades and dust amounts
+    lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
@@ -68,7 +69,9 @@ src/
 
   render/
     renderer.js               WebGLRenderer, scene, unified boatRoot (scaled boat + unscaled boatWorldParts), camera, 240p RT, resize
-    ps1Material.js            Custom Gouraud/snap shader, boat-local hatch discard, GPU wave vertex shader, dynamic shadow map (LAYER_NO_SHADOW / LAYER_SHADOW_ONLY in config/boat.js)
+    ps1Material.js            Custom Gouraud/snap shader, boat-local hatch discard, GPU wave vertex shader, sun shadow map with dotted edges, both shadow passes (LAYER_NO_SHADOW / LAYER_SHADOW_ONLY in config/boat.js)
+    lampLight.js              The lantern's light: shared lamp uniforms & GLSL, six-sided shadow map in the boat's frame, slow-frame shadow quality
+    glsl.js                   Shared shader snippets: Bayer dots, stepped dither, depth packing
     retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
     textures.js               Procedural canvas textures and shared PS1 materials
 
@@ -80,7 +83,7 @@ src/
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow rig
@@ -93,7 +96,7 @@ src/
     jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
     bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, mass/momentum-tiered prop push & knockback
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
-    magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, plus what grips or stops while connected
+    magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, hooks to hang from, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
     floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
@@ -122,10 +125,10 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Module | Export | Owns |
 | --- | --- | --- |
 | `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
-| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
+| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
 | `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
-| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `grabOccluders`, `HULL_STATIONS` |
+| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `magnets`, `lantern`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
@@ -146,7 +149,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 
 ## Per-Frame Loop (`animate()`)
 
-1. Clamp `dt <= 0.05`, advance `runtimeState.elapsed`
+1. Clamp `dt <= 0.05`, `watchFrameTime()` (shadow quality steps down while frames are slow), advance `runtimeState.elapsed`
 2. `updatePlayer(dt)`
 3. `updateHandDepth(dt)`
 4. `updatePocketAnims(now)`
@@ -159,7 +162,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 11. `syncPropMeshes()`
 12. `updateGrabCue()`
 13. Flag sway (unless `reducedMotion`)
-14. `updateLightShafts()` (dust drift), then `renderShadowMap()`
+14. `updateLightShafts()` (dust drift), `updateLampLight()` (lamp place, flicker), then `renderShadowMap()` (sun, then the lantern's sides)
 15. Render `scene` -> 240p `rt`
 16. Render `finalScene` (retro upscale/dither pass) -> screen
 
@@ -180,6 +183,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Cabin & companionway: player walks a smooth slope (`standingLevelY()`), props hit real stepped colliders | `src/config/cabin.js`, `src/world/cabin.js`, `src/player/movement.js`, `src/physics/world.js` |
 | Cabin furniture: bunk, counter, funnel casing, table, shelf, drawer unit (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
+| Lantern: `tuning.grabAt` (held by the handle), `tuning.hangs` (weight carried at the grip), `worldState.lantern.lit`; hangs by a joint from a `hook` magnet | `src/world/props.js`, `src/config/lantern.js`, `src/physics/magnets.js`, `src/physics/handPhysics.js`, `src/render/lampLight.js` |
 | Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |
 | Bucket (6-sided hex rolling collider, held-disabled rim), crate, 5-box wrench, calm-sea friction, buoyancy & speed-gated CCD | `src/world/props.js`, `src/physics/world.js`, `src/state/physics.js`, `src/config/sea.js`, `src/config/interaction.js` |
@@ -191,4 +195,4 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Lost-touch recovery (stuck joystick, ghost look/pinch fingers) | `src/input/touchRecovery.js` |
 | Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, footsteps/pocket rustles/latch clicks, cabin/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/playerSounds.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
 | Light shafts & dust (hands reach through them: `userData.intangible` keeps a mesh out of `grabOccluders`) | `src/world/lightShafts.js`, `src/config/lightShafts.js` |
-| PS1 shaders, GPU water swells, shadows, retro post pass | `src/render/ps1Material.js`, `src/render/retroPass.js`, `src/world/hull.js` |
+| PS1 shaders, GPU water swells, shadows, dither, retro post pass | `src/render/ps1Material.js`, `src/render/lampLight.js`, `src/render/glsl.js`, `src/render/retroPass.js`, `src/world/hull.js` |

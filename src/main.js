@@ -27,6 +27,7 @@ import { buildShadowBody, syncCameraAndShadow } from "./player/silhouette.js";
 import { updatePlayer } from "./player/movement.js";
 import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
+import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
@@ -50,6 +51,7 @@ function animate() {
   try {
     var now = performance.now();
     var dt = Math.min((now - runtimeState.lastT) / 1000, 0.05);
+    watchFrameTime(now - runtimeState.lastT);
     runtimeState.lastT = now;
     runtimeState.elapsed += dt;
     var prevPlayerX = player.x, prevPlayerZ = player.z;
@@ -69,6 +71,7 @@ function animate() {
       sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
     }
     updateLightShafts();
+    updateLampLight();
     renderShadowMap();
     sceneState.renderer.setRenderTarget(sceneState.rt);
     sceneState.renderer.render(sceneState.scene, sceneState.camera);

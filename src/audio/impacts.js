@@ -405,7 +405,7 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
 
   if (prop && prop.tuning.sound === "tin") {
     return playImpactGroup("metalSmall", strength, spatial, {
-      rate: IMPACT_TIN_RATE,
+      rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
       softMul: softMul,
       lowpassHz: lpHz,
       layerMul: layerMul * IMPACT_TIN_MUL,
@@ -485,7 +485,9 @@ export function notifyPropImpact(info) {
 function playMagnet(prop, knock, click, localX, localZ, label) {
   if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
   var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
-  var a = playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
+  // Metal on a metal hook is all click.
+  var a = prop.tuning.sound !== "tin" &&
+    playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
   var b = playImpactGroup("metalSmall", click, spatial, { layerMul: MAGNET_CLICK_MUL, label: label });
   return a || b;
 }

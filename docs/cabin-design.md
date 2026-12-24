@@ -72,7 +72,7 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
   boat rocks; cut off by the player and props through the shadow map.
 - 8-10 slow dust specks per shaft, about a pixel each, still under reduced
   motion. One merged mesh for shafts, one for dust.
-- Soft edges made of three flat bands, not a smooth blend, fading a little
+- Soft edges made of three flat bands, dotted where they meet, not a smooth blend, fading a little
   towards the floor. Two and four bands and one solid crisp beam were tried and
   not chosen.
 - The haze fades out close to the eye, so standing in a shaft leaves only dust.
@@ -95,8 +95,8 @@ Two commits: mug and can first, then the pillow by itself.
 - Build nothing for the two later features below, but the pillow's weight,
   limpness and colour must be changeable while running.
 
-### Lantern (slice 3c, being agreed 2026-12-24)
-Not built. Still open: dither style, strength.
+### Lantern (slice 3c, agreed 2026-12-24)
+Built, phone check pending.
 - An old storm lantern in worn brass: round base, glass, wire cage, hoop handle.
   About 30 cm tall and 1.2 kg.
 - Always lit. Overboard it goes out, sinks, and returns to its hook lit. Turning
@@ -105,7 +105,18 @@ Not built. Still open: dither style, strength.
   The light shafts must still show beside it.
 - Its light behaves as expected: it casts real shadows, and walls, furniture and
   loose things block it, wherever it is.
-- The light falls off in dithered steps, like pixel art, not smoothly.
+- The light falls off in four flat bands with dots only where two meet, at the
+  middle of three strengths tried. Dots all over and bigger dots were not chosen.
+- The same dots are used everywhere light meets shade: narrow dotted edges on
+  every sun shadow, sun patch and lantern shadow, and between the light shafts'
+  bands. Wide edges lost thin shadows; stepping the sun's brightness only covered
+  flat walls in an even grid of dots.
+- The player's body casts a lantern shadow. Of the lantern itself only the base
+  does, as a small dark spot below it, drawn smaller than a real one, which
+  would darken the whole table. The cage throws no stripes.
+- If the game runs slowly, shadows give way first: cheaper dotted edges, then a
+  coarser lantern shadow map, then redrawing it a few sides at a time. Never the
+  smoothness of the game.
 - The hook is over the table, not at the centre of the roof.
 - Always held by its handle in one hand, swinging freely below it; the rotate
   gesture turns it. Not pocketable.

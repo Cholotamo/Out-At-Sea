@@ -3,7 +3,10 @@
  * Special interactions: pairs of matching spots that pull together (see
  * `physics/magnets.js` and docs/special-interactions.md). To add one, list the
  * object, the fixture and spot it fits, how it rests there, and how hard it holds.
+ * A `hook` in place of a fixture is a fixed place on the boat to hang from.
  */
+
+import { LANTERN, LANTERN_HOOK } from "./lantern.js";
 
 export var MAGNETS = [{
   name: "chair wedge",
@@ -32,9 +35,22 @@ export var MAGNETS = [{
   // The handle as something solid over the rail, there only while connected and
   // out of the hand: { centre, half } in the fixture's space.
   stop: { at: { x: 0.69, y: -0.05, z: 0.07 }, half: { x: 0.1, y: 0.0175, z: 0.035 } }
+}, {
+  name: "lantern hook",
+  prop: "lantern",
+  spot: { x: 0, y: LANTERN.handleTop, z: 0 },
+  hook: LANTERN_HOOK,
+  yaw: 0.5,                   // the handle hangs across the hook, this far round
+  // Drawn in only while in the hand. Once on, it hangs from the hook whatever hits
+  // it, and comes off when the hand has gone `handSlack` metres from the hook.
+  draw: { range: 0.35, force: 26 },
+  handSlack: 0.42
 }];
 export var MAGNET_CLICK_DIST = 0.05;     // m apart that counts as together
 export var MAGNET_CLICK_ANGLE = 0.2;     // rad off the resting pose
+export var HOOK_CATCH_DIST = 0.03;       // m from handle to hook that hangs it up
+export var HOOK_YAW = { spring: 0.03, damp: 0.012 };   // N·m per rad and per rad/s
+export var HOOK_SWING_DAMP = 7;          // angular damping while hanging: a swing dies in some seconds
 export var MAGNET_DAMPING = 40;          // N per m/s
 export var MAGNET_HAND_SLACK = 0.3;      // m the hand may drift before it pulls on a connected object
 export var MAGNET_RATTLE_OMEGA = 0.06;   // rad/s of fixture shake that sounds

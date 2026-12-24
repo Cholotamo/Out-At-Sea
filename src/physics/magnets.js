@@ -5,10 +5,15 @@
  * itself. Nothing watches for hits: whatever moves the object out of the pull's
  * reach has parted them. What a connection does (the wedged chair keeping the
  * door shut) comes from contact and friction, not from locking the fixture.
+ * Hooks are the exception: what hangs on one is held by a joint, so it swings
+ * freely, nothing knocks it off, and only the hand takes it down.
  */
 
 import { THREE } from "../lib/three.js";
 import {
+  HOOK_CATCH_DIST,
+  HOOK_SWING_DAMP,
+  HOOK_YAW,
   MAGNETS,
   MAGNET_CLICK_ANGLE,
   MAGNET_CLICK_DIST,
@@ -21,7 +26,12 @@ import { GROUPS_CONSTRAINED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyMagnetClick, notifyMagnetRattle } from "../audio/index.js";
-import { boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
+import {
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld,
+  boatWorldToLocalPoint
+} from "./boatPhysics.js";
+import { computeHandTarget } from "./handPhysics.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 function quatOf(body) {
@@ -38,6 +48,12 @@ function pointOf(body, quat, local) {
 export function initMagnets() {
   MAGNETS.forEach(function (cfg) {
     var prop = worldState.props.find(function (p) { return p.name === cfg.prop; });
+    if (cfg.hook) {
+      prop.magnet = { cfg: cfg, prop: prop, reach: 0, connected: false, parted: false, joint: null };
+      worldState.magnets.push(prop.magnet);
+      hangUp(prop);
+      return;
+    }
     var fixture = worldState.constrainedInteractables.find(function (c) { return c.name === cfg.fixture; });
     var stop = physicsState.world.createCollider(
       globalThis.RAPIER.ColliderDesc.cuboid(cfg.stop.half.x, cfg.stop.half.y, cfg.stop.half.z)
@@ -129,6 +145,71 @@ function applyMagnet(m) {
   body.addTorque(torque, true);
 }
 
+/* ================= Hooks ================= */
+
+/** Put a prop that has a hook straight onto it (spawn and return from the sea). */
+export function hangUp(prop) {
+  var m = prop.magnet;
+  if (!m || !m.cfg.hook || m.connected) return;
+  m.connected = true;
+  m.parted = false;
+  if (prop === worldState.lantern.prop) worldState.lantern.lit = true;
+  m.joint = physicsState.world.createImpulseJoint(
+    globalThis.RAPIER.JointData.spherical(m.cfg.hook, m.cfg.spot), physicsState.boatBody, prop.body, true);
+}
+/** Lift a prop off its hook, if it is on one. */
+export function takeOffHook(prop) {
+  var m = prop.magnet;
+  if (!m || !m.joint) return;
+  physicsState.world.removeImpulseJoint(m.joint, true);
+  m.joint = null;
+  prop.body.setAngularDamping(holdForProp(prop) ? prop.heldAngDamp : prop.restAngDamp);
+  m.connected = false;
+  m.parted = true;      // not drawn straight back: taken away first
+}
+function handGap(m, target) {
+  return target.distanceTo(boatLocalToWorldPoint(m.cfg.hook));
+}
+/** Does the hook still carry this held prop? The hand pulls it off by going far enough. */
+export function hookCarries(prop, handTarget) {
+  var m = prop.magnet;
+  if (!m || !m.joint) return false;
+  if (handGap(m, handTarget) <= m.cfg.handSlack) return true;
+  takeOffHook(prop);
+  return false;
+}
+
+function applyHook(m) {
+  var cfg = m.cfg, body = m.prop.body, hold = holdForProp(m.prop);
+  m.reach = 0;
+  if (!hold) m.parted = false;
+  if (m.joint) {
+    if (hold) return;
+    body.setAngularDamping(HOOK_SWING_DAMP);
+    // Turn the handle to lie across the hook. An impulse, as forces would linger.
+    var av = body.angvel(), rel = quatOf(physicsState.boatBody).invert().multiply(quatOf(body));
+    var yaw = 2 * Math.atan2(rel.y, rel.w) - cfg.yaw;
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    if (Math.abs(yaw) > 0.01 || Math.abs(av.y) > 0.01) {
+      body.applyTorqueImpulse({ x: 0, y: -(HOOK_YAW.spring * yaw + HOOK_YAW.damp * av.y) * PHYS_DT, z: 0 }, false);
+    }
+    return;
+  }
+  if (!hold) return;
+  var spot = pointOf(body, quatOf(body), cfg.spot);
+  var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
+  if (dist >= cfg.draw.range) { m.parted = false; return; }
+  if (m.parted || handGap(m, computeHandTarget(hold)) > cfg.handSlack) return;
+  m.reach = 1 - (dist / cfg.draw.range) * (dist / cfg.draw.range);
+  if (dist < HOOK_CATCH_DIST) {
+    hangUp(m.prop);
+    var at = boatWorldToLocalPoint(body.translation());
+    notifyMagnetClick(m.prop, at.x, at.z);
+    return;
+  }
+  body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
+}
+
 function updateRattle(m) {
   m.rattleIn = Math.max(0, m.rattleIn - PHYS_DT);
   var omega = jointOmega(m.fixture);
@@ -145,6 +226,7 @@ function updateRattle(m) {
 /** Once per substep, after hand and body-push forces and before the step. */
 export function applyMagnets() {
   worldState.magnets.forEach(function (m) {
+    if (m.cfg.hook) { applyHook(m); return; }
     applyMagnet(m);
     // The handle is only in the way of a door pushing the rail up, never of a
     // hand taking the chair out from under it.
