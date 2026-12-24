@@ -167,6 +167,23 @@ async function run() {
       });
       out.apart = Math.max(...wide);
 
+      // Against the fore wall it flops instead of bouncing, whichever way it lands.
+      out.back0 = [];
+      const h = Math.SQRT1_2;
+      for (const q of [{ x: h, y: 0, z: 0, w: h }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: h, z: 0, w: h }, { x: 0, y: 0.34, z: 0, w: 0.94 }]) {
+        for (const speed of [3, 6, 9]) {
+          const ax = 1 - 2 * q.y * q.y, az = -2 * q.w * q.y;
+          for (const p of pillow.pieces) {
+            p.body.setTranslation({ x: 0.2 + p.x * ax, y: 2.7, z: -1.6 + p.x * az }, true); p.body.setRotation(q, true);
+            p.body.setLinvel({ x: 0, y: 0.5, z: -speed }, true); p.body.setAngvel(zero, true);
+          }
+          const vz = () => pillow.pieces.reduce((m, p) => m + p.body.linvel().z / 3, 0);
+          let hit = -1, back = 0, i = 0;
+          step(60, () => { i++; if (hit < 0 && vz() > -speed * 0.5) hit = i; if (hit >= 0 && i < hit + 8) back = Math.max(back, vz()); });
+          out.back0.push(hit < 0 ? 99 : back);
+        }
+      }
+
       // 5. A wrench on the pillow and the pillow on the floor both count as bedding.
       lay(0, 1.4, 2.6); step(60);
       const wrench = prop('wrench'), at = pillow.body.translation();
@@ -209,8 +226,9 @@ async function run() {
     assert.ok(r.skinOk);
     console.log('[PASS] Hangs limp from the held spot, calms down, and springs back flat');
     assert.deepEqual(r.escaped, []);
+    for (const v of r.back0) assert.ok(v < 0.4, `flops off a wall ${r.back0}`);
     assert.ok(r.apart < 0.2, `pieces stay together ${r.apart}`);
-    console.log('[PASS] Hard throws stay inside and in one piece');
+    console.log('[PASS] Hard throws stay inside, in one piece, and never bounce off a wall');
     assert.deepEqual(r.soft, { wrench: true, pillow: true });
     assert.ok(r.wet.wet > r.wet.dry + 10 && r.wet.mass > 0.5, JSON.stringify(r.wet));
     console.log('[PASS] Counts as bedding, and takes a new weight and limpness');

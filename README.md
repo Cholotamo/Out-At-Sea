@@ -43,7 +43,7 @@ assets inlined as classic scripts — no CDN, works via `file://` and GitHub Pag
 npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
-npm run test:parity  # Playwright build, offline file://, smoke & API check
+npm run test:parity  # Playwright build, offline file://, smoke, version & API check
 npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling bucket & overboard checks
 npm run test:push    # Playwright weight-tiered prop push, rolling-bucket resistance & knockback checks
 npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex bucket containment & timing checks

@@ -115,6 +115,10 @@ body.touch.playing #joystick { display: block; }
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .overlay[hidden] { display: none; }
+.version {
+  position: absolute; left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(6px + var(--bottom-pad));
+  color: var(--ink-dim); opacity: 0.7; font-size: 11px; line-height: 1; letter-spacing: 0.08em;
+}
 .card {
   width: min(350px, 100%);
   background: var(--plate);
@@ -251,6 +255,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
+      <div class="version" id="version">v0.4.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9121,6 +9126,21 @@ three/build/three.module.js:
       part2.body.setAngvel({ x: w.x, y: w.y, z: w.z }, true);
     });
   }
+  function absorbRebound(prop, dir) {
+    var pieces = prop.pieces, before = 0, after = 0;
+    pieces.forEach(function(piece) {
+      var v = piece.body.linvel(), b = boatPointVelocityWorld(piece.body.translation());
+      before += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
+      after += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
+    });
+    var away = after > before ? 1 : -1;
+    var excess = after * away - Math.max(0, before * away);
+    if (excess <= 0) return;
+    pieces.forEach(function(piece) {
+      var v = piece.body.linvel(), k = excess * away;
+      piece.body.setLinvel({ x: v.x - dir.x * k, y: v.y - dir.y * k, z: v.z - dir.z * k }, true);
+    });
+  }
   function setPose(prop, pos, quat) {
     partsOf(prop).forEach(function(part2) {
       var p = new THREE.Vector3(part2.x || 0, 0, 0).applyQuaternion(quat).add(pos);
@@ -14606,7 +14626,7 @@ three/build/three.module.js:
           physicsState.world.step();
         }
         if (physicsState.eventQueue) {
-          var stepHits = /* @__PURE__ */ Object.create(null);
+          var stepHits = /* @__PURE__ */ Object.create(null), softHits = [];
           physicsState.eventQueue.drainContactForceEvents(function(evt) {
             var meta1 = physicsState.colliderMeta.get(evt.collider1());
             var meta2 = physicsState.colliderMeta.get(evt.collider2());
@@ -14650,6 +14670,7 @@ three/build/three.module.js:
             var dir = evt.maxForceDirection ? evt.maxForceDirection() : null;
             var normalDv = dir ? Math.abs(dvx * dir.x + dvy * dir.y + dvz * dir.z) : totalDv;
             var impactSpeed = Math.max(normalDv, totalDv * 0.5);
+            if (dir && !pB && pA.pieces && !holdForProp(pA)) softHits.push({ prop: pA, dir });
             var existing = stepHits[pairKey];
             if (!existing || impactSpeed > existing.impactSpeed) {
               stepHits[pairKey] = {
@@ -14659,6 +14680,9 @@ three/build/three.module.js:
                 impactSpeed
               };
             }
+          });
+          softHits.forEach(function(hit2) {
+            absorbRebound(hit2.prop, hit2.dir);
           });
           var hitKeys = Object.keys(stepHits);
           for (var hi = 0; hi < hitKeys.length; hi++) {

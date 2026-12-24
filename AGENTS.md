@@ -20,6 +20,19 @@ boot order, and mechanic-to-file index.
 
 Before finishing any code change, run `npm run build` and `npm run test:parity`.
 
+## Versioning
+
+The start screen shows the version, so the person testing knows which build they have.
+
+- Every commit that changes the built game raises it, in that same commit, before
+  `npm run build`: `npm version patch --no-git-tag-version` for a fix or tweak,
+  `npm version minor --no-git-tag-version` for a new feature or slice.
+- Commits that leave the built game identical (docs, tests) do not raise it.
+- End the commit subject with the version, as in `Stop the pillow bouncing (v0.3.1)`,
+  and state it when telling the user what was pushed.
+- `package.json` is the only source; `npm run test:parity` fails if the game changed
+  without a new version.
+
 ## Hard Invariants
 
 1. **Single-file classic output:** `./index.html` MUST contain zero

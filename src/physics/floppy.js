@@ -8,6 +8,7 @@
 
 import { THREE } from "../lib/three.js";
 import { physicsState } from "../state/physics.js";
+import { boatPointVelocityWorld } from "./boatPhysics.js";
 
 export function partsOf(prop) {
   return prop.pieces || [prop];
@@ -69,6 +70,26 @@ export function setMotion(prop, v, w) {
     part.body.setLinvel({ x: v.x + w.y * z - w.z * y, y: v.y + w.z * x - w.x * z,
       z: v.z + w.x * y - w.y * x }, true);
     part.body.setAngvel({ x: w.x, y: w.y, z: w.z }, true);
+  });
+}
+/**
+ * The boat may stop a floppy object but never throw it back: take out whatever
+ * speed a hit along `dir` added away from the surface. Its pieces keep their
+ * motion against each other, so it still flops and tumbles.
+ */
+export function absorbRebound(prop, dir) {
+  var pieces = prop.pieces, before = 0, after = 0;
+  pieces.forEach(function (piece) {
+    var v = piece.body.linvel(), b = boatPointVelocityWorld(piece.body.translation());
+    before += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
+    after += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
+  });
+  var away = after > before ? 1 : -1;   // `dir` may point either way through the surface
+  var excess = after * away - Math.max(0, before * away);
+  if (excess <= 0) return;
+  pieces.forEach(function (piece) {
+    var v = piece.body.linvel(), k = excess * away;
+    piece.body.setLinvel({ x: v.x - dir.x * k, y: v.y - dir.y * k, z: v.z - dir.z * k }, true);
   });
 }
 /** Lay the pieces out flat with the middle one at a pose. */

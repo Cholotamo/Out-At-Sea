@@ -4,7 +4,7 @@
  * `file://`), plus a Vite dev server smoke check.
  */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -38,6 +38,34 @@ function auditBuiltHtml() {
   assert.equal(closeScripts, 3, 'expected exactly 3 closing </script> tags');
   assert.equal(fs.existsSync(path.join(repoRoot, '.vite-tmp')), false, '.vite-tmp should be deleted after build');
   console.log(`[PASS] Static HTML audit (${Buffer.byteLength(html, 'utf8')} bytes, 3 inline classic scripts)`);
+}
+
+// The version on the start screen goes up whenever the built game changes.
+// Compared with the last commit or, just after committing, the one before.
+function auditVersion() {
+  const read = (html) => {
+    const m = html.match(/id="version">v(\d+)\.(\d+)\.(\d+)</);
+    return m && { text: m.slice(1).join('.'), parts: m.slice(1).map(Number), game: html.replace(m[0], '') };
+  };
+  const committed = (rev) => {
+    try {
+      return execFileSync('git', ['show', `${rev}:index.html`],
+        { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch { return null; }
+  };
+  const html = fs.readFileSync(builtHtmlPath, 'utf8');
+  const now = read(html);
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
+  assert.ok(now, 'the start screen shows no version');
+  assert.equal(now.text, pkg, 'built version differs from package.json: run npm run build');
+  let before = committed('HEAD');
+  if (before === html) before = committed('HEAD~1');
+  const old = before && read(before);
+  if (old && old.game !== now.game) {
+    const step = now.parts.map((n, i) => n - old.parts[i]).find((d) => d !== 0) || 0;
+    assert.ok(step > 0, `the game changed but its version is still v${old.text}: see Versioning in AGENTS.md`);
+  }
+  console.log(`[PASS] Version v${now.text}${old ? ` (before: v${old.text})` : ''}`);
 }
 
 function startStaticServer(rootDir) {
@@ -354,6 +382,7 @@ async function main() {
   assert.ok(fs.existsSync(builtHtmlPath), 'built index.html missing');
 
   auditBuiltHtml();
+  auditVersion();
 
   const browser = await launchBrowser();
   const { server, port } = await startStaticServer(repoRoot);
