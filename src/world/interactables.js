@@ -5,12 +5,12 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
+import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { addCollider, addWorldCollider, box, boxGeo, cyl, holedSlab, localBox, part, tubeBetween } from "./buildHelpers.js";
-import { addGlints } from "./cabin.js";
+import { buildPortholeFittings } from "./cabin.js";
 import { bollard, ropeCoil } from "./superstructure.js";
 
 export var INTERACTABLE_PRESETS = {
@@ -334,11 +334,9 @@ export function buildInteractables() {
     var disc = dcyl(0.13, 0.09, doorGlassMat, 0.44, 0.43, 0, 14);
     disc.rotation.x = Math.PI / 2;
     disc.visible = false;
-    addGlints(door, 0.117, 0.43, 0.44);
-    part(door, flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
-      doorBrassMat, 0.44, 0.43, 0.05).layers.set(LAYER_NO_SHADOW);
-    part(door, flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
-      doorBrassMat, 0.44, 0.43, -0.05).layers.set(LAYER_NO_SHADOW);
+    buildPortholeFittings(door, [
+      { matrix: new THREE.Matrix4().setPosition(0.44, 0.43, 0), ringZ: 0.05, maskZ: 0 }
+    ], { ringR: 0.145, tube: 0.028, half: 0.118 }, doorBrassMat);
     // Lever handles, both faces, near the free edge.
     [1, -1].forEach(function (s) {
       var rose = dcyl(0.045, 0.03, doorBrassMat, 0.78, -0.05, s * 0.055, 10);

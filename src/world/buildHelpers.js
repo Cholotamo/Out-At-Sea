@@ -79,12 +79,28 @@ export function holedSlabGeo(rect, thick, holes, tile) {
   geo.computeVertexNormals();
   return geo;
 }
-/** Mount a holed slab with its thin shadow-only twin. */
+/** Holed slab that lets the sun through: drawn without casting, while a thin twin casts. */
 export function holedSlab(parent, rect, thick, holes, tile, mat, x, y, z) {
   var m = part(parent, holedSlabGeo(rect, thick, holes, tile), mat, x, y, z);
   m.layers.set(LAYER_NO_SHADOW);
   part(m, holedSlabGeo(rect, 0.004, holes, tile), mat, 0, 0, 0).layers.set(LAYER_SHADOW_ONLY);
   return m;
+}
+/** Bake [geometry, matrix] pairs into one flat-shaded, position-only geometry (one draw). */
+export function mergeGeos(list) {
+  var pos = [], v = new THREE.Vector3();
+  list.forEach(function (entry) {
+    var g = entry[0].index ? entry[0].toNonIndexed() : entry[0];
+    var p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(entry[1]);
+      pos.push(v.x, v.y, v.z);
+    }
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 export function part(parent, geo, mat, x, y, z) {
   var m = new THREE.Mesh(geo, mat);

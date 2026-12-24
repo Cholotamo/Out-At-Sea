@@ -7,7 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
+import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW, LAYER_SHADOW_ONLY } from "../config/boat.js";
 import {
   CABIN_CEILING_Y,
   CABIN_FLOOR_Y,
@@ -35,8 +35,7 @@ import {
   STEPS_Z_END
 } from "../config/cabin.js";
 import { sceneState } from "../state/scene.js";
-import { flatGeo } from "../render/ps1Material.js";
-import { addWorldCollider, boxGeo, holedSlab, part } from "./buildHelpers.js";
+import { addWorldCollider, boxGeo, holedSlab, holedSlabGeo, mergeGeos, part } from "./buildHelpers.js";
 
 var LINING_THICK = 0.036;
 var WAINSCOT_TOP_Y = CABIN_FLOOR_Y + 1.0;
@@ -51,7 +50,9 @@ function portholeCut(along) {
 // Slabs are modelled facing +Z with `along` on X. Side walls turn a quarter
 // about Y, which maps along -> -z, so their cuts are listed at -z.
 function wall(rect, thick, holes, mat, tile, x, z, sideways) {
-  var m = holedSlab(sceneState.boatWorldParts, rect, thick, holes, tile, mat, x, 0, z);
+  return turn(holedSlab(sceneState.boatWorldParts, rect, thick, holes, tile, mat, x, 0, z), sideways);
+}
+function turn(m, sideways) {
   if (sideways) m.rotation.y = Math.PI / 2;
   return m;
 }
@@ -72,44 +73,93 @@ function buildDeckhouseWalls() {
     mat, endTile, 0, 2.555 * s);
 }
 
-// Brass ring on both faces, clear glass marked only by two pale glints, and an
-// unseen pane: the grab ray ignores visibility, so no hand reaches through.
-function porthole(x, z, rotY, depth) {
-  var g = new THREE.Group();
-  g.position.set(x, PORTHOLE_Y, z);
-  g.rotation.y = rotY;
-  sceneState.boatWorldParts.add(g);
-  [depth / 2 + 0.01, -depth / 2 - 0.01].forEach(function (off) {
-    part(g, flatGeo(new THREE.TorusGeometry(PORTHOLE_R, PORTHOLE_TUBE, 6, 16)),
-      sceneState.materials.brassMat, 0, 0, off).layers.set(LAYER_NO_SHADOW);
-  });
-  var pane = part(g, new THREE.BoxGeometry(PORTHOLE_R * 2, PORTHOLE_R * 2, 0.03),
-    sceneState.materials.glassMat, 0, 0, 0);
-  pane.visible = false;
-  addGlints(g, PORTHOLE_R - PORTHOLE_TUBE, 0);
+/* ================= Portholes =================
+   Each is a round brass fitting (a ring on both faces joined by a sleeve that
+   hides the square wall cut-out) and clear glass marked only by two pale
+   glints. A flat shadow-only mask rounds off the cut-out for the sun. All the
+   windows in one call share a single mesh per material. */
+var RING_SEGS = 16;
+function sleeveGeo(r, depth) {
+  // Slightly wider than the rings' inner edge, so it tucks in behind them.
+  var geo = new THREE.CylinderGeometry(r + 0.0008, r + 0.0008, depth, RING_SEGS, 1, true).toNonIndexed();
+  geo.rotateX(Math.PI / 2);
+  var p = geo.attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (var i = 0; i < p.count; i += 3) {   // face inward
+    a.fromBufferAttribute(p, i + 1); b.fromBufferAttribute(p, i + 2);
+    p.setXYZ(i + 1, b.x, b.y, b.z); p.setXYZ(i + 2, a.x, a.y, a.z);
+  }
+  return geo;
 }
-export function addGlints(parent, r, y, x) {
-  [[-0.34, 0.3, 0.62], [-0.08, 0.36, 0.34]].forEach(function (s) {
-    var glint = part(parent, new THREE.BoxGeometry(r * 0.09, r * s[2], 0.006),
-      sceneState.materials.glintMat, (x || 0) + r * s[0], y + r * s[1], 0);
-    glint.layers.set(LAYER_NO_SHADOW);
-    glint.rotation.z = -0.7;
+function sunMaskGeo(r, half) {   // square plate with a round hole
+  var pos = [];
+  function ends(i) {
+    var c = Math.cos(i * 2 * Math.PI / RING_SEGS), s = Math.sin(i * 2 * Math.PI / RING_SEGS);
+    var out = half / Math.max(Math.abs(c), Math.abs(s));
+    return [[c * r, s * r, 0], [c * out, s * out, 0]];
+  }
+  for (var i = 0; i < RING_SEGS; i++) {
+    var a = ends(i), b = ends(i + 1);
+    [a[0], a[1], b[1], a[0], b[1], b[0]].forEach(function (p) { pos.push(p[0], p[1], p[2]); });
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return geo;
+}
+/**
+ * size: ringR, tube, half (of the square cut-out).
+ * places: { matrix (+Z points out through the wall), ringZ (rings at +/- this),
+ * maskZ (the wall's shadow plane) }.
+ */
+export function buildPortholeFittings(parent, places, size, brassMat) {
+  var brass = [], glints = [], masks = [];
+  var r = size.ringR - size.tube;
+  var torus = new THREE.TorusGeometry(size.ringR, size.tube, 6, RING_SEGS);
+  var mask = sunMaskGeo(r, size.half + 0.01);
+  function at(place, x, y, z, rotZ) {
+    return place.matrix.clone().multiply(new THREE.Matrix4().makeRotationZ(rotZ || 0).setPosition(x, y, z));
+  }
+  places.forEach(function (place) {
+    brass.push([torus, at(place, 0, 0, place.ringZ)], [torus, at(place, 0, 0, -place.ringZ)],
+      [sleeveGeo(r, place.ringZ * 2), place.matrix]);
+    masks.push([mask, at(place, 0, 0, place.maskZ)]);
+    [[-0.34, 0.3, 0.62], [-0.08, 0.36, 0.34]].forEach(function (s) {
+      glints.push([new THREE.BoxGeometry(r * 0.09, r * s[2], 0.006), at(place, r * s[0], r * s[1], 0, -0.7)]);
+    });
   });
+  part(parent, mergeGeos(brass), brassMat, 0, 0, 0).layers.set(LAYER_NO_SHADOW);
+  part(parent, mergeGeos(glints), sceneState.materials.glintMat, 0, 0, 0).layers.set(LAYER_NO_SHADOW);
+  part(parent, mergeGeos(masks), sceneState.materials.glintMat, 0, 0, 0).layers.set(LAYER_SHADOW_ONLY);
 }
 
 function buildPortholes() {
-  var depthSide = CABIN_WALL_X - CABIN_X;
-  var midX = (CABIN_WALL_X + CABIN_X) / 2;
+  var s = BOAT_SCALE;
+  // outer: deckhouse face; inner: lining face; cast: the wall's shadow plane.
+  function place(x, z, rotY, outer, inner, cast) {
+    return {
+      matrix: new THREE.Matrix4().makeRotationY(rotY).setPosition(x, PORTHOLE_Y, z),
+      ringZ: (outer - inner) / 2 + 0.01, maskZ: cast - (outer + inner) / 2
+    };
+  }
+  var places = [], midX = (CABIN_WALL_X + CABIN_X) / 2, aftOuter = 2.6 * s;
   PORTHOLES_SIDE_Z.forEach(function (z) {
-    porthole(midX, z, Math.PI / 2, depthSide);
-    porthole(-midX, z, -Math.PI / 2, depthSide);
+    [1, -1].forEach(function (sign) {
+      places.push(place(sign * midX, z, sign * Math.PI / 2, CABIN_WALL_X, CABIN_X, 1.43 * s));
+    });
   });
   PORTHOLES_FORE_X.forEach(function (x) {
-    porthole(x, (CABIN_WALL_Z_FORE + CABIN_Z_FORE) / 2, Math.PI, CABIN_Z_FORE - CABIN_WALL_Z_FORE);
+    places.push(place(x, (CABIN_WALL_Z_FORE + CABIN_Z_FORE) / 2, Math.PI,
+      -CABIN_WALL_Z_FORE, -CABIN_Z_FORE, 1.955 * s));
   });
-  var aftOuter = 2.6 * BOAT_SCALE;
   PORTHOLES_AFT_X.forEach(function (x) {
-    porthole(x, (aftOuter + CABIN_Z_AFT) / 2, 0, aftOuter - CABIN_Z_AFT);
+    places.push(place(x, (aftOuter + CABIN_Z_AFT) / 2, 0, aftOuter, CABIN_Z_AFT, 2.555 * s));
+  });
+  buildPortholeFittings(sceneState.boatWorldParts, places,
+    { ringR: PORTHOLE_R, tube: PORTHOLE_TUBE, half: PORTHOLE_HALF }, sceneState.materials.brassMat);
+  // Unseen panes: the grab ray ignores visibility, so no hand reaches through.
+  places.forEach(function (p) {
+    part(sceneState.boatWorldParts,
+      new THREE.BoxGeometry(PORTHOLE_R * 2, PORTHOLE_R * 2, 0.03).applyMatrix4(p.matrix),
+      sceneState.materials.glassMat, 0, 0, 0).visible = false;
   });
 }
 
@@ -120,7 +170,11 @@ function buildLining() {
   function lining(x0, x1, holes, x, z, sideways) {
     [[CABIN_FLOOR_Y, WAINSCOT_TOP_Y, sceneState.materials.wainscotMat],
      [WAINSCOT_TOP_Y, CABIN_CEILING_Y + 0.04, sceneState.materials.cabinWallMat]].forEach(function (band) {
-      wall([x0, x1, band[0], band[1]], LINING_THICK, holes, band[2], [1.3, 1.3], x, z, sideways);
+      // The deckhouse wall just outside already casts for the lining.
+      var m = part(sceneState.boatWorldParts,
+        holedSlabGeo([x0, x1, band[0], band[1]], LINING_THICK, holes, [1.3, 1.3]), band[2], x, 0, z);
+      m.layers.set(LAYER_NO_SHADOW);
+      turn(m, sideways);
     });
   }
   var sideCuts = PORTHOLES_SIDE_Z.map(function (z) { return portholeCut(-z); });
@@ -132,8 +186,8 @@ function buildLining() {
     0, CABIN_Z_AFT + half);
 
   // Door stops: close the hairline gaps either side of the shut door.
-  [DOORWAY_X_MIN + 0.022, DOORWAY_X_MAX - 0.022].forEach(function (x) {
-    wbox(0.044, DOORWAY_TOP_Y - DECK_WORLD_Y, 0.03, sceneState.materials.cabinTrimMat,
+  [DOORWAY_X_MIN + 0.031, DOORWAY_X_MAX - 0.031].forEach(function (x) {
+    wbox(0.062, DOORWAY_TOP_Y - DECK_WORLD_Y, 0.03, sceneState.materials.cabinTrimMat,
       x, (DOORWAY_TOP_Y + DECK_WORLD_Y) / 2, 3.855);
   });
 

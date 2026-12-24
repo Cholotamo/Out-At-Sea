@@ -70,9 +70,9 @@ src/
     textures.js               Procedural canvas textures and shared PS1 materials
 
   world/
-    buildHelpers.js           Geometry & collider helpers (box, cyl, tubeBetween, holed wall slabs with thin shadow casters, addCollider)
+    buildHelpers.js           Geometry & collider helpers (box, cyl, tubeBetween, holed wall slabs with thin shadow casters, mergeGeos, addCollider)
     hull.js                   Animated wave water plane, lofted hull shell, deck (shader hatch cutout, real opening over the cabin), bulwarks
-    cabin.js                  Deckhouse walls with real portholes, cabin lining/floor/ceiling, companionway steps & side boards, player wall blockers
+    cabin.js                  Deckhouse walls with real portholes (merged round brass fittings, shadow-only sun masks), cabin lining/floor/ceiling, companionway steps & side boards, player wall blockers
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
     props.js                  Dynamic physics props (bucket, crate, 5-box wrench) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
