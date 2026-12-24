@@ -171,8 +171,8 @@ export var IMPACT_THUMP_MASS_BASE = 0.5;     // gain = base + slope * sqrt(kg)
 export var IMPACT_THUMP_MASS_SLOPE = 0.3;
 export var IMPACT_THUMP_RATE = 1.04;         // at 1 kg, falling as kg ^ -pow
 export var IMPACT_THUMP_RATE_POW = 0.17;
-export var IMPACT_STOOL_MUL = 0.72;          // crate knock, lighter and higher
-export var IMPACT_STOOL_RATE = 1.28;
+export var IMPACT_CHAIR_MUL = 0.9;           // crate knock, a touch drier
+export var IMPACT_CHAIR_RATE = 1.1;
 export var IMPACT_PAIR_SECOND_MUL = 0.72;
 export var IMPACT_PITCH_JITTER = 0.07;
 export var IMPACT_GAIN_JITTER = 0.08;
@@ -263,8 +263,8 @@ export var DRAG_SMALL_BED_RMS = 0.010;
 export var DRAG_SMALL_RATE_MIN = 0.90;
 export var DRAG_SMALL_RATE_MAX = 1.15;
 
-export var DRAG_STOOL_MUL = 0.6;             // crate drag bed, lighter and higher
-export var DRAG_STOOL_RATE_MUL = 1.2;
+export var DRAG_CHAIR_MUL = 0.85;            // crate drag bed, a little lighter
+export var DRAG_CHAIR_RATE_MUL = 1.04;
 
 // Anything sliding on bedding: dragging_fabric_01..03.mp3 (about -23 dB mean, -8 dB peak).
 export var DRAG_FABRIC_GAIN = 0.50;

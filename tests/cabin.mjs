@@ -3,7 +3,7 @@
  * companionway in and out, props resting on its treads, carrying the crate in,
  * walls that hold thrown props and block grabs (porthole glass included), and
  * the open-door muffling fade, then furniture: every surface holds a prop within
- * reach, blocks hands and feet, and the stools are loose; against the built ./index.html?test=1.
+ * reach, blocks hands and feet, and the chair is loose (more in chair.mjs); against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -91,7 +91,7 @@ async function run() {
       const door = t.constrained.find((c) => c.name === 'cabin door');
       const prop = (n) => t.props.find((p) => p.name === n);
       const wrench = prop('wrench'), crate = prop('crate'), bucket = prop('bucket');
-      const stools = [prop('fore stool'), prop('aft stool')];
+      const chair = prop('chair');
       t.startPlay(false);
       t.setSeaCalm(true);
 
@@ -157,7 +157,7 @@ async function run() {
 
       // 1. In over the steps to the bow end, then back out.
       place(crate, 2.5, 2.0, 7.5); place(bucket, -2.5, 2.0, 7.5); place(wrench, 2.5, 2.0, 6.5);
-      stools.forEach((s, i) => place(s, -2.5, 2.0, 5.5 + i));
+      place(chair, -2.5, 2.21, 5.5);
       setDoor(1.84);
       setPlayer(-0.93, 5.0);
       // The funnel casing stands in line with the door: step round its corner.
@@ -246,7 +246,7 @@ async function run() {
       setPlayer(0, 0); setDoor(0);
       out.escaped = [];
       const dirs = [[1, 0, 0], [-1, 0, 0], [0, 0, -1], [1, 0, -1], [-1, 0, 1], [0.6, 0, 1], [0, -1, 0], [0, 1, 0], [1, 0.31, 0.49], [0.1, 0, 1]];   // never at the door: a hard hit rightly bursts it open
-      for (const p of [wrench, bucket, crate, ...stools]) {
+      for (const p of [wrench, bucket, crate, chair]) {
         for (const d of dirs) {
           const l = Math.hypot(...d), v = 13 / l;
           place(p, 0.6, 2.5, 0.4, { x: d[0] * v, y: d[1] * v, z: d[2] * v });
@@ -301,7 +301,7 @@ async function run() {
       out.onTable = { touching: wrench.audioMotion.contactActive, bedding: wrench.audioMotion.onBedding };
       place(wrench, 2.5, 2.0, 6.5);
 
-      // 9. Walk right round the table with the stools out of the way.
+      // 9. Walk right round the table with the chair out of the way.
       setPlayer(0.1, 1.7);
       out.lap = [[1.6, 1.6], [1.6, 0.4], [1.45, -0.48], [0.8, -0.55], [0.1, -0.5], [0.1, 1.7]].map(([x, z]) => {
         key('w', true);
@@ -314,35 +314,26 @@ async function run() {
         return n < 200;
       });
 
-      // 10. Stools: stand where they spawn, come up in one hand, and slide on a steep list.
-      stools.forEach((s) => place(s, s.spawn.x, s.spawn.y, s.spawn.z));
-      setPlayer(1.6, 1.9); step(90);
-      const stand = stools.map((s) => { const q = s.body.translation(); return Math.hypot(q.x - s.spawn.x, q.y - s.spawn.y, q.z - s.spawn.z); });
-      setPlayer(0.8, 1.8);
-      const sq = stools[1].body.translation();
-      const seen = pickAt(sq.x, sq.y + 0.225, sq.z);
-      t.grabProp({ prop: stools[1], point: t.eyePos().clone().set(sq.x, sq.y + 0.22, sq.z + 0.1), dist: 1.3 }, 'mouse');
-      const hands = t.holdsForProp(stools[1]).length;
-      t.player.pitch = -0.3; step(60);
-      const lifted = stools[1].body.translation().y - stools[1].spawn.y;
-      t.releaseGrab(true); step(60);
-      out.stool = { stand, seen, hands, lifted };
-      stools.forEach((s) => place(s, s.spawn.x, s.spawn.y, s.spawn.z));
+      // 10. The chair stands at the table and can be seen and reached.
+      place(chair, chair.spawn.x, chair.spawn.y, chair.spawn.z);
+      chair.body.setRotation({ x: 0, y: 1, z: 0, w: 0 }, true);   // facing the table, as it starts
+      setPlayer(0.8, 2.2);
+      out.chair = pickAt(chair.spawn.x, FLOOR + 1.0, chair.spawn.z + 0.2);
       // A 20 degree list (the boat's limit), as a sideways pull on each prop:
-      // fiddles hold what is on a surface while loose stools slide.
+      // fiddles hold what is on a surface while the loose chair slides.
       place(crate, 2.5, 2.0, 7.5);
       setPlayer(0, 2.4);
       t.setBoatPose({}, {}); t.setSeaCalm(false);   // level and awake
       out.list = [1, -1].map((sign) => {
         place(wrench, 0.8, FLOOR + 0.78, 0.4); place(bucket, -1.72, FLOOR + 1.09, -2.0);
-        stools.forEach((s, i) => place(s, i ? 0.8 : 0, FLOOR + 0.23, i ? 1.6 : -1.5));
+        place(chair, 0, FLOOR + 0.525, -1.5);
         step(60);
         const a = sign * 20 * Math.PI / 180;
-        step(200, (n) => [wrench, bucket, ...stools].forEach((p) => {
+        step(200, (n) => [wrench, bucket, chair].forEach((p) => {
           const f = Math.min(1, n / 60) * a, m = p.body.mass() * 9.81 * dt;
           p.body.applyImpulse({ x: m * Math.sin(f), y: m * (1 - Math.cos(f)), z: 0 }, true);
         }));
-        return { wrench: { ...wrench.body.translation() }, bucket: { ...bucket.body.translation() }, stool: stools[0].body.translation().x * sign };
+        return { wrench: { ...wrench.body.translation() }, bucket: { ...bucket.body.translation() }, chair: chair.body.translation().x * sign };
       });
       place(wrench, 2.5, 2.0, 6.5); place(bucket, -2.5, 2.0, 7.5);
       t.setBoatPose(null); t.setSeaCalm(true); step(5);
@@ -407,16 +398,13 @@ async function run() {
     assert.deepEqual(r.onTable, { touching: true, bedding: false });
     assert.ok(r.lap.every(Boolean), `walk round the table ${JSON.stringify(r.lap)}`);
     console.log('[PASS] Furniture blocks hands, the mattress is bedding, and the table can be circled');
-    assert.ok(r.stool.stand.every((d) => d < 0.02), `stools stand ${JSON.stringify(r.stool)}`);
-    assert.equal(r.stool.seen, 'aft stool');
-    assert.equal(r.stool.hands, 1, 'one hand carries a stool');
-    assert.ok(r.stool.lifted > 0.15, `stool lifts ${JSON.stringify(r.stool)}`);
+    assert.equal(r.chair, 'chair');
     for (const l of r.list) {
       assert.ok(l.wrench.y > FLOOR + 0.75, `fiddles hold the wrench on the table ${JSON.stringify(l)}`);
       assert.ok(l.bucket.y > FLOOR + 1.0, `fiddles hold the bucket on the counter ${JSON.stringify(l)}`);
-      assert.ok(l.stool > 0.5, `loose stool slides downhill ${JSON.stringify(l)}`);
+      assert.ok(l.chair > 0.3, `loose chair slides downhill ${JSON.stringify(l)}`);
     }
-    console.log('[PASS] Stools stand, lift in one hand and slide at a 20 degree list; fiddles hold wrench and bucket');
+    console.log('[PASS] Chair is reachable and slides at a 20 degree list; fiddles hold wrench and bucket');
 
     near(r.enc.openAft, 0.45, 0.03, 'half muffled by the open door');
     assert.ok(r.enc.openMid > r.enc.openAft + 0.05 && r.enc.openFore > r.enc.openMid + 0.05, `fades toward the bow ${JSON.stringify(r.enc)}`);

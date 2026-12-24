@@ -32,6 +32,12 @@ _Avoid_: Chimney, boiler, trunk
 The low raised edge on a surface that keeps things from sliding off.
 _Avoid_: Rim, lip, rail
 
+### Handling
+
+**Dragged**:
+Held in one hand while its feet stay on the floor and it stays upright. The chair is dragged; it is only lifted when the hand goes well up.
+_Avoid_: Pulled, slid, pushed (walking into something shoves it)
+
 ### Light
 
 **Sun patch**:

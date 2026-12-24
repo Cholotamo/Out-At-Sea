@@ -3,8 +3,8 @@
  * Draws the fixed cabin furniture (bunk, galley counter, funnel casing, table,
  * shelf, drawer unit) and adds its walking blockers. Solid boxes come from
  * `config/furniture.js`; `physics/world.js` builds prop colliders from the same
- * list. Everything sharing a material is merged into one mesh. The two stools
- * are loose props (`world/props.js`).
+ * list. Everything sharing a material is merged into one mesh. The chair
+ * is a loose prop (`world/props.js`).
  */
 
 import { THREE } from "../lib/three.js";

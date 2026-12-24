@@ -2,7 +2,7 @@
  * @module audio/continuous
  * Slice 4 continuous dynamic-rate loops routed into
  * `audioState.buses.worldContinuousBus`:
- *   - `dragging_wood_01..03.mp3`  crate (and, lighter, a stool) sliding on surfaces
+ *   - `dragging_wood_01..03.mp3`  crate (and, lighter, the chair) sliding on surfaces
  *   - `dragging_metal_01..03.mp3` bucket sliding / skidding
  *   - `dragging_small_01..03.mp3` wrench (and future small/light props)
  *   - `dragging_fabric_01..03.mp3` any prop sliding on the mattress
@@ -62,8 +62,8 @@ import {
   DRAG_SMALL_GAIN,
   DRAG_SMALL_RATE_MAX,
   DRAG_SMALL_RATE_MIN,
-  DRAG_STOOL_MUL,
-  DRAG_STOOL_RATE_MUL,
+  DRAG_CHAIR_MUL,
+  DRAG_CHAIR_RATE_MUL,
   DRAG_STOP_HOLD_SEC,
   DRAG_WOOD_BED_RMS,
   DRAG_WOOD_GAIN,
@@ -442,14 +442,14 @@ export function updateContinuous(dt) {
     var fr = lerp(DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX, ft);
     if (driveVoice("fabric:" + prop.name, "dragFabric", fg, fr, spatial, dt)) activeLabels.push("fabric");
 
-    if (prop.name === "crate" || prop.tuning.sound === "stool") {
-      var stool = prop.name !== "crate";
+    if (prop.name === "crate" || prop.tuning.sound === "chair") {
+      var chair = prop.name !== "crate";
       var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
       var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
-      if (stool) { wg *= DRAG_STOOL_MUL; wr *= DRAG_STOOL_RATE_MUL; }
+      if (chair) { wg *= DRAG_CHAIR_MUL; wr *= DRAG_CHAIR_RATE_MUL; }
       if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
-        activeLabels.push(stool ? "stool" : "crate");
+        activeLabels.push(chair ? "chair" : "crate");
       }
     } else if (prop.name === "wrench") {
       var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));

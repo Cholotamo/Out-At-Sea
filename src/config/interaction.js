@@ -92,6 +92,20 @@ export var MANIP_SOFT_KNEE = 0.72;        // resistance starts at this fraction
 export var MANIP_SOFT_MIN = 0.1;          // outward speed factor at the edge
 export var CLUTCH_MODES = ["rotate", "window", "table"];
 
+// "dragged" hold class (the chair): slides upright on the floor, see physics/dragHold.js.
+export var DRAG_LIFT_HAND_H = 1.9;        // hand this high above the feet lifts it (looking ~15° up)
+export var DRAG_SET_DOWN_H = 0.95;        // a lowered hand sets it down again from here...
+export var DRAG_SET_DOWN_GAP = 0.18;      // ...or once its feet are this close to the floor
+export var DRAG_BODY_GAP = 0.62;          // its middle never comes closer to you than this
+export var DRAG_YAW_LEVER = 0.25;         // how much an off-centre grip makes it trail round
+export var DRAG_UPRIGHT_KP = 45;          // upright servo per kg, ramped in over DRAG_RIGHT_TIME
+export var DRAG_UPRIGHT_KD = 3.5;
+export var DRAG_UPRIGHT_MAX_TORQUE = 25;  // per kg: must beat the pull catching its feet
+export var DRAG_RIGHTING_MAX_TORQUE = 11; // gentler while standing a fallen one up
+export var DRAG_RIGHT_TIME = 0.5;         // seconds to stand a fallen one up
+export var DRAG_FALL_SPEED = 1.0;         // m/s lowering cap, so steps knock without slamming
+export var DRAG_CLIMB_MAX = 0.18;         // tallest step it bumps up
+
 export var PINCH_K = 0.0055;        // metres of depth per px of finger travel
 export var PAIR_TAP_MOVE_PX = 30;     // per-finger travel still a tap
 export var PAIR_TAP_LAND_MS = 420;    // landing stagger between fingers

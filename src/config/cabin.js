@@ -23,6 +23,7 @@ export var CABIN_WALL_Z_AFT = 3.92;
 export var DOORWAY_X_MIN = -1.4;
 export var DOORWAY_X_MAX = -0.46;
 export var DOORWAY_TOP_Y = 3.6;
+export var DOOR_SILL = { z0: 3.83, z1: 4.05, h: 0.04 };
 export var STEP_TREADS = 2;
 export var STEP_DEPTH = 0.28;
 export var STEP_RISE = (DECK_WORLD_Y - CABIN_FLOOR_Y) / (STEP_TREADS + 1);
@@ -47,6 +48,17 @@ export var PORTHOLES_AFT_X = [0.72 * BOAT_SCALE];
 export function isInsideCabin(x, z, y) {
   if (y != null && y > CABIN_CEILING_Y) return false;   // on the roof
   return Math.abs(x) <= CABIN_X && z >= CABIN_Z_FORE && z <= CABIN_WALL_Z_AFT;
+}
+
+/** Level a prop's foot meets in and around the companionway: real treads, not the slope. */
+export function stepSurfaceY(x, z) {
+  if (Math.abs(x) > CABIN_X || z < CABIN_Z_FORE) return DECK_WORLD_Y;
+  var inDoorway = x > DOORWAY_X_MIN && x < DOORWAY_X_MAX;
+  if (z >= CABIN_Z_AFT) {
+    return DECK_WORLD_Y + (inDoorway && z > DOOR_SILL.z0 && z < DOOR_SILL.z1 ? DOOR_SILL.h : 0);
+  }
+  if (!inDoorway || z < STEPS_Z_END) return CABIN_FLOOR_Y;
+  return DECK_WORLD_Y - Math.ceil((CABIN_Z_AFT - z) / STEP_DEPTH) * STEP_RISE;
 }
 
 /** Standing level under the player: deck, smooth companionway slope, or cabin floor. */

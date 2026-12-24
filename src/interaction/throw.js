@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { isDragged } from "../physics/dragHold.js";
 import {
   DEPTH_MAX,
   DEPTH_MIN,
@@ -229,7 +230,7 @@ export function throwHeld(gesture, hold) {
   // aim down or into the closed stop and it slams shut.
   // The lid never detaches: nothing here touches the joint.
   hold = hold || activeHeld();
-  if (!hold || pocketAnimatingHold(hold)) return false;
+  if (!hold || pocketAnimatingHold(hold) || isDragged(hold)) return false;
   var prop = hold.prop, body = prop.body;
   prop.pocketRestoreGuardUntil = 0;
   var grabWorld = heldGrabWorld(hold);

@@ -46,6 +46,7 @@ import {
   syncPairFrom,
   wakeModeCue
 } from "./handHelpers.js";
+import { isDragged } from "../physics/dragHold.js";
 import { handDrift } from "../physics/handPhysics.js";
 import { eyePos, lookDir } from "./grab.js";
 import { handoffPocketInNow, isPocketInAbortSettle } from "./pocket.js";
@@ -71,6 +72,7 @@ export function rotateHeldBy(dxPx, dyPx, sens, hold) {
   hold = hold || activeHeld();
   if (!hold) return;
   if (!hold.rotating) beginRotate(hold);
+  if (isDragged(hold)) dyPx = 0;   // on the floor it only turns, never tips
   // Yaw: drag right pulls the near face right (positive
   // rotation about world up). Pitch: drag down tips the
   // top toward you (positive about camera-right), drag up
@@ -374,6 +376,7 @@ export function applyRotateTorque(hold, body, r) {
   if (tl > maxTorque) {
     tx *= maxTorque / tl; ty *= maxTorque / tl; tz *= maxTorque / tl;
   }
+  if (isDragged(hold)) tx = tz = 0;   // the upright servo owns the tilt
   body.addTorque({ x: tx, y: ty, z: tz }, true);
 }
 

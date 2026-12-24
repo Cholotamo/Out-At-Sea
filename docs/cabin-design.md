@@ -16,7 +16,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
   the engine below must pass through the cabin; box it as an insulated
   casing, floor to roof, warm wall. Funnel is at local x -0.85, z 0.65
   (buildFunnelAndRoofGear in src/world/superstructure.js).
-- Table: centre, shifted starboard to keep walkway clear, two stools.
+- Table: centre, shifted starboard to keep walkway clear, one big chair (was two stools).
 - Shelf: port aft, by the door.
 - Drawer unit: starboard aft (static now, opening drawer is a later slice).
 - Lantern hook: centre of roof (hook only now, lantern is a later slice).
@@ -48,7 +48,10 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
    occlusion, muffling zone. Empty room, walk in/out, door still works.
 2. **Built, awaiting phone verdict.** Furniture: bunk (0.75m, leeboards), galley
    counter, pedestal table, bookcase shelf, drawer unit, slim funnel casing.
-   Fixed, with fiddles on every top. The two stools are loose one-hand props.
+   Fixed, with fiddles on every top. One loose wooden chair (6kg, back rest, no
+   arms) at the door end, dragged upright in one hand: lifts only when the hand
+   goes well up, bumps up and down the steps, stands up when grabbed lying down,
+   and on the floor the rotate gesture only turns it. No sitting yet.
    Mattress thumps; casing rings; the rest knocks like wood.
 3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,
    lantern hook, warm interior materials/lighting within PS1 shader.

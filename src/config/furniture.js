@@ -39,9 +39,12 @@ export var FIDDLE_H = 0.03;
 export var FIDDLE_THICK = 0.025;
 var LEEBOARD_H = 0.07, LEEBOARD_THICK = 0.04;
 
-/* ================= Stools (loose props) ================= */
-export var STOOL = { seatR: 0.17, height: 0.46, seatThick: 0.045, mass: 1.8 };
-export var STOOL_SPAWNS = [{ x: 0.8, z: -0.46 }, { x: 0.8, z: 1.27 }];
+/* ================= Chair (loose prop) =================
+   Its own front is local +z. It starts at the door end of the table, facing
+   it, with the front of the seat just under the top. */
+export var CHAIR = { width: 0.50, depth: 0.48, seatY: 0.46, seatThick: 0.045,
+  height: 1.05, leg: 0.055, backThick: 0.04, mass: 6 };
+export var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
 
 /**
  * Every solid box: x0..x1, y0..y1, z0..z1, `mat` (sceneState.materials key)

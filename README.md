@@ -48,6 +48,7 @@ npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling b
 npm run test:push    # Playwright weight-tiered prop push, rolling-bucket resistance & knockback checks
 npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex bucket containment & timing checks
 npm run test:door    # Playwright cabin door push & blocking checks
+npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:cabin   # Playwright cabin, companionway, furniture, porthole & muffling checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks

@@ -53,8 +53,8 @@ import {
   IMPACT_PITCH_JITTER,
   IMPACT_SOFT_SURFACE_LP_HZ,
   IMPACT_SOFT_SURFACE_MUL,
-  IMPACT_STOOL_MUL,
-  IMPACT_STOOL_RATE,
+  IMPACT_CHAIR_MUL,
+  IMPACT_CHAIR_RATE,
   IMPACT_THUMP_GAIN,
   IMPACT_THUMP_MASS_BASE,
   IMPACT_THUMP_MASS_SLOPE,
@@ -396,13 +396,13 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
 
-  var isStool = !!prop && prop.tuning.sound === "stool";
+  var isChair = !!prop && prop.tuning.sound === "chair";
   return playImpactGroup("crate", strength, spatial, {
-    rate: isStool ? IMPACT_STOOL_RATE : 1.0,
+    rate: isChair ? IMPACT_CHAIR_RATE : 1.0,
     softMul: softMul,
     lowpassHz: lpHz,
-    layerMul: layerMul * (isStool ? IMPACT_STOOL_MUL : 1.0),
-    label: isStool ? "stool" : "prop"
+    layerMul: layerMul * (isChair ? IMPACT_CHAIR_MUL : 1.0),
+    label: isChair ? "chair" : "prop"
   });
 }
 

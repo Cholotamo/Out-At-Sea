@@ -5224,6 +5224,17 @@ three/build/three.module.js:
   var MANIP_SOFT_KNEE = 0.72;
   var MANIP_SOFT_MIN = 0.1;
   var CLUTCH_MODES = ["rotate", "window", "table"];
+  var DRAG_LIFT_HAND_H = 1.9;
+  var DRAG_SET_DOWN_H = 0.95;
+  var DRAG_SET_DOWN_GAP = 0.18;
+  var DRAG_BODY_GAP = 0.62;
+  var DRAG_YAW_LEVER = 0.25;
+  var DRAG_UPRIGHT_KP = 45;
+  var DRAG_UPRIGHT_KD = 3.5;
+  var DRAG_UPRIGHT_MAX_TORQUE = 25;
+  var DRAG_RIGHTING_MAX_TORQUE = 11;
+  var DRAG_RIGHT_TIME = 0.5;
+  var DRAG_CLIMB_MAX = 0.18;
   var PINCH_K = 55e-4;
   var PAIR_TAP_MOVE_PX = 30;
   var PAIR_TAP_LAND_MS = 420;
@@ -5337,6 +5348,7 @@ three/build/three.module.js:
   var DOORWAY_X_MIN = -1.4;
   var DOORWAY_X_MAX = -0.46;
   var DOORWAY_TOP_Y = 3.6;
+  var DOOR_SILL = { z0: 3.83, z1: 4.05, h: 0.04 };
   var STEP_TREADS = 2;
   var STEP_DEPTH = 0.28;
   var STEP_RISE = (DECK_WORLD_Y - CABIN_FLOOR_Y) / (STEP_TREADS + 1);
@@ -5356,6 +5368,15 @@ three/build/three.module.js:
   function isInsideCabin(x, z, y) {
     if (y != null && y > CABIN_CEILING_Y) return false;
     return Math.abs(x) <= CABIN_X && z >= CABIN_Z_FORE && z <= CABIN_WALL_Z_AFT;
+  }
+  function stepSurfaceY(x, z) {
+    if (Math.abs(x) > CABIN_X || z < CABIN_Z_FORE) return DECK_WORLD_Y;
+    var inDoorway = x > DOORWAY_X_MIN && x < DOORWAY_X_MAX;
+    if (z >= CABIN_Z_AFT) {
+      return DECK_WORLD_Y + (inDoorway && z > DOOR_SILL.z0 && z < DOOR_SILL.z1 ? DOOR_SILL.h : 0);
+    }
+    if (!inDoorway || z < STEPS_Z_END) return CABIN_FLOOR_Y;
+    return DECK_WORLD_Y - Math.ceil((CABIN_Z_AFT - z) / STEP_DEPTH) * STEP_RISE;
   }
   function standingLevelY(x, z) {
     if (Math.abs(x) > CABIN_X || z < CABIN_Z_FORE || z >= CABIN_Z_AFT) return DECK_WORLD_Y;
@@ -5791,8 +5812,8 @@ three/build/three.module.js:
   var IMPACT_THUMP_MASS_BASE = 0.5;
   var IMPACT_THUMP_MASS_SLOPE = 0.3;
   var IMPACT_THUMP_RATE = 1.04;
-  var IMPACT_STOOL_MUL = 0.72;
-  var IMPACT_STOOL_RATE = 1.28;
+  var IMPACT_CHAIR_MUL = 0.9;
+  var IMPACT_CHAIR_RATE = 1.1;
   var IMPACT_PAIR_SECOND_MUL = 0.72;
   var IMPACT_PITCH_JITTER = 0.07;
   var IMPACT_GAIN_JITTER = 0.08;
@@ -5861,8 +5882,8 @@ three/build/three.module.js:
   var DRAG_SMALL_BED_RMS = 0.01;
   var DRAG_SMALL_RATE_MIN = 0.9;
   var DRAG_SMALL_RATE_MAX = 1.15;
-  var DRAG_STOOL_MUL = 0.6;
-  var DRAG_STOOL_RATE_MUL = 1.2;
+  var DRAG_CHAIR_MUL = 0.85;
+  var DRAG_CHAIR_RATE_MUL = 1.04;
   var DRAG_FABRIC_GAIN = 0.5;
   var DRAG_FABRIC_BED_RMS = 0.024;
   var DRAG_FABRIC_RATE_MIN = 0.85;
@@ -7622,8 +7643,17 @@ three/build/three.module.js:
   var FIDDLE_H = 0.03;
   var FIDDLE_THICK = 0.025;
   var LEEBOARD_H = 0.07, LEEBOARD_THICK = 0.04;
-  var STOOL = { seatR: 0.17, height: 0.46, seatThick: 0.045, mass: 1.8 };
-  var STOOL_SPAWNS = [{ x: 0.8, z: -0.46 }, { x: 0.8, z: 1.27 }];
+  var CHAIR = {
+    width: 0.5,
+    depth: 0.48,
+    seatY: 0.46,
+    seatThick: 0.045,
+    height: 1.05,
+    leg: 0.055,
+    backThick: 0.04,
+    mass: 6
+  };
+  var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
   var FURNITURE_SOLIDS = [];
   function solid(x0, x1, y0, y1, z0, z1, mat, surface) {
     FURNITURE_SOLIDS.push({
@@ -8660,6 +8690,108 @@ three/build/three.module.js:
   function getRapier() {
     return globalThis.RAPIER;
   }
+  function isDragged(hold) {
+    return !!hold && hold.prop.holdClass === "dragged" && !hold.lifted;
+  }
+  function dragTilt(body) {
+    var r = body.rotation();
+    var up = boatWorldToLocalDir(new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)));
+    return Math.acos(Math.max(-1, Math.min(1, up.y)));
+  }
+  function updateDragHold(hold, target) {
+    if (hold.prop.holdClass !== "dragged") return;
+    var handH = boatWorldToLocalPoint(target).y - playerFeetY();
+    if (!hold.lifted) {
+      if (handH > DRAG_LIFT_HAND_H && dragTilt(hold.prop.body) < 0.35) hold.lifted = true;
+      return;
+    }
+    var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
+    if (handH < Math.max(DRAG_SET_DOWN_H, gripH + DRAG_SET_DOWN_GAP)) {
+      hold.lifted = false;
+      hold.uprightBlend = 0;
+    }
+  }
+  function footRise(prop, centre, quat, dx, dz) {
+    var h = prop.tuning.dragHalf, best = -Infinity;
+    [-1, 1].forEach(function(sx) {
+      [-1, 1].forEach(function(sz) {
+        var foot = boatWorldToLocalDir(new THREE.Vector3(sx * h.x, -h.y, sz * h.z).applyQuaternion(quat));
+        best = Math.max(best, stepSurfaceY(centre.x + foot.x + dx, centre.z + foot.z + dz) - centre.y - foot.y);
+      });
+    });
+    return best;
+  }
+  function applyDragForce(hold, body, grabWorld, target, r) {
+    var prop = hold.prop, m = prop.mass;
+    var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
+    var centre = boatWorldToLocalPoint(body.translation());
+    var grab = boatWorldToLocalPoint(grabWorld);
+    var want = boatWorldToLocalPoint(target);
+    var tilt = dragTilt(body);
+    var cx = want.x + centre.x - grab.x - player.x;
+    var cz = want.z + centre.z - grab.z - player.z;
+    var gap = Math.hypot(cx, cz);
+    if (gap < DRAG_BODY_GAP) {
+      if (gap < 0.05) {
+        cx = centre.x - player.x;
+        cz = centre.z - player.z;
+      }
+      var len = Math.hypot(cx, cz) || 1;
+      want.x += cx / len * (DRAG_BODY_GAP - gap);
+      want.z += cz / len * (DRAG_BODY_GAP - gap);
+    }
+    var ex = want.x - grab.x, ez = want.z - grab.z, dist = Math.hypot(ex, ez);
+    if (dist > FREE_BREAK_DIST) return false;
+    if (dist > FREE_STRAIN_DIST && tilt < 0.35) {
+      hold.breakTimer += PHYS_DT;
+      if (hold.breakTimer > 0.3) return false;
+    } else {
+      hold.breakTimer = Math.max(0, hold.breakTimer - PHYS_DT * 2);
+    }
+    var vb = boatPointVelocityWorld(com);
+    var v = boatWorldToLocalDir({ x: lv.x - vb.x, y: lv.y - vb.y, z: lv.z - vb.z });
+    var fx = m * (60 * ex - 9 * v.x), fz = m * (60 * ez - 9 * v.z);
+    var fl = Math.hypot(fx, fz), cap = m * 9.81 * 2;
+    if (fl > cap) {
+      fx *= cap / fl;
+      fz *= cap / fl;
+    }
+    var fy = 0;
+    if (tilt < 0.8 && centre.x > DOORWAY_X_MIN && centre.x < DOORWAY_X_MAX) {
+      var lead = dist > 0.03 ? 0.06 / dist : 0;
+      var rise = footRise(prop, centre, quat, ex * lead, ez * lead);
+      if (rise < DRAG_CLIMB_MAX && rise > (hold.climbing ? -0.01 : 0.012)) {
+        hold.climbing = true;
+        fy = m * (9.81 + 400 * (rise + 0.03) - 30 * v.y);
+        if (rise > 0.01) {
+          fx *= 0.3;
+          fz *= 0.3;
+        }
+      } else hold.climbing = false;
+    } else hold.climbing = false;
+    if (!hold.climbing && v.y < -1) fy = m * 25 * (-1 - v.y);
+    if (fy) body.addForce(boatLocalToWorldDir({ x: 0, y: fy, z: 0 }), true);
+    var f = boatLocalToWorldDir({ x: fx, y: 0, z: fz });
+    body.addForceAtPoint(f, {
+      x: com.x + (grabWorld.x - com.x) * DRAG_YAW_LEVER,
+      y: com.y,
+      z: com.z + (grabWorld.z - com.z) * DRAG_YAW_LEVER
+    }, true);
+    hold.uprightBlend = Math.min(1, (hold.uprightBlend || 0) + PHYS_DT / DRAG_RIGHT_TIME);
+    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
+    var axis = up.clone().cross(boatLocalToWorldDir({ x: 0, y: 1, z: 0 }));
+    if (axis.lengthSq() < 1e-6) {
+      if (tilt > 1) axis.set(1, 0, 0).applyQuaternion(quat);
+      else axis.set(0, 0, 0);
+    } else axis.normalize();
+    var kp = DRAG_UPRIGHT_KP * m * hold.uprightBlend, kd = DRAG_UPRIGHT_KD * m;
+    var spin = new THREE.Vector3(av.x, av.y, av.z);
+    spin.addScaledVector(up, -spin.dot(up));
+    var tq = axis.multiplyScalar(kp * tilt).addScaledVector(spin, -kd).clampLength(0, (tilt > 0.5 ? DRAG_RIGHTING_MAX_TORQUE : DRAG_UPRIGHT_MAX_TORQUE) * m);
+    body.addTorque({ x: tq.x, y: tq.y, z: tq.z }, true);
+    return true;
+  }
   function evaluateThrowGesture(samples, minDepth, maxDepth) {
     if (!samples || samples.length < 3) return null;
     var minD = minDepth != null ? minDepth : DEPTH_MIN;
@@ -8767,7 +8899,7 @@ three/build/three.module.js:
   }
   function throwHeld(gesture, hold) {
     hold = hold || activeHeld();
-    if (!hold || pocketAnimatingHold(hold)) return false;
+    if (!hold || pocketAnimatingHold(hold) || isDragged(hold)) return false;
     var prop = hold.prop, body = prop.body;
     prop.pocketRestoreGuardUntil = 0;
     var grabWorld = heldGrabWorld(hold);
@@ -10372,6 +10504,7 @@ three/build/three.module.js:
     hold = hold || activeHeld();
     if (!hold) return;
     if (!hold.rotating) beginRotate(hold);
+    if (isDragged(hold)) dyPx = 0;
     var qYaw = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(0, 1, 0),
       dxPx * sens
@@ -10625,6 +10758,7 @@ three/build/three.module.js:
       ty *= maxTorque / tl;
       tz *= maxTorque / tl;
     }
+    if (isDragged(hold)) tx = tz = 0;
     body.addTorque({ x: tx, y: ty, z: tz }, true);
   }
   function jointAngle(item) {
@@ -11554,13 +11688,13 @@ three/build/three.module.js:
         label: isSoft ? "wrench(soft)" : wGrp === "wrench" ? "wrench" : "wrenchClank"
       });
     }
-    var isStool = !!prop && prop.tuning.sound === "stool";
+    var isChair = !!prop && prop.tuning.sound === "chair";
     return playImpactGroup("crate", strength, spatial, {
-      rate: isStool ? IMPACT_STOOL_RATE : 1,
+      rate: isChair ? IMPACT_CHAIR_RATE : 1,
       softMul,
       lowpassHz: lpHz,
-      layerMul: layerMul * (isStool ? IMPACT_STOOL_MUL : 1),
-      label: isStool ? "stool" : "prop"
+      layerMul: layerMul * (isChair ? IMPACT_CHAIR_MUL : 1),
+      label: isChair ? "chair" : "prop"
     });
   }
   function notifyPropImpact(info) {
@@ -11756,7 +11890,7 @@ three/build/three.module.js:
       span(DOORWAY_X_MAX, CABIN_X, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
     });
     span(DOORWAY_X_MIN, DOORWAY_X_MAX, DOORWAY_TOP_Y + 0.06, top, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
-    span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + 0.04, 3.83, 4.05);
+    span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + DOOR_SILL.h, DOOR_SILL.z0, DOOR_SILL.z1);
     span(
       -CABIN_WALL_X,
       CABIN_WALL_X,
@@ -12719,6 +12853,11 @@ three/build/three.module.js:
       clutchEngaged: false,
       offsetLat: 0,
       offsetVert: 0,
+      // "dragged" class only (physics/dragHold.js): off the floor yet, upright
+      // servo ramp, and whether it is being hoisted over a step.
+      lifted: false,
+      uprightBlend: 0,
+      climbing: false,
       // This hand until released or passed across by a
       // switch gesture. handBlend eases 0 -> side so a
       // close grab drifts to that hip instead of
@@ -13092,7 +13231,7 @@ three/build/three.module.js:
       new THREE.Vector3(0, 1, 0),
       -player.yaw
     );
-    if (hold.rotating) {
+    if (hold.rotating || isDragged(hold) && dragTilt(hold.prop.body) > 0.2) {
       cy.relQuat.copy(qInvPlayerYaw).multiply(currQuat).normalize();
       cy.yawOffset = 0;
       cy.err = 0;
@@ -13365,6 +13504,16 @@ three/build/three.module.js:
     var t = body.translation(), r = body.rotation();
     var grabWorld = hold.local.clone().applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)).add(new THREE.Vector3(t.x, t.y, t.z));
     var target = computeHandTarget(hold);
+    updateDragHold(hold, target);
+    if (isDragged(hold)) {
+      if (!applyDragForce(hold, body, grabWorld, target, r)) {
+        releaseGrab(false, hold);
+        return;
+      }
+      applyRotateTorque(hold, body, r);
+      applyCarryYawTorque(hold, body);
+      return;
+    }
     var dist = target.distanceTo(grabWorld);
     var constrained = prop.kind === "constrained";
     var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
@@ -14215,6 +14364,9 @@ three/build/three.module.js:
       // toward local +X, flat face normal local +Y,
       // handle along local X.
       holdClass: tuning.holdClass || "free",
+      // "dragged" props (the chair) slide along the floor
+      // upright in one hand and leave it only when the
+      // hand goes well up (see physics/dragHold.js).
       // Pocketable class data: small things only (the
       // wrench; a key or bottle later). Bucket, crate
       // and every constrained item stay unpocketable.
@@ -14691,82 +14843,91 @@ three/build/three.module.js:
         }
       );
     })();
-    (function buildStools() {
-      var half = STOOL.height / 2, legHalf = 0.021, legAt = 0.095;
-      var seatY = half - STOOL.seatThick / 2, legLen = STOOL.height - STOOL.seatThick;
-      var legs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-      STOOL_SPAWNS.forEach(function(at, i) {
-        var seatMat = psxMaterial({ color: 10910280 });
-        var legMat = psxMaterial({ color: 8017204 });
-        var g = new THREE.Group();
-        part(
-          g,
-          flatGeo(new THREE.CylinderGeometry(STOOL.seatR, STOOL.seatR - 0.012, STOOL.seatThick, 12)),
-          seatMat,
-          0,
-          seatY,
-          0
-        );
-        var frame = legs.map(function(l) {
-          return [
-            new THREE.BoxGeometry(legHalf * 2, legLen + 0.01, legHalf * 2),
-            new THREE.Matrix4().makeTranslation(l[0] * legAt, -0.045 / 2 + 5e-3, l[1] * legAt)
-          ];
-        });
-        [-1, 1].forEach(function(s) {
-          frame.push([
-            new THREE.BoxGeometry(legAt * 2, 0.026, 0.022),
-            new THREE.Matrix4().makeTranslation(0, -0.1, s * legAt)
-          ]);
-          frame.push([
-            new THREE.BoxGeometry(0.022, 0.026, legAt * 2),
-            new THREE.Matrix4().makeTranslation(s * legAt, -0.05, 0)
-          ]);
-        });
-        part(g, mergeGeos(frame), legMat, 0, 0, 0);
-        registerProp(
-          i ? "aft stool" : "fore stool",
-          g,
-          new THREE.Vector3(at.x, CABIN_FLOOR_Y + half, at.z),
-          0.3 + i * 0.5,
-          STOOL.mass,
-          [seatMat, legMat],
-          {
-            sound: "stool",
-            handForceMul: 1,
-            torqueMul: 1,
-            throwMul: 1.05,
-            minDepth: 0.44,
-            gravityComp: 0.4,
-            walkLoad: 0.02,
-            heldAngDamp: 1.5,
-            boundRadius: 0.3,
-            releaseLinCap: 9.5,
-            releaseAngCap: 11,
-            colliders: [{
-              cylinder: { r: STOOL.seatR, hy: STOOL.seatThick / 2 },
-              at: { x: 0, y: seatY, z: 0 },
-              massFrac: 0.5
-            }].concat(legs.map(function(l) {
-              return {
-                half: { x: legHalf, y: legLen / 2, z: legHalf },
-                at: { x: l[0] * legAt, y: -0.045 / 2, z: l[1] * legAt },
-                massFrac: 0.125
-              };
-            })),
-            // Slides a little on a steep roll, where the crate never does.
-            colliderFriction: 0.35,
-            colliderRestitution: 0.08,
-            pushHalf: { x: 0.15, y: half, z: 0.15 },
-            pushMu: 0.3,
-            pushGain: 8,
-            pushMaxForce: 60,
-            pushSpeedFactor: 0.82,
-            pushHeight: 0.16,
-            buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.8, angDrag: 4.2 }
-          }
-        );
+    (function buildChair() {
+      var C = CHAIR, half = C.height / 2;
+      var woodMat = psxMaterial({ color: 10910280 });
+      var frameMat = psxMaterial({ color: 8017204 });
+      var g = new THREE.Group();
+      function at(w, h, d, x, y, z) {
+        return [new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeTranslation(x, y - half, z)];
+      }
+      var legX = C.width / 2 - C.leg / 2, legZ = C.depth / 2 - C.leg / 2;
+      var under = C.seatY - C.seatThick;
+      var frame = [];
+      [-1, 1].forEach(function(s) {
+        frame.push(at(C.leg, under + 0.01, C.leg, s * legX, under / 2 + 5e-3, legZ));
+        frame.push(at(C.leg, C.height - 0.02, C.leg, s * legX, C.height / 2 - 0.01, -legZ));
+        frame.push(at(0.026, 0.035, C.depth - 0.05, s * legX, 0.17, 0));
+        frame.push(at(0.024, 0.06, C.depth - 0.05, s * legX, under - 0.03, 0));
       });
+      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under - 0.03, legZ));
+      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under - 0.03, -legZ));
+      frame.push(at(C.width - 0.05, 0.035, 0.026, 0, 0.17, 0));
+      part(g, mergeGeos(frame), frameMat, 0, 0, 0);
+      var planks = [
+        at(C.width + 0.02, C.seatThick, C.depth - C.leg + 0.01, 0, C.seatY - C.seatThick / 2, C.leg / 2),
+        at(C.width + 0.02, 0.12, C.backThick, 0, C.height - 0.06, -legZ),
+        // top rail
+        at(C.width - 0.06, 0.05, 0.028, 0, C.seatY + 0.11, -legZ)
+        // lower rail
+      ];
+      [-1, 0, 1].forEach(function(i) {
+        planks.push(at(0.05, C.height - C.seatY - 0.2, 0.022, i * 0.125, (C.height + C.seatY) / 2, -legZ));
+      });
+      part(g, mergeGeos(planks), woodMat, 0, 0, 0);
+      var colliders = [
+        {
+          half: { x: C.width / 2, y: C.seatThick / 2, z: C.depth / 2 },
+          at: { x: 0, y: C.seatY - C.seatThick / 2 - half, z: 0 },
+          massFrac: 0.35
+        },
+        {
+          half: { x: C.width / 2, y: (C.height - C.seatY) / 2, z: C.backThick / 2 },
+          at: { x: 0, y: (C.height + C.seatY) / 2 - half, z: -legZ },
+          massFrac: 0.25
+        }
+      ];
+      [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function(l) {
+        colliders.push({
+          half: { x: C.leg / 2, y: under / 2, z: C.leg / 2 },
+          at: { x: l[0] * legX, y: under / 2 - half, z: l[1] * legZ },
+          massFrac: 0.1
+        });
+      });
+      registerProp(
+        "chair",
+        g,
+        new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z),
+        CHAIR_SPAWN.yaw,
+        C.mass,
+        [woodMat, frameMat],
+        {
+          holdClass: "dragged",
+          sound: "chair",
+          handForceMul: 1,
+          torqueMul: 1,
+          throwMul: 0.8,
+          minDepth: 0.5,
+          gravityComp: 0.4,
+          walkLoad: 0.05,
+          heldAngDamp: 1.6,
+          boundRadius: 0.6,
+          releaseLinCap: 6.5,
+          releaseAngCap: 7,
+          dragHalf: { x: C.width / 2, y: half, z: C.depth / 2 },
+          colliders,
+          // Slides a little on a steep roll, where the crate never does.
+          colliderFriction: 0.35,
+          colliderRestitution: 0.05,
+          pushHalf: { x: C.width / 2, y: half, z: C.depth / 2 },
+          pushMu: 0.35,
+          pushGain: 8,
+          pushMaxForce: 90,
+          pushSpeedFactor: 0.7,
+          pushHeight: 0.2,
+          buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.06, eqDraft: 0.24, linDrag: 3.8, angDrag: 4.2 }
+        }
+      );
     })();
   }
   function requestLock() {
@@ -15518,17 +15679,17 @@ three/build/three.module.js:
       var fg = brushSpeed >= DRAG_MIN_SPEED ? DRAG_FABRIC_GAIN * (0.16 + 0.84 * Math.pow(ft, 0.78)) : 0;
       var fr = lerp(DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX, ft);
       if (driveVoice("fabric:" + prop.name, "dragFabric", fg, fr, spatial, dt)) activeLabels.push("fabric");
-      if (prop.name === "crate" || prop.tuning.sound === "stool") {
-        var stool = prop.name !== "crate";
+      if (prop.name === "crate" || prop.tuning.sound === "chair") {
+        var chair = prop.name !== "crate";
         var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
         var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
         var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
-        if (stool) {
-          wg *= DRAG_STOOL_MUL;
-          wr *= DRAG_STOOL_RATE_MUL;
+        if (chair) {
+          wg *= DRAG_CHAIR_MUL;
+          wr *= DRAG_CHAIR_RATE_MUL;
         }
         if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
-          activeLabels.push(stool ? "stool" : "crate");
+          activeLabels.push(chair ? "chair" : "crate");
         }
       } else if (prop.name === "wrench") {
         var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));

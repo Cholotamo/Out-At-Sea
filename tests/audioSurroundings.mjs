@@ -596,27 +596,27 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     t.updateAudio(1 / 60);
     const heldCrate = { ...t.getAudioState().continuous.voices['drag:crate'] };
 
-    // 4b. Bedding: cloth replaces the prop's own scrape, and every prop thumps; stools knock.
+    // 4b. Bedding: cloth replaces the prop's own scrape, and every prop thumps; the chair knocks.
     crate.audioMotion.onBedding = true;
     for (let i = 0; i < 8; i++) t.updateAudio(0.1);
     const v4 = t.getAudioState().continuous.voices;
     const bedding = { fabric: { ...v4['fabric:crate'] }, wood: { ...v4['drag:crate'] }, thumps: [] };
     crate.audioMotion.onBedding = false;
     crate.audioMotion.slideSpeed = 0;
-    const stool = t.props.find((p) => p.name === 'fore stool');
-    stool.audioMotion = { contactActive: true, slideSpeed: 1.1, rollSpeed: 0, localX: 0, localZ: 6, isHeld: false };
+    const chair = t.props.find((p) => p.name === 'chair');
+    chair.audioMotion = { contactActive: true, slideSpeed: 1.1, rollSpeed: 0, localX: 0, localZ: 6, isHeld: false };
     t.updateAudio(1 / 60);
-    bedding.stoolDrag = { ...t.getAudioState().continuous.voices['drag:fore stool'] };
-    stool.audioMotion.slideSpeed = 0;
-    [wrench, bucket, stool, crate].forEach((p) => {
+    bedding.chairDrag = { ...t.getAudioState().continuous.voices['drag:chair'] };
+    chair.audioMotion.slideSpeed = 0;
+    [wrench, bucket, chair, crate].forEach((p) => {
       const before = t.getAudioState().impacts.counts;
       t.notifyPropImpact({ propA: p, surfaceMaterial: 'bedding', impactSpeed: 3, localX: 0, localZ: 6, force: true });
       const a = t.getAudioState().impacts;
       const other = Object.keys(before).filter((k) => k !== 'thump' && a.counts[k] !== before[k]);
       bedding.thumps.push({ n: a.counts.thump - before.thump, other, label: a.lastLabel });
     });
-    t.notifyPropImpact({ propA: stool, surfaceMaterial: 'wood', impactSpeed: 3, localX: 0, localZ: 6, force: true });
-    bedding.stoolLabel = t.getAudioState().impacts.lastLabel;
+    t.notifyPropImpact({ propA: chair, surfaceMaterial: 'wood', impactSpeed: 3, localX: 0, localZ: 6, force: true });
+    bedding.chairLabel = t.getAudioState().impacts.lastLabel;
 
     // 5. Door & fore hatch hinge creaks + cross-door muffling from shut cabin.
     crate.audioMotion.slideSpeed = 0;
@@ -661,9 +661,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(batchD.heldCrate.active, true, `${label}: held prop scraping activates drag:crate`);
   assert.equal(batchD.bedding.fabric.active, true, `${label}: sliding on bedding plays the fabric bed`);
   assert.equal(batchD.bedding.wood.active, false, `${label}: ...and hushes the prop's own scrape`);
-  assert.equal(batchD.bedding.stoolDrag.active, true, `${label}: a sliding stool scrapes`);
+  assert.equal(batchD.bedding.chairDrag.active, true, `${label}: a sliding chair scrapes`);
   assert.deepEqual(batchD.bedding.thumps, Array(4).fill({ n: 1, other: [], label: 'thump' }), `${label}: every prop only thumps on bedding`);
-  assert.equal(batchD.bedding.stoolLabel, 'stool', `${label}: stool knocks on wood`);
+  assert.equal(batchD.bedding.chairLabel, 'chair', `${label}: chair knocks on wood`);
   assert.equal(batchD.doorHinge?.active, true, `${label}: cabin door hinge creak activates`);
   assert.equal(batchD.doorHinge?.muffled, false, `${label}: cabin door hinge stays unmuffled at threshold`);
   assert.equal(batchD.hatchHinge?.active, true, `${label}: fore hatch hinge creak activates`);

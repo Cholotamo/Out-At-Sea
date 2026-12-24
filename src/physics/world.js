@@ -25,6 +25,7 @@ import {
   STEP_BOARD_TOP_Y,
   STEP_DEPTH,
   STEP_RISE,
+  DOOR_SILL,
   STEP_TREADS,
   STEPS_Z_END
 } from "../config/cabin.js";
@@ -160,7 +161,7 @@ function addCabinColliders() {
     span(DOORWAY_X_MAX, CABIN_X, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
   });
   span(DOORWAY_X_MIN, DOORWAY_X_MAX, DOORWAY_TOP_Y + 0.06, top, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
-  span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + 0.04, 3.83, 4.05);   // threshold
+  span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + DOOR_SILL.h, DOOR_SILL.z0, DOOR_SILL.z1);   // threshold
   span(-CABIN_WALL_X, CABIN_WALL_X, base - 0.1, CABIN_FLOOR_Y,
     CABIN_WALL_Z_FORE, CABIN_WALL_Z_AFT, DECK_FRICTION);
   span(-CABIN_WALL_X, CABIN_WALL_X, CABIN_CEILING_Y, top, CABIN_WALL_Z_FORE, CABIN_Z_AFT);
@@ -385,7 +386,7 @@ function setupPhysics() {
     } else if (prop.colliderSpecs) {
       // Compound shapes from the prop's tuning spec
       // (the wrench: handle, jaw prongs, ring
-      // segments; a stool: seat and legs), mass split by massFrac so the
+      // segments; the chair: seat, back and legs), mass split by massFrac so the
       // centre of mass sits where the shape says.
       prop.colliderSpecs.forEach(function (spec) {
         var shape = spec.cylinder ?

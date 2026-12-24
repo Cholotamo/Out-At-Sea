@@ -2,7 +2,7 @@
  * @module physics/handPhysics
  * Spring-damper physics hand targets, depth chase, held-target velocity,
  * carry-yaw stabilization, gripped-tool orientation servo, joint
- * velocity-servo assist, and capped PD hand forces applied at exact grab points.
+ * velocity-servo assist (dragged props: see physics/dragHold), and capped PD hand forces applied at exact grab points.
  */
 
 import { THREE } from "../lib/three.js";
@@ -50,6 +50,7 @@ import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld
 } from "./boatPhysics.js";
+import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function applyGripServo(hold, body, r) {
@@ -143,7 +144,8 @@ export function updateCarryYawState(hold) {
   cy.lastPlayerYaw = player.yaw;
   var qInvPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(0, 1, 0), -player.yaw);
-  if (hold.rotating) {
+  // A fallen chair standing up has no yaw of its own to keep yet.
+  if (hold.rotating || (isDragged(hold) && dragTilt(hold.prop.body) > 0.2)) {
     cy.relQuat.copy(qInvPlayerYaw).multiply(currQuat).normalize();
     cy.yawOffset = 0;
     cy.err = 0;
@@ -466,6 +468,16 @@ export function applyHandForce(hold) {
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
     .add(new THREE.Vector3(t.x, t.y, t.z));
   var target = computeHandTarget(hold);
+  updateDragHold(hold, target);
+  if (isDragged(hold)) {
+    if (!applyDragForce(hold, body, grabWorld, target, r)) {
+      releaseGrab(false, hold);
+      return;
+    }
+    applyRotateTorque(hold, body, r);
+    applyCarryYawTorque(hold, body);
+    return;
+  }
   var dist = target.distanceTo(grabWorld);
   // Grip break: wedged or walked away from, the hand slips.
   // A constrained item gets a little more strain room —
