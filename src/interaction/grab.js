@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { EYE } from "../config/boat.js";
+import { EYE, LAYER_NO_SHADOW } from "../config/boat.js";
 import {
   FLOOR_POINT_MAX_H,
   FLOOR_POINT_MIN_H,
@@ -51,6 +51,7 @@ var raycaster = null;
 
 export function buildGrabOccluders() {
   raycaster = new THREE.Raycaster();
+  raycaster.layers.enable(LAYER_NO_SHADOW);   // porthole walls still block a grab
   worldState.grabOccluders.length = 0;
   sceneState.boatRoot.traverse(function (o) {
     if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);

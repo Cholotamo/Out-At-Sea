@@ -7,6 +7,7 @@
 
 import { THREE } from "../lib/three.js";
 import { DECK_WORLD_Y } from "../config/boat.js";
+import { standingLevelY } from "../config/cabin.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
   BOAT_BUOYANCY_STATIONS,
@@ -191,7 +192,7 @@ function detectCalmDeckLandings() {
       var relVyLocal = prop.body.linvel().y;
       var prevVy = boatState.propPrevDeckVy.get(prop);
       if (prevVy != null && prevVy < -LANDING_MIN_SPEED && relVyLocal > -0.25 &&
-          pt.y >= DECK_WORLD_Y - 0.1 && pt.y <= DECK_WORLD_Y + 1.2) {
+          pt.y >= standingLevelY(pt.x, pt.z) - 0.1 && pt.y <= DECK_WORLD_Y + 1.2) {
         var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
         notifyDeckPropLanding(prop, impactJ, pt.x, pt.z);
       }
@@ -308,7 +309,8 @@ export function stepBoatBuoyancy(dt) {
         .applyQuaternion(_invQuat).y;
       var prevVy = boatState.propPrevDeckVy.get(prop);
       if (prevVy != null && prevVy < -LANDING_MIN_SPEED && relVyLocal > -0.25 &&
-          _tmpVec2.y >= DECK_WORLD_Y - 0.1 && _tmpVec2.y <= DECK_WORLD_Y + 1.2) {
+          _tmpVec2.y >= standingLevelY(_tmpVec2.x, _tmpVec2.z) - 0.1 &&
+          _tmpVec2.y <= DECK_WORLD_Y + 1.2) {
         var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
         lv.y -= Math.min(0.08, impactJ / BOAT_MASS);
         _tmpLocalAngVel.x += (-_tmpVec2.z * (-impactJ)) / BOAT_I_PITCH;

@@ -256,7 +256,7 @@ export function throwHeld(gesture, hold) {
     // ever pushes along the motion the joint allows,
     // in whichever sense you are aiming. Aim up at the
     // hatch handle and it flings open; aim down and it
-    // slams. Stand in the vestibule and throw and the
+    // slams. Stand in the cabin and throw and the
     // door flings open; throw from the aft deck and it
     // slams shut. Impulse scaled by mass, with a quarter
     // extra because a free prop keeps its whole launch

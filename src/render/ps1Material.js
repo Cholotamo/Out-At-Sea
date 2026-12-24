@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { BOAT_SCALE, SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
+import { BOAT_SCALE, LAYER_NO_SHADOW, LAYER_SHADOW_ONLY, SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
 import { SEA_WAVES } from "../config/sea.js";
 import { sceneState } from "../state/scene.js";
 import { updateModeCue } from "../interaction/cues.js";
@@ -163,6 +163,10 @@ export function initPs1AndShadows() {
   sceneState.shadowCam = new THREE.OrthographicCamera(
     -SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT,
     SHADOW_DISTANCE - 12, SHADOW_DISTANCE + 12);
+  // Walls with openings are drawn without casting; thin twins cast for them
+  // (layer constants in config/boat.js).
+  sceneState.shadowCam.layers.enable(LAYER_SHADOW_ONLY);
+  sceneState.camera.layers.enable(LAYER_NO_SHADOW);
   sceneState.shadowRT = new THREE.WebGLRenderTarget(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,

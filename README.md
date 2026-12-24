@@ -2,7 +2,7 @@
 
 Live alone at sea on your little boat.
 
-A first-person physics prototype aboard a small retired harbour tug, built with Three.js and Rapier. Retro PS1-style rendering, a buoyancy-driven rocking hull on animated coastal swells, two active hands, exact-point grabbing, pocketing, hinged hatch and cabin door, and Amnesia-inspired physical interaction.
+A first-person physics prototype aboard a small retired harbour tug, built with Three.js and Rapier. Retro PS1-style rendering, a buoyancy-driven rocking hull on animated coastal swells, two active hands, exact-point grabbing, pocketing, hinged hatch and cabin door, a sunken cabin to step down into, and Amnesia-inspired physical interaction.
 
 Open `index.html` in a browser, or enable GitHub Pages for this repository to play it from a link.
 
@@ -48,6 +48,7 @@ npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling b
 npm run test:push    # Playwright weight-tiered prop push, rolling-bucket resistance & knockback checks
 npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex bucket containment & timing checks
 npm run test:door    # Playwright cabin door push & blocking checks
+npm run test:cabin   # Playwright cabin, companionway, porthole & muffling checks
 npm run test:carry   # Playwright carried-object facing stabilization checks
 npm run test:pocket  # Playwright pocket smoothness & abort handoff checks
 npm run test:manip   # Playwright compact manipulation, reel-in, pocket & throw checks

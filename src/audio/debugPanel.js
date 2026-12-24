@@ -32,7 +32,7 @@ var SLIDERS = [
   { key: "worldContinuousGain", label: "Drag/Roll", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "playerGain", label: "Player", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "masterCutoffHz", label: "Master LP", min: 2000, max: 12000, step: 50, fmt: function (v) { return Math.round(v) + "Hz"; } },
-  { key: "vestibuleShutCutoffHz", label: "Shut LP", min: 300, max: 3000, step: 25, fmt: function (v) { return Math.round(v) + "Hz"; } }
+  { key: "cabinShutCutoffHz", label: "Shut LP", min: 300, max: 3000, step: 25, fmt: function (v) { return Math.round(v) + "Hz"; } }
 ];
 
 function stopPanelEvent(e) {
@@ -59,7 +59,7 @@ function formatTuningJson() {
     worldContinuousGain: Number(audioTuning.worldContinuousGain.toFixed(3)),
     playerGain: Number(audioTuning.playerGain.toFixed(3)),
     masterCutoffHz: Math.round(audioTuning.masterCutoffHz),
-    vestibuleShutCutoffHz: Math.round(audioTuning.vestibuleShutCutoffHz)
+    cabinShutCutoffHz: Math.round(audioTuning.cabinShutCutoffHz)
   });
 }
 

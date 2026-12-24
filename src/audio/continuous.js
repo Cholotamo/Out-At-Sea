@@ -72,11 +72,9 @@ import {
   ROLL_METAL_RATE_MAX,
   ROLL_METAL_RATE_MIN,
   ROLL_MIN_SPIN,
-  VESTIBULE_X_MAX,
-  VESTIBULE_X_MIN,
-  VESTIBULE_Z_MIN,
   audioTuning
 } from "../config/audio.js";
+import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
@@ -143,12 +141,7 @@ function logLerp(a, b, t) {
   return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
 }
 
-function isInsideVestibule(x, z) {
-  return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX &&
-    z >= VESTIBULE_Z_MIN && z <= 3.95;
-}
-
-function computeContinuousSpatial(localX, localZ, isDoorThreshold) {
+function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
   var dist = Math.hypot(localX - player.x, localZ - player.z);
   var distT = clamp01((dist - CONT_DIST_NEAR_M) /
     Math.max(0.01, CONT_DIST_FAR_M - CONT_DIST_NEAR_M));
@@ -156,14 +149,14 @@ function computeContinuousSpatial(localX, localZ, isDoorThreshold) {
   var pan = computeBoatLocalPan(localX, localZ, CONT_MAX_PAN);
 
   var playerIn = audioState.metrics.insideFactor > 0.5;
-  var sourceIn = isInsideVestibule(localX, localZ);
+  var sourceIn = isInsideCabin(localX, localZ, localY);
   var crossDoor = !isDoorThreshold && (playerIn !== sourceIn);
   var cutoffHz = 18000;
   var muffleGain = 1.0;
 
   if (crossDoor) {
     var shutFactor = 1 - audioState.metrics.doorOpen;
-    var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
+    var shutHz = Math.min(audioTuning.cabinShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
     cutoffHz = logLerp(CONT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
     muffleGain = lerp(CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL, shutFactor);
   }
@@ -417,7 +410,7 @@ export function updateContinuous(dt) {
       ? am.rollSpeed : 0;
     var lx = am ? am.localX : prop.spawn.x;
     var lz = am ? am.localZ : prop.spawn.z;
-    var spatial = computeContinuousSpatial(lx, lz, false);
+    var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : undefined);
 
     if (prop.name === "crate") {
       var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));

@@ -11,6 +11,7 @@
     "test:push": "node tests/propWeightPush.mjs",
     "test:tunnel": "node tests/antiTunneling.mjs",
     "test:door": "node tests/cabinDoor.mjs",
+    "test:cabin": "node tests/cabin.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:joystick": "node tests/joystickArea.mjs",
     "test:recovery": "node tests/touchRecovery.mjs",

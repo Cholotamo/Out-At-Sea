@@ -1,0 +1,58 @@
+/**
+ * @module config/cabin
+ * Cabin and companionway dimensions (boat-local world metres), shared by the
+ * cabin geometry, player footing, static colliders and audio muffling, plus the
+ * porthole layout shared by the deckhouse walls and the cabin lining.
+ */
+
+import { BOAT_SCALE, DECK_WORLD_Y, RADIUS } from "./boat.js";
+
+/* ================= Room =================
+   Inner faces of the cabin lining. The deckhouse walls sit just outside. */
+export var CABIN_X = 2.04;               // port / starboard, symmetric
+export var CABIN_Z_FORE = -2.83;
+export var CABIN_Z_AFT = 3.73;
+export var CABIN_FLOOR_Y = DECK_WORLD_Y - 0.35;
+export var CABIN_CEILING_Y = 3.65;     // 4.7cm under the roof, so the roof never snaps through
+export var CABIN_WALL_X = 2.2125;        // deckhouse outer faces
+export var CABIN_WALL_Z_FORE = -3.0;
+export var CABIN_WALL_Z_AFT = 3.92;
+
+/* ================= Doorway + companionway =================
+   Two treads, so three equal drops from the deck to the cabin floor. */
+export var DOORWAY_X_MIN = -1.4;
+export var DOORWAY_X_MAX = -0.46;
+export var DOORWAY_TOP_Y = 3.6;
+export var STEP_TREADS = 2;
+export var STEP_DEPTH = 0.28;
+export var STEP_RISE = (DECK_WORLD_Y - CABIN_FLOOR_Y) / (STEP_TREADS + 1);
+export var STEPS_Z_END = CABIN_Z_AFT - STEP_TREADS * STEP_DEPTH;
+export var STEP_BOARD_THICK = 0.05;      // side boards, just outside the doorway width
+export var STEP_BOARD_TOP_Y = DECK_WORLD_Y + 0.3;
+/* The player's slope runs one body radius past the side boards: that is the
+   nearest point where you can leave the companionway sideways, so the slope
+   and the cabin floor always meet at the same height. */
+export var RAMP_Z_END = STEPS_Z_END - RADIUS;
+
+/* ================= Portholes ================= */
+export var PORTHOLE_Y = 1.92 * BOAT_SCALE;
+export var PORTHOLE_R = 0.16 * BOAT_SCALE;        // ring centreline
+export var PORTHOLE_TUBE = 0.035 * BOAT_SCALE;
+export var PORTHOLE_HALF = 0.127 * BOAT_SCALE;    // square wall cut-out; the ring hides its corners
+export var PORTHOLES_SIDE_Z = [-1.45, -0.35, 0.65, 1.5].map(function (z) { return z * BOAT_SCALE; });
+export var PORTHOLES_FORE_X = [-0.75 * BOAT_SCALE, 0.75 * BOAT_SCALE];
+export var PORTHOLES_AFT_X = [0.72 * BOAT_SCALE];
+
+/** Is a boat-local point in the cabin? Omit y for sources known to be at deck level. */
+export function isInsideCabin(x, z, y) {
+  if (y != null && y > CABIN_CEILING_Y) return false;   // on the roof
+  return Math.abs(x) <= CABIN_X && z >= CABIN_Z_FORE && z <= CABIN_WALL_Z_AFT;
+}
+
+/** Standing level under the player: deck, smooth companionway slope, or cabin floor. */
+export function standingLevelY(x, z) {
+  if (Math.abs(x) > CABIN_X || z < CABIN_Z_FORE || z >= CABIN_Z_AFT) return DECK_WORLD_Y;
+  if (x < DOORWAY_X_MIN || x > DOORWAY_X_MAX || z <= RAMP_Z_END) return CABIN_FLOOR_Y;
+  var t = (z - RAMP_Z_END) / (CABIN_Z_AFT - RAMP_Z_END);
+  return CABIN_FLOOR_Y + (DECK_WORLD_Y - CABIN_FLOOR_Y) * t * t * (3 - 2 * t);
+}

@@ -74,6 +74,13 @@ export function initTexturesAndMaterials() {
   sceneState.textures.rustTex = plankTexture("#96503c", "rgba(74,32,24,0.7)", "rgba(255,190,150,0.10)", true);
   sceneState.textures.rustTex.wrapS = sceneState.textures.rustTex.wrapT = THREE.RepeatWrapping;
   sceneState.textures.rustTex.repeat.set(3, 1);
+  // Cabin: painted boards, green wainscot, varnished sole.
+  sceneState.textures.cabinWallTex = plankTexture("#d9ccaa", "rgba(110,92,62,0.45)", "rgba(255,250,230,0.18)", true);
+  sceneState.textures.wainscotTex = plankTexture("#41584a", "rgba(16,28,22,0.6)", "rgba(200,230,205,0.08)", true);
+  sceneState.textures.cabinFloorTex = plankTexture("#8a5f3a", "rgba(44,26,12,0.7)", "rgba(255,214,150,0.12)", true);
+  ["cabinWallTex", "wainscotTex", "cabinFloorTex"].forEach(function (key) {
+    sceneState.textures[key].wrapS = sceneState.textures[key].wrapT = THREE.RepeatWrapping;
+  });
   sceneState.textures.strawTex = canvasTexture(96, 96, function (g, w, h) {
     g.fillStyle = "#c9b183"; g.fillRect(0, 0, w, h);
     for (var i = 0; i < 130; i++) {
@@ -118,6 +125,12 @@ export function initTexturesAndMaterials() {
   sceneState.materials.creamMat = std(0xe3d7ba);
   sceneState.materials.brassMat = std(0xb08a45);
   sceneState.materials.glassMat = std(0x18262c, 0x0d2028);
+  sceneState.materials.glintMat = std(0x9fb0ac, 0x5a6664);
+  sceneState.materials.cabinWallMat = psxMaterial({ map: sceneState.textures.cabinWallTex });
+  sceneState.materials.wainscotMat = psxMaterial({ map: sceneState.textures.wainscotTex });
+  sceneState.materials.cabinFloorMat = psxMaterial({ map: sceneState.textures.cabinFloorTex });
+  sceneState.materials.cabinStepMat = std(0x7a5534);
+  sceneState.materials.cabinTrimMat = std(0xb98d55);
   sceneState.materials.orangeMat = std(0xd96a2e);
   sceneState.materials.whiteMat = std(0xe9e2d2);
   sceneState.materials.ropeMat = std(0xa68d63);

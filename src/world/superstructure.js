@@ -1,14 +1,16 @@
 /**
  * @module world/superstructure
- * Wheelhouse, aft cabin and vestibule, funnel/roof gear, aft mast with flag
+ * Wheelhouse, deckhouse trim and roof, funnel/roof gear, aft mast with flag
  * and rigging, deck gear (bollards, rope coils, winch drum), and fenders.
  */
 
 import { THREE } from "../lib/three.js";
 import { DECK_Y } from "../config/boat.js";
+import { CABIN_X, CABIN_Z_FORE } from "../config/cabin.js";
 import { sceneState } from "../state/scene.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { addCollider, addWorldCollider, box, cyl, localBox, part, tubeBetween } from "./buildHelpers.js";
+import { buildDeckhouseAndCabin } from "./cabin.js";
 import { deckHalfWidth } from "./hull.js";
 
 export function buildSuperstructure() {
@@ -20,15 +22,6 @@ export function buildSuperstructure() {
     localBox(g, w, h, 0.09, sceneState.materials.glassMat, 0, 0, 0.012);
     localBox(g, 0.045, h, 0.05, sceneState.materials.creamMat, 0, 0, 0.055);
     localBox(g, w, 0.045, 0.05, sceneState.materials.creamMat, 0, 0, 0.055);
-    return g;
-  }
-  function porthole(x, y, z, rotY) {
-    var g = new THREE.Group();
-    g.position.set(x, y, z); g.rotation.y = rotY;
-    sceneState.boat.add(g);
-    var disc = part(g, flatGeo(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 14)), sceneState.materials.glassMat, 0, 0, 0.01);
-    disc.rotation.x = Math.PI / 2;
-    part(g, flatGeo(new THREE.TorusGeometry(0.16, 0.035, 6, 16)), sceneState.materials.brassMat, 0, 0, 0.035);
     return g;
   }
   function lifeRing(x, y, z, rotY) {
@@ -55,21 +48,11 @@ export function buildSuperstructure() {
     return g;
   }
 
-  // Rust-red lower deckhouse, built as panels so the aft
-  // face has a real doorway (local x -0.933..-0.307, the
-  // old painted door's spot) into a small dark vestibule.
-  // Exterior dimensions are unchanged: x ±1.475, deck to
-  // y 2.5, z -2.0..2.6 local. The hinged door itself is a
-  // constrained interactable built in world units below
-  // (buildCabinDoor); the vestibule is enclosed on all
-  // sides so peeking in reads as a dark entry, not the
-  // hollow shell of the deckhouse.
-  box(0.09, 1.38, 4.6, sceneState.materials.rustMat, -1.43, DECK_Y + 0.69, 0.3);   // port wall
-  box(0.09, 1.38, 4.6, sceneState.materials.rustMat, 1.43, DECK_Y + 0.69, 0.3);    // starboard wall
-  box(2.95, 1.38, 0.09, sceneState.materials.rustMat, 0, DECK_Y + 0.69, -1.955);   // fore wall
-  box(0.542, 1.38, 0.09, sceneState.materials.rustMat, -1.204, DECK_Y + 0.69, 2.555); // aft, port of door
-  box(1.782, 1.38, 0.09, sceneState.materials.rustMat, 0.584, DECK_Y + 0.69, 2.555);  // aft, starboard of door
-  box(0.627, 0.1, 0.09, sceneState.materials.rustMat, -0.62, 2.45, 2.555);         // header over door
+  // Rust-red lower deckhouse. Its walls, with real porthole
+  // openings and the aft doorway, and the cabin inside them
+  // are built in world/cabin.js. The hinged door itself is a
+  // constrained interactable (buildCabinDoor).
+  buildDeckhouseAndCabin();
   // Skirting, split around the doorway so the threshold
   // stays a low step, not a 30cm sill.
   box(0.13, 0.2, 4.72, sceneState.materials.darkMat, -1.475, DECK_Y + 0.1, 0.3);
@@ -81,42 +64,16 @@ export function buildSuperstructure() {
   [[-1.46, -1.98], [1.46, -1.98], [-1.46, 2.58], [1.46, 2.58]].forEach(function (p) {
     box(0.13, 1.38, 0.13, std(0x5d3428), p[0], DECK_Y + 0.69, p[1]);
   });
-  // Vestibule interior: dark panelled entry, local z
-  // 1.68..2.6 (world 2.52..3.9, about 1.38m deep), wide
-  // enough to step in and turn. A lantern and coat hooks
-  // on the back wall give the peek something to find.
-  var vestMat = std(0x2e3a34);
-  var vestDarkMat = std(0x1c2420);
-  box(0.04, 1.32, 0.92, vestMat, -0.953, 1.78, 2.14);
-  box(0.04, 1.32, 0.92, vestMat, -0.287, 1.78, 2.14);
-  box(0.71, 1.32, 0.04, vestMat, -0.62, 1.78, 1.7);
-  box(0.71, 0.04, 0.92, vestDarkMat, -0.62, 2.46, 2.14);
-  box(0.67, 0.013, 0.92, std(0x4a3a28), -0.62, 1.1265, 2.14);
-  box(0.5, 0.9, 0.02, vestDarkMat, -0.62, 1.72, 1.725);       // back panel
-  box(0.56, 0.04, 0.03, sceneState.materials.brassMat, -0.62, 2.19, 1.73);         // hook rail
-  [-0.8, -0.62, -0.44].forEach(function (x) {
-    part(sceneState.boat, flatGeo(new THREE.SphereGeometry(0.028, 8, 6)),
-      sceneState.materials.brassMat, x, 2.13, 1.76);
-  });
-  var vestLamp = part(sceneState.boat, flatGeo(new THREE.SphereGeometry(0.055, 10, 8)),
-    std(0x554a30, 0xd8a85a), -0.62, 2.32, 1.8);
-  vestLamp.scale.set(1, 1.25, 1);
-  cyl(0.012, 0.012, 0.1, sceneState.materials.blackMat, -0.62, 2.42, 1.8, 6);
-  // Player collision (world units): solid forward of the
-  // vestibule back wall, and either side of the doorway
-  // aft of it. The doorway gap itself is guarded by the
-  // door's own swinging segment blocker, so a shut door
-  // keeps you out and an open one lets you step in.
-  addWorldCollider(-2.2125, 2.2125, -3.0, 2.52);
-  addWorldCollider(-2.2125, -1.4, 2.52, 3.92);
-  addWorldCollider(-0.46, 2.2125, 2.52, 3.92);
 
   // Ochre wooden wheelhouse with a curved overhanging roof.
   box(3.1, 1.58, 2.5, sceneState.materials.ochreMat, 0, 3.38, -1.15);
   [[-1.53, -2.38], [1.53, -2.38], [-1.53, 0.08], [1.53, 0.08]].forEach(function (p) {
     box(0.13, 1.58, 0.13, std(0x7a5a2e), p[0], 3.38, p[1]);
   });
-  addCollider(0, -1.15, 3.1, 2.5);
+  // Its overhang blocks the deck alongside, not the cabin below it.
+  addWorldCollider(-2.325, -CABIN_X, -3.6, 0.15);
+  addWorldCollider(CABIN_X, 2.325, -3.6, 0.15);
+  addWorldCollider(-2.325, 2.325, -3.6, CABIN_Z_FORE);
   (function wheelhouseRoof() {
     var s = new THREE.Shape();
     s.moveTo(-1.84, 0);
@@ -150,15 +107,6 @@ export function buildSuperstructure() {
   var sternBoard = box(1.5, 0.34, 0.05, psxMaterial({ map: sceneState.textures.sternTex }), 0, 1.62, 7.3);
   sternBoard.rotation.y = Math.PI;
 
-  // Portholes along the rust-red deckhouse, life rings.
-  // (The aft door is the real hinged cabin door below.)
-  [-1.45, -0.35, 0.65, 1.5].forEach(function (z) {
-    porthole(1.49, 1.92, z, Math.PI / 2);
-    porthole(-1.49, 1.92, z, -Math.PI / 2);
-  });
-  porthole(-0.75, 1.92, -2.01, Math.PI);
-  porthole(0.75, 1.92, -2.01, Math.PI);
-  porthole(0.72, 1.92, 2.61, 0);
   lifeRing(1.56, 1.95, 2.15, Math.PI / 2);
   lifeRing(-1.56, 1.95, 2.15, -Math.PI / 2);
 

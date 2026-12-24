@@ -1,7 +1,7 @@
 /**
  * @module config/audio
  * Tunable master mix, warmth filter, gapless crossfade looper, spatial water
- * lap, midship engine bed, and cabin vestibule / door muffling constants.
+ * lap, midship engine bed, and cabin / door muffling constants.
  *
  * Default bed gains compensate for the measured source levels in
  * `src/assets/sounds/ambience/` (mean / peak):
@@ -29,7 +29,7 @@ export var AUDIO_LOOP_LOOKAHEAD_SEC = 0.35;
 
 /* ================= Base ambience bed gains =================
    Calibrated from volumedetect so main sits softly under everything,
-   engine sits ~4.5-5 dB below main on open deck (warmer in vestibule),
+   engine sits ~4.5-5 dB below main on open deck (warmer in the cabin),
    and water lap sweeps from subtle mid-deck to prominent at the rail. */
 export var AMBIENCE_MAIN_GAIN = 0.60;
 export var AMBIENCE_ENGINE_GAIN = 0.72;
@@ -54,29 +54,28 @@ export var ENGINE_NEAR_DIST_M = 2.2;
 export var ENGINE_FAR_DIST_M = 10.5;
 export var ENGINE_FAR_GAIN_MUL = 0.50;
 export var ENGINE_MAX_PAN = 0.40;
-export var ENGINE_VESTIBULE_BOOST = 0.25;
+export var ENGINE_CABIN_BOOST = 0.25;
 export var ENGINE_DOORWAY_POS = { x: -0.93, z: 3.94 };
 export var ENGINE_DOOR_LEAK_RADIUS_M = 3.5;
 export var ENGINE_DOOR_LEAK_BOOST = 0.18;
 
-/* ================= Cabin vestibule & door muffling =================
-   Matches vestibule walls in src/world/superstructure.js (world x -1.43..-0.43,
-   z 2.52..3.92) and hinged cabin door in src/world/interactables.js. */
-export var VESTIBULE_X_MIN = -1.43;
-export var VESTIBULE_X_MAX = -0.43;
-export var VESTIBULE_Z_MIN = 2.2;
-export var VESTIBULE_Z_THRESH_IN = 3.55;
-export var VESTIBULE_Z_THRESH_OUT = 4.10;
+/* ================= Cabin & door muffling =================
+   The muffled zone is the whole cabin (bounds in config/cabin.js), easing in
+   through the doorway from the aft deck. */
+export var CABIN_Z_THRESH_IN = 3.55;
+export var CABIN_Z_THRESH_OUT = 4.10;
 export var CABIN_DOOR_OPEN_RAD = 1.15;
-export var VESTIBULE_OPEN_ENCLOSURE = 0.45;
+// Enclosure with the door open: half muffled by the door, quieter toward the bow.
+export var CABIN_OPEN_ENCLOSURE = 0.45;
+export var CABIN_OPEN_ENCLOSURE_FORE = 0.70;
 export var OUTDOOR_OPEN_CUTOFF_HZ = 16000;
 export var OUTDOOR_FILTER_Q = 0.707;
-export var VESTIBULE_OPEN_CUTOFF_HZ = 2500;
-export var VESTIBULE_SHUT_CUTOFF_HZ = 800;
-export var VESTIBULE_MAIN_OPEN_MUL = 0.65;
-export var VESTIBULE_MAIN_SHUT_MUL = 0.28;
-export var VESTIBULE_LAP_OPEN_MUL = 0.60;
-export var VESTIBULE_LAP_SHUT_MUL = 0.20;
+export var CABIN_OPEN_CUTOFF_HZ = 2500;
+export var CABIN_SHUT_CUTOFF_HZ = 800;
+export var CABIN_MAIN_OPEN_MUL = 0.65;
+export var CABIN_MAIN_SHUT_MUL = 0.28;
+export var CABIN_LAP_OPEN_MUL = 0.60;
+export var CABIN_LAP_SHUT_MUL = 0.20;
 
 /* ================= Slice 2: roll-reactive water lap ================= */
 export var WATER_LAP_ROLL_REF_RAD = 2.5 * Math.PI / 180;
@@ -92,7 +91,7 @@ export var WATER_LAP_ROLL_MUL_MAX = 1.32;
    - hull_creak_weak_rocking.mp3:   -36.9 dB / -16.2 dB
    - hull_creak_weak_impact.mp3:    -45.5 dB / -16.1 dB */
 export var BOAT_CREAKS_GAIN = 1.0;
-export var BOAT_CREAK_VESTIBULE_BOOST = 0.20;
+export var BOAT_CREAK_CABIN_BOOST = 0.20;
 export var CREAK_ONESHOT_OFFSET_SEC = 0.04;
 export var CREAK_ONESHOT_FADEIN_SEC = 0.018;
 
@@ -313,7 +312,7 @@ export var audioTuning = {
   worldContinuousGain: WORLD_CONTINUOUS_GAIN,
   playerGain: PLAYER_SOUNDS_GAIN,
   masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
-  vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
+  cabinShutCutoffHz: CABIN_SHUT_CUTOFF_HZ
 };
 
 export function resetAudioTuning() {
@@ -326,5 +325,5 @@ export function resetAudioTuning() {
   audioTuning.worldContinuousGain = WORLD_CONTINUOUS_GAIN;
   audioTuning.playerGain = PLAYER_SOUNDS_GAIN;
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
-  audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
+  audioTuning.cabinShutCutoffHz = CABIN_SHUT_CUTOFF_HZ;
 }

@@ -76,11 +76,9 @@ import {
   SPLASH_SMALL_GAIN,
   SPLASH_SPEED_MAX,
   SPLASH_SPEED_MIN,
-  VESTIBULE_X_MAX,
-  VESTIBULE_X_MIN,
-  VESTIBULE_Z_MIN,
   audioTuning
 } from "../config/audio.js";
+import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import {
@@ -167,11 +165,6 @@ function logLerp(a, b, t) {
   return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
 }
 
-function isInsideVestibule(x, z) {
-  return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX &&
-    z >= VESTIBULE_Z_MIN && z <= 3.95;
-}
-
 function propMaterialKind(prop) {
   if (!prop) return "wood";
   if (prop.name === "crate") return "wood";
@@ -250,14 +243,14 @@ export function computeImpactSpatial(localX, localZ, opts) {
   var pan = computeBoatLocalPan(localX, localZ, IMPACT_MAX_PAN);
 
   var playerIn = audioState.metrics.insideFactor > 0.5;
-  var sourceIn = opts.alwaysOutside ? false : isInsideVestibule(localX, localZ);
+  var sourceIn = opts.alwaysOutside ? false : isInsideCabin(localX, localZ, opts.localY);
   var crossDoor = !opts.isDoorThreshold && (playerIn !== sourceIn);
   var cutoffHz = 0;
   var muffleGain = 1.0;
 
   if (crossDoor) {
     var shutFactor = 1 - audioState.metrics.doorOpen;
-    var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, IMPACT_CROSS_DOOR_OPEN_HZ);
+    var shutHz = Math.min(audioTuning.cabinShutCutoffHz, IMPACT_CROSS_DOOR_OPEN_HZ);
     cutoffHz = logLerp(IMPACT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
     muffleGain = lerp(IMPACT_CROSS_DOOR_OPEN_MUL, IMPACT_CROSS_DOOR_SHUT_MUL, shutFactor);
   }
@@ -414,7 +407,8 @@ export function notifyPropImpact(info) {
   );
   var spatial = computeImpactSpatial(info.localX || 0, info.localZ || 0, {
     alwaysOutside: false,
-    isDoorThreshold: false
+    isDoorThreshold: false,
+    localY: info.localY
   });
 
   var played = false;

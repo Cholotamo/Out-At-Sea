@@ -5,11 +5,12 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
+import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
-import { addCollider, addWorldCollider, box, boxGeo, cyl, localBox, part, tubeBetween } from "./buildHelpers.js";
+import { addCollider, addWorldCollider, box, boxGeo, cyl, holedSlab, localBox, part, tubeBetween } from "./buildHelpers.js";
+import { addGlints } from "./cabin.js";
 import { bollard, ropeCoil } from "./superstructure.js";
 
 export var INTERACTABLE_PRESETS = {
@@ -270,8 +271,8 @@ export function buildInteractables() {
   })();
 
   /* Cabin door: hinged slab in the deckhouse aft doorway,
-     opening outward over the aft deck into the dark
-     vestibule carved above. Built in world units like the
+     opening outward over the aft deck into the sunken
+     cabin (world/cabin.js). Built in world units like the
      hatch. Hinge line x -1.37, z 3.94 (just proud of the
      aft face at z 3.9), axis -Y so a positive joint angle
      swings the free edge aft/outward, 0..106 degrees —
@@ -312,7 +313,10 @@ export function buildInteractables() {
       return part(door, flatGeo(new THREE.CylinderGeometry(r, r, h, seg || 10)),
         mat, x, y, z);
     }
-    dbox(0.88, 1.87, 0.07, doorMat, 0.44, 0.035, 0);          // slab
+    // Slab, with a real opening for the porthole in its upper panel.
+    holedSlab(door, [0, 0.88, -0.9, 0.97], 0.07,
+      [[0.44 - 0.118, 0.44 + 0.118, 0.43 - 0.118, 0.43 + 0.118]], [0.88, 1.87],
+      doorMat, 0, 0, 0);
     // Panel mouldings, both faces.
     [0.045, -0.045].forEach(function (z) {
       dbox(0.62, 0.05, 0.02, doorTrimMat, 0.44, 0.78, z);
@@ -325,13 +329,16 @@ export function buildInteractables() {
       dbox(0.05, 0.59, 0.02, doorTrimMat, 0.725, -0.45, z);
     });
     dbox(0.8, 0.26, 0.015, doorDarkMat, 0.44, -0.76, 0.045);  // kick plate
-    // Porthole in the upper panel.
+    // Porthole glass: unseen but still tappable as part of the door,
+    // marked only by its glints.
     var disc = dcyl(0.13, 0.09, doorGlassMat, 0.44, 0.43, 0, 14);
     disc.rotation.x = Math.PI / 2;
+    disc.visible = false;
+    addGlints(door, 0.117, 0.43, 0.44);
     part(door, flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
-      doorBrassMat, 0.44, 0.43, 0.05);
+      doorBrassMat, 0.44, 0.43, 0.05).layers.set(LAYER_NO_SHADOW);
     part(door, flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
-      doorBrassMat, 0.44, 0.43, -0.05);
+      doorBrassMat, 0.44, 0.43, -0.05).layers.set(LAYER_NO_SHADOW);
     // Lever handles, both faces, near the free edge.
     [1, -1].forEach(function (s) {
       var rose = dcyl(0.045, 0.03, doorBrassMat, 0.78, -0.05, s * 0.055, 10);
@@ -374,7 +381,7 @@ export function buildInteractables() {
       // Intent-based directional body push + passive swing
       // blocking (see applyDoorBodyPush): walking into
       // either face pushes the slab away from that face
-      // (vestibule shoulders it open, latch and all; port
+      // (cabin side shoulders it open, latch and all; port
       // side shoulders an open door shut), while walking
       // parallel through the doorway or standing still
       // applies zero push. A swinging or auto-latching

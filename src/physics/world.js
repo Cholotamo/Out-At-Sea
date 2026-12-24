@@ -10,6 +10,25 @@ import { THREE } from "../lib/three.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import {
+  CABIN_CEILING_Y,
+  CABIN_FLOOR_Y,
+  CABIN_WALL_X,
+  CABIN_WALL_Z_AFT,
+  CABIN_WALL_Z_FORE,
+  CABIN_X,
+  CABIN_Z_AFT,
+  CABIN_Z_FORE,
+  DOORWAY_TOP_Y,
+  DOORWAY_X_MAX,
+  DOORWAY_X_MIN,
+  STEP_BOARD_THICK,
+  STEP_BOARD_TOP_Y,
+  STEP_DEPTH,
+  STEP_RISE,
+  STEP_TREADS,
+  STEPS_Z_END
+} from "../config/cabin.js";
+import {
   PHYS_DT,
   POCKET_RESTORE_ANG_CAP,
   POCKET_RESTORE_LIN_CAP,
@@ -116,6 +135,44 @@ function addStaticLocalCylinder(cx, cy, cz, r, h, friction, material) {
 }
 
 
+// Deckhouse walls, sunken cabin floor, ceiling and companionway. The steps are
+// real square edges for props; the player walks standingLevelY() instead.
+function addCabinColliders() {
+  function span(x0, x1, y0, y1, z0, z1, friction, material) {
+    addStaticCuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2,
+      (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, friction,
+      material !== undefined ? material : "wood");
+  }
+  var base = CABIN_FLOOR_Y - 0.1, top = CABIN_CEILING_Y + 0.045;
+  // Each wall is two layers, so it sounds of wood from inside the cabin and
+  // like the rest of the superstructure from the deck.
+  var skin = 0.036;
+  [[0, skin, "wood"], [skin, CABIN_WALL_X - CABIN_X, null]].forEach(function (layer) {
+    var a = layer[0], b = layer[1], mat = layer[2];
+    var zFore = CABIN_Z_FORE, zAft = CABIN_Z_AFT;
+    var foreEnd = mat ? zFore - a : CABIN_WALL_Z_FORE, aftEnd = mat ? zAft : CABIN_WALL_Z_AFT;
+    span(-CABIN_X - b, -CABIN_X - a, base, top, foreEnd, aftEnd, null, mat);
+    span(CABIN_X + a, CABIN_X + b, base, top, foreEnd, aftEnd, null, mat);
+    span(-CABIN_X, CABIN_X, base, top, mat ? zFore - b : CABIN_WALL_Z_FORE, zFore - a, null, mat);
+    // The door slab swings in the gap with clearance at both jambs.
+    span(-CABIN_X, DOORWAY_X_MIN, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
+    span(DOORWAY_X_MAX, CABIN_X, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
+  });
+  span(DOORWAY_X_MIN, DOORWAY_X_MAX, DOORWAY_TOP_Y + 0.06, top, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
+  span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + 0.04, 3.83, 4.05);   // threshold
+  span(-CABIN_WALL_X, CABIN_WALL_X, base - 0.1, CABIN_FLOOR_Y,
+    CABIN_WALL_Z_FORE, CABIN_WALL_Z_AFT, DECK_FRICTION);
+  span(-CABIN_WALL_X, CABIN_WALL_X, CABIN_CEILING_Y, top, CABIN_WALL_Z_FORE, CABIN_Z_AFT);
+  for (var i = 1; i <= STEP_TREADS; i++) {
+    var zEdge = CABIN_Z_AFT - i * STEP_DEPTH;
+    span(DOORWAY_X_MIN, DOORWAY_X_MAX, base, DECK_WORLD_Y - i * STEP_RISE,
+      zEdge, zEdge + STEP_DEPTH, DECK_FRICTION);
+  }
+  [DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MAX].forEach(function (x) {
+    span(x, x + STEP_BOARD_THICK, base, STEP_BOARD_TOP_Y, STEPS_Z_END, CABIN_Z_AFT);
+  });
+}
+
 function setupPhysics() {
   physicsState.world = new globalThis.RAPIER.World({ x: 0, y: -9.81, z: 0 });
   physicsState.world.timestep = PHYS_DT;
@@ -129,9 +186,10 @@ function setupPhysics() {
       .setTranslation(0, 0, 0)
       .setRotation({ x: 0, y: 0, z: 0, w: 1 }));
 
-  // Merged deck strips (17 colliders, down from ~94) following the hull width,
+  // Merged deck strips following the hull width,
   // top flush at DECK_WORLD_Y, edges tucked under the bulwarks. Bands crossing
-  // the fore-hatch hold (x ±1.02, z -8.28..-6.57) split strictly port/starboard.
+  // the fore-hatch hold (x ±1.02, z -8.28..-6.57) split strictly port/starboard,
+  // as do those beside the sunken cabin.
   var deckBands = [
     [-10.35, -9.65, false],
     [-9.65,  -9.00, false],
@@ -139,10 +197,10 @@ function setupPhysics() {
     [-8.28,  -7.425, true],
     [-7.425, -6.57, true],
     [-6.57,  -5.00, false],
-    [-5.00,  -2.50, false],
-    [-2.50,   0.00, false],
-    [ 0.00,   2.50, false],
-    [ 2.50,   5.00, false],
+    [-5.00,  CABIN_Z_FORE, false],
+    [CABIN_Z_FORE, 0.00, false, true],
+    [ 0.00, CABIN_Z_AFT, false, true],
+    [CABIN_Z_AFT, 5.00, false],
     [ 5.00,   6.75, false],
     [ 6.75,   8.10, false],
     [ 8.10,   9.20, false],
@@ -150,16 +208,17 @@ function setupPhysics() {
     [10.05,  10.70, false]
   ];
   deckBands.forEach(function (band) {
-    var z0 = band[0], z1 = band[1], splitHatch = band[2];
+    var z0 = band[0], z1 = band[1], splitHatch = band[2], splitCabin = band[3];
     var zMid = (z0 + z1) / 2;
-    var rowHz = (z1 - z0) / 2 + (splitHatch ? 0.0 : 0.006);
+    var rowHz = (z1 - z0) / 2 + (splitHatch || splitCabin ? 0.0 : 0.006);
     var halfW = Math.max(0.15, deckHalfWidth(zMid / BOAT_SCALE) - 0.12) * BOAT_SCALE;
-    if (splitHatch && halfW > 1.1) {
-      var segHx = (halfW - 1.02) / 2;
+    if (splitHatch || splitCabin) {
+      var innerX = splitCabin ? CABIN_X : 1.02;
+      var segHx = (halfW - innerX) / 2;
       addStaticCuboid(segHx, 0.12, rowHz,
-        -(1.02 + segHx), DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
+        -(innerX + segHx), DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
       addStaticCuboid(segHx, 0.12, rowHz,
-        1.02 + segHx, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
+        innerX + segHx, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
     } else {
       addStaticCuboid(halfW, 0.12, rowHz,
         0, DECK_WORLD_Y - 0.12, zMid, 0, DECK_FRICTION, "wood");
@@ -193,16 +252,7 @@ function setupPhysics() {
     }
   })();
   // Superstructure and deck gear, from the visual dimensions.
-  // Deckhouse: solid forward of the vestibule back wall
-  // (world z 2.52), walls either side of the doorway aft
-  // of it, ceiling + header over the door, low threshold.
-  // The door slab swings in the gap with clearance at
-  // both jambs; props dropped in the vestibule stay in.
-  addStaticCuboid(2.2125, 1.035, 2.76, 0, DECK_WORLD_Y + 1.035, -0.24, 0);
-  addStaticCuboid(0.40625, 1.035, 0.7, -1.80625, DECK_WORLD_Y + 1.035, 3.22, 0);
-  addStaticCuboid(1.33625, 1.035, 0.7, 0.87625, DECK_WORLD_Y + 1.035, 3.22, 0);
-  addStaticCuboid(0.47, 0.045, 0.7, -0.93, 3.705, 3.22, 0, null, "wood");   // vestibule ceiling
-  addStaticCuboid(0.51, 0.02, 0.11, -0.93, DECK_WORLD_Y + 0.02, 3.94, 0, null, "wood"); // threshold
+  addCabinColliders();
   addStaticLocalBox(0, 2.53, 0.3, 3.25, 0.13, 4.9);            // its roof
   addStaticLocalBox(0, 3.38, -1.15, 3.1, 1.58, 2.5, null, "wood");           // wheelhouse
   addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86, null, "wood");         // wheelhouse roof
@@ -630,6 +680,7 @@ function updateAudioMotion() {
     var pos = body.translation();
     var localPos = boatWorldToLocalPoint(pos, _amLocalPt);
     am.localX = localPos.x;
+    am.localY = localPos.y;
     am.localZ = localPos.z;
     am.isHeld = !!holdForProp(prop);
 
@@ -926,6 +977,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             impactSpeed: hit.impactSpeed,
             localX: localHit.x,
             localZ: localHit.z,
+            localY: localHit.y,
             isHeldA: !!holdForProp(hit.propA),
             isHeldB: !!(hit.propB && holdForProp(hit.propB))
           });

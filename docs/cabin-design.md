@@ -24,7 +24,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 
 ## Sunken floor + steps
 - Cabin floor ~0.35m below deck level, two companionway steps down from
-  the door, headroom ~2.4m.
+  the door, headroom ~2.3m.
 - Player: invisible smooth ramp / step-up allowance, gentle camera dip,
   no snagging, no jump. Feet height must follow the sunken floor
   (floor reach is feet-relative and must keep working).
@@ -43,7 +43,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
   index.html, checkpoint/, vendor/.
 
 ## Slices
-1. Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
+1. **Built, awaiting phone verdict.** Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
    sunken floor + steps (player ramp + prop step colliders), colliders,
    occlusion, muffling zone. Empty room, walk in/out, door still works.
 2. Furniture: bunk, galley counter, table+stools, shelf, drawer unit,

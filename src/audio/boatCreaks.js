@@ -14,7 +14,7 @@ import weakRockingUrl from "../assets/sounds/boat/hull_creak_weak_rocking.mp3";
 import strongRockingUrl from "../assets/sounds/boat/hull_creak_strong_rocking.mp3";
 import weakImpactUrl from "../assets/sounds/boat/hull_creak_weak_impact.mp3";
 import {
-  BOAT_CREAK_VESTIBULE_BOOST,
+  BOAT_CREAK_CABIN_BOOST,
   CREAK_FOOT_CHANCE_BASE,
   CREAK_FOOT_CHANCE_CARRY_BONUS,
   CREAK_FOOT_COOLDOWN_MAX,
@@ -231,7 +231,7 @@ export function updateBoatCreaks(dt) {
   var m = audioState.metrics;
   var boatBusGain = Math.max(
     0,
-    audioTuning.boatCreaksGain * (1 + BOAT_CREAK_VESTIBULE_BOOST * m.insideFactor)
+    audioTuning.boatCreaksGain * (1 + BOAT_CREAK_CABIN_BOOST * m.insideFactor)
   );
   m.boatBusGain = boatBusGain;
 

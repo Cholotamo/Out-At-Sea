@@ -133,7 +133,7 @@ export function getAudioSnapshot() {
       worldContinuousGain: audioTuning.worldContinuousGain,
       playerGain: audioTuning.playerGain,
       masterCutoffHz: audioTuning.masterCutoffHz,
-      vestibuleShutCutoffHz: audioTuning.vestibuleShutCutoffHz
+      cabinShutCutoffHz: audioTuning.cabinShutCutoffHz
     },
     creaks: {
       lastType: c.lastType,

@@ -1,8 +1,8 @@
 /**
  * @module audio/surroundings
  * Slice 1 spatial ambience controller: harbour main bed, rail-reactive /
- * stereo-panned water lap loop, midship engine loop with vestibule warmth and
- * open-door leak, and cabin vestibule + door lowpass muffling.
+ * stereo-panned water lap loop, midship engine loop with cabin warmth and
+ * open-door leak, and cabin + door lowpass muffling.
  */
 
 import mainLoopUrl from "../assets/sounds/ambience/ambience_main_loop.mp3";
@@ -21,21 +21,19 @@ import {
   ENGINE_MAX_PAN,
   ENGINE_NEAR_DIST_M,
   ENGINE_POS,
-  ENGINE_VESTIBULE_BOOST,
+  ENGINE_CABIN_BOOST,
   HULL_BOW_Z,
   HULL_STERN_Z,
   OUTDOOR_OPEN_CUTOFF_HZ,
-  VESTIBULE_LAP_OPEN_MUL,
-  VESTIBULE_LAP_SHUT_MUL,
-  VESTIBULE_MAIN_OPEN_MUL,
-  VESTIBULE_MAIN_SHUT_MUL,
-  VESTIBULE_OPEN_CUTOFF_HZ,
-  VESTIBULE_OPEN_ENCLOSURE,
-  VESTIBULE_X_MAX,
-  VESTIBULE_X_MIN,
-  VESTIBULE_Z_MIN,
-  VESTIBULE_Z_THRESH_IN,
-  VESTIBULE_Z_THRESH_OUT,
+  CABIN_LAP_OPEN_MUL,
+  CABIN_LAP_SHUT_MUL,
+  CABIN_MAIN_OPEN_MUL,
+  CABIN_MAIN_SHUT_MUL,
+  CABIN_OPEN_CUTOFF_HZ,
+  CABIN_OPEN_ENCLOSURE,
+  CABIN_OPEN_ENCLOSURE_FORE,
+  CABIN_Z_THRESH_IN,
+  CABIN_Z_THRESH_OUT,
   WATER_LAP_CALM_MUL,
   WATER_LAP_DIP_WEIGHT,
   WATER_LAP_EDGE_FAR_M,
@@ -51,6 +49,7 @@ import {
   WATER_LAP_SIDE_DIP_BOOST,
   audioTuning
 } from "../config/audio.js";
+import { CABIN_X, CABIN_Z_FORE } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
@@ -103,20 +102,14 @@ function getCabinDoor() {
 }
 
 function computeInsideFactor(x, z) {
-  if (z < VESTIBULE_Z_MIN || z > VESTIBULE_Z_THRESH_OUT) return 0;
+  if (z < CABIN_Z_FORE || z > CABIN_Z_THRESH_OUT) return 0;
   var zFactor = 1;
-  if (z > VESTIBULE_Z_THRESH_IN) {
+  if (z > CABIN_Z_THRESH_IN) {
     zFactor = 1 - smooth01(
-      (z - VESTIBULE_Z_THRESH_IN) / (VESTIBULE_Z_THRESH_OUT - VESTIBULE_Z_THRESH_IN)
+      (z - CABIN_Z_THRESH_IN) / (CABIN_Z_THRESH_OUT - CABIN_Z_THRESH_IN)
     );
   }
-  var featherX = 0.15;
-  var xFactor = 1;
-  if (x < VESTIBULE_X_MIN) {
-    xFactor = 1 - smooth01((VESTIBULE_X_MIN - x) / featherX);
-  } else if (x > VESTIBULE_X_MAX) {
-    xFactor = 1 - smooth01((x - VESTIBULE_X_MAX) / featherX);
-  }
+  var xFactor = 1 - smooth01((Math.abs(x) - CABIN_X) / 0.15);
   return xFactor * zFactor;
 }
 
@@ -188,7 +181,7 @@ export function computeSurroundingsMix() {
   var px = player.x;
   var pz = player.z;
 
-  // 1. Cabin vestibule & hinged door muffling.
+  // 1. Cabin & hinged door muffling.
   var insideFactor = computeInsideFactor(px, pz);
   audioState.insideLatched = insideFactor > 0.5;
 
@@ -202,24 +195,26 @@ export function computeSurroundingsMix() {
     }
   }
   var doorOpen = clamp01(doorAngle / CABIN_DOOR_OPEN_RAD);
-  var enclosure = insideFactor * (1 - doorOpen * (1 - VESTIBULE_OPEN_ENCLOSURE));
+  var openEnclosure = lerp(CABIN_OPEN_ENCLOSURE, CABIN_OPEN_ENCLOSURE_FORE,
+    smooth01((CABIN_Z_THRESH_IN - pz) / (CABIN_Z_THRESH_IN - CABIN_Z_FORE)));
+  var enclosure = insideFactor * (1 - doorOpen * (1 - openEnclosure));
 
-  var openSplit = VESTIBULE_OPEN_ENCLOSURE;
+  var openSplit = CABIN_OPEN_ENCLOSURE;
   var outdoorCutoffHz;
   var mainEncMul;
   var lapEncMul;
-  var shutCutoff = Math.min(audioTuning.vestibuleShutCutoffHz, VESTIBULE_OPEN_CUTOFF_HZ);
+  var shutCutoff = Math.min(audioTuning.cabinShutCutoffHz, CABIN_OPEN_CUTOFF_HZ);
 
   if (enclosure <= openSplit) {
     var tOpen = openSplit > 0 ? enclosure / openSplit : 0;
-    outdoorCutoffHz = logLerp(OUTDOOR_OPEN_CUTOFF_HZ, VESTIBULE_OPEN_CUTOFF_HZ, tOpen);
-    mainEncMul = lerp(1.0, VESTIBULE_MAIN_OPEN_MUL, tOpen);
-    lapEncMul = lerp(1.0, VESTIBULE_LAP_OPEN_MUL, tOpen);
+    outdoorCutoffHz = logLerp(OUTDOOR_OPEN_CUTOFF_HZ, CABIN_OPEN_CUTOFF_HZ, tOpen);
+    mainEncMul = lerp(1.0, CABIN_MAIN_OPEN_MUL, tOpen);
+    lapEncMul = lerp(1.0, CABIN_LAP_OPEN_MUL, tOpen);
   } else {
     var tShut = (enclosure - openSplit) / Math.max(1e-4, 1 - openSplit);
-    outdoorCutoffHz = logLerp(VESTIBULE_OPEN_CUTOFF_HZ, shutCutoff, tShut);
-    mainEncMul = lerp(VESTIBULE_MAIN_OPEN_MUL, VESTIBULE_MAIN_SHUT_MUL, tShut);
-    lapEncMul = lerp(VESTIBULE_LAP_OPEN_MUL, VESTIBULE_LAP_SHUT_MUL, tShut);
+    outdoorCutoffHz = logLerp(CABIN_OPEN_CUTOFF_HZ, shutCutoff, tShut);
+    mainEncMul = lerp(CABIN_MAIN_OPEN_MUL, CABIN_MAIN_SHUT_MUL, tShut);
+    lapEncMul = lerp(CABIN_LAP_OPEN_MUL, CABIN_LAP_SHUT_MUL, tShut);
   }
 
   // 2. Water lap: rail proximity, roll-weighted edge pan, motion swell, look-down, seaCalm.
@@ -290,7 +285,7 @@ export function computeSurroundingsMix() {
     (1 + WATER_LAP_LOOK_DOWN_BOOST * lookDown) *
     calmMul * waterLapRollMul * lapEncMul);
 
-  // 3. Engine: midship falloff, gentle pan, vestibule warmth & open-door leak.
+  // 3. Engine: midship falloff, gentle pan, cabin warmth & open-door leak.
   var distEng = Math.hypot(px - ENGINE_POS.x, pz - ENGINE_POS.z);
   var engDistT = smooth01(
     (distEng - ENGINE_NEAR_DIST_M) / Math.max(1e-4, ENGINE_FAR_DIST_M - ENGINE_NEAR_DIST_M)
@@ -304,7 +299,7 @@ export function computeSurroundingsMix() {
     smooth01(1 - distDoor / ENGINE_DOOR_LEAK_RADIUS_M);
   var engineGain = Math.max(0,
     audioTuning.engineGain *
-    (engDistMul + ENGINE_VESTIBULE_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak));
+    (engDistMul + ENGINE_CABIN_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak));
 
   m.insideFactor = insideFactor;
   m.doorOpen = doorOpen;

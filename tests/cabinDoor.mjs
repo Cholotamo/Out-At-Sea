@@ -152,7 +152,7 @@ async function run() {
         resetCrate();
         releaseAllKeys();
         setDoor(startTheta, 0);
-        setPlayer(-1.03, 4.6, 0); // forward (-Z) into vestibule while brushing door segment
+        setPlayer(-1.03, 4.6, 0); // forward (-Z) into cabin while brushing door segment
         let minTheta = startTheta;
         pressKey('w', true);
         stepFrames(45, () => {
@@ -236,7 +236,7 @@ async function run() {
       resetCrate();
       releaseAllKeys();
       setDoor(0, 0);
-      setPlayer(-0.93, 3.45, Math.PI); // inside vestibule facing +Z (out)
+      setPlayer(-0.93, 3.45, Math.PI); // inside cabin facing +Z (out)
       pressKey('w', true);
       stepFrames(90);
       pressKey('w', false);
@@ -302,10 +302,10 @@ async function run() {
       const u7 = 0.44;
       const cx7 = -1.37 + Math.cos(s6bStart) * u7;
       const cz7 = 3.94 + Math.sin(s6bStart) * u7;
-      // Doorway-side normal (pointing toward -Z inside vestibule).
+      // Doorway-side normal (pointing toward -Z inside cabin).
       const n7x = -Math.sin(s6bStart);
       const n7z = Math.cos(s6bStart);
-      // Place player on the -Z (vestibule/doorway) side so closing door moves into player.
+      // Place player on the -Z (cabin/doorway) side so closing door moves into player.
       setPlayer(cx7 - n7x * 0.35, cz7 - n7z * 0.35, Math.PI);
       const s6bX0 = t.player.x;
       const s6bZ0 = t.player.z;
@@ -325,7 +325,7 @@ async function run() {
       crate.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       crate.body.wakeUp();
-      setPlayer(-0.93, 3.45, Math.PI); // inside vestibule pushing +Z into closed door
+      setPlayer(-0.93, 3.45, Math.PI); // inside cabin pushing +Z into closed door
       pressKey('w', true);
       stepFrames(90);
       pressKey('w', false);

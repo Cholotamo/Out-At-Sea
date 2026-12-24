@@ -2,7 +2,7 @@
  * @module audio/playerSounds
  * Slice 5 player one-shots routed into `audioState.buses.playerBus` (terms in
  * CONTEXT.md):
- *   - `footsteps_wood_01..03.mp3`  footfalls, on deck and in the vestibule
+ *   - `footsteps_wood_01..03.mp3`  footfalls, on deck and in the cabin
  *   - `cloth_rustle_01.mp3`        a tool going into or out of a pocket
  *   - `door_latch_click.mp3`       two clicks in one file: unlatch, then latch
  *

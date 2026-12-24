@@ -22,7 +22,7 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
  * @property {number} bobAmp - Current bob amplitude
  * @property {number} bobTimer - Sample-and-hold bob update timer
  * @property {number} bobY - Current vertical bob offset (m)
- * @property {number} feetY - World Y of the surface under the feet
+ * @property {number} feetY - Boat-local Y of the surface under the feet
  */
 
 /** @type {PlayerState} */
@@ -33,10 +33,10 @@ export var player = {
   walking: false,
   bobPhase: 0, bobAmp: 0, bobTimer: 0,
   bobY: 0,
-  // World Y of the surface under the feet — the standing
-  // level. Today that is always the main deck; a future
-  // upper deck / wheelhouse roof sets this instead of
-  // moving the eye alone, so eye, shadow, capsule and
-  // floor reach all agree about which floor you are on.
+  // Boat-local Y of the surface under the feet — the standing
+  // level. updatePlayer() reads it from standingLevelY(): the
+  // deck, the companionway slope or the sunken cabin floor, so
+  // eye, shadow, capsule and floor reach all agree about which
+  // floor you are on.
   feetY: DECK_WORLD_Y
 };

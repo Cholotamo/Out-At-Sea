@@ -2,10 +2,11 @@
  * @module player/movement
  * Substepped player movement, bulwark clamping, circle-vs-box wall sliding,
  * weight-tiered prop blocking with heavy slow-cargo yielding, knockback decay,
- * carried-item walk speed scaling, roof/hatch elevation, and head bob.
+ * carried-item walk speed scaling, deck/companionway/cabin standing level, and head bob.
  */
 
 import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
+import { standingLevelY } from "../config/cabin.js";
 import { PLAYER_KNOCKBACK_DECAY, PROP_HEAVY_YIELD_MASS } from "../config/interaction.js";
 import {
   FOOTING_DEADZONE_G,
@@ -273,6 +274,7 @@ export function updatePlayer(dt) {
     }
   }
 
+  player.feetY = standingLevelY(player.x, player.z);
   syncCameraAndShadow();
 }
 

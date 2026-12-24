@@ -1,11 +1,12 @@
 /**
  * @module world/hull
- * Flat water plane, lofted tugboat hull shell, deck with fore-hatch cutout,
+ * Flat water plane, lofted tugboat hull shell, deck with fore-hatch and cabin openings,
  * bulwarks, cap rail, rub rail, and deck half-width query helpers.
  */
 
 import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, DECK_Y } from "../config/boat.js";
+import { CABIN_X, CABIN_Z_AFT, CABIN_Z_FORE } from "../config/cabin.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -91,7 +92,15 @@ export function buildWaterAndHull() {
   // shader, not its geometry.
   (function buildDeck() {
     var cols = 17, pos = [], uv = [], idx = [];
-    worldState.HULL_STATIONS.forEach(function (st) {
+    // Extra rows at the cabin's fore and aft ends: between them the
+    // deck is really cut away over the sunken cabin, so sun, sight
+    // and the grab ray all pass through the opening.
+    var cutX = (CABIN_X + 0.01) / BOAT_SCALE;
+    var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = CABIN_Z_AFT / BOAT_SCALE;
+    var rows = worldState.HULL_STATIONS.map(function (st) { return { z: st.z, w: st.w }; });
+    [cutFore, cutAft].forEach(function (z) { rows.push({ z: z, w: deckHalfWidth(z) }); });
+    rows.sort(function (a, b) { return a.z - b.z; });
+    rows.forEach(function (st) {
       for (var j = 0; j < cols; j++) {
         var t = -1 + (2 * j) / (cols - 1);
         var x = t * (st.w - 0.04);
@@ -99,8 +108,26 @@ export function buildWaterAndHull() {
         uv.push(x, -st.z);
       }
     });
-    for (var i = 0; i < worldState.HULL_STATIONS.length - 1; i++) {
+    function quadStrip(xa0, xa1, xb0, xb1, za, zb) {
+      var n = pos.length / 3;
+      [[xa0, za], [xb0, zb], [xa1, za], [xb1, zb]].forEach(function (p) {
+        pos.push(p[0], DECK_Y, p[1]);
+        uv.push(p[0], -p[1]);
+      });
+      idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+    }
+    for (var i = 0; i < rows.length - 1; i++) {
+      var ra = rows[i], rb = rows[i + 1];
+      var cut = ra.z >= cutFore && rb.z <= cutAft;
       for (var j = 0; j < cols - 1; j++) {
+        var t0 = -1 + (2 * j) / (cols - 1), t1 = -1 + (2 * (j + 1)) / (cols - 1);
+        var wa = ra.w - 0.04, wb = rb.w - 0.04;
+        if (cut && Math.max(t0 * wa, t0 * wb) < cutX && Math.min(t1 * wa, t1 * wb) > -cutX) {
+          // Trim quads that straddle the opening; drop those inside it.
+          if (Math.min(t0 * wa, t0 * wb) < -cutX) quadStrip(t0 * wa, -cutX, t0 * wb, -cutX, ra.z, rb.z);
+          if (Math.max(t1 * wa, t1 * wb) > cutX) quadStrip(cutX, t1 * wa, cutX, t1 * wb, ra.z, rb.z);
+          continue;
+        }
         var a = i * cols + j, b = (i + 1) * cols + j;
         idx.push(a, b, a + 1, b, b + 1, a + 1);
       }

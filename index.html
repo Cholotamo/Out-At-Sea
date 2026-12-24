@@ -5030,6 +5030,8 @@ three/build/three.module.js:
   var SHADOW_MAP_SIZE = 1024;
   var SHADOW_EXTENT = 12;
   var SHADOW_DISTANCE = 30;
+  var LAYER_NO_SHADOW = 1;
+  var LAYER_SHADOW_ONLY = 2;
   var BOB_GAIT = 2;
   var BOB_DIP = 0.042;
   var BOB_RISE = 0.01;
@@ -5050,11 +5052,11 @@ three/build/three.module.js:
     bobAmp: 0,
     bobTimer: 0,
     bobY: 0,
-    // World Y of the surface under the feet — the standing
-    // level. Today that is always the main deck; a future
-    // upper deck / wheelhouse roof sets this instead of
-    // moving the eye alone, so eye, shadow, capsule and
-    // floor reach all agree about which floor you are on.
+    // Boat-local Y of the surface under the feet — the standing
+    // level. updatePlayer() reads it from standingLevelY(): the
+    // deck, the companionway slope or the sunken cabin floor, so
+    // eye, shadow, capsule and floor reach all agree about which
+    // floor you are on.
     feetY: DECK_WORLD_Y
   };
   function initRenderer() {
@@ -5324,6 +5326,43 @@ three/build/three.module.js:
     buoyancyPoints: [],
     propPrevDeckVy: /* @__PURE__ */ new WeakMap()
   };
+  var CABIN_X = 2.04;
+  var CABIN_Z_FORE = -2.83;
+  var CABIN_Z_AFT = 3.73;
+  var CABIN_FLOOR_Y = DECK_WORLD_Y - 0.35;
+  var CABIN_CEILING_Y = 3.65;
+  var CABIN_WALL_X = 2.2125;
+  var CABIN_WALL_Z_FORE = -3;
+  var CABIN_WALL_Z_AFT = 3.92;
+  var DOORWAY_X_MIN = -1.4;
+  var DOORWAY_X_MAX = -0.46;
+  var DOORWAY_TOP_Y = 3.6;
+  var STEP_TREADS = 2;
+  var STEP_DEPTH = 0.28;
+  var STEP_RISE = (DECK_WORLD_Y - CABIN_FLOOR_Y) / (STEP_TREADS + 1);
+  var STEPS_Z_END = CABIN_Z_AFT - STEP_TREADS * STEP_DEPTH;
+  var STEP_BOARD_THICK = 0.05;
+  var STEP_BOARD_TOP_Y = DECK_WORLD_Y + 0.3;
+  var RAMP_Z_END = STEPS_Z_END - RADIUS;
+  var PORTHOLE_Y = 1.92 * BOAT_SCALE;
+  var PORTHOLE_R = 0.16 * BOAT_SCALE;
+  var PORTHOLE_TUBE = 0.035 * BOAT_SCALE;
+  var PORTHOLE_HALF = 0.127 * BOAT_SCALE;
+  var PORTHOLES_SIDE_Z = [-1.45, -0.35, 0.65, 1.5].map(function(z) {
+    return z * BOAT_SCALE;
+  });
+  var PORTHOLES_FORE_X = [-0.75 * BOAT_SCALE, 0.75 * BOAT_SCALE];
+  var PORTHOLES_AFT_X = [0.72 * BOAT_SCALE];
+  function isInsideCabin(x, z, y) {
+    if (y != null && y > CABIN_CEILING_Y) return false;
+    return Math.abs(x) <= CABIN_X && z >= CABIN_Z_FORE && z <= CABIN_WALL_Z_AFT;
+  }
+  function standingLevelY(x, z) {
+    if (Math.abs(x) > CABIN_X || z < CABIN_Z_FORE || z >= CABIN_Z_AFT) return DECK_WORLD_Y;
+    if (x < DOORWAY_X_MIN || x > DOORWAY_X_MAX || z <= RAMP_Z_END) return CABIN_FLOOR_Y;
+    var t = (z - RAMP_Z_END) / (CABIN_Z_AFT - RAMP_Z_END);
+    return CABIN_FLOOR_Y + (DECK_WORLD_Y - CABIN_FLOOR_Y) * t * t * (3 - 2 * t);
+  }
   var worldState = {
     colliders: [],
     props: [],
@@ -5347,6 +5386,65 @@ three/build/three.module.js:
   }
   function boxGeo(w, h, d) {
     return new THREE.BoxGeometry(w, h, d, segCount(w), segCount(h), segCount(d));
+  }
+  function holedSlabGeo(rect, thick, holes, tile) {
+    function cuts(lo, hi, a, b) {
+      var list = [lo, hi];
+      holes.forEach(function(h2) {
+        [h2[a], h2[b]].forEach(function(v) {
+          if (v > lo && v < hi) list.push(v);
+        });
+      });
+      list.sort(function(p, q) {
+        return p - q;
+      });
+      var out = [list[0]];
+      for (var i2 = 1; i2 < list.length; i2++) {
+        var from = out[out.length - 1], span = list[i2] - from;
+        if (span < 1e-6) continue;
+        var n = Math.max(1, Math.round(span / 0.8));
+        for (var k = 1; k <= n; k++) out.push(from + span * k / n);
+      }
+      return out;
+    }
+    var xs = cuts(rect[0], rect[1], 0, 1), ys = cuts(rect[2], rect[3], 2, 3);
+    var pos = [], uv = [], h = thick / 2;
+    function solid(i2, j2) {
+      if (i2 < 0 || j2 < 0 || i2 >= xs.length - 1 || j2 >= ys.length - 1) return false;
+      var mx = (xs[i2] + xs[i2 + 1]) / 2, my = (ys[j2] + ys[j2 + 1]) / 2;
+      return !holes.some(function(o) {
+        return mx > o[0] && mx < o[1] && my > o[2] && my < o[3];
+      });
+    }
+    function quad(a, b, c, d) {
+      [a, b, c, a, c, d].forEach(function(p) {
+        pos.push(p[0], p[1], p[2]);
+        uv.push((p[0] + p[2]) / tile[0], p[1] / tile[1]);
+      });
+    }
+    for (var i = 0; i < xs.length - 1; i++) {
+      for (var j = 0; j < ys.length - 1; j++) {
+        if (!solid(i, j)) continue;
+        var x0 = xs[i], x1 = xs[i + 1], y0 = ys[j], y1 = ys[j + 1];
+        quad([x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]);
+        quad([x1, y0, -h], [x0, y0, -h], [x0, y1, -h], [x1, y1, -h]);
+        if (!solid(i - 1, j)) quad([x0, y0, -h], [x0, y0, h], [x0, y1, h], [x0, y1, -h]);
+        if (!solid(i + 1, j)) quad([x1, y0, h], [x1, y0, -h], [x1, y1, -h], [x1, y1, h]);
+        if (!solid(i, j - 1)) quad([x0, y0, -h], [x1, y0, -h], [x1, y0, h], [x0, y0, h]);
+        if (!solid(i, j + 1)) quad([x0, y1, h], [x1, y1, h], [x1, y1, -h], [x0, y1, -h]);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function holedSlab(parent, rect, thick, holes, tile, mat, x, y, z) {
+    var m = part(parent, holedSlabGeo(rect, thick, holes, tile), mat, x, y, z);
+    m.layers.set(LAYER_NO_SHADOW);
+    part(m, holedSlabGeo(rect, 4e-3, holes, tile), mat, 0, 0, 0).layers.set(LAYER_SHADOW_ONLY);
+    return m;
   }
   function part(parent, geo, mat, x, y, z) {
     var m = new THREE.Mesh(geo, mat);
@@ -5451,7 +5549,18 @@ three/build/three.module.js:
     })();
     (function buildDeck() {
       var cols = 17, pos = [], uv = [], idx = [];
-      worldState.HULL_STATIONS.forEach(function(st) {
+      var cutX = (CABIN_X + 0.01) / BOAT_SCALE;
+      var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = CABIN_Z_AFT / BOAT_SCALE;
+      var rows = worldState.HULL_STATIONS.map(function(st) {
+        return { z: st.z, w: st.w };
+      });
+      [cutFore, cutAft].forEach(function(z) {
+        rows.push({ z, w: deckHalfWidth(z) });
+      });
+      rows.sort(function(a2, b2) {
+        return a2.z - b2.z;
+      });
+      rows.forEach(function(st) {
         for (var j2 = 0; j2 < cols; j2++) {
           var t = -1 + 2 * j2 / (cols - 1);
           var x = t * (st.w - 0.04);
@@ -5459,8 +5568,25 @@ three/build/three.module.js:
           uv.push(x, -st.z);
         }
       });
-      for (var i = 0; i < worldState.HULL_STATIONS.length - 1; i++) {
+      function quadStrip(xa0, xa1, xb0, xb1, za, zb) {
+        var n = pos.length / 3;
+        [[xa0, za], [xb0, zb], [xa1, za], [xb1, zb]].forEach(function(p) {
+          pos.push(p[0], DECK_Y, p[1]);
+          uv.push(p[0], -p[1]);
+        });
+        idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+      }
+      for (var i = 0; i < rows.length - 1; i++) {
+        var ra = rows[i], rb = rows[i + 1];
+        var cut = ra.z >= cutFore && rb.z <= cutAft;
         for (var j = 0; j < cols - 1; j++) {
+          var t0 = -1 + 2 * j / (cols - 1), t1 = -1 + 2 * (j + 1) / (cols - 1);
+          var wa = ra.w - 0.04, wb = rb.w - 0.04;
+          if (cut && Math.max(t0 * wa, t0 * wb) < cutX && Math.min(t1 * wa, t1 * wb) > -cutX) {
+            if (Math.min(t0 * wa, t0 * wb) < -cutX) quadStrip(t0 * wa, -cutX, t0 * wb, -cutX, ra.z, rb.z);
+            if (Math.max(t1 * wa, t1 * wb) > cutX) quadStrip(cutX, t1 * wa, cutX, t1 * wb, ra.z, rb.z);
+            continue;
+          }
           var a = i * cols + j, b = (i + 1) * cols + j;
           idx.push(a, b, a + 1, b, b + 1, a + 1);
         }
@@ -5568,25 +5694,23 @@ three/build/three.module.js:
   var ENGINE_FAR_DIST_M = 10.5;
   var ENGINE_FAR_GAIN_MUL = 0.5;
   var ENGINE_MAX_PAN = 0.4;
-  var ENGINE_VESTIBULE_BOOST = 0.25;
+  var ENGINE_CABIN_BOOST = 0.25;
   var ENGINE_DOORWAY_POS = { x: -0.93, z: 3.94 };
   var ENGINE_DOOR_LEAK_RADIUS_M = 3.5;
   var ENGINE_DOOR_LEAK_BOOST = 0.18;
-  var VESTIBULE_X_MIN = -1.43;
-  var VESTIBULE_X_MAX = -0.43;
-  var VESTIBULE_Z_MIN = 2.2;
-  var VESTIBULE_Z_THRESH_IN = 3.55;
-  var VESTIBULE_Z_THRESH_OUT = 4.1;
+  var CABIN_Z_THRESH_IN = 3.55;
+  var CABIN_Z_THRESH_OUT = 4.1;
   var CABIN_DOOR_OPEN_RAD = 1.15;
-  var VESTIBULE_OPEN_ENCLOSURE = 0.45;
+  var CABIN_OPEN_ENCLOSURE = 0.45;
+  var CABIN_OPEN_ENCLOSURE_FORE = 0.7;
   var OUTDOOR_OPEN_CUTOFF_HZ = 16e3;
   var OUTDOOR_FILTER_Q = 0.707;
-  var VESTIBULE_OPEN_CUTOFF_HZ = 2500;
-  var VESTIBULE_SHUT_CUTOFF_HZ = 800;
-  var VESTIBULE_MAIN_OPEN_MUL = 0.65;
-  var VESTIBULE_MAIN_SHUT_MUL = 0.28;
-  var VESTIBULE_LAP_OPEN_MUL = 0.6;
-  var VESTIBULE_LAP_SHUT_MUL = 0.2;
+  var CABIN_OPEN_CUTOFF_HZ = 2500;
+  var CABIN_SHUT_CUTOFF_HZ = 800;
+  var CABIN_MAIN_OPEN_MUL = 0.65;
+  var CABIN_MAIN_SHUT_MUL = 0.28;
+  var CABIN_LAP_OPEN_MUL = 0.6;
+  var CABIN_LAP_SHUT_MUL = 0.2;
   var WATER_LAP_ROLL_REF_RAD = 2.5 * Math.PI / 180;
   var WATER_LAP_DIP_WEIGHT = 0.25;
   var WATER_LAP_MOTION_BOOST = 0.16;
@@ -5594,7 +5718,7 @@ three/build/three.module.js:
   var WATER_LAP_ROLL_MUL_MIN = 0.92;
   var WATER_LAP_ROLL_MUL_MAX = 1.32;
   var BOAT_CREAKS_GAIN = 1;
-  var BOAT_CREAK_VESTIBULE_BOOST = 0.2;
+  var BOAT_CREAK_CABIN_BOOST = 0.2;
   var CREAK_ONESHOT_OFFSET_SEC = 0.04;
   var CREAK_ONESHOT_FADEIN_SEC = 0.018;
   var CREAK_WEAK_ROLL_RAD = 1.1 * Math.PI / 180;
@@ -5762,7 +5886,7 @@ three/build/three.module.js:
     worldContinuousGain: WORLD_CONTINUOUS_GAIN,
     playerGain: PLAYER_SOUNDS_GAIN,
     masterCutoffHz: AUDIO_MASTER_LOWPASS_HZ,
-    vestibuleShutCutoffHz: VESTIBULE_SHUT_CUTOFF_HZ
+    cabinShutCutoffHz: CABIN_SHUT_CUTOFF_HZ
   };
   function resetAudioTuning() {
     audioTuning.masterGain = AUDIO_MASTER_GAIN;
@@ -5774,7 +5898,7 @@ three/build/three.module.js:
     audioTuning.worldContinuousGain = WORLD_CONTINUOUS_GAIN;
     audioTuning.playerGain = PLAYER_SOUNDS_GAIN;
     audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
-    audioTuning.vestibuleShutCutoffHz = VESTIBULE_SHUT_CUTOFF_HZ;
+    audioTuning.cabinShutCutoffHz = CABIN_SHUT_CUTOFF_HZ;
   }
   var audioState = {
     supported: false,
@@ -6628,7 +6752,7 @@ three/build/three.module.js:
     var m = audioState.metrics;
     var boatBusGain = Math.max(
       0,
-      audioTuning.boatCreaksGain * (1 + BOAT_CREAK_VESTIBULE_BOOST * m.insideFactor)
+      audioTuning.boatCreaksGain * (1 + BOAT_CREAK_CABIN_BOOST * m.insideFactor)
     );
     m.boatBusGain = boatBusGain;
     var ctx = audioState.ctx;
@@ -6829,7 +6953,7 @@ three/build/three.module.js:
       if (Math.abs(pt.x) <= halfW && pt.y >= DECK_WORLD_Y - 0.5) {
         var relVyLocal = prop.body.linvel().y;
         var prevVy = boatState.propPrevDeckVy.get(prop);
-        if (prevVy != null && prevVy < -1.2 && relVyLocal > -0.25 && pt.y >= DECK_WORLD_Y - 0.1 && pt.y <= DECK_WORLD_Y + 1.2) {
+        if (prevVy != null && prevVy < -1.2 && relVyLocal > -0.25 && pt.y >= standingLevelY(pt.x, pt.z) - 0.1 && pt.y <= DECK_WORLD_Y + 1.2) {
           var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
           notifyDeckPropLanding(prop, impactJ, pt.x, pt.z);
         }
@@ -6923,7 +7047,7 @@ three/build/three.module.js:
         var bptv = boatPointVelocityWorld(pt, _tmpWorldPt);
         var relVyLocal = _tmpVec.set(plv.x - bptv.x, plv.y - bptv.y, plv.z - bptv.z).applyQuaternion(_invQuat).y;
         var prevVy = boatState.propPrevDeckVy.get(prop);
-        if (prevVy != null && prevVy < -1.2 && relVyLocal > -0.25 && _tmpVec2.y >= DECK_WORLD_Y - 0.1 && _tmpVec2.y <= DECK_WORLD_Y + 1.2) {
+        if (prevVy != null && prevVy < -1.2 && relVyLocal > -0.25 && _tmpVec2.y >= standingLevelY(_tmpVec2.x, _tmpVec2.z) - 0.1 && _tmpVec2.y <= DECK_WORLD_Y + 1.2) {
           var impactJ = prop.mass * Math.abs(prevVy) * LANDING_IMPULSE_GAIN;
           lv.y -= Math.min(0.08, impactJ / BOAT_MASS);
           _tmpLocalAngVel.x += -_tmpVec2.z * -impactJ / BOAT_I_PITCH;
@@ -7188,6 +7312,216 @@ three/build/three.module.js:
       sceneState.shadowBody.rotation.y = player.yaw;
     }
   }
+  var LINING_THICK = 0.036;
+  var WAINSCOT_TOP_Y = CABIN_FLOOR_Y + 1;
+  function wbox(w, h, d, mat, x, y, z) {
+    return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
+  }
+  function portholeCut(along) {
+    return [
+      along - PORTHOLE_HALF,
+      along + PORTHOLE_HALF,
+      PORTHOLE_Y - PORTHOLE_HALF,
+      PORTHOLE_Y + PORTHOLE_HALF
+    ];
+  }
+  function wall(rect, thick, holes, mat, tile, x, z, sideways) {
+    var m = holedSlab(sceneState.boatWorldParts, rect, thick, holes, tile, mat, x, 0, z);
+    if (sideways) m.rotation.y = Math.PI / 2;
+    return m;
+  }
+  function buildDeckhouseWalls() {
+    var s = BOAT_SCALE, mat = sceneState.materials.rustMat;
+    var y0 = DECK_Y * s, y1 = 2.5 * s, thick = 0.09 * s;
+    var sideRect = [-2.6 * s, 2 * s, y0, y1];
+    var sideTile = [4.6 * s, y1 - y0], endTile = [2.95 * s, y1 - y0];
+    var sideCuts = PORTHOLES_SIDE_Z.map(function(z) {
+      return portholeCut(-z);
+    });
+    wall(sideRect, thick, sideCuts, mat, sideTile, -1.43 * s, 0, true);
+    wall(sideRect, thick, sideCuts, mat, sideTile, 1.43 * s, 0, true);
+    var endRect = [-1.475 * s, 1.475 * s, y0, y1];
+    wall(endRect, thick, PORTHOLES_FORE_X.map(portholeCut), mat, endTile, 0, -1.955 * s);
+    wall(
+      endRect,
+      thick,
+      [[DOORWAY_X_MIN, DOORWAY_X_MAX, y0, DOORWAY_TOP_Y]].concat(PORTHOLES_AFT_X.map(portholeCut)),
+      mat,
+      endTile,
+      0,
+      2.555 * s
+    );
+  }
+  function porthole(x, z, rotY, depth) {
+    var g = new THREE.Group();
+    g.position.set(x, PORTHOLE_Y, z);
+    g.rotation.y = rotY;
+    sceneState.boatWorldParts.add(g);
+    [depth / 2 + 0.01, -depth / 2 - 0.01].forEach(function(off) {
+      part(
+        g,
+        flatGeo(new THREE.TorusGeometry(PORTHOLE_R, PORTHOLE_TUBE, 6, 16)),
+        sceneState.materials.brassMat,
+        0,
+        0,
+        off
+      ).layers.set(LAYER_NO_SHADOW);
+    });
+    var pane = part(
+      g,
+      new THREE.BoxGeometry(PORTHOLE_R * 2, PORTHOLE_R * 2, 0.03),
+      sceneState.materials.glassMat,
+      0,
+      0,
+      0
+    );
+    pane.visible = false;
+    addGlints(g, PORTHOLE_R - PORTHOLE_TUBE, 0);
+  }
+  function addGlints(parent, r, y, x) {
+    [[-0.34, 0.3, 0.62], [-0.08, 0.36, 0.34]].forEach(function(s) {
+      var glint = part(
+        parent,
+        new THREE.BoxGeometry(r * 0.09, r * s[2], 6e-3),
+        sceneState.materials.glintMat,
+        (x || 0) + r * s[0],
+        y + r * s[1],
+        0
+      );
+      glint.layers.set(LAYER_NO_SHADOW);
+      glint.rotation.z = -0.7;
+    });
+  }
+  function buildPortholes() {
+    var depthSide = CABIN_WALL_X - CABIN_X;
+    var midX = (CABIN_WALL_X + CABIN_X) / 2;
+    PORTHOLES_SIDE_Z.forEach(function(z) {
+      porthole(midX, z, Math.PI / 2, depthSide);
+      porthole(-midX, z, -Math.PI / 2, depthSide);
+    });
+    PORTHOLES_FORE_X.forEach(function(x) {
+      porthole(x, (CABIN_WALL_Z_FORE + CABIN_Z_FORE) / 2, Math.PI, CABIN_Z_FORE - CABIN_WALL_Z_FORE);
+    });
+    var aftOuter = 2.6 * BOAT_SCALE;
+    PORTHOLES_AFT_X.forEach(function(x) {
+      porthole(x, (aftOuter + CABIN_Z_AFT) / 2, 0, aftOuter - CABIN_Z_AFT);
+    });
+  }
+  function buildLining() {
+    var half = LINING_THICK / 2;
+    function lining(x0, x1, holes, x, z, sideways) {
+      [
+        [CABIN_FLOOR_Y, WAINSCOT_TOP_Y, sceneState.materials.wainscotMat],
+        [WAINSCOT_TOP_Y, CABIN_CEILING_Y + 0.04, sceneState.materials.cabinWallMat]
+      ].forEach(function(band) {
+        wall([x0, x1, band[0], band[1]], LINING_THICK, holes, band[2], [1.3, 1.3], x, z, sideways);
+      });
+    }
+    var sideCuts = PORTHOLES_SIDE_Z.map(function(z) {
+      return portholeCut(-z);
+    });
+    lining(-CABIN_Z_AFT, -CABIN_Z_FORE, sideCuts, -CABIN_X - half, 0, true);
+    lining(-CABIN_Z_AFT, -CABIN_Z_FORE, sideCuts, CABIN_X + half, 0, true);
+    lining(-CABIN_X - half, CABIN_X + half, PORTHOLES_FORE_X.map(portholeCut), 0, CABIN_Z_FORE - half);
+    lining(
+      -CABIN_X - half,
+      CABIN_X + half,
+      [[DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DOORWAY_TOP_Y]].concat(PORTHOLES_AFT_X.map(portholeCut)),
+      0,
+      CABIN_Z_AFT + half
+    );
+    [DOORWAY_X_MIN + 0.022, DOORWAY_X_MAX - 0.022].forEach(function(x) {
+      wbox(
+        0.044,
+        DOORWAY_TOP_Y - DECK_WORLD_Y,
+        0.03,
+        sceneState.materials.cabinTrimMat,
+        x,
+        (DOORWAY_TOP_Y + DECK_WORLD_Y) / 2,
+        3.855
+      );
+    });
+    var rail = sceneState.materials.cabinTrimMat, ry = WAINSCOT_TOP_Y;
+    var zMid = (CABIN_Z_AFT + CABIN_Z_FORE) / 2, zLen = CABIN_Z_AFT - CABIN_Z_FORE;
+    [-1, 1].forEach(function(sx) {
+      wbox(0.03, 0.06, zLen, rail, sx * (CABIN_X - 0.01), ry, zMid);
+      wbox(0.03, 0.09, zLen, rail, sx * (CABIN_X - 0.01), CABIN_FLOOR_Y + 0.045, zMid);
+    });
+    wbox(CABIN_X * 2, 0.06, 0.03, rail, 0, ry, CABIN_Z_FORE + 0.01);
+    wbox(CABIN_X * 2, 0.09, 0.03, rail, 0, CABIN_FLOOR_Y + 0.045, CABIN_Z_FORE + 0.01);
+    [[-CABIN_X, DOORWAY_X_MIN], [DOORWAY_X_MAX, CABIN_X]].forEach(function(s) {
+      wbox(s[1] - s[0], 0.06, 0.03, rail, (s[0] + s[1]) / 2, ry, CABIN_Z_AFT - 0.01);
+    });
+    var floor = wbox(
+      CABIN_X * 2 + 0.04,
+      0.04,
+      zLen + 0.04,
+      sceneState.materials.cabinFloorMat,
+      0,
+      CABIN_FLOOR_Y - 0.02,
+      zMid
+    );
+    var pos = floor.geometry.attributes.position, uv = floor.geometry.attributes.uv;
+    for (var i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 1.5, -pos.getZ(i) / 1.5);
+    wbox(
+      CABIN_X * 2 + 0.04,
+      0.012,
+      zLen + 0.04,
+      sceneState.materials.creamMat,
+      0,
+      CABIN_CEILING_Y + 6e-3,
+      zMid
+    );
+  }
+  function buildCompanionway() {
+    var w = DOORWAY_X_MAX - DOORWAY_X_MIN, cx = (DOORWAY_X_MIN + DOORWAY_X_MAX) / 2;
+    var wood = sceneState.materials.cabinStepMat, nosing = sceneState.materials.cabinTrimMat;
+    for (var i = 0; i <= STEP_TREADS; i++) {
+      var top = DECK_WORLD_Y - i * STEP_RISE;
+      var zEdge = CABIN_Z_AFT - i * STEP_DEPTH;
+      wbox(w, 0.03, 0.03, nosing, cx, top - 0.0145, zEdge - 0.01);
+      if (i === 0) continue;
+      var h = top - CABIN_FLOOR_Y;
+      wbox(w, h, STEP_DEPTH, wood, cx, CABIN_FLOOR_Y + h / 2, zEdge + STEP_DEPTH / 2);
+    }
+    var bh = STEP_BOARD_TOP_Y - CABIN_FLOOR_Y, bLen = CABIN_Z_AFT - STEPS_Z_END;
+    [DOORWAY_X_MIN - STEP_BOARD_THICK / 2, DOORWAY_X_MAX + STEP_BOARD_THICK / 2].forEach(function(x) {
+      wbox(
+        STEP_BOARD_THICK,
+        bh,
+        bLen,
+        sceneState.materials.wainscotMat,
+        x,
+        CABIN_FLOOR_Y + bh / 2,
+        STEPS_Z_END + bLen / 2
+      );
+      wbox(
+        STEP_BOARD_THICK + 0.03,
+        0.03,
+        bLen + 0.02,
+        nosing,
+        x,
+        STEP_BOARD_TOP_Y,
+        STEPS_Z_END + bLen / 2 - 0.01
+      );
+    });
+  }
+  function addPlayerBlockers() {
+    addWorldCollider(-CABIN_WALL_X, -CABIN_X, CABIN_WALL_Z_FORE, CABIN_WALL_Z_AFT);
+    addWorldCollider(CABIN_X, CABIN_WALL_X, CABIN_WALL_Z_FORE, CABIN_WALL_Z_AFT);
+    addWorldCollider(-CABIN_WALL_X, CABIN_WALL_X, CABIN_WALL_Z_FORE, CABIN_Z_FORE);
+    addWorldCollider(-CABIN_WALL_X, DOORWAY_X_MIN, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
+    addWorldCollider(DOORWAY_X_MAX, CABIN_WALL_X, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
+    addWorldCollider(DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MIN, STEPS_Z_END, CABIN_Z_AFT);
+    addWorldCollider(DOORWAY_X_MAX, DOORWAY_X_MAX + STEP_BOARD_THICK, STEPS_Z_END, CABIN_Z_AFT);
+  }
+  function buildDeckhouseAndCabin() {
+    buildDeckhouseWalls();
+    buildLining();
+    buildPortholes();
+    buildCompanionway();
+    addPlayerBlockers();
+  }
   function buildSuperstructure() {
     function windowPanel(w, h, x, y, z, rotY) {
       var g = new THREE.Group();
@@ -7198,16 +7532,6 @@ three/build/three.module.js:
       localBox(g, w, h, 0.09, sceneState.materials.glassMat, 0, 0, 0.012);
       localBox(g, 0.045, h, 0.05, sceneState.materials.creamMat, 0, 0, 0.055);
       localBox(g, w, 0.045, 0.05, sceneState.materials.creamMat, 0, 0, 0.055);
-      return g;
-    }
-    function porthole(x, y, z, rotY) {
-      var g = new THREE.Group();
-      g.position.set(x, y, z);
-      g.rotation.y = rotY;
-      sceneState.boat.add(g);
-      var disc = part(g, flatGeo(new THREE.CylinderGeometry(0.145, 0.145, 0.05, 14)), sceneState.materials.glassMat, 0, 0, 0.01);
-      disc.rotation.x = Math.PI / 2;
-      part(g, flatGeo(new THREE.TorusGeometry(0.16, 0.035, 6, 16)), sceneState.materials.brassMat, 0, 0, 0.035);
       return g;
     }
     function lifeRing(x, y, z, rotY) {
@@ -7235,12 +7559,7 @@ three/build/three.module.js:
       part(g, flatGeo(new THREE.SphereGeometry(0.045, 8, 6)), sceneState.materials.brassMat, 0.24, -0.05, 0.09);
       return g;
     }
-    box(0.09, 1.38, 4.6, sceneState.materials.rustMat, -1.43, DECK_Y + 0.69, 0.3);
-    box(0.09, 1.38, 4.6, sceneState.materials.rustMat, 1.43, DECK_Y + 0.69, 0.3);
-    box(2.95, 1.38, 0.09, sceneState.materials.rustMat, 0, DECK_Y + 0.69, -1.955);
-    box(0.542, 1.38, 0.09, sceneState.materials.rustMat, -1.204, DECK_Y + 0.69, 2.555);
-    box(1.782, 1.38, 0.09, sceneState.materials.rustMat, 0.584, DECK_Y + 0.69, 2.555);
-    box(0.627, 0.1, 0.09, sceneState.materials.rustMat, -0.62, 2.45, 2.555);
+    buildDeckhouseAndCabin();
     box(0.13, 0.2, 4.72, sceneState.materials.darkMat, -1.475, DECK_Y + 0.1, 0.3);
     box(0.13, 0.2, 4.72, sceneState.materials.darkMat, 1.475, DECK_Y + 0.1, 0.3);
     box(3.08, 0.2, 0.13, sceneState.materials.darkMat, 0, DECK_Y + 0.1, -2);
@@ -7250,43 +7569,13 @@ three/build/three.module.js:
     [[-1.46, -1.98], [1.46, -1.98], [-1.46, 2.58], [1.46, 2.58]].forEach(function(p) {
       box(0.13, 1.38, 0.13, std(6108200), p[0], DECK_Y + 0.69, p[1]);
     });
-    var vestMat = std(3029556);
-    var vestDarkMat = std(1844256);
-    box(0.04, 1.32, 0.92, vestMat, -0.953, 1.78, 2.14);
-    box(0.04, 1.32, 0.92, vestMat, -0.287, 1.78, 2.14);
-    box(0.71, 1.32, 0.04, vestMat, -0.62, 1.78, 1.7);
-    box(0.71, 0.04, 0.92, vestDarkMat, -0.62, 2.46, 2.14);
-    box(0.67, 0.013, 0.92, std(4864552), -0.62, 1.1265, 2.14);
-    box(0.5, 0.9, 0.02, vestDarkMat, -0.62, 1.72, 1.725);
-    box(0.56, 0.04, 0.03, sceneState.materials.brassMat, -0.62, 2.19, 1.73);
-    [-0.8, -0.62, -0.44].forEach(function(x) {
-      part(
-        sceneState.boat,
-        flatGeo(new THREE.SphereGeometry(0.028, 8, 6)),
-        sceneState.materials.brassMat,
-        x,
-        2.13,
-        1.76
-      );
-    });
-    var vestLamp = part(
-      sceneState.boat,
-      flatGeo(new THREE.SphereGeometry(0.055, 10, 8)),
-      std(5589552, 14198874),
-      -0.62,
-      2.32,
-      1.8
-    );
-    vestLamp.scale.set(1, 1.25, 1);
-    cyl(0.012, 0.012, 0.1, sceneState.materials.blackMat, -0.62, 2.42, 1.8, 6);
-    addWorldCollider(-2.2125, 2.2125, -3, 2.52);
-    addWorldCollider(-2.2125, -1.4, 2.52, 3.92);
-    addWorldCollider(-0.46, 2.2125, 2.52, 3.92);
     box(3.1, 1.58, 2.5, sceneState.materials.ochreMat, 0, 3.38, -1.15);
     [[-1.53, -2.38], [1.53, -2.38], [-1.53, 0.08], [1.53, 0.08]].forEach(function(p) {
       box(0.13, 1.58, 0.13, std(8018478), p[0], 3.38, p[1]);
     });
-    addCollider(0, -1.15, 3.1, 2.5);
+    addWorldCollider(-2.325, -CABIN_X, -3.6, 0.15);
+    addWorldCollider(CABIN_X, 2.325, -3.6, 0.15);
+    addWorldCollider(-2.325, 2.325, -3.6, CABIN_Z_FORE);
     (function wheelhouseRoof() {
       var s = new THREE.Shape();
       s.moveTo(-1.84, 0);
@@ -7319,13 +7608,6 @@ three/build/three.module.js:
     boardL.rotation.y = -Math.PI / 2;
     var sternBoard = box(1.5, 0.34, 0.05, psxMaterial({ map: sceneState.textures.sternTex }), 0, 1.62, 7.3);
     sternBoard.rotation.y = Math.PI;
-    [-1.45, -0.35, 0.65, 1.5].forEach(function(z) {
-      porthole(1.49, 1.92, z, Math.PI / 2);
-      porthole(-1.49, 1.92, z, -Math.PI / 2);
-    });
-    porthole(-0.75, 1.92, -2.01, Math.PI);
-    porthole(0.75, 1.92, -2.01, Math.PI);
-    porthole(0.72, 1.92, 2.61, 0);
     lifeRing(1.56, 1.95, 2.15, Math.PI / 2);
     lifeRing(-1.56, 1.95, 2.15, -Math.PI / 2);
     tubeBetween(new THREE.Vector3(0.98, DECK_Y, 2.68), new THREE.Vector3(0.98, 2.62, 2.68), 0.028, sceneState.materials.darkMat);
@@ -7678,33 +7960,33 @@ three/build/three.module.js:
   }
   function buildInteractables() {
     (function buildForeHatch() {
-      function wbox(w, h, d, mat, x, y, z) {
+      function wbox2(w, h, d, mat, x, y, z) {
         return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
       }
       var coamingMat = std(7033144);
       var holdMat = std(724237);
       var holdFloorMat = std(1315344);
       [-1.04, 1.04].forEach(function(x) {
-        wbox(0.2, 0.73, 1.98, coamingMat, x, 1.765, -7.43);
+        wbox2(0.2, 0.73, 1.98, coamingMat, x, 1.765, -7.43);
       });
-      wbox(2.28, 0.73, 0.2, coamingMat, 0, 1.765, -8.32);
-      wbox(2.28, 0.73, 0.16, coamingMat, 0, 1.765, -6.52);
+      wbox2(2.28, 0.73, 0.2, coamingMat, 0, 1.765, -8.32);
+      wbox2(2.28, 0.73, 0.16, coamingMat, 0, 1.765, -6.52);
       [-0.925, 0.925].forEach(function(x) {
-        wbox(0.03, 0.69, 1.84, holdMat, x, 1.785, -7.43);
+        wbox2(0.03, 0.69, 1.84, holdMat, x, 1.785, -7.43);
       });
-      wbox(1.88, 0.69, 0.03, holdMat, 0, 1.785, -8.205);
-      wbox(1.88, 0.69, 0.03, holdMat, 0, 1.785, -6.575);
-      wbox(2.28, 0.08, 1.98, holdFloorMat, 0, 1.4, -7.43);
+      wbox2(1.88, 0.69, 0.03, holdMat, 0, 1.785, -8.205);
+      wbox2(1.88, 0.69, 0.03, holdMat, 0, 1.785, -6.575);
+      wbox2(2.28, 0.08, 1.98, holdFloorMat, 0, 1.4, -7.43);
       [-1.14, 1.14].forEach(function(x) {
-        wbox(0.105, 0.225, 2.085, sceneState.materials.creamMat, x, 2.13, -7.425);
+        wbox2(0.105, 0.225, 2.085, sceneState.materials.creamMat, x, 2.13, -7.425);
       });
       [-8.415, -6.435].forEach(function(z) {
-        wbox(2.385, 0.225, 0.105, sceneState.materials.creamMat, 0, 2.13, z);
+        wbox2(2.385, 0.225, 0.105, sceneState.materials.creamMat, 0, 2.13, z);
       });
       [-0.63, 0.63].forEach(function(x) {
-        wbox(0.36, 0.06, 0.24, sceneState.materials.blackMat, x, 2.16, -6.52);
+        wbox2(0.36, 0.06, 0.24, sceneState.materials.blackMat, x, 2.16, -6.52);
       });
-      wbox(0.24, 0.15, 0.06, sceneState.materials.blackMat, 0, 2.13, -8.45);
+      wbox2(0.24, 0.15, 0.06, sceneState.materials.blackMat, 0, 2.13, -8.45);
       var lidMat = std(2896693);
       var lidBattenMat = std(10123858);
       var lidBrassMat = std(11569733);
@@ -7864,14 +8146,14 @@ three/build/three.module.js:
       addWorldCollider(-1.1925, 1.1925, -8.48, -6.3825);
     })();
     (function buildCabinDoor() {
-      function wbox(w, h, d, mat, x, y, z) {
+      function wbox2(w, h, d, mat, x, y, z) {
         return part(sceneState.boatWorldParts, boxGeo(w, h, d), mat, x, y, z);
       }
-      wbox(0.1, 2.02, 0.06, sceneState.materials.creamMat, -1.46, 2.69, 3.91);
-      wbox(0.1, 2.02, 0.06, sceneState.materials.creamMat, -0.4, 2.69, 3.91);
-      wbox(1.16, 0.12, 0.06, sceneState.materials.creamMat, -0.93, 3.68, 3.91);
-      wbox(1.02, 0.035, 0.22, std(7033144), -0.93, DECK_WORLD_Y + 0.0175, 3.94);
-      wbox(1.02, 0.012, 0.05, sceneState.materials.brassMat, -0.93, DECK_WORLD_Y + 0.041, 3.94);
+      wbox2(0.1, 2.02, 0.06, sceneState.materials.creamMat, -1.46, 2.69, 3.91);
+      wbox2(0.1, 2.02, 0.06, sceneState.materials.creamMat, -0.4, 2.69, 3.91);
+      wbox2(1.16, 0.12, 0.06, sceneState.materials.creamMat, -0.93, 3.68, 3.91);
+      wbox2(1.02, 0.035, 0.22, std(7033144), -0.93, DECK_WORLD_Y + 0.0175, 3.94);
+      wbox2(1.02, 0.012, 0.05, sceneState.materials.brassMat, -0.93, DECK_WORLD_Y + 0.041, 3.94);
       var doorMat = psxMaterial({ map: sceneState.textures.ochreTex, color: 15259832 });
       var doorTrimMat = std(14931898);
       var doorBrassMat = std(11569733);
@@ -7891,7 +8173,17 @@ three/build/three.module.js:
           z
         );
       }
-      dbox(0.88, 1.87, 0.07, doorMat, 0.44, 0.035, 0);
+      holedSlab(
+        door,
+        [0, 0.88, -0.9, 0.97],
+        0.07,
+        [[0.44 - 0.118, 0.44 + 0.118, 0.43 - 0.118, 0.43 + 0.118]],
+        [0.88, 1.87],
+        doorMat,
+        0,
+        0,
+        0
+      );
       [0.045, -0.045].forEach(function(z) {
         dbox(0.62, 0.05, 0.02, doorTrimMat, 0.44, 0.78, z);
         dbox(0.62, 0.05, 0.02, doorTrimMat, 0.44, 0.08, z);
@@ -7905,6 +8197,8 @@ three/build/three.module.js:
       dbox(0.8, 0.26, 0.015, doorDarkMat, 0.44, -0.76, 0.045);
       var disc = dcyl(0.13, 0.09, doorGlassMat, 0.44, 0.43, 0, 14);
       disc.rotation.x = Math.PI / 2;
+      disc.visible = false;
+      addGlints(door, 0.117, 0.43, 0.44);
       part(
         door,
         flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
@@ -7912,7 +8206,7 @@ three/build/three.module.js:
         0.44,
         0.43,
         0.05
-      );
+      ).layers.set(LAYER_NO_SHADOW);
       part(
         door,
         flatGeo(new THREE.TorusGeometry(0.145, 0.028, 6, 16)),
@@ -7920,7 +8214,7 @@ three/build/three.module.js:
         0.44,
         0.43,
         -0.05
-      );
+      ).layers.set(LAYER_NO_SHADOW);
       [1, -1].forEach(function(s) {
         var rose = dcyl(0.045, 0.03, doorBrassMat, 0.78, -0.05, s * 0.055, 10);
         rose.rotation.x = Math.PI / 2;
@@ -7982,7 +8276,7 @@ three/build/three.module.js:
         // Intent-based directional body push + passive swing
         // blocking (see applyDoorBodyPush): walking into
         // either face pushes the slab away from that face
-        // (vestibule shoulders it open, latch and all; port
+        // (cabin side shoulders it open, latch and all; port
         // side shoulders an open door shut), while walking
         // parallel through the doorway or standing still
         // applies zero push. A swinging or auto-latching
@@ -10808,9 +11102,6 @@ three/build/three.module.js:
     var safeB = Math.max(20, b);
     return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
   }
-  function isInsideVestibule$1(x, z) {
-    return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX && z >= VESTIBULE_Z_MIN && z <= 3.95;
-  }
   function propMaterialKind(prop) {
     if (!prop) return "wood";
     if (prop.name === "crate") return "wood";
@@ -10880,13 +11171,13 @@ three/build/three.module.js:
     var distMul = lerp$2(1, IMPACT_DIST_FAR_MUL, distT);
     var pan = computeBoatLocalPan(localX, localZ, IMPACT_MAX_PAN);
     var playerIn = audioState.metrics.insideFactor > 0.5;
-    var sourceIn = opts.alwaysOutside ? false : isInsideVestibule$1(localX, localZ);
+    var sourceIn = opts.alwaysOutside ? false : isInsideCabin(localX, localZ, opts.localY);
     var crossDoor = !opts.isDoorThreshold && playerIn !== sourceIn;
     var cutoffHz = 0;
     var muffleGain = 1;
     if (crossDoor) {
       var shutFactor = 1 - audioState.metrics.doorOpen;
-      var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, IMPACT_CROSS_DOOR_OPEN_HZ);
+      var shutHz = Math.min(audioTuning.cabinShutCutoffHz, IMPACT_CROSS_DOOR_OPEN_HZ);
       cutoffHz = logLerp$2(IMPACT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
       muffleGain = lerp$2(IMPACT_CROSS_DOOR_OPEN_MUL, IMPACT_CROSS_DOOR_SHUT_MUL, shutFactor);
     }
@@ -11025,7 +11316,8 @@ three/build/three.module.js:
     );
     var spatial = computeImpactSpatial(info.localX || 0, info.localZ || 0, {
       alwaysOutside: false,
-      isDoorThreshold: false
+      isDoorThreshold: false,
+      localY: info.localY
     });
     var played = false;
     if (info.propB) {
@@ -11165,6 +11457,60 @@ three/build/three.module.js:
     });
     return col;
   }
+  function addCabinColliders() {
+    function span(x0, x1, y0, y1, z0, z1, friction, material) {
+      addStaticCuboid(
+        (x1 - x0) / 2,
+        (y1 - y0) / 2,
+        (z1 - z0) / 2,
+        (x0 + x1) / 2,
+        (y0 + y1) / 2,
+        (z0 + z1) / 2,
+        0,
+        friction,
+        material !== void 0 ? material : "wood"
+      );
+    }
+    var base = CABIN_FLOOR_Y - 0.1, top = CABIN_CEILING_Y + 0.045;
+    var skin = 0.036;
+    [[0, skin, "wood"], [skin, CABIN_WALL_X - CABIN_X, null]].forEach(function(layer) {
+      var a = layer[0], b = layer[1], mat = layer[2];
+      var zFore = CABIN_Z_FORE, zAft = CABIN_Z_AFT;
+      var foreEnd = mat ? zFore - a : CABIN_WALL_Z_FORE, aftEnd = mat ? zAft : CABIN_WALL_Z_AFT;
+      span(-CABIN_X - b, -CABIN_X - a, base, top, foreEnd, aftEnd, null, mat);
+      span(CABIN_X + a, CABIN_X + b, base, top, foreEnd, aftEnd, null, mat);
+      span(-CABIN_X, CABIN_X, base, top, mat ? zFore - b : CABIN_WALL_Z_FORE, zFore - a, null, mat);
+      span(-CABIN_X, DOORWAY_X_MIN, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
+      span(DOORWAY_X_MAX, CABIN_X, base, top, zAft + a, mat ? zAft + b : CABIN_WALL_Z_AFT, null, mat);
+    });
+    span(DOORWAY_X_MIN, DOORWAY_X_MAX, DOORWAY_TOP_Y + 0.06, top, CABIN_Z_AFT, CABIN_WALL_Z_AFT);
+    span(DOORWAY_X_MIN, DOORWAY_X_MAX, DECK_WORLD_Y, DECK_WORLD_Y + 0.04, 3.83, 4.05);
+    span(
+      -CABIN_WALL_X,
+      CABIN_WALL_X,
+      base - 0.1,
+      CABIN_FLOOR_Y,
+      CABIN_WALL_Z_FORE,
+      CABIN_WALL_Z_AFT,
+      DECK_FRICTION
+    );
+    span(-CABIN_WALL_X, CABIN_WALL_X, CABIN_CEILING_Y, top, CABIN_WALL_Z_FORE, CABIN_Z_AFT);
+    for (var i = 1; i <= STEP_TREADS; i++) {
+      var zEdge = CABIN_Z_AFT - i * STEP_DEPTH;
+      span(
+        DOORWAY_X_MIN,
+        DOORWAY_X_MAX,
+        base,
+        DECK_WORLD_Y - i * STEP_RISE,
+        zEdge,
+        zEdge + STEP_DEPTH,
+        DECK_FRICTION
+      );
+    }
+    [DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MAX].forEach(function(x) {
+      span(x, x + STEP_BOARD_THICK, base, STEP_BOARD_TOP_Y, STEPS_Z_END, CABIN_Z_AFT);
+    });
+  }
   function setupPhysics() {
     physicsState.world = new globalThis.RAPIER.World({ x: 0, y: -9.81, z: 0 });
     physicsState.world.timestep = PHYS_DT;
@@ -11180,10 +11526,10 @@ three/build/three.module.js:
       [-8.28, -7.425, true],
       [-7.425, -6.57, true],
       [-6.57, -5, false],
-      [-5, -2.5, false],
-      [-2.5, 0, false],
-      [0, 2.5, false],
-      [2.5, 5, false],
+      [-5, CABIN_Z_FORE, false],
+      [CABIN_Z_FORE, 0, false, true],
+      [0, CABIN_Z_AFT, false, true],
+      [CABIN_Z_AFT, 5, false],
       [5, 6.75, false],
       [6.75, 8.1, false],
       [8.1, 9.2, false],
@@ -11191,17 +11537,18 @@ three/build/three.module.js:
       [10.05, 10.7, false]
     ];
     deckBands.forEach(function(band) {
-      var z0 = band[0], z1 = band[1], splitHatch = band[2];
+      var z0 = band[0], z1 = band[1], splitHatch = band[2], splitCabin = band[3];
       var zMid = (z0 + z1) / 2;
-      var rowHz = (z1 - z0) / 2 + (splitHatch ? 0 : 6e-3);
+      var rowHz = (z1 - z0) / 2 + (splitHatch || splitCabin ? 0 : 6e-3);
       var halfW = Math.max(0.15, deckHalfWidth(zMid / BOAT_SCALE) - 0.12) * BOAT_SCALE;
-      if (splitHatch && halfW > 1.1) {
-        var segHx = (halfW - 1.02) / 2;
+      if (splitHatch || splitCabin) {
+        var innerX = splitCabin ? CABIN_X : 1.02;
+        var segHx = (halfW - innerX) / 2;
         addStaticCuboid(
           segHx,
           0.12,
           rowHz,
-          -(1.02 + segHx),
+          -(innerX + segHx),
           DECK_WORLD_Y - 0.12,
           zMid,
           0,
@@ -11212,7 +11559,7 @@ three/build/three.module.js:
           segHx,
           0.12,
           rowHz,
-          1.02 + segHx,
+          innerX + segHx,
           DECK_WORLD_Y - 0.12,
           zMid,
           0,
@@ -11268,11 +11615,7 @@ three/build/three.module.js:
         );
       }
     })();
-    addStaticCuboid(2.2125, 1.035, 2.76, 0, DECK_WORLD_Y + 1.035, -0.24, 0);
-    addStaticCuboid(0.40625, 1.035, 0.7, -1.80625, DECK_WORLD_Y + 1.035, 3.22, 0);
-    addStaticCuboid(1.33625, 1.035, 0.7, 0.87625, DECK_WORLD_Y + 1.035, 3.22, 0);
-    addStaticCuboid(0.47, 0.045, 0.7, -0.93, 3.705, 3.22, 0, null, "wood");
-    addStaticCuboid(0.51, 0.02, 0.11, -0.93, DECK_WORLD_Y + 0.02, 3.94, 0, null, "wood");
+    addCabinColliders();
     addStaticLocalBox(0, 2.53, 0.3, 3.25, 0.13, 4.9);
     addStaticLocalBox(0, 3.38, -1.15, 3.1, 1.58, 2.5, null, "wood");
     addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86, null, "wood");
@@ -11647,6 +11990,7 @@ three/build/three.module.js:
       var pos = body.translation();
       var localPos = boatWorldToLocalPoint(pos, _amLocalPt);
       am.localX = localPos.x;
+      am.localY = localPos.y;
       am.localZ = localPos.z;
       am.isHeld = !!holdForProp(prop);
       if (body.isSleeping()) {
@@ -11866,6 +12210,7 @@ three/build/three.module.js:
               impactSpeed: hit.impactSpeed,
               localX: localHit.x,
               localZ: localHit.z,
+              localY: localHit.y,
               isHeldA: !!holdForProp(hit.propA),
               isHeldB: !!(hit.propB && holdForProp(hit.propB))
             });
@@ -11997,6 +12342,7 @@ three/build/three.module.js:
   var raycaster = null;
   function buildGrabOccluders() {
     raycaster = new THREE.Raycaster();
+    raycaster.layers.enable(LAYER_NO_SHADOW);
     worldState.grabOccluders.length = 0;
     sceneState.boatRoot.traverse(function(o) {
       if (o.isMesh && o.parent !== sceneState.flagGroup) worldState.grabOccluders.push(o);
@@ -13244,6 +13590,8 @@ three/build/three.module.js:
       SHADOW_DISTANCE - 12,
       SHADOW_DISTANCE + 12
     );
+    sceneState.shadowCam.layers.enable(LAYER_SHADOW_ONLY);
+    sceneState.camera.layers.enable(LAYER_NO_SHADOW);
     sceneState.shadowRT = new THREE.WebGLRenderTarget(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
@@ -13492,6 +13840,12 @@ three/build/three.module.js:
     sceneState.textures.rustTex = plankTexture("#96503c", "rgba(74,32,24,0.7)", "rgba(255,190,150,0.10)");
     sceneState.textures.rustTex.wrapS = sceneState.textures.rustTex.wrapT = THREE.RepeatWrapping;
     sceneState.textures.rustTex.repeat.set(3, 1);
+    sceneState.textures.cabinWallTex = plankTexture("#d9ccaa", "rgba(110,92,62,0.45)", "rgba(255,250,230,0.18)");
+    sceneState.textures.wainscotTex = plankTexture("#41584a", "rgba(16,28,22,0.6)", "rgba(200,230,205,0.08)");
+    sceneState.textures.cabinFloorTex = plankTexture("#8a5f3a", "rgba(44,26,12,0.7)", "rgba(255,214,150,0.12)");
+    ["cabinWallTex", "wainscotTex", "cabinFloorTex"].forEach(function(key) {
+      sceneState.textures[key].wrapS = sceneState.textures[key].wrapT = THREE.RepeatWrapping;
+    });
     sceneState.textures.strawTex = canvasTexture(96, 96, function(g, w, h) {
       g.fillStyle = "#c9b183";
       g.fillRect(0, 0, w, h);
@@ -13545,6 +13899,12 @@ three/build/three.module.js:
     sceneState.materials.creamMat = std(14931898);
     sceneState.materials.brassMat = std(11569733);
     sceneState.materials.glassMat = std(1582636, 860200);
+    sceneState.materials.glintMat = std(10465452, 5924452);
+    sceneState.materials.cabinWallMat = psxMaterial({ map: sceneState.textures.cabinWallTex });
+    sceneState.materials.wainscotMat = psxMaterial({ map: sceneState.textures.wainscotTex });
+    sceneState.materials.cabinFloorMat = psxMaterial({ map: sceneState.textures.cabinFloorTex });
+    sceneState.materials.cabinStepMat = std(8017204);
+    sceneState.materials.cabinTrimMat = std(12160341);
     sceneState.materials.orangeMat = std(14248494);
     sceneState.materials.whiteMat = std(15327954);
     sceneState.materials.ropeMat = std(10915171);
@@ -14148,20 +14508,14 @@ three/build/three.module.js:
     return null;
   }
   function computeInsideFactor(x, z) {
-    if (z < VESTIBULE_Z_MIN || z > VESTIBULE_Z_THRESH_OUT) return 0;
+    if (z < CABIN_Z_FORE || z > CABIN_Z_THRESH_OUT) return 0;
     var zFactor = 1;
-    if (z > VESTIBULE_Z_THRESH_IN) {
+    if (z > CABIN_Z_THRESH_IN) {
       zFactor = 1 - smooth01(
-        (z - VESTIBULE_Z_THRESH_IN) / (VESTIBULE_Z_THRESH_OUT - VESTIBULE_Z_THRESH_IN)
+        (z - CABIN_Z_THRESH_IN) / (CABIN_Z_THRESH_OUT - CABIN_Z_THRESH_IN)
       );
     }
-    var featherX = 0.15;
-    var xFactor = 1;
-    if (x < VESTIBULE_X_MIN) {
-      xFactor = 1 - smooth01((VESTIBULE_X_MIN - x) / featherX);
-    } else if (x > VESTIBULE_X_MAX) {
-      xFactor = 1 - smooth01((x - VESTIBULE_X_MAX) / featherX);
-    }
+    var xFactor = 1 - smooth01((Math.abs(x) - CABIN_X) / 0.15);
     return xFactor * zFactor;
   }
   function startSurroundings(ctx) {
@@ -14235,22 +14589,27 @@ three/build/three.module.js:
       }
     }
     var doorOpen = clamp01$1(doorAngle / CABIN_DOOR_OPEN_RAD);
-    var enclosure = insideFactor * (1 - doorOpen * (1 - VESTIBULE_OPEN_ENCLOSURE));
-    var openSplit = VESTIBULE_OPEN_ENCLOSURE;
+    var openEnclosure = lerp$1(
+      CABIN_OPEN_ENCLOSURE,
+      CABIN_OPEN_ENCLOSURE_FORE,
+      smooth01((CABIN_Z_THRESH_IN - pz) / (CABIN_Z_THRESH_IN - CABIN_Z_FORE))
+    );
+    var enclosure = insideFactor * (1 - doorOpen * (1 - openEnclosure));
+    var openSplit = CABIN_OPEN_ENCLOSURE;
     var outdoorCutoffHz;
     var mainEncMul;
     var lapEncMul;
-    var shutCutoff = Math.min(audioTuning.vestibuleShutCutoffHz, VESTIBULE_OPEN_CUTOFF_HZ);
+    var shutCutoff = Math.min(audioTuning.cabinShutCutoffHz, CABIN_OPEN_CUTOFF_HZ);
     if (enclosure <= openSplit) {
       var tOpen = enclosure / openSplit;
-      outdoorCutoffHz = logLerp$1(OUTDOOR_OPEN_CUTOFF_HZ, VESTIBULE_OPEN_CUTOFF_HZ, tOpen);
-      mainEncMul = lerp$1(1, VESTIBULE_MAIN_OPEN_MUL, tOpen);
-      lapEncMul = lerp$1(1, VESTIBULE_LAP_OPEN_MUL, tOpen);
+      outdoorCutoffHz = logLerp$1(OUTDOOR_OPEN_CUTOFF_HZ, CABIN_OPEN_CUTOFF_HZ, tOpen);
+      mainEncMul = lerp$1(1, CABIN_MAIN_OPEN_MUL, tOpen);
+      lapEncMul = lerp$1(1, CABIN_LAP_OPEN_MUL, tOpen);
     } else {
       var tShut = (enclosure - openSplit) / Math.max(1e-4, 1 - openSplit);
-      outdoorCutoffHz = logLerp$1(VESTIBULE_OPEN_CUTOFF_HZ, shutCutoff, tShut);
-      mainEncMul = lerp$1(VESTIBULE_MAIN_OPEN_MUL, VESTIBULE_MAIN_SHUT_MUL, tShut);
-      lapEncMul = lerp$1(VESTIBULE_LAP_OPEN_MUL, VESTIBULE_LAP_SHUT_MUL, tShut);
+      outdoorCutoffHz = logLerp$1(CABIN_OPEN_CUTOFF_HZ, shutCutoff, tShut);
+      mainEncMul = lerp$1(CABIN_MAIN_OPEN_MUL, CABIN_MAIN_SHUT_MUL, tShut);
+      lapEncMul = lerp$1(CABIN_LAP_OPEN_MUL, CABIN_LAP_SHUT_MUL, tShut);
     }
     var roll = boatState.seaCalm ? 0 : boatState.roll;
     var rollRate = 0;
@@ -14320,7 +14679,7 @@ three/build/three.module.js:
     var doorLeak = doorOpen * (1 - insideFactor) * smooth01(1 - distDoor / ENGINE_DOOR_LEAK_RADIUS_M);
     var engineGain = Math.max(
       0,
-      audioTuning.engineGain * (engDistMul + ENGINE_VESTIBULE_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak)
+      audioTuning.engineGain * (engDistMul + ENGINE_CABIN_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak)
     );
     m.insideFactor = insideFactor;
     m.doorOpen = doorOpen;
@@ -14511,22 +14870,19 @@ three/build/three.module.js:
     var safeB = Math.max(20, b);
     return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
   }
-  function isInsideVestibule(x, z) {
-    return x >= VESTIBULE_X_MIN && x <= VESTIBULE_X_MAX && z >= VESTIBULE_Z_MIN && z <= 3.95;
-  }
-  function computeContinuousSpatial(localX, localZ, isDoorThreshold) {
+  function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
     var dist = Math.hypot(localX - player.x, localZ - player.z);
     var distT = clamp01((dist - CONT_DIST_NEAR_M) / Math.max(0.01, CONT_DIST_FAR_M - CONT_DIST_NEAR_M));
     var distMul = lerp(1, CONT_DIST_FAR_MUL, distT);
     var pan = computeBoatLocalPan(localX, localZ, CONT_MAX_PAN);
     var playerIn = audioState.metrics.insideFactor > 0.5;
-    var sourceIn = isInsideVestibule(localX, localZ);
+    var sourceIn = isInsideCabin(localX, localZ, localY);
     var crossDoor = !isDoorThreshold && playerIn !== sourceIn;
     var cutoffHz = 18e3;
     var muffleGain = 1;
     if (crossDoor) {
       var shutFactor = 1 - audioState.metrics.doorOpen;
-      var shutHz = Math.min(audioTuning.vestibuleShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
+      var shutHz = Math.min(audioTuning.cabinShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
       cutoffHz = logLerp(CONT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
       muffleGain = lerp(CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL, shutFactor);
     }
@@ -14776,7 +15132,7 @@ three/build/three.module.js:
       var rollSpeed = am && am.contactActive && !prop.pocketedSide && !prop.inWater ? am.rollSpeed : 0;
       var lx = am ? am.localX : prop.spawn.x;
       var lz = am ? am.localZ : prop.spawn.z;
-      var spatial = computeContinuousSpatial(lx, lz, false);
+      var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : void 0);
       if (prop.name === "crate") {
         var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
         var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
@@ -15038,7 +15394,7 @@ three/build/three.module.js:
     { key: "masterCutoffHz", label: "Master LP", min: 2e3, max: 12e3, step: 50, fmt: function(v) {
       return Math.round(v) + "Hz";
     } },
-    { key: "vestibuleShutCutoffHz", label: "Shut LP", min: 300, max: 3e3, step: 25, fmt: function(v) {
+    { key: "cabinShutCutoffHz", label: "Shut LP", min: 300, max: 3e3, step: 25, fmt: function(v) {
       return Math.round(v) + "Hz";
     } }
   ];
@@ -15064,7 +15420,7 @@ three/build/three.module.js:
       worldContinuousGain: Number(audioTuning.worldContinuousGain.toFixed(3)),
       playerGain: Number(audioTuning.playerGain.toFixed(3)),
       masterCutoffHz: Math.round(audioTuning.masterCutoffHz),
-      vestibuleShutCutoffHz: Math.round(audioTuning.vestibuleShutCutoffHz)
+      cabinShutCutoffHz: Math.round(audioTuning.cabinShutCutoffHz)
     });
   }
   function handleCopy() {
@@ -15306,7 +15662,7 @@ three/build/three.module.js:
         worldContinuousGain: audioTuning.worldContinuousGain,
         playerGain: audioTuning.playerGain,
         masterCutoffHz: audioTuning.masterCutoffHz,
-        vestibuleShutCutoffHz: audioTuning.vestibuleShutCutoffHz
+        cabinShutCutoffHz: audioTuning.cabinShutCutoffHz
       },
       creaks: {
         lastType: c.lastType,
@@ -15631,6 +15987,7 @@ three/build/three.module.js:
         player.bobY = (BOB_RISE - (BOB_RISE + BOB_DIP) * dip) * amp;
       }
     }
+    player.feetY = standingLevelY(player.x, player.z);
     syncCameraAndShadow();
   }
   function endStagePointer(e, cancelled) {

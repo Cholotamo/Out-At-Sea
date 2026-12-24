@@ -15,8 +15,8 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `ambience_main_loop.mp3` | Harbour ambience bed | loop, ~65 s | The main bed (mean -31.5 dB, peak -11.8 dB). Start quiet under everything; muffled inside the vestibule. |
-| `ambience_engine_loop.mp3` | Engine/idling machinery bed | loop, ~73 s | Midship deckhouse/funnel bed (mean -37.7 dB, peak -19.2 dB), warmer inside the vestibule and leaking out the open door. |
+| `ambience_main_loop.mp3` | Harbour ambience bed | loop, ~65 s | The main bed (mean -31.5 dB, peak -11.8 dB). Start quiet under everything; muffled inside the cabin. |
+| `ambience_engine_loop.mp3` | Engine/idling machinery bed | loop, ~73 s | Midship deckhouse/funnel bed (mean -37.7 dB, peak -19.2 dB), warmer inside the cabin and leaking out the open door. |
 | `water_lap_loop.mp3` | Water lapping against hull | loop, ~134 s | Spatial near rails (mean -34.4 dB, peak -8.4 dB): louder & panned near hull edges, subtle look-down boost, softer under `seaCalm`. |
 
 ## boat/ — roll-reactive, slice 2 (implemented)
@@ -42,7 +42,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | --- | --- | --- | --- |
 | `footstep_metal_01..03.mp3` | Footsteps on metal | one-shot variants | Unused, so not in the build: nothing you can walk on is metal. |
 | `footsteps_metal_loud_echo_01..03.mp3` | Footsteps, loud echoing metal | one-shot variants | Interior / hold surfaces later. |
-| `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | **Slice 5**: the deck and cabin vestibule, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
+| `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | **Slice 5**: the deck and cabin, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
 | `cloth_rustle_01.mp3` | Clothing movement | one-shot | **Slice 5**: only when a tool goes into or comes out of a pocket (out pitched higher). Keep quiet. |
 
 ## props/
@@ -66,13 +66,13 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `splash_small_01.mp3` | Small item enters water | one-shot | **Slice 3**: wrench overboard entry, muffled from shut vestibule. |
-| `splash_big_01..02.mp3` | Big item enters water | one-shot variants | **Slice 3**: crate (`1.0x`) & bucket (`0.8x`, `1.10x` rate), muffled from shut vestibule. |
+| `splash_small_01.mp3` | Small item enters water | one-shot | **Slice 3**: wrench overboard entry, muffled from shut cabin. |
+| `splash_big_01..02.mp3` | Big item enters water | one-shot variants | **Slice 3**: crate (`1.0x`) & bucket (`0.8x`, `1.10x` rate), muffled from shut cabin. |
 | `plop_01.mp3` | Small plop | one-shot | Fishing bobber later. |
 
 ## Implementation order (agreed 2026-12-23)
 
-1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, vestibule/door muffling) — **implemented**.
+1. Ambience bed (foundation: audio unlock on first tap, mixer, inlining, spatial surroundings, cabin/door muffling) — **implemented**.
 2. Roll-reactive layer (creaks, lap swell/dip pan, occasional footsteps & prop deck-impact knocks) — **implemented**.
 3. Impacts by material and strength (surface-aware & prop-paired impacts, held bumps, door/hatch slams, water splashes, cross-door muffling) — **implemented**.
 4. Continuous voices (crate/bucket/wrench drag beds; pre-baked seamless loops: tipped bucket roll/skid blend, door & hatch hinge creaks) — **implemented**.
