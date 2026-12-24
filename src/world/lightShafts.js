@@ -22,6 +22,7 @@ import {
   DUST_PER_SHAFT,
   SHAFT_FLOOR_FADE,
   SHAFT_NEAR_FADE,
+  SHAFT_STEPS,
   SHAFT_STRENGTH
 } from "../config/lightShafts.js";
 import { runtimeState } from "../state/runtime.js";
@@ -69,11 +70,12 @@ var SHAFT_VERT = [
 ].join("\n");
 
 // Adds up the lit haze along the view ray, between where it enters and leaves
-// the shaft. Looking through the thin side of the round gives the soft edge.
+// the shaft. The thin sides of the round give a soft edge, cut into flat bands.
 var SHAFT_FRAG = [
   COMMON,
   "uniform vec3 uColor;",
   "uniform float uStrength;",
+  "uniform float uSteps;",
   "uniform float uFloorFade;",
   "uniform vec2 uNearFade;",
   "uniform mat4 uBoatMatrix;",
@@ -82,7 +84,7 @@ var SHAFT_FRAG = [
   "varying vec3 vWall;",
   "varying vec3 vSun;",
   "varying vec3 vEye;",
-  "const int TAPS = 6;",
+  "const int TAPS = 8;",
   "void main() {",
   "  vec3 ray = normalize(vPos - vEye);",
   "  vec3 o = onWall(vEye - vCentre, vWall, vSun);",
@@ -95,20 +97,21 @@ var SHAFT_FRAG = [
   "  to = min(to, from + 3.0);",
   "  if (to <= from) discard;",
   "  float stepLen = (to - from) / float(TAPS);",
-  "  float jitter = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125);",
   "  float haze = 0.0;",
   "  for (int i = 0; i < TAPS; i++) {",
-  "    vec3 p = vEye + ray * (from + (float(i) + jitter) * stepLen);",
+  "    vec3 p = vEye + ray * (from + (float(i) + 0.5) * stepLen);",
   "    float up = (p.y - uFloorY) / (vCentre.y - uFloorY);",
   "    if (up < 0.0 || dot(p - vCentre, vWall) > 0.0) continue;",
   "    vec3 q = onWall(p - vCentre, vWall, vSun);",
   "    float core = 1.0 - dot(q, q) / (uRadius * uRadius);",
-  "    haze += max(core, 0.0) * mix(uFloorFade, 1.0, min(up, 1.0)) *",
-  "      sunlit((uBoatMatrix * vec4(p, 1.0)).xyz);",
+  "    haze += max(core, 0.0) * sunlit((uBoatMatrix * vec4(p, 1.0)).xyz);",
   "  }",
   // 2/3 of a diameter is the most a ray square across the middle can add up.
   "  haze *= stepLen / (uRadius * 4.0 / 3.0);",
-  "  haze = min(haze, 1.6) * smoothstep(uNearFade.x, uNearFade.y, from);",
+  "  haze = floor(min(haze, 1.0) * uSteps + 0.5) / uSteps;",
+  // The fades stay outside the bands, so these run straight down the shaft.
+  "  float high = (vEye.y + ray.y * (from + to) * 0.5 - uFloorY) / (vCentre.y - uFloorY);",
+  "  haze *= mix(uFloorFade, 1.0, clamp(high, 0.0, 1.0)) * smoothstep(uNearFade.x, uNearFade.y, from);",
   "  gl_FragColor = vec4(uColor * uStrength * haze, 1.0);",
   "}"
 ].join("\n");
@@ -227,6 +230,7 @@ export function buildLightShafts() {
   sceneState.lightShafts = addGlow(new THREE.Mesh(shaftGeometry(portholes),
     glowMaterial(SHAFT_VERT, SHAFT_FRAG, {
       uStrength: { value: SHAFT_STRENGTH },
+      uSteps: { value: SHAFT_STEPS },
       uFloorFade: { value: SHAFT_FLOOR_FADE },
       uNearFade: { value: new THREE.Vector2(SHAFT_NEAR_FADE[0], SHAFT_NEAR_FADE[1]) },
       uBoatMatrix: { value: sceneState.boatWorldParts.matrixWorld }

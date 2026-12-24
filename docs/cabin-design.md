@@ -64,7 +64,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
      cabin's present brightness; recheck the light shafts beside it.
 
 ### Light shafts (slice 3a, agreed 2026-12-24)
-Built; strength and phone verdict still to come.
+Built, at the faintest of the three strengths tried; awaiting phone verdict.
 - Portholes only; the four starboard ones and the aft one catch the sun.
   None from the door window or the open doorway.
 - Subtle warm haze, clearest against the green wainscot.
@@ -72,7 +72,9 @@ Built; strength and phone verdict still to come.
   boat rocks; cut off by the player and props through the shadow map.
 - 8-10 slow dust specks per shaft, about a pixel each, still under reduced
   motion. One merged mesh for shafts, one for dust.
-- Soft edges, fading a little towards the floor.
+- Soft edges made of two flat bands, not a smooth blend, fading a little
+  towards the floor. More bands blur together at this strength; one solid crisp
+  beam was tried and not chosen.
 - The haze fades out close to the eye, so standing in a shaft leaves only dust.
 - Dust drifts slowly with the cabin's air and ignores whoever passes through.
 - Seen from the deck too, through the open door or a porthole.
