@@ -465,6 +465,8 @@ export function applyHandForce(hold) {
   if (handState.hands[hold.handSide] !== hold ||
       pocketAnimatingHold(hold)) return;
   var prop = hold.prop, body = prop.body;
+  // Mid throw the push does the work (physics/jointThrow.js).
+  if (prop.throwPush) return;
   var t = body.translation(), r = body.rotation();
   var grabWorld = hold.local.clone()
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))

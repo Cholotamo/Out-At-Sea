@@ -26,6 +26,7 @@ export function defineConstrained(name, presetName, group, cfg) {
     group: group, mass: cfg.mass, cueMats: cfg.cueMats,
     body: null, anchorBody: null, jointHandle: null,
     colliders: [],
+    throwPush: null,          // a throw under way (physics/jointThrow.js)
     joint: { type: preset.jointType, axis: cfg.axis,
              anchor: cfg.anchor, limits: cfg.limits },
     latch: cfg.latch || null,
@@ -214,7 +215,9 @@ export function buildInteractables() {
       tuning: { handForceMul: 1, torqueMul: 1, throwMul: 1,
                 pairForceMul: 0.58,
                 gravityComp: 0, walkLoad: 0,
-                releaseLinCap: 11.5, releaseAngCap: 6.5 },
+                releaseLinCap: 11.5, releaseAngCap: 6.5,
+                // Throw push cap (N) and hinge-to-free-edge (m).
+                throwForce: 300, throwEdge: 1.72 },
       // Velocity-servo: inertia about the hinge ~9.2kg·m².
       // Torque cap is leverage-normalised (see
       // applyJointServo) so a near-hinge grab gets up to
@@ -370,7 +373,10 @@ export function buildInteractables() {
       hand: { kp: 190, kd: 17, maxForce: 21 },
       tuning: { handForceMul: 1, torqueMul: 0.85, throwMul: 1,
                 gravityComp: 0, walkLoad: 0,
-                releaseLinCap: 11.5, releaseAngCap: 5.5 },
+                releaseLinCap: 11.5, releaseAngCap: 5.5,
+                // Throw push cap (N): flings a free door, not one
+                // wedged by the chair. Hinge-to-free-edge (m).
+                throwForce: 120, throwEdge: 0.88 },
       // Inertia about the hinge ~(1/3)·14·0.88² ≈ 3.6.
       servo: { inertia: 3.6, gain: 5, maxTorque: 9,
                refLever: 0.55, capRatio: 2, maxOmega: 2.4 },

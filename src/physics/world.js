@@ -73,6 +73,7 @@ import {
 import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
+import { applyJointThrow } from "./jointThrow.js";
 import { applyMagnets, initMagnets, magnetReach } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
@@ -862,6 +863,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       });
       holdList().forEach(applyHandForce);
       worldState.constrainedInteractables.forEach(applyJointForces);
+      worldState.constrainedInteractables.forEach(applyJointThrow);
       // Soft body push, after joint forces (which reset
       // torques on unheld items) so its torque rides on
       // top. Player velocity is the actual post-collision

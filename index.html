@@ -5185,6 +5185,10 @@ three/build/three.module.js:
   var THROW_SPEED_WINDOW_MS = 95;
   var THROW_PUSH_RANGE_FRAC = 0.82;
   var THROW_WINDUP_MAX_GAP_MS = 500;
+  var JOINT_THROW_PUSH_S = 0.3;
+  var JOINT_THROW_CHECK_S = 0.1;
+  var JOINT_THROW_MIN_TRAVEL = 0.05;
+  var JOINT_THROW_STOP_TRAVEL = 0.01;
   var OBLONG_RX = 0.78;
   var OBLONG_RY = 0.42;
   var ROTATE_SENS_TOUCH = 5e-3;
@@ -8190,6 +8194,8 @@ three/build/three.module.js:
       anchorBody: null,
       jointHandle: null,
       colliders: [],
+      throwPush: null,
+      // a throw under way (physics/jointThrow.js)
       joint: {
         type: preset.jointType,
         axis: cfg.axis,
@@ -8382,7 +8388,10 @@ three/build/three.module.js:
           gravityComp: 0,
           walkLoad: 0,
           releaseLinCap: 11.5,
-          releaseAngCap: 6.5
+          releaseAngCap: 6.5,
+          // Throw push cap (N) and hinge-to-free-edge (m).
+          throwForce: 300,
+          throwEdge: 1.72
         },
         // Velocity-servo: inertia about the hinge ~9.2kg·m².
         // Torque cap is leverage-normalised (see
@@ -8546,7 +8555,11 @@ three/build/three.module.js:
           gravityComp: 0,
           walkLoad: 0,
           releaseLinCap: 11.5,
-          releaseAngCap: 5.5
+          releaseAngCap: 5.5,
+          // Throw push cap (N): flings a free door, not one
+          // wedged by the chair. Hinge-to-free-edge (m).
+          throwForce: 120,
+          throwEdge: 0.88
         },
         // Inertia about the hinge ~(1/3)·14·0.88² ≈ 3.6.
         servo: {
@@ -8725,6 +8738,9 @@ three/build/three.module.js:
     // lean needs roughly 0.65). Enough for the lean to bite harder the harder the
     // door pushes, but not so much that the chair cannot be shoved or dragged away.
     footFriction: 0.95,
+    // Much higher while someone works the fixture (holding or throwing it), so
+    // repeated tries cannot walk the chair along.
+    workedFriction: 2.5,
     // You lean harder into something that grips: friction and force cap (N) of a
     // body shove while connected.
     shove: { mu: 1, maxForce: 160 },
@@ -10560,6 +10576,7 @@ three/build/three.module.js:
         // 0 out of reach .. 1 together, scales how much the hand yields
         connected: false,
         parted: false,
+        feet: null,
         rattleIn: 0,
         lastOmega: 0
       };
@@ -10570,13 +10587,18 @@ three/build/three.module.js:
   function magnetReach(prop) {
     return prop.magnet ? prop.magnet.reach : 0;
   }
+  function updateFeet(m) {
+    var worked = holdForProp(m.fixture) || m.fixture.throwPush;
+    var grip = !m.connected ? m.prop.colliderFriction : worked ? m.cfg.workedFriction : m.cfg.footFriction;
+    if (grip === m.feet) return;
+    m.feet = grip;
+    m.prop.colliderSpecs.forEach(function(spec, i) {
+      if (spec.foot) m.prop.colliders[i].setFriction(grip);
+    });
+  }
   function setConnected(m, on) {
     if (m.connected === on) return;
     m.connected = on;
-    var rest = m.prop.colliderFriction;
-    m.prop.colliderSpecs.forEach(function(spec, i) {
-      if (spec.foot) m.prop.colliders[i].setFriction(on ? m.cfg.footFriction : rest);
-    });
     m.prop.pushMu = on ? m.cfg.shove.mu : m.prop.tuning.pushMu;
     m.prop.pushMaxForce = on ? m.cfg.shove.maxForce : m.prop.tuning.pushMaxForce;
     if (on) {
@@ -10636,6 +10658,7 @@ three/build/three.module.js:
   function applyMagnets() {
     worldState.magnets.forEach(function(m) {
       applyMagnet(m);
+      updateFeet(m);
       var wantStop = m.connected && !holdForProp(m.prop);
       if (wantStop !== m.stopOn) {
         m.stopOn = wantStop;
@@ -10763,6 +10786,81 @@ three/build/three.module.js:
     body.addTorque({ x: tq.x, y: tq.y, z: tq.z }, true);
     return true;
   }
+  function grabPoint(item, local) {
+    var t = item.body.translation(), r = item.body.rotation();
+    return local.clone().applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)).add(new THREE.Vector3(t.x, t.y, t.z));
+  }
+  function tangentAt(item, point) {
+    var tangent = boatLocalToWorldDir(item.joint.axis).cross(point.clone().sub(boatLocalToWorldPoint(item.joint.anchor)));
+    return tangent.length() > 1e-3 ? tangent.normalize() : null;
+  }
+  function startJointThrow(hold, dir, impulse) {
+    var item = hold.prop;
+    if (item.throwPush) return false;
+    var tangent = tangentAt(item, grabPoint(item, hold.local));
+    var along = tangent ? dir.dot(tangent) : 0;
+    item.throwPush = {
+      hold,
+      local: hold.local.clone(),
+      time: 0,
+      from: jointAngle(item),
+      sign: Math.sign(along),
+      force: Math.min(item.tuning.throwForce, impulse * Math.abs(along) / JOINT_THROW_PUSH_S)
+    };
+    return true;
+  }
+  function endThrow(item, thrown) {
+    var hold = item.throwPush.hold, holding = handState.hands[hold.handSide] === hold;
+    item.throwPush = null;
+    if (thrown) {
+      item.latchEngaged = false;
+      item.latchGraceUntil = performance.now() + 700;
+      if (holding) {
+        releaseGrab(true, hold, true);
+        handState.grabCooldownUntil = performance.now() + 650;
+        handState.wheelDepthGuardUntil = performance.now() + 500;
+      }
+      return;
+    }
+    var point = grabPoint(item, hold.local), at = boatWorldToLocalPoint(point);
+    notifyJointSlam(item, "close", 1, at.x, at.z);
+    if (!holding) return;
+    var bav = boatState.angVel;
+    item.body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
+    hold.depthTarget = clampDepth(eyePos().distanceTo(point), item);
+    hold.depthSamples.length = 0;
+    hold.depthSamples.push({ t: performance.now(), d: hold.depthTarget, src: "grab" });
+    syncPairFrom(hold);
+  }
+  function applyJointThrow(item) {
+    var push = item.throwPush;
+    if (!push) return;
+    var angle = jointAngle(item), limits = item.joint.limits;
+    var travel = (angle - push.from) * push.sign * item.tuning.throwEdge;
+    var atStop = push.sign > 0 ? angle > limits[1] - 0.01 : angle < limits[0] + 0.01;
+    if (atStop && travel > JOINT_THROW_STOP_TRAVEL) {
+      endThrow(item, true);
+      return;
+    }
+    if (push.time >= JOINT_THROW_CHECK_S && travel < JOINT_THROW_MIN_TRAVEL) {
+      endThrow(item, false);
+      return;
+    }
+    if (push.time >= JOINT_THROW_PUSH_S || jointOmega(item) * push.sign >= item.tuning.releaseAngCap) {
+      endThrow(item, true);
+      return;
+    }
+    push.time += PHYS_DT;
+    item.latchEngaged = false;
+    item.latchGraceUntil = performance.now() + 100;
+    var point = grabPoint(item, push.local), tangent = tangentAt(item, point);
+    if (!tangent) return;
+    item.body.applyImpulseAtPoint(
+      tangent.multiplyScalar(push.sign * push.force * PHYS_DT),
+      point,
+      true
+    );
+  }
   function evaluateThrowGesture(samples, minDepth, maxDepth) {
     if (!samples || samples.length < 3) return null;
     var minD = minDepth != null ? minDepth : DEPTH_MIN;
@@ -10887,51 +10985,10 @@ three/build/three.module.js:
     var massScale = Math.max(0.62, Math.min(1.12, Math.sqrt(1.5 / prop.mass)));
     var speed = (4.7 + 3.6 * gesture.strength) * massScale * (tuning.throwMul || 1);
     if (prop.kind === "constrained") {
-      var axis = boatLocalToWorldDir(prop.joint.axis);
-      var anchor = boatLocalToWorldPoint(prop.joint.anchor);
-      var rvx = grabWorld.x - anchor.x, rvy = grabWorld.y - anchor.y, rvz = grabWorld.z - anchor.z;
-      var tx = axis.y * rvz - axis.z * rvy;
-      var ty = axis.z * rvx - axis.x * rvz;
-      var tz = axis.x * rvy - axis.y * rvx;
-      var lever = Math.hypot(tx, ty, tz);
-      var signedProj = 0;
-      if (lever > 1e-3) {
-        tx /= lever;
-        ty /= lever;
-        tz /= lever;
-        signedProj = dir.x * tx + dir.y * ty + dir.z * tz;
-      }
-      var impulse = prop.mass * speed * 1.25 * signedProj;
-      releaseGrab(true, hold, true);
-      body.wakeUp();
-      body.applyImpulseAtPoint(
-        { x: tx * impulse, y: ty * impulse, z: tz * impulse },
-        { x: grabWorld.x, y: grabWorld.y, z: grabWorld.z },
-        true
-      );
-      var avAfter = body.angvel();
-      var spinAfter = Math.hypot(avAfter.x, avAfter.y, avAfter.z);
-      var SPIN_CAP = tuning.releaseAngCap || 6.5;
-      if (spinAfter > SPIN_CAP) {
-        body.setAngvel({
-          x: avAfter.x * SPIN_CAP / spinAfter,
-          y: avAfter.y * SPIN_CAP / spinAfter,
-          z: avAfter.z * SPIN_CAP / spinAfter
-        }, true);
-      }
-      var lvAfter = body.linvel();
-      var speedAfter = Math.hypot(lvAfter.x, lvAfter.y, lvAfter.z);
-      var LIN_CAP = tuning.releaseLinCap || 11.5;
-      if (speedAfter > LIN_CAP) {
-        body.setLinvel({
-          x: lvAfter.x * LIN_CAP / speedAfter,
-          y: lvAfter.y * LIN_CAP / speedAfter,
-          z: lvAfter.z * LIN_CAP / speedAfter
-        }, true);
-      }
-      prop.sleepTimer = 0;
-      handState.grabCooldownUntil = performance.now() + 650;
-      handState.wheelDepthGuardUntil = performance.now() + 500;
+      if (!startJointThrow(hold, dir, prop.mass * speed * 1.25)) return false;
+      hold.depthSamples.length = 0;
+      hold.depthSamples.push({ t: performance.now(), d: hold.depthTarget, src: "grab" });
+      handState.wheelDepthGuardUntil = performance.now() + 250;
       return true;
     }
     var vBoat = boatPointVelocityWorld(grabWorld);
@@ -11832,19 +11889,19 @@ three/build/three.module.js:
       targetQuat.set(-targetQuat.x, -targetQuat.y, -targetQuat.z, -targetQuat.w);
     }
     anim.prevPocketQuat = targetQuat.clone();
-    var grabPoint = hipPoint.clone().lerp(
+    var grabPoint2 = hipPoint.clone().lerp(
       pocketAnchorWorld(side),
       p
     );
     var arc = Math.sin(Math.PI * p);
-    grabPoint.addScaledVector(pocketRight(), side * 0.045 * arc).addScaledVector(pocketForward(), 0.04 * arc);
-    grabPoint.y -= 0.025 * arc;
+    grabPoint2.addScaledVector(pocketRight(), side * 0.045 * arc).addScaledVector(pocketForward(), 0.04 * arc);
+    grabPoint2.y -= 0.025 * arc;
     var quat = hipQuat.clone().slerp(targetQuat, p);
     var baseScale = 1 - 0.24 * pocketSmooth((p - 0.5) / 0.5);
     var scale = baseScale * (1 + (anim.startScaleOff || 0) * (anim.startOffWeight || 0));
     prop.group.scale.setScalar(scale);
     prop.group.quaternion.copy(quat);
-    prop.group.position.copy(grabPoint).sub(
+    prop.group.position.copy(grabPoint2).sub(
       anim.localGrip.clone().multiplyScalar(scale).applyQuaternion(quat)
     );
     prop.group.visible = true;
@@ -13988,6 +14045,7 @@ three/build/three.module.js:
         });
         holdList().forEach(applyHandForce);
         worldState.constrainedInteractables.forEach(applyJointForces);
+        worldState.constrainedInteractables.forEach(applyJointThrow);
         var pvx = frameDt > 0 ? (player.x - prevPlayerX) / frameDt : 0;
         var pvz = frameDt > 0 ? (player.z - prevPlayerZ) / frameDt : 0;
         worldState.constrainedInteractables.forEach(function(item) {
@@ -14980,6 +15038,7 @@ three/build/three.module.js:
   function applyHandForce(hold) {
     if (handState.hands[hold.handSide] !== hold || pocketAnimatingHold(hold)) return;
     var prop = hold.prop, body = prop.body;
+    if (prop.throwPush) return;
     var t = body.translation(), r = body.rotation();
     var grabWorld = hold.local.clone().applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)).add(new THREE.Vector3(t.x, t.y, t.z));
     var target = computeHandTarget(hold);

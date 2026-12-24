@@ -1,7 +1,7 @@
 /**
  * @module interaction/throw
- * Pull-close / flick-push-far throw gesture detector, impulse launcher for
- * free props and hinged fixtures, and scroll/pinch depth target controller.
+ * Pull-close / flick-push-far throw gesture detector, launcher for free
+ * props (hinged fixtures: physics/jointThrow.js), and scroll/pinch depth target controller.
  */
 
 import { THREE } from "../lib/three.js";
@@ -24,10 +24,9 @@ import { inputState } from "../state/input.js";
 import { physicsState } from "../state/physics.js";
 import { cameraTiltQuat } from "../player/silhouette.js";
 import {
-  boatLocalToWorldDir,
-  boatLocalToWorldPoint,
   boatPointVelocityWorld
 } from "../physics/boatPhysics.js";
+import { startJointThrow } from "../physics/jointThrow.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   activeHeld,
@@ -220,15 +219,12 @@ export function throwHeld(gesture, hold) {
   // hand keeps holding through it — unless the item
   // is two-handed, when both hands throw and release
   // together. A free prop launches
-  // with a shaped velocity; a jointed body (the hatch, a
-  // future door or valve) cannot leave, so the same throw
-  // becomes an impulse at the exact grab point along the
-  // same launch direction — the joint turns it into
-  // rotation or sliding, the lever you grabbed decides
-  // how hard, and the limits take the slam. Aim up while
-  // holding the handle and it flings open past the latch;
-  // aim down or into the closed stop and it slams shut.
-  // The lid never detaches: nothing here touches the joint.
+  // with a shaped velocity; a jointed body (door, hatch)
+  // cannot leave, so the same throw becomes a short push at
+  // the exact grab point along the same launch direction: the
+  // joint turns it into rotation, the lever you grabbed
+  // decides how hard, the limits take the slam, and anything
+  // blocking it can stop it. Nothing here touches the joint.
   hold = hold || activeHeld();
   if (!hold || pocketAnimatingHold(hold) || isDragged(hold)) return false;
   var prop = hold.prop, body = prop.body;
@@ -252,64 +248,19 @@ export function throwHeld(gesture, hold) {
   var speed = (4.7 + 3.6 * gesture.strength) * massScale *
     (tuning.throwMul || 1);
   if (prop.kind === "constrained") {
-    // Impulse signed along the joint tangent by the
-    // camera-forward launch direction: the throw only
-    // ever pushes along the motion the joint allows,
-    // in whichever sense you are aiming. Aim up at the
-    // hatch handle and it flings open; aim down and it
-    // slams. Stand in the cabin and throw and the
-    // door flings open; throw from the aft deck and it
-    // slams shut. Impulse scaled by mass, with a quarter
-    // extra because a free prop keeps its whole launch
-    // velocity while a jointed body only keeps the
-    // tangential part. At the handle a committed throw
-    // carries enough angular impulse to beat gravity
-    // and joint damping; grabbed near the hinge the
-    // same gesture barely stirs it, as it should.
-    var axis = boatLocalToWorldDir(prop.joint.axis);
-    var anchor = boatLocalToWorldPoint(prop.joint.anchor);
-    var rvx = grabWorld.x - anchor.x,
-        rvy = grabWorld.y - anchor.y,
-        rvz = grabWorld.z - anchor.z;
-    var tx = axis.y * rvz - axis.z * rvy;
-    var ty = axis.z * rvx - axis.x * rvz;
-    var tz = axis.x * rvy - axis.y * rvx;
-    var lever = Math.hypot(tx, ty, tz);
-    var signedProj = 0;
-    if (lever > 0.001) {
-      tx /= lever; ty /= lever; tz /= lever;
-      signedProj = dir.x * tx + dir.y * ty + dir.z * tz;
-    }
-    var impulse = prop.mass * speed * 1.25 * signedProj;
-    releaseGrab(true, hold, true);
-    body.wakeUp();
-    body.applyImpulseAtPoint(
-      { x: tx * impulse, y: ty * impulse, z: tz * impulse },
-      { x: grabWorld.x, y: grabWorld.y, z: grabWorld.z }, true);
-    // Per-object caps, same spirit as the free throw's:
-    // the fling is violent, never solver-breaking.
-    // Collision groups stay the resting ones — raw
-    // capsule contact with a jointed body stays excluded.
-    var avAfter = body.angvel();
-    var spinAfter = Math.hypot(avAfter.x, avAfter.y, avAfter.z);
-    var SPIN_CAP = tuning.releaseAngCap || 6.5;
-    if (spinAfter > SPIN_CAP) {
-      body.setAngvel({ x: avAfter.x * SPIN_CAP / spinAfter,
-                       y: avAfter.y * SPIN_CAP / spinAfter,
-                       z: avAfter.z * SPIN_CAP / spinAfter }, true);
-    }
-    var lvAfter = body.linvel();
-    var speedAfter = Math.hypot(lvAfter.x, lvAfter.y, lvAfter.z);
-    var LIN_CAP = tuning.releaseLinCap || 11.5;
-    if (speedAfter > LIN_CAP) {
-      body.setLinvel({ x: lvAfter.x * LIN_CAP / speedAfter,
-                       y: lvAfter.y * LIN_CAP / speedAfter,
-                       z: lvAfter.z * LIN_CAP / speedAfter }, true);
-    }
-    prop.sleepTimer = 0;
-    // The same pinch/scroll motion must not instantly re-grab.
-    handState.grabCooldownUntil = performance.now() + 650;
-    handState.wheelDepthGuardUntil = performance.now() + 500;
+    // Pushed along the motion the joint allows, in whichever
+    // sense you are aiming. Aim up at the hatch handle and it
+    // flings open; aim down and it slams. Stand in the cabin
+    // and throw and the door flings open; throw from the aft
+    // deck and it slams shut. Scaled by mass, with a quarter
+    // extra because only the tangential part is kept. The
+    // hand lets go once it has really moved
+    // (physics/jointThrow.js).
+    if (!startJointThrow(hold, dir, prop.mass * speed * 1.25)) return false;
+    // This motion is spent: another throw needs its own windup.
+    hold.depthSamples.length = 0;
+    hold.depthSamples.push({ t: performance.now(), d: hold.depthTarget, src: "grab" });
+    handState.wheelDepthGuardUntil = performance.now() + 250;
     return true;
   }
   var vBoat = boatPointVelocityWorld(grabWorld);

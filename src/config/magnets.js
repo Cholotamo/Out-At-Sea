@@ -30,6 +30,9 @@ export var MAGNETS = [{
   // lean needs roughly 0.65). Enough for the lean to bite harder the harder the
   // door pushes, but not so much that the chair cannot be shoved or dragged away.
   footFriction: 0.95,
+  // Much higher while someone works the fixture (holding or throwing it), so
+  // repeated tries cannot walk the chair along.
+  workedFriction: 2.5,
   // You lean harder into something that grips: friction and force cap (N) of a
   // body shove while connected.
   shove: { mu: 1.0, maxForce: 160 },

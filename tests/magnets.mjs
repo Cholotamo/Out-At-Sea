@@ -199,6 +199,53 @@ async function run() {
       setPlayer(-0.93, 3.0, Math.PI); key('w', true); step(180, watch); key('w', false);
       out.door = { most, ...state() };
 
+      // 3b. Thrown from inside: blocked, still in the hand, however often.
+      const takeInside = () => {
+        setPlayer(-0.93, 3.0, Math.PI); step(20);
+        const e = t.eyePos(), p = e.clone().set(-0.68, 2.59, 3.85);
+        t.player.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z)); t.player.pitch = Math.atan2(p.y - e.y, Math.hypot(p.x - e.x, p.z - e.z));
+        t.grabProp({ prop: door, point: p, dist: p.distanceTo(e) }, 'mouse'); step(10);
+      };
+      const doorHeld = () => t.holdsForProp(door).length;
+      wedge(); takeInside(); most = 0; out.tries = [];
+      for (const s of [0.06, 0.3, 0.6].concat(Array(12).fill(1))) { t.throwHeld({ strength: s }); step(50, watch); out.tries.push(doorHeld()); }
+      step(60, watch);
+      out.inside = { most, held: doorHeld(), ...state() };
+      // The real gesture, scrolled in and flicked out.
+      const now = performance.now(), h = t.holdsForProp(door)[0];
+      for (let i = 0; i <= 10; i++) t.setHeldDepthTarget(1.1 - 0.08 * i, 'wheel', now + i * 15, h);
+      let flicked = false;
+      for (let i = 1; i <= 8; i++) flicked = t.setHeldDepthTarget(0.3 + 0.2 * i, 'wheel', now + 160 + i * 14, h) || flicked;
+      step(90, watch);
+      out.flick = { flicked, most, held: doorHeld(), on: m.connected };
+      // Thrown from inside, a loose crate only bumps it.
+      wedge(); setPlayer(-0.93, 2.0, Math.PI); most = 0;
+      place(crate, -0.93, 2.6, 3.3, { x: 0, y: 0.5, z: 8 }); step(90, watch);
+      out.insideCrate = { most, on: m.connected };
+      // Nothing in the way: it flies open and leaves the hand, soft or hard,
+      // even if the fingers lift straight after the flick.
+      out.open = [0.06, 1, 1].map((s, i) => {
+        clear(); place(chair, 1.5, DECK + HALF, 7); takeInside(); t.throwHeld({ strength: s });
+        if (i === 2) { step(2); t.releaseGrab(false); }
+        let frames = 0, spin = 0; step(90, () => { if (ang() < 1.2) frames++; spin = Math.max(spin, t.jointOmega(door)); });
+        return { held: doorHeld(), angle: ang(), frames, spin };
+      });
+      // Slammed from just ajar counts too.
+      clear(); setDoor(0.05); setPlayer(-0.9, 5.0); step(1);
+      { const e2 = t.eyePos(), p2 = e2.clone().set(-0.68, 2.59, 4.06);
+        t.player.yaw = Math.atan2(-(p2.x - e2.x), -(p2.z - e2.z)); t.player.pitch = Math.atan2(p2.y - e2.y, Math.hypot(p2.x - e2.x, p2.z - e2.z));
+        t.grabProp({ prop: door, point: p2, dist: p2.distanceTo(e2) }, 'mouse'); t.throwHeld({ strength: 1 }); step(40); }
+      out.slam = { held: doorHeld(), angle: ang() };
+      // The hatch flings open from its handle, out of both hands.
+      const hatch = t.constrained.find((c) => c.name === 'fore hatch');
+      clear(); setPlayer(0, -9.2, Math.PI, -0.4); step(20);
+      { const e3 = t.eyePos(), p3 = e3.clone().set(0, 2.44, -8.145);
+        t.player.yaw = Math.atan2(-(p3.x - e3.x), -(p3.z - e3.z)); t.player.pitch = Math.atan2(p3.y - e3.y, Math.hypot(p3.x - e3.x, p3.z - e3.z));
+        t.grabProp({ prop: hatch, point: p3, dist: p3.distanceTo(e3) }, 'mouse'); }
+      const pair = t.holdsForProp(hatch).length;
+      step(5); t.player.pitch = 0.9; t.throwHeld({ strength: 1 }); step(90);
+      out.hatch = { pair, held: t.holdsForProp(hatch).length, angle: t.jointAngle(hatch) };
+
       // 4. Rolling sea, brushing past, small knocks: still wedged.
       wedge(); t.setSeaCalm(false); setPlayer(1.5, 7.5); step(1200); t.setSeaCalm(true); out.sea = state();
       wedge(); walkAt(-2.1, 5.0, 0, 60); out.brush = state();
@@ -224,6 +271,15 @@ async function run() {
     assert.equal(r.doorHeld, 1);
     assert.ok(r.door.most < 0.03 && r.door.on, `door stays shut ${say(r.door)}`);
     console.log(`[PASS] Pulling, flinging and shouldering the door only rattles it (max ${(r.door.most * 57.3).toFixed(2)} deg)`);
+    console.log(JSON.stringify({ inside: r.inside, flick: r.flick, insideCrate: r.insideCrate, open: r.open, slam: r.slam, hatch: r.hatch }));
+    assert.ok(r.inside.most < 0.03 && r.inside.on && r.tries.every((n) => n === 1) && r.inside.held === 1, `thrown from inside ${say([r.inside, r.tries])}`);
+    assert.ok(r.flick.flicked && r.flick.most < 0.03 && r.flick.on && r.flick.held === 1, `flicked from inside ${say(r.flick)}`);
+    assert.ok(r.insideCrate.on, `crate from inside ${say(r.insideCrate)}`);
+    console.log(`[PASS] Throwing the wedged door from inside is blocked and keeps the hold (max ${(r.inside.most * 57.3).toFixed(2)} deg)`);
+    for (const o of r.open) assert.ok(o.held === 0 && o.angle > 1.4, `free door flies open ${say(r.open)}`);
+    assert.ok(r.slam.held === 0 && r.slam.angle < 0.02, `slams ${say(r.slam)}`);
+    assert.ok(r.hatch.pair === 2 && r.hatch.held === 0 && r.hatch.angle > 1.2, `hatch flies open ${say(r.hatch)}`);
+    console.log('[PASS] A free door still flies open or slams when thrown, and so does the hatch');
     assert.ok(r.sea.on && r.brush.on && r.nudge.on, `holds ${say([r.sea, r.brush, r.nudge])}`);
     console.log('[PASS] Rolling sea, a brush past and a nudge leave it wedged');
     for (const k of ['knock', 'shove', 'crate', 'away']) {

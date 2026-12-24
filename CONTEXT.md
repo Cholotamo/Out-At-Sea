@@ -46,6 +46,10 @@ _Avoid_: Special hold, grip type
 Something an object does to another object or place when the two fit together, such as the chair blocking the door. It can go on with nobody holding anything.
 _Avoid_: Special hold, combo
 
+**Throw**:
+Pulling something close, then pushing it away fast so it leaves the hand. A door or hatch must really move to be thrown; if it is blocked, the hand keeps its hold.
+_Avoid_: Fling, launch, toss
+
 **Magnet**:
 The pull between two matching spots that draws them together when close and resists parting them. It is a feel, not real magnetism.
 _Avoid_: Snap, socket, lock

@@ -90,6 +90,7 @@ src/
     boatPhysics.js            6-DOF buoyancy, wave forcing, hydrodynamic damping, mooring, payload heel, pose interp & frame transforms
     jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
     bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, mass/momentum-tiered prop push & knockback
+    jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
@@ -166,7 +167,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Dual-hand state & switching / passing | `src/state/hands.js`, `src/interaction/handHelpers.js` |
 | Grabbing, occlusion, floor reach, oblong assist | `src/interaction/grab.js` |
 | Hip pocketing & retrieval scrub | `src/interaction/pocket.js` |
-| Pull-push throw gesture & boat-velocity launch | `src/interaction/throw.js` |
+| Pull-push throw gesture & boat-velocity launch (doors and hatch: limited push) | `src/interaction/throw.js`, `src/physics/jointThrow.js` |
 | Clutch modes (rotate / window / table), player-yaw tool clutch & bounds | `src/interaction/clutch.js` |
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
 | Spring-damper physics hand, carry-yaw stabilization & servos | `src/physics/handPhysics.js`, `src/physics/world.js` |

@@ -48,6 +48,11 @@ export var THROW_PUSH_MIN_SPEED = 5.2;  // m/s of depth increase (pinch & wheel)
 export var THROW_SPEED_WINDOW_MS = 95;  // trailing window it must sustain over
 export var THROW_PUSH_RANGE_FRAC = 0.82; // push must span >= 82% of item depth range
 export var THROW_WINDUP_MAX_GAP_MS = 500; // longest pull->push pause that still throws
+// Things on hinges are pushed, not launched, and must really move to be thrown.
+export var JOINT_THROW_PUSH_S = 0.3;        // how long the push lasts
+export var JOINT_THROW_CHECK_S = 0.1;       // by when the free edge must have moved...
+export var JOINT_THROW_MIN_TRAVEL = 0.05;   // ...this far, m
+export var JOINT_THROW_STOP_TRAVEL = 0.01;  // m, enough if it ran into its own stop (a slam)
 
 export var OBLONG_RX = 0.78;
 export var OBLONG_RY = 0.42;   // NDC radii

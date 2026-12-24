@@ -34,6 +34,12 @@ Design notes. Status: **chair and door built, awaiting phone verdict.** Words ar
   the door pushes the leaning chair into the deck, so its feet grip harder the
   harder it is pushed. They grip better only while connected (about 0.9, where
   the lean needs about 0.65), and not so much that the chair cannot be shoved.
+  While someone holds or throws the door they grip much harder, so repeated
+  tries cannot walk the chair along.
+- Throwing the door is a short push with limited force, not an instant launch.
+  If its free edge has not moved 5cm after a tenth of a second, it was not a
+  throw: it thuds and the hand keeps hold. Same for the fore hatch, and for
+  anything in the way, not only the chair. Loose objects launch as before.
 - Nothing detects a hit. The magnet always pulls with its limited strength, and
   they have parted once the chair is out of its reach. A nudge springs back.
 - Once pulled apart in the hand it is not drawn straight back in: take it out of
