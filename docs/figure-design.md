@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 3 built, phone check pending (2026-12-24).** Words are defined in
+Status: **slices 1 to 3 built; staggering judged about right on the phone (2026-12-24).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
