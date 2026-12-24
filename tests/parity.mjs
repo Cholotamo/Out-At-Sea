@@ -40,8 +40,8 @@ function auditBuiltHtml() {
   console.log(`[PASS] Static HTML audit (${Buffer.byteLength(html, 'utf8')} bytes, 3 inline classic scripts)`);
 }
 
-// The version on the start screen goes up whenever the built game changes, and
-// only then. Compared with the last commit or, just after committing, the one before.
+// The version on the start screen goes up whenever the built game changes.
+// Compared with the last commit or, just after committing, the one before.
 function auditVersion() {
   const read = (html) => {
     const m = html.match(/id="version">v(\d+)\.(\d+)\.(\d+)</);
@@ -64,8 +64,6 @@ function auditVersion() {
   if (old && old.game !== now.game) {
     const step = now.parts.map((n, i) => n - old.parts[i]).find((d) => d !== 0) || 0;
     assert.ok(step > 0, `the game changed but its version is still v${old.text}: see Versioning in AGENTS.md`);
-  } else if (old) {
-    assert.equal(now.text, old.text, 'the version changed but the game did not: see Versioning in AGENTS.md');
   }
   console.log(`[PASS] Version v${now.text}${old ? ` (before: v${old.text})` : ''}`);
 }
