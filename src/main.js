@@ -30,6 +30,7 @@ import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
+import { mergeShadowCasters } from "./render/shadowCasters.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
@@ -44,6 +45,7 @@ import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
 import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
+import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { installTestHook } from "./testHook.js";
 
 /* ================= Main loop ================= */
@@ -51,8 +53,9 @@ function animate() {
   requestAnimationFrame(animate);
   try {
     var now = performance.now();
-    var dt = Math.min((now - runtimeState.lastT) / 1000, 0.05);
-    watchFrameTime(now - runtimeState.lastT);
+    var frameMs = now - runtimeState.lastT;
+    var dt = Math.min(frameMs / 1000, 0.05);
+    watchFrameTime(frameMs);
     runtimeState.lastT = now;
     runtimeState.elapsed += dt;
     var prevPlayerX = player.x, prevPlayerZ = player.z;
@@ -78,6 +81,7 @@ function animate() {
     sceneState.renderer.render(sceneState.scene, sceneState.camera);
     sceneState.renderer.setRenderTarget(null);
     sceneState.renderer.render(sceneState.finalScene, sceneState.finalCam);
+    updatePerfReadout(frameMs, performance.now() - now);
   } catch (err) {
     showError((err && err.message) || String(err));
   }
@@ -107,6 +111,7 @@ function boot() {
   initGrabReticles();
   // MUST run after all boat geometry/props are mounted on sceneState.boatRoot.
   buildGrabOccluders();
+  mergeShadowCasters();
 
   initPhysics();
 
@@ -119,6 +124,7 @@ function boot() {
   initAudioSystem();
 
   bindResize();
+  initPerfReadout();
   installTestHook();
 
   // Place the camera and shadow silhouette for the very first frame.

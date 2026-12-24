@@ -42,7 +42,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `footstep_metal_01..03.mp3` | Footsteps on metal | one-shot variants | Unused, so not in the build: nothing you can walk on is metal. |
+| `footstep_metal_01..03.mp3` | Footsteps on metal | one-shot variants | Unused, so not in the build: nothing you can walk on is metal yet. A metal floor also needs footsteps to read the material label of the floor underfoot (they always play wood now), and dragging sounds follow the object, not the floor. |
 | `footsteps_metal_loud_echo_01..03.mp3` | Footsteps, loud echoing metal | one-shot variants | Interior / hold surfaces later. |
 | `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | **Slice 5**: the deck and cabin, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
 | `cloth_rustle_01.mp3` | Clothing movement | one-shot | **Slice 5**: only when a tool goes into or comes out of a pocket (out pitched higher). Keep quiet. |

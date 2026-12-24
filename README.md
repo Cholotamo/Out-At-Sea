@@ -31,7 +31,9 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - M: mute / unmute audio
 
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
-collapsible mix tuner panel (hidden in normal play).
+collapsible mix tuner panel (hidden in normal play), or `?perf=1` for a speed
+readout: frames per second, longest frame, the game's own work per frame, draw
+calls and shadow quality.
 
 ## Development
 
@@ -53,6 +55,7 @@ npm run test:small   # Playwright mug and can checks: rest, reach, level hold, p
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
 npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing & knocks
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
+npm run test:shadows # Playwright merged-shadow checks: nothing leaves its shadow behind, draw counts, speed readout
 npm run test:lantern # Playwright lantern checks: hook, hand, throws, overboard, where the light reaches
 npm run test:cabin   # Playwright cabin, companionway, furniture, porthole & muffling checks
 npm run test:carry   # Playwright carried-object facing stabilization checks

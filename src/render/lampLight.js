@@ -132,6 +132,10 @@ export function initLampLight() {
       "}"
     ].join("\n")
   });
+  viewFrustum = new THREE.Frustum();
+  sideFrustum = new THREE.Frustum();
+  viewMatrix = new THREE.Matrix4();
+  corner = new THREE.Vector3();
   sceneState.lampCams = SIDES.map(function (side) {
     var cam = new THREE.PerspectiveCamera(90, 1, 0.05, LAMP_RANGE);
     cam.layers.enable(LAYER_SHADOW_ONLY);
@@ -159,13 +163,35 @@ export function updateLampLight() {
     .transformDirection(u.uLampFrame.value);
 }
 
+/* A side may be skipped only while nothing it lights can be on screen, and is
+   redrawn the very frame it comes back, so no shadow is ever seen to pop in. */
+var fresh = [false, false, false, false, false, false];   // was kept up to date last frame
+var viewFrustum = null, sideFrustum = null, viewMatrix = null, corner = null;
+var SEEN_MARGIN = 0.3;   // m: dotted edges reach into the next side, vertices snap a pixel
+
+/** True if some plane of `frustum` has every corner of `cam`'s own volume beyond it. */
+function whollyOutside(frustum, cam) {
+  return frustum.planes.some(function (plane) {
+    for (var i = 0; i < 8; i++) {
+      corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1)
+        .applyMatrix4(cam.projectionMatrixInverse).applyMatrix4(cam.matrixWorld);
+      if (plane.distanceToPoint(corner) > -SEEN_MARGIN) return false;
+    }
+    return true;
+  });
+}
+function sideInView(cam) {
+  sideFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  return !whollyOutside(viewFrustum, cam) && !whollyOutside(sideFrustum, sceneState.camera);
+}
+
 /** Draw the sides due this frame. The caller has set up what casts. */
 export function renderLampShadows() {
   var lantern = worldState.lantern;
-  if (!lantern.lit) return;
+  if (!lantern.lit) { fresh.fill(false); return; }
   var u = sceneState.lampUniforms, group = lantern.prop.group, renderer = sceneState.renderer;
   var rt = sceneState.lampRT, q = SHADOW_QUALITY[sceneState.shadowQuality];
-  if (rt.width !== q.size * 3) rt.setSize(q.size * 3, q.size * 2);
+  if (rt.width !== q.size * 3) { rt.setSize(q.size * 3, q.size * 2); fresh.fill(false); }
   var sides = sceneState.camera.position.distanceTo(group.position) > LAMP_FAR_AWAY ? 1 : q.sides;
   // Its own frame would black out the light: the dark spot under the base is
   // drawn by the shader instead. Nor may the holder's own chest swallow the flame.
@@ -179,13 +205,24 @@ export function renderLampShadows() {
   sceneState.scene.overrideMaterial = sceneState.lampDepthMat;
   sceneState.lampDepthMat.uniforms.uFrom.value.copy(group.position);
   rt.scissorTest = true;
-  for (var i = 0; i < sides; i++) {
-    var side = sceneState.lampSide = (sceneState.lampSide + 1) % 6;
-    var cam = sceneState.lampCams[side];
-    cam.position.copy(u.uLampPos.value);
-    cam.updateMatrix();
-    cam.matrixWorld.multiplyMatrices(sceneState.boatRoot.matrixWorld, cam.matrix);
-    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  var view = sceneState.camera;
+  view.updateMatrixWorld();
+  viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+  var due = [], waiting = [];
+  for (var i = 1; i <= 6; i++) {
+    var next = (sceneState.lampSide + i) % 6, c = sceneState.lampCams[next];
+    c.position.copy(u.uLampPos.value);
+    c.updateMatrix();
+    c.matrixWorld.multiplyMatrices(sceneState.boatRoot.matrixWorld, c.matrix);
+    c.matrixWorldInverse.copy(c.matrixWorld).invert();
+    var seen = sideInView(c);
+    if (seen) (fresh[next] ? waiting : due).push(next);
+    fresh[next] = seen;
+  }
+  // Sides just come into view cannot wait; the others take turns.
+  while (due.length < sides && waiting.length) due.push(sceneState.lampSide = waiting.shift());
+  for (var n = 0; n < due.length; n++) {
+    var side = due[n], cam = sceneState.lampCams[side];
     u.uLampFrom.value[side].copy(u.uLampPos.value);
     var x = (side % 3) * q.size, y = Math.floor(side / 3) * q.size;
     rt.viewport.set(x, y, q.size, q.size);

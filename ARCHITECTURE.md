@@ -29,6 +29,7 @@ src/
   main.js                     Boot sequence (exact init order) + per-frame animate() loop
   startFlow.js                startPlay(lock) and #startBtn wiring
   testHook.js                 window.__littleTugTest (inert unless ?test=1)
+  perfReadout.js              Speed readout (absent unless ?perf=1)
 
   lib/
     three.js                  Bridge to vendored globalThis.THREE (r186)
@@ -72,6 +73,7 @@ src/
     renderer.js               WebGLRenderer, scene, unified boatRoot (scaled boat + unscaled boatWorldParts), camera, 240p RT, resize
     ps1Material.js            Custom Gouraud/snap shader, boat-local hatch discard, GPU wave vertex shader, sun shadow map with dotted edges, both shadow passes (LAYER_NO_SHADOW / LAYER_SHADOW_ONLY in config/boat.js)
     lampLight.js              The lantern's light: shared lamp uniforms & GLSL, six-sided shadow map in the boat's frame, slow-frame shadow quality
+    shadowCasters.js          Bakes fixed parts and each moving object into shared shadow-only shapes at boot
     glsl.js                   Shared shader snippets: Bayer dots, stepped dither, depth packing
     retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
     textures.js               Procedural canvas textures and shared PS1 materials
@@ -144,7 +146,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
 3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFigure()`, `buildFenders()`
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
-5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`)
+5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`), then `mergeShadowCasters()`
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
 7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`, `initTouchRecovery()`, `initAudioSystem()`
 8. `bindResize()` (runs `onResize()` immediately)
@@ -201,4 +203,4 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Lost-touch recovery (stuck joystick, ghost look/pinch fingers) | `src/input/touchRecovery.js` |
 | Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, footsteps/pocket rustles/latch clicks, cabin/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/playerSounds.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
 | Light shafts & dust (hands reach through them: `userData.intangible` keeps a mesh out of `grabOccluders`) | `src/world/lightShafts.js`, `src/config/lightShafts.js` |
-| PS1 shaders, GPU water swells, shadows, dither, retro post pass | `src/render/ps1Material.js`, `src/render/lampLight.js`, `src/render/glsl.js`, `src/render/retroPass.js`, `src/world/hull.js` |
+| PS1 shaders, GPU water swells, shadows, dither, retro post pass | `src/render/ps1Material.js`, `src/render/lampLight.js`, `src/render/shadowCasters.js`, `src/render/glsl.js`, `src/render/retroPass.js`, `src/world/hull.js` |
