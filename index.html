@@ -9034,6 +9034,21 @@ three/build/three.module.js:
       part2.body.setAngvel({ x: w.x, y: w.y, z: w.z }, true);
     });
   }
+  function absorbRebound(prop, dir) {
+    var pieces = prop.pieces, before = 0, after = 0;
+    pieces.forEach(function(piece) {
+      var v = piece.body.linvel(), b = boatPointVelocityWorld(piece.body.translation());
+      before += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
+      after += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
+    });
+    var away = after > before ? 1 : -1;
+    var excess = after * away - Math.max(0, before * away);
+    if (excess <= 0) return;
+    pieces.forEach(function(piece) {
+      var v = piece.body.linvel(), k = excess * away;
+      piece.body.setLinvel({ x: v.x - dir.x * k, y: v.y - dir.y * k, z: v.z - dir.z * k }, true);
+    });
+  }
   function setPose(prop, pos, quat) {
     partsOf(prop).forEach(function(part2) {
       var p = new THREE.Vector3(part2.x || 0, 0, 0).applyQuaternion(quat).add(pos);
@@ -14505,7 +14520,7 @@ three/build/three.module.js:
           physicsState.world.step();
         }
         if (physicsState.eventQueue) {
-          var stepHits = /* @__PURE__ */ Object.create(null);
+          var stepHits = /* @__PURE__ */ Object.create(null), softHits = [];
           physicsState.eventQueue.drainContactForceEvents(function(evt) {
             var meta1 = physicsState.colliderMeta.get(evt.collider1());
             var meta2 = physicsState.colliderMeta.get(evt.collider2());
@@ -14549,6 +14564,7 @@ three/build/three.module.js:
             var dir = evt.maxForceDirection ? evt.maxForceDirection() : null;
             var normalDv = dir ? Math.abs(dvx * dir.x + dvy * dir.y + dvz * dir.z) : totalDv;
             var impactSpeed = Math.max(normalDv, totalDv * 0.5);
+            if (dir && !pB && pA.pieces && !holdForProp(pA)) softHits.push({ prop: pA, dir });
             var existing = stepHits[pairKey];
             if (!existing || impactSpeed > existing.impactSpeed) {
               stepHits[pairKey] = {
@@ -14558,6 +14574,9 @@ three/build/three.module.js:
                 impactSpeed
               };
             }
+          });
+          softHits.forEach(function(hit2) {
+            absorbRebound(hit2.prop, hit2.dir);
           });
           var hitKeys = Object.keys(stepHits);
           for (var hi = 0; hi < hitKeys.length; hi++) {

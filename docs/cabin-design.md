@@ -84,7 +84,8 @@ Two commits: mug and can first, then the pillow by itself.
 **Both built**, phone check pending.
 - **Pillow:** three rigid pieces, a middle and two ends, on springy hinges under
   one smooth skin. Medium limp: held by one end, the far end hangs well down and
-  wobbles; put down, it slowly springs back flat. Counts as bedding wherever it
+  wobbles; put down, it slowly springs back flat. Thrown at a wall it flops and
+  drops, never bounces back. Counts as bedding wherever it
   is. Overboard it floats a few seconds and comes back to the bunk. Starts at the
   fore end of the bunk.
 - **Mug:** enamel, held by its handle and upright wherever it is tapped; the

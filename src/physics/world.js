@@ -57,7 +57,7 @@ import {
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
-import { createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
+import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
@@ -941,7 +941,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         physicsState.world.step();
       }
       if (physicsState.eventQueue) {
-        var stepHits = Object.create(null);
+        var stepHits = Object.create(null), softHits = [];
         physicsState.eventQueue.drainContactForceEvents(function (evt) {
           var meta1 = physicsState.colliderMeta.get(evt.collider1());
           var meta2 = physicsState.colliderMeta.get(evt.collider2());
@@ -988,6 +988,8 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             ? Math.abs(dvx * dir.x + dvy * dir.y + dvz * dir.z)
             : totalDv;
           var impactSpeed = Math.max(normalDv, totalDv * 0.5);
+          // After the loop, so the sound is judged by the hit as it landed.
+          if (dir && !pB && pA.pieces && !holdForProp(pA)) softHits.push({ prop: pA, dir: dir });
           var existing = stepHits[pairKey];
           if (!existing || impactSpeed > existing.impactSpeed) {
             stepHits[pairKey] = {
@@ -998,6 +1000,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             };
           }
         });
+        softHits.forEach(function (hit) { absorbRebound(hit.prop, hit.dir); });
         var hitKeys = Object.keys(stepHits);
         for (var hi = 0; hi < hitKeys.length; hi++) {
           var hit = stepHits[hitKeys[hi]];
