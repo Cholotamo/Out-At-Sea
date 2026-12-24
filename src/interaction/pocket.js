@@ -32,6 +32,7 @@ import { snapshotProp } from "../physics/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   anyHeld,
+  gripPitch,
   holdMinDepth,
   pocketAnimForProp
 } from "./handHelpers.js";
@@ -690,9 +691,7 @@ export function gripPoseQuat(hold) {
   var yaw = player.yaw
     - hold.handBlend * grip.outward
     - Math.max(-0.8, Math.min(0.8, hold.offsetLat || 0)) * 0.3;
-  var pitch = Math.max(-1.0, Math.min(1.1,
-    player.pitch * grip.pitchFollow + grip.headPitch
-    + (hold.offsetVert || 0) * 0.25));
+  var pitch = gripPitch(hold);
   var cp = Math.cos(pitch);
   var headDir = new THREE.Vector3(
     -Math.sin(yaw) * cp, Math.sin(pitch),

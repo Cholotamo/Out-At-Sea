@@ -12,6 +12,8 @@
     "test:tunnel": "node tests/antiTunneling.mjs",
     "test:door": "node tests/cabinDoor.mjs",
     "test:cabin": "node tests/cabin.mjs",
+    "test:pillow": "node tests/pillow.mjs",
+    "test:small": "node tests/smallProps.mjs",
     "test:chair": "node tests/chair.mjs",
     "test:magnets": "node tests/magnets.mjs",
     "test:touch": "node tests/touchGestures.mjs",

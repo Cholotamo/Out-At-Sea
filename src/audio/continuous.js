@@ -82,6 +82,8 @@ import {
   ROLL_METAL_GAIN,
   ROLL_METAL_RATE_MAX,
   ROLL_METAL_RATE_MIN,
+  ROLL_TIN_MUL,
+  ROLL_TIN_RATE_MUL,
   ROLL_MIN_SPIN,
   audioTuning
 } from "../config/audio.js";
@@ -434,7 +436,7 @@ export function updateContinuous(dt) {
     // Bedding hushes the prop's own scrape and roll; only cloth is heard.
     var brushSpeed = 0;
     if (am && am.onBedding) {
-      brushSpeed = Math.max(slideSpeed, rollSpeed * BUCKET_ROLL_RADIUS);
+      brushSpeed = Math.max(slideSpeed, rollSpeed * (prop.tuning.rollRadius || 0));
       slideSpeed = rollSpeed = 0;
     }
     var ft = clamp01((brushSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
@@ -451,11 +453,21 @@ export function updateContinuous(dt) {
       if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
         activeLabels.push(chair ? "chair" : "crate");
       }
-    } else if (prop.name === "wrench") {
+    } else if (prop.name === "wrench" || prop.tuning.sound === "tin") {
       var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
       var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
-      if (driveVoice("drag:wrench", "dragSmall", sg, sr, spatial, dt)) activeLabels.push("wrDrag");
+      if (driveVoice("drag:" + prop.name, "dragSmall", sg, sr, spatial, dt)) {
+        activeLabels.push(prop.name === "wrench" ? "wrDrag" : prop.name);
+      }
+      if (prop.tuning.rollRadius) {
+        // Judged by rim speed, as the bucket's spin is at its own radius.
+        var tinSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
+        var tt = clamp01((tinSpin - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
+        var tg = tinSpin >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * ROLL_TIN_MUL * (0.16 + 0.84 * Math.pow(tt, 0.75)) : 0;
+        var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL;
+        if (driveVoice("roll:" + prop.name, "rollMetal", tg, tr, spatial, dt)) activeLabels.push(prop.name + "Roll");
+      }
     } else if (prop.name === "bucket") {
       var rt = clamp01((rollSpeed - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
       var rg = rollSpeed >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * (0.16 + 0.84 * Math.pow(rt, 0.75)) : 0;

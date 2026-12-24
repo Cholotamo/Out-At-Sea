@@ -166,6 +166,7 @@ export var IMPACT_SOFT_SURFACE_LP_HZ = 2200;
    heavier props lower and louder (bedding_thump_01..03.mp3: -21.0/-18.9/-19.6 dB
    mean, about -3.5 dB peak). */
 export var IMPACT_THUMP_GAIN = 0.42;
+export var IMPACT_THUMP_CLOTH_MUL = 0.6;     // bedding itself landing on something
 export var IMPACT_THUMP_TRIMS = [1.0, 1.0, 1.2];
 export var IMPACT_THUMP_MASS_BASE = 0.5;     // gain = base + slope * sqrt(kg)
 export var IMPACT_THUMP_MASS_SLOPE = 0.3;
@@ -173,6 +174,8 @@ export var IMPACT_THUMP_RATE = 1.04;         // at 1 kg, falling as kg ^ -pow
 export var IMPACT_THUMP_RATE_POW = 0.17;
 export var IMPACT_CHAIR_MUL = 0.9;           // crate knock, a touch drier
 export var IMPACT_CHAIR_RATE = 1.1;
+export var IMPACT_TIN_MUL = 0.8;             // mug and can: small clank, lighter and higher
+export var IMPACT_TIN_RATE = 1.2;
 export var MAGNET_KNOCK_MUL = 0.7;          // chair rail meeting or rattling the door handle
 export var MAGNET_CLICK_MUL = 0.45;
 export var IMPACT_PAIR_SECOND_MUL = 0.72;
@@ -281,6 +284,8 @@ export var ROLL_METAL_RATE_MIN = 0.65;
 export var ROLL_METAL_RATE_MAX = 1.45;
 export var BUCKET_TIP_UP_LOW = 0.35;
 export var BUCKET_TIP_UP_HIGH = 0.65;
+export var ROLL_TIN_MUL = 0.4;               // the can on its side: bucket roll, small and high
+export var ROLL_TIN_RATE_MUL = 1.6;
 export var BUCKET_ROLL_RADIUS = 0.242;
 
 export var HINGE_MIN_OMEGA = 0.08;

@@ -1,14 +1,16 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench, cabin chair) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
 
 import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
+import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_FLOOR_Y } from "../config/cabin.js";
-import { CHAIR, CHAIR_SPAWN } from "../config/furniture.js";
+import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
+import { attachSkin } from "../physics/floppy.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -101,6 +103,153 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
   return prop;
 }
 
+// Small tinware: light and quick to spin, so its wrist and carry torques are
+// scaled down to what so little inertia can take without buzzing.
+function smallTinTuning(size, extra) {
+  return Object.assign({
+    sound: "tin", pocketable: true,
+    handForceMul: 1, torqueMul: 0.04, throwMul: 1.05,
+    walkLoad: 0.01, heldAngDamp: 2.4,
+    boundRadius: 0.12, releaseLinCap: 10.5, releaseAngCap: 14,
+    colliderFriction: 0.4, colliderRestitution: 0.12,
+    rollRadius: size.r,
+    pushHalf: { x: size.r, y: size.h / 2, z: size.r },
+    pushMu: 0.4, pushGain: 8, pushMaxForce: 25,
+    pushSpeedFactor: 0.88, pushHeight: 0.05,
+    buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 }
+  }, extra);
+}
+function buildMug() {
+  var M = MUG, h = M.h / 2, segs = 10;
+  var enamelMat = psxMaterial({ color: 0xe6e2d3 });
+  var rimMat = psxMaterial({ color: 0x2f4a6b });
+  var insideMat = psxMaterial({ color: 0xc9c6b8, side: THREE.BackSide });
+  var g = new THREE.Group();
+  function ring(r, tube, y) {
+    return [new THREE.TorusGeometry(r, tube, 4, segs),
+      new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)];
+  }
+  var at = new THREE.Matrix4();
+  part(g, mergeGeos([
+    [new THREE.CylinderGeometry(M.r, M.r * 0.94, M.h, segs, 1, true), at],
+    [new THREE.CylinderGeometry(M.r * 0.94, M.r * 0.94, 0.004, segs),
+      new THREE.Matrix4().makeTranslation(0, -h + 0.002, 0)]
+  ]), enamelMat, 0, 0, 0);
+  part(g, flatGeo(new THREE.CylinderGeometry(M.r * 0.93, M.r * 0.88, M.h - 0.008, segs, 1, true)),
+    insideMat, 0, 0.004, 0);
+  part(g, flatGeo(new THREE.CircleGeometry(M.r * 0.9, segs)), enamelMat, 0, -h + 0.008, 0)
+    .rotation.x = -Math.PI / 2;
+  // Blue lip and handle; the handle stands out along local -x.
+  part(g, mergeGeos([
+    ring(M.r, 0.0045, h - 0.003),
+    [new THREE.TorusGeometry(0.03, 0.0075, 5, 8, Math.PI),
+      new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-M.r + 0.003, 0, 0)]
+  ]), rimMat, 0, 0, 0);
+  registerProp("mug", g, new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z), MUG_SPAWN.yaw, M.mass,
+    [enamelMat, rimMat, insideMat],
+    smallTinTuning(M, {
+      // Held by the handle and kept level, whatever was tapped.
+      holdClass: "gripped-tool", gravityComp: 0.92,
+      grip: {
+        zoneMin: -M.r - 0.022, zoneMax: -M.r - 0.022, across: 0,
+        servoKp: 0.75, servoKd: 0.06, servoCap: 1.2,
+        // Handle out to the holding hand's own side.
+        level: true, headPitch: 0, pitchFollow: 0, outward: -1.0, roll: 0
+      },
+      colliders: [
+        { cylinder: { r: M.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 0.92 },
+        { half: { x: 0.018, y: 0.034, z: 0.008 }, at: { x: -M.r - 0.014, y: 0, z: 0 }, massFrac: 0.08 }
+      ]
+    }));
+}
+function buildCan() {
+  var C = CAN, h = C.h / 2, segs = 12;
+  var tinMat = psxMaterial({ color: 0xaab0b0 });
+  var labelMat = psxMaterial({ color: 0xb3402c });
+  var stripeMat = psxMaterial({ color: 0xe9dcb4 });
+  var g = new THREE.Group();
+  function band(r, height, y) {
+    return flatGeo(new THREE.CylinderGeometry(r, r, height, segs, 1, true)).translate(0, y, 0);
+  }
+  function rim(y) {
+    return [new THREE.TorusGeometry(C.r - 0.001, 0.003, 4, segs),
+      new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)];
+  }
+  part(g, mergeGeos([
+    [new THREE.CylinderGeometry(C.r - 0.002, C.r - 0.002, C.h, segs, 1, true), new THREE.Matrix4()],
+    [new THREE.CircleGeometry(C.r - 0.002, segs),
+      new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, -h + 0.002, 0)],
+    rim(h - 0.002), rim(-h + 0.002)
+  ]), tinMat, 0, 0, 0);
+  part(g, band(C.r, C.h * 0.8, 0), labelMat, 0, 0, 0);
+  part(g, band(C.r + 0.0012, C.h * 0.3, 0.004), stripeMat, 0, 0, 0);
+  // The top is a part of its own, just below the rim.
+  part(g, flatGeo(new THREE.CircleGeometry(C.r - 0.002, segs)), tinMat, 0, h - 0.004, 0)
+    .rotation.x = -Math.PI / 2;
+  registerProp("can", g, new THREE.Vector3(CAN_SPAWN.x, CAN_SPAWN.y, CAN_SPAWN.z), CAN_SPAWN.yaw, C.mass,
+    [tinMat, labelMat, stripeMat],
+    smallTinTuning(C, {
+      gravityComp: 0.35, heldAngDamp: 5,   // so short a swing would jingle on for seconds
+      colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
+    })).restAngDamp = 0.3;   // settles after a good roll
+}
+
+// A smooth cushion: thick in the middle, pinched to a seam, corners drawn out.
+function cushionGeometry(length, width, thick) {
+  var nx = 14, nz = 8, pos = [], uv = [], index = [], seen = {};
+  function vertex(i, k, side) {
+    var edge = i === 0 || k === 0 || i === nx || k === nz;
+    var key = i + "," + k + "," + (edge ? 0 : side);
+    if (seen[key] == null) {
+      var u = i / nx * 2 - 1, v = k / nz * 2 - 1;
+      var y = edge ? 0 : side * thick / 2 * Math.pow((1 - u * u * u * u) * (1 - v * v * v * v), 0.6);
+      var x = u * length / 2 * (0.93 + 0.07 * v * v), z = v * width / 2 * (0.9 + 0.1 * u * u);
+      seen[key] = pos.length / 3;
+      pos.push(x, y, z);
+      uv.push(i / nx, k / nz);
+    }
+    return seen[key];
+  }
+  [1, -1].forEach(function (side) {
+    for (var i = 0; i < nx; i++) {
+      for (var k = 0; k < nz; k++) {
+        var a = vertex(i, k, side), b = vertex(i, k + 1, side);
+        var c = vertex(i + 1, k + 1, side), d = vertex(i + 1, k, side);
+        if (side > 0) index.push(a, b, c, a, c, d); else index.push(a, c, b, a, d, c);
+      }
+    }
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+function buildPillow() {
+  var P = PILLOW, g = new THREE.Group(), S = PILLOW_SPAWN;
+  var clothMat = psxMaterial({ map: sceneState.textures.tickingTex });
+  var skin = part(g, cushionGeometry(P.length, P.width, P.thick), clothMat, 0, 0, 0);
+  function box(piece, x, y, z) {
+    return { piece: piece, half: { x: x, y: y, z: z }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 / 3 };
+  }
+  var pillow = registerProp("pillow", g, new THREE.Vector3(S.x, S.y, S.z), 0, P.mass, [clothMat], {
+    sound: "bedding",
+    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85,
+    gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5,
+    boundRadius: 0.38, releaseLinCap: 9, releaseAngCap: 9,
+    floppy: { at: [-P.piece, 0, P.piece], stiffness: P.stiffness, damping: P.damping,
+      maxBend: P.maxBend, blend: 0.06 },
+    colliders: [box(0, P.piece / 2, 0.042, 0.15), box(1, P.piece / 2, 0.055, 0.155), box(2, P.piece / 2, 0.042, 0.15)],
+    colliderFriction: 0.7, colliderRestitution: 0,
+    pushHalf: { x: P.length / 2 - 0.02, y: 0.055, z: P.width / 2 - 0.02 },
+    pushMu: 0.7, pushGain: 8, pushMaxForce: 30, pushSpeedFactor: 0.8, pushHeight: 0.05,
+    buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.03, eqDraft: 0.07, linDrag: 4.0, angDrag: 0.05 }
+  });
+  pillow.restAngDamp = 1;
+  attachSkin(pillow, skin);
+}
+
 export function buildProps() {
   (function buildBucket() {
     var g = new THREE.Group();
@@ -132,7 +281,7 @@ export function buildProps() {
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
       { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
-        minDepth: 0.44,
+        minDepth: 0.44, rollRadius: BUCKET_ROLL_RADIUS,
         gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.55,
         boundRadius: 0.42, releaseLinCap: 10, releaseAngCap: 12,
         // Body push: light, shins it ahead at most of
@@ -447,4 +596,7 @@ export function buildProps() {
         pushSpeedFactor: 0.7, pushHeight: 0.2,
         buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.06, eqDraft: 0.24, linDrag: 3.8, angDrag: 4.2 } });
   })();
+  buildMug();
+  buildCan();
+  buildPillow();
 }

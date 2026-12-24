@@ -57,6 +57,7 @@ import {
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
+import { createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
 import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
@@ -77,7 +78,6 @@ import { applyJointThrow } from "./jointThrow.js";
 import { applyMagnets, initMagnets, magnetReach } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
-  BUCKET_ROLL_RADIUS,
   BUCKET_TIP_UP_HIGH,
   BUCKET_TIP_UP_LOW,
   IMPACT_SETTLE_GRACE_MS,
@@ -308,22 +308,26 @@ function setupPhysics() {
       .setCollisionGroups(GROUPS_PLAYER), physicsState.playerBody);
 
   worldState.props.forEach(function (prop) {
-    var body = physicsState.world.createRigidBody(
-      globalThis.RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(prop.spawn.x, prop.spawn.y, prop.spawn.z)
-        .setRotation({ x: 0, y: Math.sin(prop.spawnYaw / 2), z: 0, w: Math.cos(prop.spawnYaw / 2) })
-        .setLinearDamping(prop.restLinDamp)
-        .setAngularDamping(prop.restAngDamp)
-        .setCanSleep(true));
-    body.enableCcd(false);   // speed-gated in stepPhysics (armed on throw/fast motion)
-    prop.ccdEnabled = false;
-    prop.body = body;
+    function createBody() {
+      var made = physicsState.world.createRigidBody(
+        globalThis.RAPIER.RigidBodyDesc.dynamic()
+          .setLinearDamping(prop.restLinDamp)
+          .setAngularDamping(prop.restAngDamp)
+          .setCanSleep(true));
+      made.enableCcd(false);   // speed-gated in stepPhysics (armed on throw/fast motion)
+      return made;
+    }
+    if (prop.tuning.floppy) createPieces(prop, createBody);
+    else prop.body = createBody();
+    setPose(prop, prop.spawn, new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2)));
+    var body = prop.body;
     var combineRule = (prop.frictionCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     var propMatKind = prop.name === "bucket" ? "metal_big"
-      : prop.name === "wrench" ? "metal_small" : "wood";
+      : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small"
+      : prop.tuning.sound === "bedding" ? "bedding" : "wood";
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -410,10 +414,12 @@ function setupPhysics() {
             y: Math.sin(spec.rotY / 2), z: 0,
             w: Math.cos(spec.rotY / 2) });
         }
-        var specCol = physicsState.world.createCollider(desc, body);
+        var part = spec.piece != null ? prop.pieces[spec.piece] : prop;
+        var specCol = physicsState.world.createCollider(desc, part.body);
         prop.colliders.push(specCol);
-        physicsState.colliderMeta.set(specCol.handle, { kind: "prop", prop: prop, material: propMatKind });
+        physicsState.colliderMeta.set(specCol.handle, { kind: "prop", prop: prop, part: part, material: propMatKind });
       });
+      if (prop.pieces) hingePieces(prop);
     } else {
       var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
       var boxDesc = globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
@@ -508,6 +514,9 @@ export function initPhysics() {
 }
 
 export function snapshotProp(prop, both) {
+  partsOf(prop).forEach(function (part) { snapshotPart(part, both); });
+}
+function snapshotPart(prop, both) {
   var t = prop.body.translation(), r = prop.body.rotation();
   if (both) {
     prop.prevPos.set(t.x, t.y, t.z);
@@ -526,6 +535,7 @@ export function syncPropMeshes() {
     if (prop.pocketedSide || pocketAnimForProp(prop)) return;
     prop.group.position.lerpVectors(prop.prevPos, prop.currPos, alpha);
     prop.group.quaternion.copy(prop.prevQuat).slerp(prop.currQuat, alpha);
+    syncSkin(prop, alpha);
   });
 }
 
@@ -538,9 +548,7 @@ function applyWaterForces(prop) {
     prop.overboardTimer = 0;
     return;
   }
-  var b = prop.buoyancy;
-  var body = prop.body;
-  var t = body.translation();
+  var t = prop.body.translation();
   var tLocal = boatWorldToLocalPoint(t);
   var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 &&
     Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
@@ -550,13 +558,27 @@ function applyWaterForces(prop) {
     prop.overboardTimer = 0;
     return;
   }
+  if (!prop.bodyPushContact) resetForces(prop, true);
+  partsOf(prop).forEach(function (part) {
+    applyPartWaterForces(prop, part.body, prop.mass / partsOf(prop).length);
+  });
+  if (prop.inWater) prop.overboardTimer += PHYS_DT;
+}
+function resetForces(prop, wake) {
+  partsOf(prop).forEach(function (part) {
+    part.body.resetForces(wake);
+    part.body.resetTorques(wake);
+  });
+}
+function applyPartWaterForces(prop, body, m) {
+  var b = prop.buoyancy, t = body.translation();
   var wasInWater = prop.inWater;
   var waterY = waveHeight(t.x, t.z, boatState.waveTime);
   var sub = waterY - (t.y - (b.draftOffset || 0));
   if (sub > -0.05 || prop.inWater) {
     prop.inWater = true;
-    prop.overboardTimer += PHYS_DT;
     if (!wasInWater) {
+      var tLocal = boatWorldToLocalPoint(t);
       var wLv = body.linvel();
       var entrySpeed = Math.abs(wLv.y) + 0.35 * Math.hypot(wLv.x, wLv.z);
       notifyWaterSplash(prop, entrySpeed, tLocal.x, tLocal.z);
@@ -565,7 +587,6 @@ function applyWaterForces(prop) {
       var lv = body.linvel();
       var av = body.angvel();
       var waterVy = waveVerticalVel(t.x, t.z, boatState.waveTime);
-      var m = prop.mass;
       var fBuoy;
       if (b.floats) {
         fBuoy = Math.min(m * 9.81 * 2.5, m * 9.81 * (sub / (b.eqDraft || 0.15)));
@@ -575,10 +596,6 @@ function applyWaterForces(prop) {
       var fx = -b.linDrag * m * lv.x;
       var fy = fBuoy + b.linDrag * m * (waterVy - lv.y);
       var fz = -b.linDrag * m * lv.z;
-      if (!prop.bodyPushContact) {
-        body.resetForces(true);
-        body.resetTorques(true);
-      }
       body.addForce({ x: fx, y: fy, z: fz }, true);
       body.addTorque({
         x: -b.angDrag * m * av.x,
@@ -609,7 +626,6 @@ export function respawnProp(prop) {
   }
   var respawnHold = holdForProp(prop);
   if (respawnHold) releaseGrab(false, respawnHold, true);
-  var body = prop.body;
   var bp = boatState.pos;
   var bq = boatState.quat;
   var spawnWorld = new THREE.Vector3(prop.spawn.x, prop.spawn.y + 0.3, prop.spawn.z)
@@ -621,17 +637,12 @@ export function respawnProp(prop) {
   var rz = spawnWorld.z - bp.z;
   var blv = boatState.linVel;
   var bav = boatState.angVel;
-  body.setTranslation(
-    { x: spawnWorld.x, y: spawnWorld.y, z: spawnWorld.z }, true);
-  body.setRotation(
-    { x: spawnQuat.x, y: spawnQuat.y, z: spawnQuat.z, w: spawnQuat.w }, true);
-  body.setLinvel({
+  setPose(prop, spawnWorld, spawnQuat);
+  setMotion(prop, {
     x: blv.x + bav.y * rz - bav.z * ry,
     y: blv.y + bav.z * rx - bav.x * rz,
     z: blv.z + bav.x * ry - bav.y * rx
-  }, true);
-  body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
-  body.wakeUp();
+  }, bav);
   prop.colliders.forEach(function (c) {
     c.setCollisionGroups(restCollisionGroups(prop));
   });
@@ -639,8 +650,10 @@ export function respawnProp(prop) {
     prop.rimCollider.setEnabled(true);
     prop.rimEnabled = true;
   }
-  body.enableCcd(false);
-  prop.ccdEnabled = false;
+  partsOf(prop).forEach(function (part) {
+    part.body.enableCcd(false);
+    part.ccdEnabled = false;
+  });
   prop.noPlayerUntil = 0;
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
@@ -709,7 +722,7 @@ function updateAudioMotion() {
     var baseRvz = lv.z - bptv.z;
 
     var contactActive = false;
-    var onBedding = false;
+    var onBedding = prop.tuning.sound === "bedding";
     var bestTSpeed = 0;
     var bestTvx = 0;
     var bestTvy = 0;
@@ -775,7 +788,7 @@ function updateAudioMotion() {
       continue;
     }
 
-    if (prop.name === "bucket") {
+    if (prop.tuning.rollRadius) {
       var r = body.rotation();
       _amQuat.set(r.x, r.y, r.z, r.w);
       _amUpW.set(0, 1, 0).applyQuaternion(_amQuat);
@@ -791,7 +804,7 @@ function updateAudioMotion() {
       var axial = bestTvx * _amUpW.x + bestTvy * _amUpW.y + bestTvz * _amUpW.z;
       var crossSq = Math.max(0, bestTSpeed * bestTSpeed - axial * axial);
       var crossSpeed = Math.sqrt(crossSq);
-      var expectedRollV = rollSpin * BUCKET_ROLL_RADIUS;
+      var expectedRollV = rollSpin * prop.tuning.rollRadius;
       var excessCross = Math.max(0, crossSpeed - expectedRollV * 0.95);
       var tippedSlide = Math.hypot(axial, excessCross);
       am.rollSpeed = rollSpin;
@@ -854,8 +867,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       holdList().forEach(function (hold) {
         if (resetDone.indexOf(hold.prop) === -1) {
           resetDone.push(hold.prop);
-          hold.prop.body.resetForces(true);
-          hold.prop.body.resetTorques(true);
+          resetForces(hold.prop, true);
           var primary = (hold.pairPartner && !hold.pairPrimary) ?
             hold.pairPartner : hold;
           updateCarryYawState(primary);
@@ -894,26 +906,28 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             prop.rimEnabled = wantRim;
           }
         }
-        var cPos = prop.body.translation();
-        var cLv = prop.body.linvel();
-        var cBptv = boatPointVelocityWorld(cPos);
-        var relVx = cLv.x - cBptv.x;
-        var relVy = cLv.y - cBptv.y;
-        var relVz = cLv.z - cBptv.z;
-        prop.preRelVx = relVx;
-        prop.preRelVy = relVy;
-        prop.preRelVz = relVz;
         prop.hasPreVel = true;
-        var cRelSpeed = Math.hypot(relVx, relVy, relVz);
-        var cAv = prop.body.angvel();
-        var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
-        var wantCcd = prop.ccdEnabled
-          ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
-          : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
-        if (wantCcd !== prop.ccdEnabled) {
-          prop.body.enableCcd(wantCcd);
-          prop.ccdEnabled = wantCcd;
-        }
+        partsOf(prop).forEach(function (part) {
+          var cPos = part.body.translation();
+          var cLv = part.body.linvel();
+          var cBptv = boatPointVelocityWorld(cPos);
+          var relVx = cLv.x - cBptv.x;
+          var relVy = cLv.y - cBptv.y;
+          var relVz = cLv.z - cBptv.z;
+          part.preRelVx = relVx;
+          part.preRelVy = relVy;
+          part.preRelVz = relVz;
+          var cRelSpeed = Math.hypot(relVx, relVy, relVz);
+          var cAv = part.body.angvel();
+          var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
+          var wantCcd = part.ccdEnabled
+            ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
+            : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
+          if (wantCcd !== part.ccdEnabled) {
+            part.body.enableCcd(wantCcd);
+            part.ccdEnabled = wantCcd;
+          }
+        });
       });
       applyMagnets();
       worldState.constrainedInteractables.forEach(function (item) {
@@ -942,23 +956,25 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var pA = mA.prop;
           if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
           var pB = (mB && mB.kind === "prop") ? mB.prop : null;
+          if (pB === pA) return;   // a floppy object folded onto itself
           if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
 
-          var posA = pA.body.translation();
-          var lvA = pA.body.linvel();
+          var partA = mA.part || pA, partB = pB && (mB.part || pB);
+          var posA = partA.body.translation();
+          var lvA = partA.body.linvel();
           var bvA = boatPointVelocityWorld(posA);
-          var dvx = (lvA.x - bvA.x) - pA.preRelVx;
-          var dvy = (lvA.y - bvA.y) - pA.preRelVy;
-          var dvz = (lvA.z - bvA.z) - pA.preRelVz;
+          var dvx = (lvA.x - bvA.x) - partA.preRelVx;
+          var dvy = (lvA.y - bvA.y) - partA.preRelVy;
+          var dvz = (lvA.z - bvA.z) - partA.preRelVz;
           var surfaceMat = "wood";
           var pairKey;
           if (pB) {
-            var posB = pB.body.translation();
-            var lvB = pB.body.linvel();
+            var posB = partB.body.translation();
+            var lvB = partB.body.linvel();
             var bvB = boatPointVelocityWorld(posB);
-            dvx -= (lvB.x - bvB.x) - pB.preRelVx;
-            dvy -= (lvB.y - bvB.y) - pB.preRelVy;
-            dvz -= (lvB.z - bvB.z) - pB.preRelVz;
+            dvx -= (lvB.x - bvB.x) - partB.preRelVx;
+            dvy -= (lvB.y - bvB.y) - partB.preRelVy;
+            dvz -= (lvB.z - bvB.z) - partB.preRelVz;
             pairKey = pA.name < pB.name
               ? (pA.name + "|" + pB.name)
               : (pB.name + "|" + pA.name);
@@ -1031,8 +1047,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       // contact ending never leaves a ghost force on the prop.
       worldState.props.forEach(function (prop) {
         if ((prop.bodyPushContact || prop.waterForceActive || magnetReach(prop)) && prop.body) {
-          prop.body.resetForces(false);
-          prop.body.resetTorques(false);
+          resetForces(prop, false);
         }
         if (prop.pocketRestoreGuardUntil) {
           if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) &&
@@ -1102,27 +1117,32 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       respawnProp(prop);   // lost overboard: back on moving deck
       return;
     }
-    var lv = body.linvel(), speed = Math.hypot(lv.x, lv.y, lv.z);
-    if (speed > 16) {
-      body.setLinvel({ x: lv.x * 16 / speed, y: lv.y * 16 / speed, z: lv.z * 16 / speed }, true);
-    }
-    var av = body.angvel(), spin = Math.hypot(av.x, av.y, av.z);
-    if (spin > 30) {
-      body.setAngvel({ x: av.x * 30 / spin, y: av.y * 30 / spin, z: av.z * 30 / spin }, true);
-    }
+    var speed = 0, spin = 0;   // of its fastest part
+    partsOf(prop).forEach(function (part) {
+      var lv = part.body.linvel(), v = Math.hypot(lv.x, lv.y, lv.z);
+      if (v > 16) {
+        part.body.setLinvel({ x: lv.x * 16 / v, y: lv.y * 16 / v, z: lv.z * 16 / v }, true);
+      }
+      var av = part.body.angvel(), w = Math.hypot(av.x, av.y, av.z);
+      if (w > 30) {
+        part.body.setAngvel({ x: av.x * 30 / w, y: av.y * 30 / w, z: av.z * 30 / w }, true);
+      }
+      speed = Math.max(speed, v);
+      spin = Math.max(spin, w);
+    });
     if (holdForProp(prop)) { prop.sleepTimer = 0; return; }
     // A wedged prop under a steady body push is still,
     // but it is being leaned on: don't sleep it out
     // from under the force.
     if (prop.bodyPushContact || prop.inWater || magnetReach(prop)) { prop.sleepTimer = 0; return; }
     if (!boatState.seaCalm) {
-      if (body.isSleeping()) body.wakeUp();
+      partsOf(prop).forEach(function (part) { if (part.body.isSleeping()) part.body.wakeUp(); });
       prop.sleepTimer = 0;
       return;
     }
     if (speed < 0.03 && spin < 0.06 && !body.isSleeping()) {
       prop.sleepTimer += frameDt;
-      if (prop.sleepTimer > 0.8) body.sleep();
+      if (prop.sleepTimer > 0.8) partsOf(prop).forEach(function (part) { part.body.sleep(); });
     } else {
       prop.sleepTimer = 0;
     }

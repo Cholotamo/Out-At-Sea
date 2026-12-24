@@ -45,6 +45,7 @@ import {
   syncPairFrom
 } from "./handHelpers.js";
 import { abortPocketScrubForHold, handoffPocketInNow } from "./pocket.js";
+import { leadWithMiddle, leadWithNearest, partsOf } from "../physics/floppy.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
 var raycaster = null;
@@ -233,7 +234,7 @@ export function linkPair(primary, secondary, centreLocal) {
   syncPairFrom(primary);
 }
 export function grabProp(pick, mode, preferredSide) {
-  var prop = pick.prop, body = prop.body;
+  var prop = pick.prop;
   // Already held stays held — no stealing, no
   // re-grip, no joining a second hand later.
   if (holdsForProp(prop).length) return null;
@@ -245,9 +246,13 @@ export function grabProp(pick, mode, preferredSide) {
   if (prop.twoHanded && anyHeld()) return null;
   var side = freeHandSide(preferredSide);
   if (side === null) return null;
-  body.wakeUp();
-  body.setAngularDamping(prop.heldAngDamp || 0.9);
-  body.setLinearDamping(prop.kind === "constrained" ? 0.05 : 0.1);
+  leadWithNearest(prop, pick.point);   // a floppy object is held by one of its pieces
+  var body = prop.body;
+  partsOf(prop).forEach(function (part) {
+    part.body.wakeUp();
+    part.body.setAngularDamping(prop.heldAngDamp || 0.9);
+    part.body.setLinearDamping(prop.kind === "constrained" ? 0.05 : 0.1);
+  });
   // A held free prop stops colliding with the player
   // capsule. A constrained lid never meets the capsule
   // in the solver, held or not (see the collision
@@ -390,26 +395,28 @@ export function releaseGrab(throwing, hold, releasePair) {
   // solver-breaking fling from a snagged swing. Only the
   // gesture throw below shapes it further, after release.
   var tuning = prop.tuning || {};
-  var lv = prop.body.linvel();
   var linCap = tuning.releaseLinCap || 11.5;
-  var linSpeed = Math.hypot(lv.x, lv.y, lv.z);
-  if (linSpeed > linCap) {
-    prop.body.setLinvel({ x: lv.x * linCap / linSpeed,
-      y: lv.y * linCap / linSpeed,
-      z: lv.z * linCap / linSpeed }, true);
-  }
-  var av = prop.body.angvel();
   var angCap = tuning.releaseAngCap || 12;
-  var angSpeed = Math.hypot(av.x, av.y, av.z);
-  if (angSpeed > angCap) {
-    prop.body.setAngvel({ x: av.x * angCap / angSpeed,
-      y: av.y * angCap / angSpeed,
-      z: av.z * angCap / angSpeed }, true);
-  }
-  prop.body.resetForces(false);
-  prop.body.resetTorques(false);
-  prop.body.setAngularDamping(prop.restAngDamp);
-  prop.body.setLinearDamping(prop.restLinDamp);
+  partsOf(prop).forEach(function (part) {
+    var body = part.body;
+    var lv = body.linvel(), linSpeed = Math.hypot(lv.x, lv.y, lv.z);
+    if (linSpeed > linCap) {
+      body.setLinvel({ x: lv.x * linCap / linSpeed,
+        y: lv.y * linCap / linSpeed,
+        z: lv.z * linCap / linSpeed }, true);
+    }
+    var av = body.angvel(), angSpeed = Math.hypot(av.x, av.y, av.z);
+    if (angSpeed > angCap) {
+      body.setAngvel({ x: av.x * angCap / angSpeed,
+        y: av.y * angCap / angSpeed,
+        z: av.z * angCap / angSpeed }, true);
+    }
+    body.resetForces(false);
+    body.resetTorques(false);
+    body.setAngularDamping(prop.restAngDamp);
+    body.setLinearDamping(prop.restLinDamp);
+  });
+  leadWithMiddle(prop);
   if (prop.kind === "constrained") {
     prop.colliders.forEach(function (c) {
       c.setCollisionGroups(restCollisionGroups(prop));

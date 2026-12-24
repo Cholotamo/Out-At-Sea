@@ -38,7 +38,7 @@ import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { applyPropBodyPush, playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
 import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
-import { stepPhysics } from "./physics/world.js";
+import { stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
   freeHandSide,
@@ -225,6 +225,7 @@ export function installTestHook() {
       propPushTier: propPushTier,
       propPushWeight: propPushWeight,
       stepPhysics: stepPhysics,
+      syncPropMeshes: syncPropMeshes,
       eyePos: eyePos, lookDir: lookDir,
       getAudioState: getAudioSnapshot,
       getAudioBuffer: function (key) { return audioState.buffers[key] || null; },
