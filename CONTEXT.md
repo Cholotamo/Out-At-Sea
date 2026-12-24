@@ -32,6 +32,20 @@ _Avoid_: Chimney, boiler, trunk
 The low raised edge on a surface that keeps things from sliding off.
 _Avoid_: Rim, lip, rail
 
+### The figure
+
+**Figure**:
+The human-shaped body aboard, made of jointed parts that move by physics. For now it is separate from the player; it is meant to become the player's own body later.
+_Avoid_: Ragdoll, dummy, body, NPC, crewmate
+
+**Limp**:
+Said of the figure when its muscles are off, so it hangs, folds and lies as gravity has it.
+_Avoid_: Ragdolled, unconscious, dead
+
+**Braced**:
+Said of the figure when its muscles are on and working to hold a pose or keep its balance.
+_Avoid_: Active, stiff, awake
+
 ### Handling
 
 **Dragged**:
