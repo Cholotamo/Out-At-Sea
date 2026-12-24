@@ -79,7 +79,21 @@ Built, at the faintest of the three strengths tried; phone verdict good (2026-12
 - Dust drifts slowly with the cabin's air and ignores whoever passes through.
 - Seen from the deck too, through the open door or a porthole.
 
-### Pillow (slice 3b, reference only, not yet designed)
+### Loose things (slice 3b, agreed 2026-12-24)
+Two commits: mug and tin first, then the pillow by itself.
+- **Pillow:** three rigid pieces, a middle and two ends, on springy hinges under
+  one smooth skin. Medium limp: held by one end, the far end hangs well down and
+  wobbles; put down, it slowly springs back flat. Counts as bedding wherever it
+  is. Overboard it floats a few seconds and comes back to the bunk. Starts at the
+  fore end of the bunk.
+- **Mug:** enamel, held by its handle and upright wherever it is tapped; the
+  rotate gesture tips it. Pocketable. Starts on the table.
+- **Tin:** held from the exact point tapped, can roll, about 11cm across.
+  Pocketable. Starts on the shelf. Its lid is shut for now.
+- **Later, design only:** the pillow gets wet and dries with time; the tin can be
+  opened. Build nothing for them yet, but leave room.
+
+### Pillow reference (slice 3b)
 The feel to aim for is the pillow early in Penumbra: Overture. Its public source
 (GPL v3: borrow ideas, never code) has the game code but no pillow model or
 object file, so how that pillow was built is not confirmed. What it does show:
