@@ -29,6 +29,7 @@ import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
+import { mergeShadowCasters } from "./render/shadowCasters.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
@@ -108,6 +109,7 @@ function boot() {
   initGrabReticles();
   // MUST run after all boat geometry/props are mounted on sceneState.boatRoot.
   buildGrabOccluders();
+  mergeShadowCasters();
 
   initPhysics();
 

@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.5.0</div>
+      <div class="version" id="version">v0.5.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8310,6 +8310,7 @@ three/build/three.module.js:
     cyl(0.035, 0.035, 0.22, sceneState.materials.darkMat, 0.55, 6.95, 3, 6);
     sceneState.flagGroup = new THREE.Group();
     sceneState.flagGroup.position.set(0, 7.62, 3);
+    sceneState.flagGroup.userData.moves = true;
     sceneState.boat.add(sceneState.flagGroup);
     (function buildFlag() {
       var geo = new THREE.BufferGeometry();
@@ -16167,6 +16168,10 @@ three/build/three.module.js:
         "}"
       ].join("\n")
     });
+    viewFrustum = new THREE.Frustum();
+    sideFrustum = new THREE.Frustum();
+    viewMatrix = new THREE.Matrix4();
+    corner = new THREE.Vector3();
     sceneState.lampCams = SIDES.map(function(side) {
       var cam = new THREE.PerspectiveCamera(90, 1, 0.05, LAMP_RANGE);
       cam.layers.enable(LAYER_SHADOW_ONLY);
@@ -16189,12 +16194,33 @@ three/build/three.module.js:
     u.uLampPos.value.copy(group.position).applyMatrix4(u.uLampFrame.value);
     u.uLampDown.value.set(0, -1, 0).applyQuaternion(group.quaternion).transformDirection(u.uLampFrame.value);
   }
+  var fresh = [false, false, false, false, false, false];
+  var viewFrustum = null, sideFrustum = null, viewMatrix = null, corner = null;
+  function whollyOutside(frustum, cam) {
+    return frustum.planes.some(function(plane) {
+      for (var i = 0; i < 8; i++) {
+        corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1).applyMatrix4(cam.projectionMatrixInverse).applyMatrix4(cam.matrixWorld);
+        if (plane.distanceToPoint(corner) > -0.3) return false;
+      }
+      return true;
+    });
+  }
+  function sideInView(cam) {
+    sideFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    return !whollyOutside(viewFrustum, cam) && !whollyOutside(sideFrustum, sceneState.camera);
+  }
   function renderLampShadows() {
     var lantern = worldState.lantern;
-    if (!lantern.lit) return;
+    if (!lantern.lit) {
+      fresh.fill(false);
+      return;
+    }
     var u = sceneState.lampUniforms, group = lantern.prop.group, renderer = sceneState.renderer;
     var rt = sceneState.lampRT, q = SHADOW_QUALITY[sceneState.shadowQuality];
-    if (rt.width !== q.size * 3) rt.setSize(q.size * 3, q.size * 2);
+    if (rt.width !== q.size * 3) {
+      rt.setSize(q.size * 3, q.size * 2);
+      fresh.fill(false);
+    }
     var sides = sceneState.camera.position.distanceTo(group.position) > LAMP_FAR_AWAY ? 1 : q.sides;
     group.visible = false;
     var body = sceneState.shadowBody, hadBody = body.visible;
@@ -16206,13 +16232,23 @@ three/build/three.module.js:
     sceneState.scene.overrideMaterial = sceneState.lampDepthMat;
     sceneState.lampDepthMat.uniforms.uFrom.value.copy(group.position);
     rt.scissorTest = true;
-    for (var i = 0; i < sides; i++) {
-      var side = sceneState.lampSide = (sceneState.lampSide + 1) % 6;
-      var cam = sceneState.lampCams[side];
-      cam.position.copy(u.uLampPos.value);
-      cam.updateMatrix();
-      cam.matrixWorld.multiplyMatrices(sceneState.boatRoot.matrixWorld, cam.matrix);
-      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    var view = sceneState.camera;
+    view.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+    var due = [], waiting = [];
+    for (var i = 1; i <= 6; i++) {
+      var next = (sceneState.lampSide + i) % 6, c = sceneState.lampCams[next];
+      c.position.copy(u.uLampPos.value);
+      c.updateMatrix();
+      c.matrixWorld.multiplyMatrices(sceneState.boatRoot.matrixWorld, c.matrix);
+      c.matrixWorldInverse.copy(c.matrixWorld).invert();
+      var seen = sideInView(c);
+      if (seen) (fresh[next] ? waiting : due).push(next);
+      fresh[next] = seen;
+    }
+    while (due.length < sides && waiting.length) due.push(sceneState.lampSide = waiting.shift());
+    for (var n = 0; n < due.length; n++) {
+      var side = due[n], cam = sceneState.lampCams[side];
       u.uLampFrom.value[side].copy(u.uLampPos.value);
       var x = side % 3 * q.size, y = Math.floor(side / 3) * q.size;
       rt.viewport.set(x, y, q.size, q.size);
@@ -17955,6 +17991,54 @@ three/build/three.module.js:
     player.feetY = standingLevelY(player.x, player.z);
     syncCameraAndShadow();
   }
+  var BLOCK = 6;
+  function fixedCasters(root, out) {
+    if (root.userData.moves || !root.visible) return out;
+    if (root.isMesh && root.layers.mask !== 1 << LAYER_NO_SHADOW) out.push(root);
+    root.children.forEach(function(child) {
+      fixedCasters(child, out);
+    });
+    return out;
+  }
+  function mergeShadowCasters() {
+    merge(sceneState.boatRoot);
+    allInteractables().forEach(function(item) {
+      if (!(item.tuning && item.tuning.floppy)) merge(item.group);
+    });
+  }
+  function merge(root) {
+    var blocks = {};
+    root.updateMatrixWorld(true);
+    var toRoot = root.matrixWorld.clone().invert(), m = new THREE.Matrix4();
+    var tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    fixedCasters(root, []).forEach(function(mesh) {
+      m.multiplyMatrices(toRoot, mesh.matrixWorld);
+      var pos = mesh.geometry.attributes.position, index = mesh.geometry.index;
+      var count = index ? index.count : pos.count;
+      for (var i = 0; i < count; i += 3) {
+        for (var k = 0; k < 3; k++) {
+          tri[k].fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(m);
+        }
+        var key = root !== sceneState.boatRoot ? "all" : ["x", "y", "z"].map(function(a) {
+          return Math.floor((tri[0][a] + tri[1][a] + tri[2][a]) / 3 / BLOCK);
+        }).join();
+        var block = blocks[key] || (blocks[key] = []);
+        tri.forEach(function(v) {
+          block.push(v.x, v.y, v.z);
+        });
+      }
+      if (mesh.layers.mask === 1 << LAYER_SHADOW_ONLY) mesh.layers.disableAll();
+      else mesh.layers.set(LAYER_NO_SHADOW);
+    });
+    Object.keys(blocks).forEach(function(key) {
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(blocks[key], 3));
+      var block = new THREE.Mesh(geo, sceneState.shadowDepthMat);
+      block.name = "shadow block";
+      block.layers.set(LAYER_SHADOW_ONLY);
+      root.add(block);
+    });
+  }
   function endStagePointer(e, cancelled) {
     var wasMultiTouch = e.pointerType === "touch" && nonZoneTouchIds().length > 1;
     var tap = inputState.tapPointers[e.pointerId];
@@ -18573,6 +18657,7 @@ three/build/three.module.js:
     initModeCue();
     initGrabReticles();
     buildGrabOccluders();
+    mergeShadowCasters();
     initPhysics();
     initStartFlow();
     initKeyboard();

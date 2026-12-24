@@ -33,7 +33,8 @@ export var SHADOW_DISTANCE = 30;               // sun camera back-off
 /* Render layers for walls the sun shines through (cameras are
    set up in render/ps1Material.js). A real wall with rings is so deep for its small
    openings that the high sun would never clear them, so those meshes are drawn
-   but cast nothing (NO_SHADOW) and a paper-thin twin casts instead (SHADOW_ONLY). */
+   but cast nothing (NO_SHADOW) and a paper-thin twin casts instead (SHADOW_ONLY).
+   Merged shadows use the same pair for everything rigid (render/shadowCasters.js). */
 export var LAYER_NO_SHADOW = 1;
 export var LAYER_SHADOW_ONLY = 2;
 

@@ -168,6 +168,7 @@ export function buildAftMast() {
   cyl(0.035, 0.035, 0.22, sceneState.materials.darkMat, 0.55, 6.95, 3.0, 6);
   sceneState.flagGroup = new THREE.Group();
   sceneState.flagGroup.position.set(0, 7.62, 3.0);
+  sceneState.flagGroup.userData.moves = true;
   sceneState.boat.add(sceneState.flagGroup);
   (function buildFlag() {
     var geo = new THREE.BufferGeometry();

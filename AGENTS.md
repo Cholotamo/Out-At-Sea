@@ -43,6 +43,7 @@ The start screen shows the version, so the person testing knows which build they
    `vendor/rapier.min.js`.
 3. **Preserve boot ordering:** `buildGrabOccluders()` MUST run after all boat
    geometry, interactables, props, and fenders are added to `sceneState.boat`.
+   `mergeShadowCasters()` runs right after it.
    `THREE.ColorManagement.enabled = false` MUST run before renderer/material creation.
 4. **Shared state lives in `src/state/`:** mutate fields on the exported domain
    state objects rather than introducing module-level mutable primitives that
@@ -56,6 +57,7 @@ Read the matching note before changing these areas; each records agreed decision
 
 - `docs/special-interactions.md`: objects acting on other objects, and why hold styles are left alone
 - `docs/cabin-design.md`: the cabin and its build slices
+- `docs/performance.md`: speed, merged shadows, and what must never be merged
 
 ## Documentation
 
