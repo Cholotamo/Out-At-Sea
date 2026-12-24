@@ -1,16 +1,18 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, two cabin stools) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
 
 import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
+import { CABIN_FLOOR_Y } from "../config/cabin.js";
+import { STOOL, STOOL_SPAWNS } from "../config/furniture.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
-import { box, part } from "./buildHelpers.js";
+import { box, mergeGeos, part } from "./buildHelpers.js";
 
 export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
   group.position.copy(spawn);
@@ -45,7 +47,8 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pairGrip: tuning.pairGrip || null,
     grip: tuning.grip || null,
     // Optional compound collider spec list
-    // ({half, at, rotY, massFrac}); null keeps the
+    // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}}
+    // in place of half); null keeps the
     // single cuboid from colliderHalf.
     colliderSpecs: tuning.colliders || null,
     // A bit more angular damping while held than the old
@@ -383,5 +386,47 @@ export function buildProps() {
         pushSpeedFactor: 0.88, pushHeight: 0.05,
         buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 } });
   })();
-
+  (function buildStools() {
+    // Loose cabin furniture: lighter than the crate, one hand is enough.
+    // Four real legs, so a knocked-over stool rocks on seat rim and feet.
+    var half = STOOL.height / 2, legHalf = 0.021, legAt = 0.095;
+    var seatY = half - STOOL.seatThick / 2, legLen = STOOL.height - STOOL.seatThick;
+    var legs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    STOOL_SPAWNS.forEach(function (at, i) {
+      var seatMat = psxMaterial({ color: 0xa67a48 });
+      var legMat = psxMaterial({ color: 0x7a5534 });
+      var g = new THREE.Group();
+      part(g, flatGeo(new THREE.CylinderGeometry(STOOL.seatR, STOOL.seatR - 0.012, STOOL.seatThick, 12)),
+        seatMat, 0, seatY, 0);
+      var frame = legs.map(function (l) {
+        return [new THREE.BoxGeometry(legHalf * 2, legLen + 0.01, legHalf * 2),
+          new THREE.Matrix4().makeTranslation(l[0] * legAt, -STOOL.seatThick / 2 + 0.005, l[1] * legAt)];
+      });
+      [-1, 1].forEach(function (s) {   // crossbars
+        frame.push([new THREE.BoxGeometry(legAt * 2, 0.026, 0.022),
+          new THREE.Matrix4().makeTranslation(0, -0.10, s * legAt)]);
+        frame.push([new THREE.BoxGeometry(0.022, 0.026, legAt * 2),
+          new THREE.Matrix4().makeTranslation(s * legAt, -0.05, 0)]);
+      });
+      part(g, mergeGeos(frame), legMat, 0, 0, 0);
+      registerProp(i ? "aft stool" : "fore stool", g,
+        new THREE.Vector3(at.x, CABIN_FLOOR_Y + half, at.z), 0.3 + i * 0.5, STOOL.mass,
+        [seatMat, legMat],
+        { sound: "stool",
+          handForceMul: 1, torqueMul: 1, throwMul: 1.05, minDepth: 0.44,
+          gravityComp: 0.4, walkLoad: 0.02, heldAngDamp: 1.5,
+          boundRadius: 0.3, releaseLinCap: 9.5, releaseAngCap: 11,
+          colliders: [{ cylinder: { r: STOOL.seatR, hy: STOOL.seatThick / 2 },
+            at: { x: 0, y: seatY, z: 0 }, massFrac: 0.5 }].concat(legs.map(function (l) {
+            return { half: { x: legHalf, y: legLen / 2, z: legHalf },
+              at: { x: l[0] * legAt, y: -STOOL.seatThick / 2, z: l[1] * legAt }, massFrac: 0.125 };
+          })),
+          // Slides a little on a steep roll, where the crate never does.
+          colliderFriction: 0.35, colliderRestitution: 0.08,
+          pushHalf: { x: 0.15, y: half, z: 0.15 },
+          pushMu: 0.3, pushGain: 8, pushMaxForce: 60,
+          pushSpeedFactor: 0.82, pushHeight: 0.16,
+          buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.8, angDrag: 4.2 } });
+    });
+  })();
 }

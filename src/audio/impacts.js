@@ -20,6 +20,9 @@ import metalClankSmall03Url from "../assets/sounds/props/metal_clank_small_03.mp
 import wrenchDrop01Url from "../assets/sounds/props/wrench_drop_01.mp3";
 import wrenchDrop02Url from "../assets/sounds/props/wrench_drop_02.mp3";
 import wrenchDrop03Url from "../assets/sounds/props/wrench_drop_03.mp3";
+import beddingThump01Url from "../assets/sounds/props/bedding_thump_01.mp3";
+import beddingThump02Url from "../assets/sounds/props/bedding_thump_02.mp3";
+import beddingThump03Url from "../assets/sounds/props/bedding_thump_03.mp3";
 import doorSlamUrl from "../assets/sounds/door-hatch/door_slam.mp3";
 import hatchSlamUrl from "../assets/sounds/door-hatch/hatch_slam.mp3";
 import splashBig01Url from "../assets/sounds/water/splash_big_01.mp3";
@@ -50,6 +53,14 @@ import {
   IMPACT_PITCH_JITTER,
   IMPACT_SOFT_SURFACE_LP_HZ,
   IMPACT_SOFT_SURFACE_MUL,
+  IMPACT_STOOL_MUL,
+  IMPACT_STOOL_RATE,
+  IMPACT_THUMP_GAIN,
+  IMPACT_THUMP_MASS_BASE,
+  IMPACT_THUMP_MASS_SLOPE,
+  IMPACT_THUMP_RATE,
+  IMPACT_THUMP_RATE_POW,
+  IMPACT_THUMP_TRIMS,
   IMPACT_UNHELD_COOLDOWN_MS,
   IMPACT_UNHELD_MAX_SPEED,
   IMPACT_UNHELD_MIN_SPEED,
@@ -118,6 +129,13 @@ var GROUPS = {
     trims: IMPACT_WRENCH_TRIMS,
     gain: IMPACT_WRENCH_GAIN,
     counter: "wrench"
+  },
+  thump: {
+    keys: ["imp_thump_1", "imp_thump_2", "imp_thump_3"],
+    urls: [beddingThump01Url, beddingThump02Url, beddingThump03Url],
+    trims: IMPACT_THUMP_TRIMS,
+    gain: IMPACT_THUMP_GAIN,
+    counter: "thump"
   },
   doorSlam: {
     keys: ["imp_door_slam"],
@@ -326,6 +344,14 @@ function playImpactGroup(groupName, strength, spatial, opts) {
 
 function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
   opts = opts || {};
+  if (otherMaterial === "bedding") {
+    var kg = Math.max(0.1, prop.mass);
+    return playImpactGroup("thump", strength, spatial, {
+      rate: IMPACT_THUMP_RATE * Math.pow(kg, -IMPACT_THUMP_RATE_POW),
+      layerMul: IMPACT_THUMP_MASS_BASE + IMPACT_THUMP_MASS_SLOPE * Math.sqrt(kg),
+      label: "thump"
+    });
+  }
   var name = prop ? prop.name : "";
   var isSoft = otherMaterial === "soft";
   var softMul = isSoft ? IMPACT_SOFT_SURFACE_MUL : 1.0;
@@ -370,11 +396,13 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
 
+  var isStool = !!prop && prop.tuning.sound === "stool";
   return playImpactGroup("crate", strength, spatial, {
+    rate: isStool ? IMPACT_STOOL_RATE : 1.0,
     softMul: softMul,
     lowpassHz: lpHz,
-    layerMul: layerMul,
-    label: "prop"
+    layerMul: layerMul * (isStool ? IMPACT_STOOL_MUL : 1.0),
+    label: isStool ? "stool" : "prop"
   });
 }
 

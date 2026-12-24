@@ -162,6 +162,17 @@ export var IMPACT_UNHELD_COOLDOWN_MS = 90;
 export var IMPACT_HELD_COOLDOWN_MS = 160;
 export var IMPACT_SOFT_SURFACE_MUL = 0.45;
 export var IMPACT_SOFT_SURFACE_LP_HZ = 2200;
+/* Bedding swallows the object's own ring: every prop gives the same thump,
+   heavier props lower and louder (bedding_thump_01..03.mp3: -21.0/-18.9/-19.6 dB
+   mean, about -3.5 dB peak). */
+export var IMPACT_THUMP_GAIN = 0.42;
+export var IMPACT_THUMP_TRIMS = [1.0, 1.0, 1.2];
+export var IMPACT_THUMP_MASS_BASE = 0.5;     // gain = base + slope * sqrt(kg)
+export var IMPACT_THUMP_MASS_SLOPE = 0.3;
+export var IMPACT_THUMP_RATE = 1.04;         // at 1 kg, falling as kg ^ -pow
+export var IMPACT_THUMP_RATE_POW = 0.17;
+export var IMPACT_STOOL_MUL = 0.72;          // crate knock, lighter and higher
+export var IMPACT_STOOL_RATE = 1.28;
 export var IMPACT_PAIR_SECOND_MUL = 0.72;
 export var IMPACT_PITCH_JITTER = 0.07;
 export var IMPACT_GAIN_JITTER = 0.08;
@@ -251,6 +262,15 @@ export var DRAG_SMALL_GAIN = 0.95;
 export var DRAG_SMALL_BED_RMS = 0.010;
 export var DRAG_SMALL_RATE_MIN = 0.90;
 export var DRAG_SMALL_RATE_MAX = 1.15;
+
+export var DRAG_STOOL_MUL = 0.6;             // crate drag bed, lighter and higher
+export var DRAG_STOOL_RATE_MUL = 1.2;
+
+// Anything sliding on bedding: dragging_fabric_01..03.mp3 (about -23 dB mean, -8 dB peak).
+export var DRAG_FABRIC_GAIN = 0.50;
+export var DRAG_FABRIC_BED_RMS = 0.024;
+export var DRAG_FABRIC_RATE_MIN = 0.85;
+export var DRAG_FABRIC_RATE_MAX = 1.10;
 
 export var ROLL_MIN_SPIN = 0.18;
 export var ROLL_MAX_SPIN = 4.5;

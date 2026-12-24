@@ -96,7 +96,7 @@ export function buildWaterAndHull() {
     // deck is really cut away over the sunken cabin, so sun, sight
     // and the grab ray all pass through the opening.
     var cutX = (CABIN_X + 0.01) / BOAT_SCALE;
-    var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = CABIN_Z_AFT / BOAT_SCALE;
+    var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = (CABIN_Z_AFT + 0.005) / BOAT_SCALE;   // just inside the lining
     var rows = worldState.HULL_STATIONS.map(function (st) { return { z: st.z, w: st.w }; });
     [cutFore, cutAft].forEach(function (z) { rows.push({ z: z, w: deckHalfWidth(z) }); });
     rows.sort(function (a, b) { return a.z - b.z; });

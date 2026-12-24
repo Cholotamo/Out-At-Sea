@@ -1,0 +1,106 @@
+/**
+ * @module config/furniture
+ * Fixed cabin furniture as one list of solid boxes (boat-local world metres),
+ * so what is drawn, what props hit and what the player bumps into always agree.
+ * Purely visual trim (panels, handles, bands) lives in `world/furniture.js`.
+ */
+
+import {
+  CABIN_CEILING_Y,
+  CABIN_FLOOR_Y,
+  CABIN_X,
+  CABIN_Z_AFT,
+  CABIN_Z_FORE
+} from "./cabin.js";
+
+var F = CABIN_FLOOR_Y, W = CABIN_X, FORE = CABIN_Z_FORE, AFT = CABIN_Z_AFT;
+
+/* ================= Footprints (x0, x1, z0, z1) =================
+   Also the player's walking blockers. */
+export var BUNK = { x0: 1.26, x1: W, z0: FORE, z1: FORE + 2.0 };
+export var COUNTER = { x0: -W, x1: -1.49, z0: FORE, z1: FORE + 1.8 };
+export var CASING = { x0: -W + 0.01, x1: -0.84, z0: 0.5, z1: 1.45 };
+export var TABLE = { x0: 0.45, x1: 1.15, z0: -0.15, z1: 0.95 };
+export var SHELF = { x0: -W, x1: -1.74, z0: 1.45, z1: 3.1 };
+export var DRAWERS = { x0: 1.52, x1: W, z0: AFT - 1.03, z1: AFT };
+export var FURNITURE_FOOTPRINTS = [BUNK, COUNTER, CASING, TABLE, SHELF, DRAWERS];
+
+/* ================= Heights ================= */
+export var BUNK_BASE_Y = F + 0.60;
+export var BUNK_TOP_Y = F + 0.75;        // high enough to reach the wall side
+export var COUNTER_TOP_Y = F + 0.85;
+export var TABLE_TOP_Y = F + 0.75;
+export var SHELF_LEVELS_Y = [F + 0.12, F + 0.62, F + 1.15];   // clear of the porthole above
+export var DRAWERS_TOP_Y = F + 0.90;
+
+/* ================= Fiddles =================
+   Low lips that keep things on a surface when the boat rolls. */
+export var FIDDLE_H = 0.03;
+export var FIDDLE_THICK = 0.025;
+var LEEBOARD_H = 0.07, LEEBOARD_THICK = 0.04;
+
+/* ================= Stools (loose props) ================= */
+export var STOOL = { seatR: 0.17, height: 0.46, seatThick: 0.045, mass: 1.8 };
+export var STOOL_SPAWNS = [{ x: 0.8, z: -0.46 }, { x: 0.8, z: 1.27 }];
+
+/**
+ * Every solid box: x0..x1, y0..y1, z0..z1, `mat` (sceneState.materials key)
+ * and `surface` (impact material; "bedding" thumps and brushes).
+ */
+export var FURNITURE_SOLIDS = [];
+function solid(x0, x1, y0, y1, z0, z1, mat, surface) {
+  FURNITURE_SOLIDS.push({ x0: x0, x1: x1, y0: y0, y1: y1, z0: z0, z1: z1,
+    mat: mat, surface: surface || "wood" });
+}
+// Lips standing on a surface; `sides` picks the open edges by footprint key.
+function fiddles(p, y, sides) {
+  var t = FIDDLE_THICK, y1 = y + FIDDLE_H;
+  sides.forEach(function (side) {
+    solid(side === "x1" ? p.x1 - t : p.x0, side === "x0" ? p.x0 + t : p.x1, y - 0.01, y1,
+      side === "z1" ? p.z1 - t : p.z0, side === "z0" ? p.z0 + t : p.z1, "cabinTrimMat");
+  });
+}
+
+// Captain's bunk: solid base, mattress, leeboards on the two open sides.
+solid(BUNK.x0, BUNK.x1, F, BUNK_BASE_Y, BUNK.z0, BUNK.z1, "furnitureMat");
+solid(BUNK.x0 + LEEBOARD_THICK, BUNK.x1, BUNK_BASE_Y, BUNK_TOP_Y,
+  BUNK.z0, BUNK.z1 - LEEBOARD_THICK, "mattressMat", "bedding");
+solid(BUNK.x0, BUNK.x0 + LEEBOARD_THICK, BUNK_BASE_Y, BUNK_TOP_Y + LEEBOARD_H,
+  BUNK.z0, BUNK.z1, "cabinTrimMat");
+solid(BUNK.x0, BUNK.x1, BUNK_BASE_Y, BUNK_TOP_Y + LEEBOARD_H,
+  BUNK.z1 - LEEBOARD_THICK, BUNK.z1, "cabinTrimMat");
+
+// Galley counter: painted cupboards under a wooden top.
+solid(COUNTER.x0, COUNTER.x1 - 0.03, F, COUNTER_TOP_Y - 0.04, COUNTER.z0, COUNTER.z1 - 0.03, "cupboardMat");
+solid(COUNTER.x0, COUNTER.x1, COUNTER_TOP_Y - 0.045, COUNTER_TOP_Y, COUNTER.z0, COUNTER.z1, "tableTopMat");
+fiddles(COUNTER, COUNTER_TOP_Y, ["x1", "z1"]);
+
+// Funnel casing: floor to ceiling round the pipe from the engine below.
+solid(CASING.x0, CASING.x1, F, CABIN_CEILING_Y + 0.01, CASING.z0, CASING.z1, "casingMat", "metal");
+
+// Table: one pedestal, so things roll under it and can still be reached.
+(function () {
+  var cx = (TABLE.x0 + TABLE.x1) / 2, cz = (TABLE.z0 + TABLE.z1) / 2;
+  solid(TABLE.x0, TABLE.x1, TABLE_TOP_Y - 0.045, TABLE_TOP_Y, TABLE.z0, TABLE.z1, "tableTopMat");
+  solid(cx - 0.06, cx + 0.06, F, TABLE_TOP_Y - 0.04, cz - 0.06, cz + 0.06, "furnitureMat");
+  solid(cx - 0.17, cx + 0.17, F, F + 0.05, cz - 0.24, cz + 0.24, "furnitureMat");
+  fiddles(TABLE, TABLE_TOP_Y, ["x0", "x1", "z0", "z1"]);
+})();
+
+// Open bookcase: two shelves and a top between three uprights.
+(function () {
+  var top = SHELF_LEVELS_Y[SHELF_LEVELS_Y.length - 1], t = 0.03;
+  SHELF_LEVELS_Y.forEach(function (y) {
+    solid(SHELF.x0, SHELF.x1, y - t, y, SHELF.z0, SHELF.z1, "tableTopMat");
+    fiddles(SHELF, y, y === top ? ["x1", "z1"] : ["x1"]);
+  });
+  solid(SHELF.x0, SHELF.x1 - 0.01, F, SHELF_LEVELS_Y[0] - 0.02, SHELF.z0, SHELF.z1, "furnitureMat");   // plinth
+  [SHELF.z0, (SHELF.z0 + SHELF.z1 - t) / 2, SHELF.z1 - t].forEach(function (z) {
+    solid(SHELF.x0, SHELF.x1 - 0.005, F, top - 0.01, z, z + t, "furnitureMat");
+  });
+})();
+
+// Drawer unit: shut for now, with a usable top.
+solid(DRAWERS.x0 + 0.02, DRAWERS.x1, F, DRAWERS_TOP_Y - 0.03, DRAWERS.z0 + 0.02, DRAWERS.z1, "furnitureMat");
+solid(DRAWERS.x0, DRAWERS.x1, DRAWERS_TOP_Y - 0.035, DRAWERS_TOP_Y, DRAWERS.z0, DRAWERS.z1, "tableTopMat");
+fiddles(DRAWERS, DRAWERS_TOP_Y, ["x0", "z0"]);

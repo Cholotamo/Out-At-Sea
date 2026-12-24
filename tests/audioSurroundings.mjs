@@ -128,13 +128,13 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 39 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 45 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 39;
+        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 45;
     },
     null,
     { timeout: 25000 }
@@ -142,7 +142,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 39, `${label}: expected 39 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 45, `${label}: expected 45 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
   // 3. Evaluate Slice 1 + Slice 2 checks.
@@ -596,6 +596,28 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     t.updateAudio(1 / 60);
     const heldCrate = { ...t.getAudioState().continuous.voices['drag:crate'] };
 
+    // 4b. Bedding: cloth replaces the prop's own scrape, and every prop thumps; stools knock.
+    crate.audioMotion.onBedding = true;
+    for (let i = 0; i < 8; i++) t.updateAudio(0.1);
+    const v4 = t.getAudioState().continuous.voices;
+    const bedding = { fabric: { ...v4['fabric:crate'] }, wood: { ...v4['drag:crate'] }, thumps: [] };
+    crate.audioMotion.onBedding = false;
+    crate.audioMotion.slideSpeed = 0;
+    const stool = t.props.find((p) => p.name === 'fore stool');
+    stool.audioMotion = { contactActive: true, slideSpeed: 1.1, rollSpeed: 0, localX: 0, localZ: 6, isHeld: false };
+    t.updateAudio(1 / 60);
+    bedding.stoolDrag = { ...t.getAudioState().continuous.voices['drag:fore stool'] };
+    stool.audioMotion.slideSpeed = 0;
+    [wrench, bucket, stool, crate].forEach((p) => {
+      const before = t.getAudioState().impacts.counts;
+      t.notifyPropImpact({ propA: p, surfaceMaterial: 'bedding', impactSpeed: 3, localX: 0, localZ: 6, force: true });
+      const a = t.getAudioState().impacts;
+      const other = Object.keys(before).filter((k) => k !== 'thump' && a.counts[k] !== before[k]);
+      bedding.thumps.push({ n: a.counts.thump - before.thump, other, label: a.lastLabel });
+    });
+    t.notifyPropImpact({ propA: stool, surfaceMaterial: 'wood', impactSpeed: 3, localX: 0, localZ: 6, force: true });
+    bedding.stoolLabel = t.getAudioState().impacts.lastLabel;
+
     // 5. Door & fore hatch hinge creaks + cross-door muffling from shut cabin.
     crate.audioMotion.slideSpeed = 0;
     t.player.x = -0.93; t.player.z = 3.1; t.player.yaw = 0; t.player.pitch = 0;
@@ -618,8 +640,11 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
     t.stopAllContinuousVoices();
     t.setBoatPose(null);
-    return { crateDrag, bucketPureRoll, bucketSkid, wFirst, wHop, wStopped, wSecond, heldCrate, doorHinge, hatchHinge, afterDeadzone };
+    return { crateDrag, bucketPureRoll, bucketSkid, wFirst, wHop, wStopped, wSecond, heldCrate, bedding, doorHinge, hatchHinge, afterDeadzone };
   });
+
+  // Let the forced impacts above finish: they count against the voice limit.
+  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
 
   assert.equal(batchD.crateDrag.voice.active, true, `${label}: real physics crate drag activates drag:crate`);
   assert.ok(batchD.crateDrag.voice.currentGain > 0, `${label}: crate drag gain > 0 (${batchD.crateDrag.voice.currentGain})`);
@@ -634,6 +659,11 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(batchD.wSecond.active, true, `${label}: wrench drag restarts after rest`);
   assert.notEqual(batchD.wSecond.startOffset, batchD.wFirst.startOffset, `${label}: each wrench drag starts at a new point in the bed (${batchD.wFirst.startOffset})`);
   assert.equal(batchD.heldCrate.active, true, `${label}: held prop scraping activates drag:crate`);
+  assert.equal(batchD.bedding.fabric.active, true, `${label}: sliding on bedding plays the fabric bed`);
+  assert.equal(batchD.bedding.wood.active, false, `${label}: ...and hushes the prop's own scrape`);
+  assert.equal(batchD.bedding.stoolDrag.active, true, `${label}: a sliding stool scrapes`);
+  assert.deepEqual(batchD.bedding.thumps, Array(4).fill({ n: 1, other: [], label: 'thump' }), `${label}: every prop only thumps on bedding`);
+  assert.equal(batchD.bedding.stoolLabel, 'stool', `${label}: stool knocks on wood`);
   assert.equal(batchD.doorHinge?.active, true, `${label}: cabin door hinge creak activates`);
   assert.equal(batchD.doorHinge?.muffled, false, `${label}: cabin door hinge stays unmuffled at threshold`);
   assert.equal(batchD.hatchHinge?.active, true, `${label}: fore hatch hinge creak activates`);
@@ -821,7 +851,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=39, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=45, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -849,7 +879,7 @@ async function runDebugPanelTest(browser, url) {
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 39;
+        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 45;
     },
     null,
     { timeout: 25000 }
@@ -894,7 +924,7 @@ async function runDebugPanelTest(browser, url) {
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (39/39 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (45/45 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 async function main() {

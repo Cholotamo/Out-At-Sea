@@ -126,6 +126,7 @@ export var audioState = {
       metalBig: 0,
       metalSmall: 0,
       wrench: 0,
+      thump: 0,
       doorSlam: 0,
       hatchSlam: 0,
       splashBig: 0,

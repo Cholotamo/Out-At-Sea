@@ -1,8 +1,9 @@
 /**
- * Automated Playwright regression suite for the cabin shell: walking the
+ * Automated Playwright regression suite for the cabin and its furniture: walking the
  * companionway in and out, props resting on its treads, carrying the crate in,
  * walls that hold thrown props and block grabs (porthole glass included), and
- * the open-door muffling fade, against the built ./index.html?test=1.
+ * the open-door muffling fade, then furniture: every surface holds a prop within
+ * reach, blocks hands and feet, and the stools are loose; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -90,6 +91,7 @@ async function run() {
       const door = t.constrained.find((c) => c.name === 'cabin door');
       const prop = (n) => t.props.find((p) => p.name === n);
       const wrench = prop('wrench'), crate = prop('crate'), bucket = prop('bucket');
+      const stools = [prop('fore stool'), prop('aft stool')];
       t.startPlay(false);
       t.setSeaCalm(true);
 
@@ -155,10 +157,15 @@ async function run() {
 
       // 1. In over the steps to the bow end, then back out.
       place(crate, 2.5, 2.0, 7.5); place(bucket, -2.5, 2.0, 7.5); place(wrench, 2.5, 2.0, 6.5);
+      stools.forEach((s, i) => place(s, -2.5, 2.0, 5.5 + i));
       setDoor(1.84);
       setPlayer(-0.93, 5.0);
-      out.walkIn = walk(330, 0);
-      out.walkOut = walk(330, Math.PI);
+      // The funnel casing stands in line with the door: step round its corner.
+      const legs = (...list) => list.map(([n, yaw]) => walk(n, yaw)).reduce((a, b) => ({
+        ...b, maxStep: Math.max(a.maxStep, b.maxStep), reversals: a.reversals + b.reversals }));
+      out.walkIn = legs([130, 0], [35, -Math.PI / 2], [220, 0]);
+      setPlayer(-0.3, t.player.z);
+      out.walkOut = legs([170, Math.PI], [25, Math.PI / 2], [200, Math.PI]);
 
       // 2. Lean on every wall and round the step boards; feet never jump.
       setPlayer(0, 0);
@@ -171,8 +178,8 @@ async function run() {
         o.minX = Math.min(o.minX, w.x); o.maxX = Math.max(o.maxX, w.x);
         o.minZ = Math.min(o.minZ, w.z); o.maxZ = Math.max(o.maxZ, w.z);
       }
-      // Wedged beside the steps: pushing in must not buzz.
-      setPlayer(-1.74, 2.6);
+      // Wedged between shelf and steps: pushing in must not buzz.
+      setPlayer(-1.42, 2.6);
       walk(90, Math.PI);
       key('w', true);
       let lo = 9, hi = -9;
@@ -209,7 +216,14 @@ async function run() {
       t.grabProp(pick, 'mouse');
       t.player.pitch = -0.35;
       out.crateHeldAtStart = t.holdsForProp(crate).length;
-      const cw = walk(300, 0);
+      // Down the steps, then bear right past the casing.
+      key('w', true);
+      step(400, () => {
+        if (t.player.z < 2.9) t.player.yaw = Math.max(-0.95, t.player.yaw - 0.03);
+        if (t.player.z < 1.9) key('w', false);
+      });
+      key('w', false);
+      const cw = { z: t.player.z, feet: t.playerFeetY() };
       out.crateIn = { held: t.holdsForProp(crate).length, playerZ: cw.z, feet: cw.feet, ...crate.body.translation() };
       t.releaseGrab(true);
       if (t.holdsForProp(crate).length) t.releaseGrab(true);
@@ -218,12 +232,12 @@ async function run() {
       place(crate, 2.5, 2.0, 7.5);
 
       // 5. No reaching through a wall or the porthole glass; the same reach
-      //    works with nothing between. Porthole at world z 0.975, y 2.88.
+      //    works with nothing between. Porthole at world z 2.25, y 2.88.
       const grab = (px, pz, wx, wy, wz) => { setPlayer(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
       out.reach = {
-        clear: grab(0.9, 0.975, 1.85, 2.88, 0.975),
-        glass: grab(1.7, 0.975, 2.5, 2.86, 0.975),
-        glassFromDeck: grab(2.65, 0.975, 1.8, 2.86, 0.975),
+        clear: grab(0.9, 2.25, 1.85, 2.88, 2.25),
+        glass: grab(1.7, 2.25, 2.5, 2.86, 2.25),
+        glassFromDeck: grab(2.65, 2.25, 1.8, 2.86, 2.25),
         wall: grab(1.7, 0.1, 2.5, 2.86, 0.1),
         board: grab(0.1, 3.4, -0.6, 1.62, 3.4),
       };
@@ -232,7 +246,7 @@ async function run() {
       setPlayer(0, 0); setDoor(0);
       out.escaped = [];
       const dirs = [[1, 0, 0], [-1, 0, 0], [0, 0, -1], [1, 0, -1], [-1, 0, 1], [0.6, 0, 1], [0, -1, 0], [0, 1, 0], [1, 0.31, 0.49], [0.1, 0, 1]];   // never at the door: a hard hit rightly bursts it open
-      for (const p of [wrench, bucket, crate]) {
+      for (const p of [wrench, bucket, crate, ...stools]) {
         for (const d of dirs) {
           const l = Math.hypot(...d), v = 13 / l;
           place(p, 0.6, 2.5, 0.4, { x: d[0] * v, y: d[1] * v, z: d[2] * v });
@@ -245,7 +259,95 @@ async function run() {
         place(p, 2.5, 2.2, 5 + t.props.indexOf(p));
       }
 
-      // 7. Muffling: full when shut everywhere, deeper toward the bow when open.
+      // 7. Every surface holds the wrench, even at its far edge, and gives it back.
+      const spot = (name, x, z, y, px, pz) => {
+        setPlayer(1.5, 5); place(wrench, x, y + 0.12, z); step(110);
+        const q = { ...wrench.body.translation() };
+        setPlayer(px, pz);
+        return { name, dy: q.y - y, moved: Math.hypot(q.x - x, q.z - z), stood: Math.hypot(t.player.x - px, t.player.z - pz), got: pickAt(q.x, q.y, q.z) };
+      };
+      out.spots = [
+        spot('bunk, wall side', 1.76, -1.8, FLOOR + 0.75, 0.95, -1.8),
+        spot('counter, wall side', -1.76, -2.0, FLOOR + 0.85, -1.18, -2.0),
+        spot('table', 0.8, 0.4, FLOOR + 0.75, 0.14, 0.4),
+        spot('under the table', 0.75, 0.1, FLOOR, -0.35, 0.1),
+        spot('shelf, bottom', -1.9, 1.9, FLOOR + 0.12, -0.9, 1.9),
+        spot('shelf, middle', -1.9, 1.9, FLOOR + 0.62, -1.2, 1.9),
+        spot('shelf, top', -1.9, 1.9, FLOOR + 1.15, -1.2, 1.9),
+        spot('drawer unit', 1.76, 3.2, FLOOR + 0.9, 1.2, 3.2),
+        spot('corner behind the steps', -1.75, 3.45, FLOOR, -1.42, 2.8),
+      ];
+      // The bucket stands upright on the deeper tops.
+      out.bucketUp = [['counter', -1.7, -2.0, 0.85], ['table', 0.8, 0.4, 0.75], ['drawers', 1.765, 3.2, 0.9], ['shelf', -1.77, 2.0, 1.15]].map(([n, x, z, h]) => {
+        place(wrench, 2.5, 2.0, 6.5); setPlayer(1.5, 5);
+        place(bucket, x, FLOOR + h + 0.26, z); step(150);
+        const o = bucket.body.rotation(), q = bucket.body.translation();
+        return { n, up: 1 - 2 * (o.x * o.x + o.z * o.z), dy: q.y - (FLOOR + h) };
+      });
+      place(bucket, -2.5, 2.0, 7.5);
+
+      // 8. No hand reaches through furniture; bedding is felt as bedding.
+      const through = (px, pz, wx, wy, wz) => { setPlayer(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
+      out.through = {
+        casing: through(-1.15, 1.76, -1.15, 2.6, 0.42),
+        bunk: through(0.95, -1.8, 1.6, FLOOR + 0.3, -1.8),
+        counter: through(-1.18, -2.0, -1.8, FLOOR + 0.4, -2.0),
+      };
+      place(wrench, 1.6, FLOOR + 0.9, -1.8); step(12);
+      wrench.body.setLinvel({ x: 0, y: 0, z: 0.8 }, true); step(2);
+      out.onBedding = wrench.audioMotion.onBedding;
+      place(wrench, 0.8, FLOOR + 0.8, 0.4); step(12);
+      wrench.body.setLinvel({ x: 0, y: 0, z: 0.8 }, true); step(2);
+      out.onTable = { touching: wrench.audioMotion.contactActive, bedding: wrench.audioMotion.onBedding };
+      place(wrench, 2.5, 2.0, 6.5);
+
+      // 9. Walk right round the table with the stools out of the way.
+      setPlayer(0.1, 1.7);
+      out.lap = [[1.6, 1.6], [1.6, 0.4], [1.45, -0.48], [0.8, -0.55], [0.1, -0.5], [0.1, 1.7]].map(([x, z]) => {
+        key('w', true);
+        let n = 0;
+        while (n++ < 200 && Math.hypot(t.player.x - x, t.player.z - z) > 0.08) {
+          t.player.yaw = Math.atan2(-(x - t.player.x), -(z - t.player.z));
+          step(1);
+        }
+        key('w', false); step(10);
+        return n < 200;
+      });
+
+      // 10. Stools: stand where they spawn, come up in one hand, and slide on a steep list.
+      stools.forEach((s) => place(s, s.spawn.x, s.spawn.y, s.spawn.z));
+      setPlayer(1.6, 1.9); step(90);
+      const stand = stools.map((s) => { const q = s.body.translation(); return Math.hypot(q.x - s.spawn.x, q.y - s.spawn.y, q.z - s.spawn.z); });
+      setPlayer(0.8, 1.8);
+      const sq = stools[1].body.translation();
+      const seen = pickAt(sq.x, sq.y + 0.225, sq.z);
+      t.grabProp({ prop: stools[1], point: t.eyePos().clone().set(sq.x, sq.y + 0.22, sq.z + 0.1), dist: 1.3 }, 'mouse');
+      const hands = t.holdsForProp(stools[1]).length;
+      t.player.pitch = -0.3; step(60);
+      const lifted = stools[1].body.translation().y - stools[1].spawn.y;
+      t.releaseGrab(true); step(60);
+      out.stool = { stand, seen, hands, lifted };
+      stools.forEach((s) => place(s, s.spawn.x, s.spawn.y, s.spawn.z));
+      // A 20 degree list (the boat's limit), as a sideways pull on each prop:
+      // fiddles hold what is on a surface while loose stools slide.
+      place(crate, 2.5, 2.0, 7.5);
+      setPlayer(0, 2.4);
+      t.setBoatPose({}, {}); t.setSeaCalm(false);   // level and awake
+      out.list = [1, -1].map((sign) => {
+        place(wrench, 0.8, FLOOR + 0.78, 0.4); place(bucket, -1.72, FLOOR + 1.09, -2.0);
+        stools.forEach((s, i) => place(s, i ? 0.8 : 0, FLOOR + 0.23, i ? 1.6 : -1.5));
+        step(60);
+        const a = sign * 20 * Math.PI / 180;
+        step(200, (n) => [wrench, bucket, ...stools].forEach((p) => {
+          const f = Math.min(1, n / 60) * a, m = p.body.mass() * 9.81 * dt;
+          p.body.applyImpulse({ x: m * Math.sin(f), y: m * (1 - Math.cos(f)), z: 0 }, true);
+        }));
+        return { wrench: { ...wrench.body.translation() }, bucket: { ...bucket.body.translation() }, stool: stools[0].body.translation().x * sign };
+      });
+      place(wrench, 2.5, 2.0, 6.5); place(bucket, -2.5, 2.0, 7.5);
+      t.setBoatPose(null); t.setSeaCalm(true); step(5);
+
+      // 11. Muffling: full when shut everywhere, deeper toward the bow when open.
       const enc = (z, th) => { setDoor(th); setPlayer(0.4, z); t.updateAudio(dt); return t.getAudioState().metrics.enclosure; };
       out.enc = { openAft: enc(3.2, 1.84), openMid: enc(0.5, 1.84), openFore: enc(-2.5, 1.84), shutAft: enc(3.2, 0), shutFore: enc(-2.5, 0) };
       setPlayer(2.65, 0); t.updateAudio(dt);
@@ -291,7 +393,30 @@ async function run() {
     console.log('[PASS] Walls, step boards and porthole glass block grabs');
 
     assert.deepEqual(r.escaped, []);
-    console.log('[PASS] 30 hard throws stay inside the cabin');
+    console.log('[PASS] 50 hard throws stay inside the cabin');
+
+    for (const s of r.spots) {
+      assert.ok(s.dy > 0 && s.dy < 0.08 && s.moved < 0.3, `wrench rests: ${JSON.stringify(s)}`);
+      assert.ok(s.stood < 0.02 && s.got === 'wrench', `wrench comes back: ${JSON.stringify(s)}`);
+    }
+    console.log(`[PASS] Wrench rests on and is reachable from ${r.spots.length} furniture spots`);
+    for (const b of r.bucketUp.slice(0, 3)) assert.ok(b.up > 0.98, `bucket upright: ${JSON.stringify(b)}`);
+    console.log(`[PASS] Bucket stands on counter, table and drawers (shelf top: ${JSON.stringify(r.bucketUp[3])})`);
+    assert.deepEqual(r.through, { casing: null, bunk: null, counter: null });
+    assert.equal(r.onBedding, true, 'mattress reads as bedding');
+    assert.deepEqual(r.onTable, { touching: true, bedding: false });
+    assert.ok(r.lap.every(Boolean), `walk round the table ${JSON.stringify(r.lap)}`);
+    console.log('[PASS] Furniture blocks hands, the mattress is bedding, and the table can be circled');
+    assert.ok(r.stool.stand.every((d) => d < 0.02), `stools stand ${JSON.stringify(r.stool)}`);
+    assert.equal(r.stool.seen, 'aft stool');
+    assert.equal(r.stool.hands, 1, 'one hand carries a stool');
+    assert.ok(r.stool.lifted > 0.15, `stool lifts ${JSON.stringify(r.stool)}`);
+    for (const l of r.list) {
+      assert.ok(l.wrench.y > FLOOR + 0.75, `fiddles hold the wrench on the table ${JSON.stringify(l)}`);
+      assert.ok(l.bucket.y > FLOOR + 1.0, `fiddles hold the bucket on the counter ${JSON.stringify(l)}`);
+      assert.ok(l.stool > 0.5, `loose stool slides downhill ${JSON.stringify(l)}`);
+    }
+    console.log('[PASS] Stools stand, lift in one hand and slide at a 20 degree list; fiddles hold wrench and bucket');
 
     near(r.enc.openAft, 0.45, 0.03, 'half muffled by the open door');
     assert.ok(r.enc.openMid > r.enc.openAft + 0.05 && r.enc.openFore > r.enc.openMid + 0.05, `fades toward the bow ${JSON.stringify(r.enc)}`);

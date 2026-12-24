@@ -1,12 +1,14 @@
 # Sounds
 
-All 46 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 52 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (43 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
+- All other folders (49 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
+The fabric and bedding clips are cut (2026-12-24) from Cholo's upload
+`554561__dynamique__fabric-rubbing-pulling.wav`; source and licence still to be confirmed.
 Agents cannot hear these files: this table is the description of each one.
 Numbered files (`_01`, `_02`, `_03`) are variants of the same event: pick
 randomly, never the same variant twice in a row, vary pitch/volume slightly.
@@ -60,6 +62,8 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | **Slice 4**: bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | **Slice 4**: crate drag; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench & future small props on all surfaces; blended into a drag bed like the others. |
+| `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk. |
+| `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress; mids boosted for phone speakers; heavier props play lower and louder. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling; blends with `dragging_metal` when skidding. |
 
 ## water/

@@ -28,6 +28,7 @@ import {
   STEP_TREADS,
   STEPS_Z_END
 } from "../config/cabin.js";
+import { FURNITURE_SOLIDS } from "../config/furniture.js";
 import {
   PHYS_DT,
   POCKET_RESTORE_ANG_CAP,
@@ -170,6 +171,9 @@ function addCabinColliders() {
   }
   [DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MAX].forEach(function (x) {
     span(x, x + STEP_BOARD_THICK, base, STEP_BOARD_TOP_Y, STEPS_Z_END, CABIN_Z_AFT);
+  });
+  FURNITURE_SOLIDS.forEach(function (s) {
+    span(s.x0, s.x1, s.y0, s.y1, s.z0, s.z1, null, s.surface);
   });
 }
 
@@ -315,8 +319,8 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
-    var propMatKind = prop.name === "crate" ? "wood"
-      : prop.name === "bucket" ? "metal_big" : "metal_small";
+    var propMatKind = prop.name === "bucket" ? "metal_big"
+      : prop.name === "wrench" ? "metal_small" : "wood";
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -379,13 +383,15 @@ function setupPhysics() {
       physicsState.colliderMeta.set(prop.rimCollider.handle, { kind: "prop", prop: prop, material: propMatKind });
       prop.rimEnabled = true;
     } else if (prop.colliderSpecs) {
-      // Compound boxes from the prop's tuning spec
+      // Compound shapes from the prop's tuning spec
       // (the wrench: handle, jaw prongs, ring
-      // segments), mass split by massFrac so the
+      // segments; a stool: seat and legs), mass split by massFrac so the
       // centre of mass sits where the shape says.
       prop.colliderSpecs.forEach(function (spec) {
-        var desc = globalThis.RAPIER.ColliderDesc
-          .cuboid(spec.half.x, spec.half.y, spec.half.z)
+        var shape = spec.cylinder ?
+          globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) :
+          globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
+        var desc = shape
           .setTranslation(spec.at.x, spec.at.y, spec.at.z)
           .setMass(prop.mass * (spec.massFrac || 0))
           .setFriction(prop.colliderFriction != null ?
@@ -423,6 +429,7 @@ function setupPhysics() {
     }
     prop.audioMotion = {
       contactActive: false,
+      onBedding: false,
       slideSpeed: 0,
       rollSpeed: 0,
       localX: prop.spawn.x,
@@ -698,6 +705,7 @@ function updateAudioMotion() {
     var baseRvz = lv.z - bptv.z;
 
     var contactActive = false;
+    var onBedding = false;
     var bestTSpeed = 0;
     var bestTvx = 0;
     var bestTvy = 0;
@@ -720,6 +728,7 @@ function updateAudioMotion() {
           }
           if (!touching) return;
           contactActive = true;
+          if (otherMeta && otherMeta.material === "bedding") onBedding = true;
           var n = manifold.normal();
           var rvx = baseRvx;
           var rvy = baseRvy;
@@ -755,6 +764,7 @@ function updateAudioMotion() {
     }
 
     am.contactActive = contactActive;
+    am.onBedding = onBedding;
     if (!contactActive) {
       am.slideSpeed = 0;
       am.rollSpeed = 0;

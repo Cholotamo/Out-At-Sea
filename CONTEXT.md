@@ -22,6 +22,16 @@ _Avoid_: Bridge, upper cabin
 The short flight of steps between the cabin door and the cabin floor.
 _Avoid_: Stairs, ladder, ramp
 
+### Furniture
+
+**Funnel casing**:
+The floor-to-ceiling metal box in the cabin around the pipe from the engine to the funnel.
+_Avoid_: Chimney, boiler, trunk
+
+**Fiddle**:
+The low raised edge on a surface that keeps things from sliding off.
+_Avoid_: Rim, lip, rail
+
 ### Light
 
 **Sun patch**:
@@ -41,6 +51,10 @@ _Avoid_: Drag loop, loop variant, drag clip
 **Drag bed**:
 The steady, continuous sound of a prop sliding, made from several scrapes of the same material. It has grit but no rhythm or gaps; any change in level comes from the motion of the prop.
 _Avoid_: Drag loop, scrape loop
+
+**Thump**:
+The dull sound of anything landing on bedding. It is the same for every prop, only deeper and louder for heavier ones, because bedding swallows the prop's own sound.
+_Avoid_: Soft impact, mattress sound
 
 **Footfall**:
 The moment a walking foot lands, which is also the lowest point of the head bob. Sliding with the tilt of the boat makes no footfalls.

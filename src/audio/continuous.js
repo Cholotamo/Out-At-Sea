@@ -2,9 +2,10 @@
  * @module audio/continuous
  * Slice 4 continuous dynamic-rate loops routed into
  * `audioState.buses.worldContinuousBus`:
- *   - `dragging_wood_01..03.mp3`  crate sliding on surfaces
+ *   - `dragging_wood_01..03.mp3`  crate (and, lighter, a stool) sliding on surfaces
  *   - `dragging_metal_01..03.mp3` bucket sliding / skidding
  *   - `dragging_small_01..03.mp3` wrench (and future small/light props)
+ *   - `dragging_fabric_01..03.mp3` any prop sliding on the mattress
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *
@@ -26,10 +27,14 @@ import dragMetal03Url from "../assets/sounds/props/dragging_metal_03.mp3";
 import dragSmall01Url from "../assets/sounds/props/dragging_small_01.mp3";
 import dragSmall02Url from "../assets/sounds/props/dragging_small_02.mp3";
 import dragSmall03Url from "../assets/sounds/props/dragging_small_03.mp3";
+import dragFabric01Url from "../assets/sounds/props/dragging_fabric_01.mp3";
+import dragFabric02Url from "../assets/sounds/props/dragging_fabric_02.mp3";
+import dragFabric03Url from "../assets/sounds/props/dragging_fabric_03.mp3";
 import metalRollingUrl from "../assets/sounds/props/metal_rolling.mp3";
 import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
 
 import {
+  BUCKET_ROLL_RADIUS,
   CONT_CROSS_DOOR_OPEN_HZ,
   CONT_CROSS_DOOR_OPEN_MUL,
   CONT_CROSS_DOOR_SHUT_MUL,
@@ -42,6 +47,10 @@ import {
   CONT_MAX_PAN,
   CONT_RATE_TAU,
   CONT_STOP_HOLD_SEC,
+  DRAG_FABRIC_BED_RMS,
+  DRAG_FABRIC_GAIN,
+  DRAG_FABRIC_RATE_MAX,
+  DRAG_FABRIC_RATE_MIN,
   DRAG_MAX_SPEED,
   DRAG_METAL_BED_RMS,
   DRAG_METAL_GAIN,
@@ -53,6 +62,8 @@ import {
   DRAG_SMALL_GAIN,
   DRAG_SMALL_RATE_MAX,
   DRAG_SMALL_RATE_MIN,
+  DRAG_STOOL_MUL,
+  DRAG_STOOL_RATE_MUL,
   DRAG_STOP_HOLD_SEC,
   DRAG_WOOD_BED_RMS,
   DRAG_WOOD_GAIN,
@@ -109,6 +120,14 @@ var GROUPS = {
     keys: ["cont_drag_small_bed"],
     scrapeUrls: [dragSmall01Url, dragSmall02Url, dragSmall03Url],
     bedRms: DRAG_SMALL_BED_RMS,
+    trims: [1.0],
+    releaseTau: DRAG_RELEASE_TAU,
+    stopHoldSec: DRAG_STOP_HOLD_SEC
+  },
+  dragFabric: {
+    keys: ["cont_drag_fabric_bed"],
+    scrapeUrls: [dragFabric01Url, dragFabric02Url, dragFabric03Url],
+    bedRms: DRAG_FABRIC_BED_RMS,
     trims: [1.0],
     releaseTau: DRAG_RELEASE_TAU,
     stopHoldSec: DRAG_STOP_HOLD_SEC
@@ -412,11 +431,26 @@ export function updateContinuous(dt) {
     var lz = am ? am.localZ : prop.spawn.z;
     var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : undefined);
 
-    if (prop.name === "crate") {
+    // Bedding hushes the prop's own scrape and roll; only cloth is heard.
+    var brushSpeed = 0;
+    if (am && am.onBedding) {
+      brushSpeed = Math.max(slideSpeed, rollSpeed * BUCKET_ROLL_RADIUS);
+      slideSpeed = rollSpeed = 0;
+    }
+    var ft = clamp01((brushSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
+    var fg = brushSpeed >= DRAG_MIN_SPEED ? DRAG_FABRIC_GAIN * (0.16 + 0.84 * Math.pow(ft, 0.78)) : 0;
+    var fr = lerp(DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX, ft);
+    if (driveVoice("fabric:" + prop.name, "dragFabric", fg, fr, spatial, dt)) activeLabels.push("fabric");
+
+    if (prop.name === "crate" || prop.tuning.sound === "stool") {
+      var stool = prop.name !== "crate";
       var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
       var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
-      if (driveVoice("drag:crate", "dragWood", wg, wr, spatial, dt)) activeLabels.push("crate");
+      if (stool) { wg *= DRAG_STOOL_MUL; wr *= DRAG_STOOL_RATE_MUL; }
+      if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
+        activeLabels.push(stool ? "stool" : "crate");
+      }
     } else if (prop.name === "wrench") {
       var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;

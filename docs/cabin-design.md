@@ -43,11 +43,13 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
   index.html, checkpoint/, vendor/.
 
 ## Slices
-1. **Built, awaiting phone verdict.** Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
+1. **Built.** Shell: remove vestibule walls, cabin interior walls/floor/ceiling,
    sunken floor + steps (player ramp + prop step colliders), colliders,
    occlusion, muffling zone. Empty room, walk in/out, door still works.
-2. Furniture: bunk, galley counter, table+stools, shelf, drawer unit,
-   funnel casing. Static colliders; props can rest on table/bunk/shelf.
+2. **Built, awaiting phone verdict.** Furniture: bunk (0.75m, leeboards), galley
+   counter, pedestal table, bookcase shelf, drawer unit, slim funnel casing.
+   Fixed, with fiddles on every top. The two stools are loose one-hand props.
+   Mattress thumps; casing rings; the rest knocks like wood.
 3. Cozy dressing: pillow/blanket, mug/tin small props, hook rail,
    lantern hook, warm interior materials/lighting within PS1 shader.
 

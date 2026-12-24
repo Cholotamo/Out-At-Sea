@@ -248,7 +248,7 @@ export function updateAudioDebugPanel() {
   var lastImp = imp.lastLabel ? (imp.lastLabel + " " + imp.lastStrength.toFixed(2)) : "-";
   var contSummary = audioState.continuous.activeSummary || "-";
   _telemetry.textContent =
-    ctxState + " d:" + audioState.decodedCount + "/39" +
+    ctxState + " d:" + audioState.decodedCount + "/45" +
     " | enc:" + m.enclosure.toFixed(2) +
     " dr:" + doorDeg + "\u00b0" +
     " | lp:" + Math.round(m.outdoorCutoffHz) +
