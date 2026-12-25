@@ -8,6 +8,7 @@
 import { THREE } from "../lib/three.js";
 import {
   DEPTH_MIN,
+  POCKET_AT,
   POCKET_DWELL_MS,
   POCKET_GAP_MS,
   POCKET_HANDOFF_ANG_CAP,
@@ -37,6 +38,7 @@ import {
   pocketAnimForProp
 } from "./handHelpers.js";
 import { makeHold } from "./grab.js";
+import { bow } from "../player/figure/steps.js";
 import { endClutch } from "./clutch.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
@@ -48,13 +50,13 @@ export function pocketForward() {
   return new THREE.Vector3(
     -Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 }
-// Where the pocket mouth sits: close at that hip,
-// closer to the camera than the hip hand target.
+// Where the pocket is: on that hip, where the player's figure has it
+// too. Bowing to look straight down takes the hips back under the head.
 export function pocketAnchorWorld(side) {
   var feet = playerFeetWorld();
-  return new THREE.Vector3(feet.x, feet.y + 1.24, feet.z)
-    .addScaledVector(pocketRight(), side * 0.20)
-    .addScaledVector(pocketForward(), 0.22);
+  return new THREE.Vector3(feet.x, feet.y + POCKET_AT.up, feet.z)
+    .addScaledVector(pocketRight(), side * POCKET_AT.side)
+    .addScaledVector(pocketForward(), POCKET_AT.ahead - POCKET_AT.bowBack * bow());
 }
 export function toPlayerLocal(point) {
   var delta = point.clone().sub(playerFeetWorld());
@@ -160,8 +162,8 @@ function liveHipPose(anim) {
 // Pose the scrubbing/settling mesh at its shown
 // pocketedness: 0 at the live hip hand pose, 1 inside
 // the pocket. Tracks live pitch/yaw/wipe offsets with
-// smooth entry-offset decay, follows a subtle curved
-// arc between hip and pocket mouth, keeps a consistent
+// smooth entry-offset decay, comes over the pocket and
+// down into it, keeps a consistent
 // quaternion hemisphere, and shrinks smoothly into
 // the mouth.
 export function posePocketAnim(anim) {
@@ -175,14 +177,13 @@ export function posePocketAnim(anim) {
     targetQuat.set(-targetQuat.x, -targetQuat.y, -targetQuat.z, -targetQuat.w);
   }
   anim.prevPocketQuat = targetQuat.clone();
-  var grabPoint = hipPoint.clone().lerp(
-    pocketAnchorWorld(side), p);
-  var arc = Math.sin(Math.PI * p);
-  grabPoint.addScaledVector(pocketRight(), side * 0.045 * arc)
-    .addScaledVector(pocketForward(), 0.04 * arc);
-  grabPoint.y -= 0.025 * arc;
+  var pocket = pocketAnchorWorld(side), over = pocket.clone()
+    .addScaledVector(pocketRight(), side * 0.05)
+    .addScaledVector(pocketForward(), 0.06);
+  over.y += POCKET_AT.over;
+  var grabPoint = hipPoint.clone().lerp(over, p).lerp(over.lerp(pocket, p), p);
   var quat = hipQuat.clone().slerp(targetQuat, p);
-  var baseScale = 1 - 0.24 *
+  var baseScale = 1 - (1 - POCKET_AT.small) *
     pocketSmooth((p - 0.50) / 0.50);
   var scale = baseScale *
     (1 + (anim.startScaleOff || 0) * (anim.startOffWeight || 0));
@@ -628,7 +629,7 @@ export function startPocketInScrub(hold, initialPull,
       -startQuatOff.z, -startQuatOff.w);
   }
   var curScale = prop.group.scale ? prop.group.scale.x : 1;
-  var startScaleOff = Math.max(-0.5, Math.min(0.5, curScale - 1));
+  var startScaleOff = Math.max(-0.7, Math.min(0.5, curScale - 1));
   prop.pocketScale = 1;
   var anim = {
     prop: prop, side: side, dir: "in", hold: hold,

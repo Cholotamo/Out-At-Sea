@@ -347,7 +347,7 @@ export var PLAYER_FIGURE = {
   // Holding. Arms are comfortable up to `armEasy` metres; beyond, the shoulder turns, the body tips and
   // crouches as far as it may, a foot goes ahead, and the arm stretches for what is still left.
   spotNear: 0.24,        // a natural spot this close to where it was taken gets the hand
-  handOn: 0.16, handFar: 0.1, handOff: 0.45, uncross: 0.12,
+  handOn: 0.16, handPocket: 0.05, handFar: 0.1, handOff: 0.45, uncross: 0.12,
   armEasy: 0.58, armMost: 1.75, armMeets: 1.2, shoulderTurn: 0.45, turnTowards: 0.35, leanRate: 14, elbowRate: 12, elbowOut: 0.45,
   torso: 0.38, tipMost: 0.95, tipLeast: 0.1, tipLevel: 0.3, tipLow: 1, tipDown: 0.7, tipHips: 0.6, crouchMost: 0.45, hipsAhead: 0.2, hipsFirst: 0.6, hipsBack: 0.26,
   // Taking something from afar the body goes down for `dipTime`, then comes up over `riseTime`.

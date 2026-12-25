@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.18.0</div>
+      <div class="version" id="version">v0.18.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5191,6 +5191,14 @@ three/build/three.module.js:
   var DEPTH_MAX = 0.95;
   var CONSTRAINED_DEPTH_MIN = 0.55;
   var CONSTRAINED_DEPTH_MAX = 1.5;
+  var POCKET_AT = {
+    up: 0.92,
+    side: 0.17,
+    ahead: -0.05,
+    over: 0.24,
+    small: 0.35,
+    bowBack: 0.25
+  };
   var POCKET_OVERSHOOT = 0.55;
   var POCKET_DWELL_MS = 200;
   var POCKET_GAP_MS = 1200;
@@ -5201,7 +5209,7 @@ three/build/three.module.js:
   var POCKET_SETTLE_MS = 260;
   var POCKET_SCRUB_WHEEL_ABORT_MS = 550;
   var POCKET_SCRUB_OMEGA = 28;
-  var POCKET_SETTLE_OMEGA = 26;
+  var POCKET_SETTLE_OMEGA = 20;
   var POCKET_START_OFF_TAU = 0.14;
   var POCKET_SCALE_RECOVER_TAU = 0.045;
   var POCKET_RESTORE_GUARD_MS = 150;
@@ -9537,6 +9545,7 @@ three/build/three.module.js:
     spotNear: 0.24,
     // a natural spot this close to where it was taken gets the hand
     handOn: 0.16,
+    handPocket: 0.05,
     handFar: 0.1,
     handOff: 0.45,
     armEasy: 0.58,
@@ -13751,6 +13760,199 @@ three/build/three.module.js:
     body.addTorque({ x: tq.x, y: tq.y, z: tq.z }, true);
     return true;
   }
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+  function smooth(t) {
+    t = clamp(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function wrap(a) {
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+  function newFoot(side2) {
+    return { side: side2, at: new THREE.Vector3(), yaw: 0, pitch: 0, swing: null };
+  }
+  function newSteps() {
+    return {
+      feet: [newFoot(1), newFoot(-1)],
+      hips: 0,
+      dir: new THREE.Vector3(),
+      walk: 0,
+      back: false,
+      tidy: false,
+      brace: { side: 1, by: 0 },
+      x: NaN,
+      z: NaN
+    };
+  }
+  function settle(at, yaw) {
+    var toe = -Math.cos(yaw) * PLAYER_FIGURE.footAhead;
+    if (at.x > DOORWAY_X_MIN && at.x < DOORWAY_X_MAX) {
+      var mid = at.z + toe;
+      if (mid < CABIN_Z_AFT && mid > STEPS_Z_END) {
+        var tread = Math.floor((CABIN_Z_AFT - mid) / STEP_DEPTH);
+        at.z = CABIN_Z_AFT - (tread + 0.5) * STEP_DEPTH - toe;
+      } else if (mid > CABIN_Z_AFT && mid < CABIN_Z_AFT + PLAYER_FIGURE.footHalf) at.z = CABIN_Z_AFT + PLAYER_FIGURE.footHalf - toe;
+      else if (mid < STEPS_Z_END && mid > STEPS_Z_END - PLAYER_FIGURE.footHalf) at.z = STEPS_Z_END - PLAYER_FIGURE.footHalf - toe;
+    }
+    for (var i = 0; i < 6 && blocked(at.x, at.z); i++) {
+      at.x += (player.x - at.x) * 0.3;
+      at.z += (player.z - at.z) * 0.3;
+    }
+    at.y = stepSurfaceY(at.x, at.z + toe);
+    return at;
+  }
+  function blocked(x, z) {
+    if (Math.abs(x) > deckHalfWidthWorld(z) - 0.175 * BOAT_SCALE - PLAYER_FIGURE.clear) return true;
+    return worldState.colliders.some(function(c) {
+      return x > c.minX - PLAYER_FIGURE.clear && x < c.maxX + PLAYER_FIGURE.clear && z > c.minZ - PLAYER_FIGURE.clear && z < c.maxZ + PLAYER_FIGURE.clear;
+    });
+  }
+  function leanBlocked(dx, dz) {
+    var x = player.x + dx, z = player.z + dz;
+    return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function(c) {
+      return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
+    });
+  }
+  var _to = new THREE.Vector3();
+  function home(foot, yaw) {
+    var back2 = PLAYER_FIGURE.behind + PLAYER_FIGURE.stepBack * bow() - f.brace.by * (foot.side === f.brace.side ? PLAYER_FIGURE.braceAhead : -0.05);
+    _to.set(
+      player.x + Math.cos(yaw) * foot.side * PLAYER_FIGURE.stance + Math.sin(yaw) * back2,
+      0,
+      player.z - Math.sin(yaw) * foot.side * PLAYER_FIGURE.stance + Math.cos(yaw) * back2
+    );
+    return settle(_to, yaw);
+  }
+  function bow() {
+    return smooth((-player.pitch - PLAYER_FIGURE.bowFrom) / PLAYER_FIGURE.bowOver);
+  }
+  function lift(foot, time) {
+    foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time };
+  }
+  function carry(foot, to, yaw, u, land, high, heel) {
+    var s = foot.swing, k = smooth(u), rise = to.y - s.from.y;
+    var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
+    foot.at.set(
+      s.from.x + (to.x - s.from.x) * k,
+      s.from.y + rise * climb + high * Math.sin(Math.PI * u),
+      s.from.z + (to.z - s.from.z) * k
+    );
+    s.round += wrap(yaw - s.yaw - s.round);
+    foot.yaw = s.yaw + s.round * k;
+    foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
+  }
+  function plant(foot, to, yaw) {
+    foot.at.copy(to);
+    foot.yaw = yaw;
+    foot.pitch = 0;
+    foot.swing = null;
+  }
+  function walkFoot(foot, yaw) {
+    var c = player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0), stride = player.stride;
+    c -= 2 * Math.floor(c / 2);
+    var stand2 = PLAYER_FIGURE.standLong + (PLAYER_FIGURE.standShort - PLAYER_FIGURE.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
+    var under = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
+    var far = Math.hypot(foot.at.x - under.x, foot.at.z - under.z);
+    var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot.swing && foot.swing.start !== null);
+    if (c < stand2 && !early) {
+      if (foot.swing && foot.swing.start !== null) {
+        foot.landed = foot.swing.land;
+        plant(foot, foot.swing.to, foot.yaw);
+      }
+      if (foot.swing) return stepFoot(foot, yaw);
+      var roll = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
+      foot.pitch = (foot.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
+      if (far > PLAYER_FIGURE.reach * 1.3) lift(foot, PLAYER_FIGURE.stepTime);
+      return;
+    }
+    if (!foot.swing || foot.swing.start === null) {
+      lift(foot, 0);
+      foot.swing.start = c;
+    }
+    var s = foot.swing, ahead = (2 - c + (f.back ? PLAYER_FIGURE.aheadBack : PLAYER_FIGURE.ahead)) * stride;
+    _to.set(
+      under.x + f.dir.x * ahead + Math.cos(yaw) * foot.side * PLAYER_FIGURE.track,
+      0,
+      under.z + f.dir.z * ahead - Math.sin(yaw) * foot.side * PLAYER_FIGURE.track
+    );
+    settle(_to, yaw);
+    if (_to.y < s.from.y - 0.05) land = PLAYER_FIGURE.toesFirst;
+    if (!s.to || s.to.y !== _to.y) s.to = _to.clone();
+    s.to.add(_to.sub(s.to).clampLength(0, PLAYER_FIGURE.aimSpeed * f.dt));
+    s.land = land;
+    carry(foot, s.to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk, f.back ? 0 : PLAYER_FIGURE.heelUp * stride);
+  }
+  function stepFoot(foot, yaw, dt) {
+    var s = foot.swing;
+    s.t += f.dt;
+    home(foot, yaw);
+    if (s.t >= s.time) plant(foot, _to, yaw);
+    else carry(foot, _to, yaw, s.t / s.time, 0, PLAYER_FIGURE.liftTurn);
+  }
+  function standFoot(foot, other, view) {
+    if (foot.swing) {
+      if (foot.swing.start !== null) lift(foot, PLAYER_FIGURE.stepTime);
+      return stepFoot(foot, view);
+    }
+    foot.pitch *= Math.exp(-f.dt * 14);
+    if (other.swing) return;
+    home(foot, view);
+    var far = Math.hypot(_to.x - foot.at.x, _to.z - foot.at.z), round = Math.abs(wrap(view - foot.yaw));
+    foot.off = Math.max(far / PLAYER_FIGURE.offFar, round / PLAYER_FIGURE.offRound);
+    if (foot.off > (f.tidy ? 0.35 : 1) && !(other.off > foot.off)) {
+      f.tidy = true;
+      lift(foot, PLAYER_FIGURE.stepTime / Math.max(1, Math.min(2, foot.off * 0.7)));
+    }
+  }
+  var f = null;
+  function moveFeet(steps, brace, dt) {
+    f = steps;
+    f.brace = brace;
+    f.dt = dt;
+    var view = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
+    f.x = player.x;
+    f.z = player.z;
+    if (!(gone < 0.5)) {
+      f.hips = view;
+      f.walk = 0;
+      f.dir.set(0, 0, 0);
+      f.back = f.tidy = false;
+      f.feet.forEach(function(foot) {
+        plant(foot, home(foot, view), view);
+      });
+      return;
+    }
+    if (dt <= 0) return;
+    var pace = gone / dt, going = player.walking && pace > PLAYER_FIGURE.slowest;
+    f.walk += ((going ? Math.min(1, pace) : 0) - f.walk) * (1 - Math.exp(-dt * 9));
+    if (!going) {
+      f.feet.forEach(function(foot, i) {
+        standFoot(foot, f.feet[1 - i], view);
+      });
+      if (!f.feet[0].swing && !f.feet[1].swing && Math.max(f.feet[0].off, f.feet[1].off) <= 0.35) f.tidy = false;
+      var a = f.feet[0].yaw, mean = a + wrap(f.feet[1].yaw - a) / 2;
+      turnHips(mean + wrap(view - mean) * 0.4, view, dt, 10);
+      f.dir.multiplyScalar(Math.exp(-dt * 8));
+      return;
+    }
+    var k = f.dir.lengthSq() < 0.1 ? 1 : 1 - Math.exp(-dt * 12);
+    f.dir.x += (dx / gone - f.dir.x) * k;
+    f.dir.z += (dz / gone - f.dir.z) * k;
+    var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
+    f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
+    var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
+    turnHips(hips, view, dt, 10);
+    f.tidy = true;
+    f.feet.forEach(function(foot) {
+      walkFoot(foot, hips - foot.side * PLAYER_FIGURE.splay);
+    });
+  }
+  function turnHips(want, view, dt, rate) {
+    f.hips += wrap(want - f.hips) * (1 - Math.exp(-dt * rate));
+    f.hips = view + clamp(wrap(f.hips - view), -1.1, PLAYER_FIGURE.twist);
+  }
   function figureAt(ndcX, ndcY) {
     var dx = 24 / (window.innerWidth / 2), dy = 24 / (window.innerHeight / 2);
     return [[0, 0], [dx, 0], [-dx, 0], [0, dy], [0, -dy]].some(function(off) {
@@ -14813,7 +15015,7 @@ three/build/three.module.js:
   }
   function pocketAnchorWorld(side2) {
     var feet = playerFeetWorld();
-    return new THREE.Vector3(feet.x, feet.y + 1.24, feet.z).addScaledVector(pocketRight(), side2 * 0.2).addScaledVector(pocketForward(), 0.22);
+    return new THREE.Vector3(feet.x, feet.y + POCKET_AT.up, feet.z).addScaledVector(pocketRight(), side2 * POCKET_AT.side).addScaledVector(pocketForward(), POCKET_AT.ahead - POCKET_AT.bowBack * bow());
   }
   function toPlayerLocal(point2) {
     var delta = point2.clone().sub(playerFeetWorld());
@@ -14918,15 +15120,11 @@ three/build/three.module.js:
       targetQuat.set(-targetQuat.x, -targetQuat.y, -targetQuat.z, -targetQuat.w);
     }
     anim.prevPocketQuat = targetQuat.clone();
-    var grabPoint2 = hipPoint.clone().lerp(
-      pocketAnchorWorld(side2),
-      p
-    );
-    var arc = Math.sin(Math.PI * p);
-    grabPoint2.addScaledVector(pocketRight(), side2 * 0.045 * arc).addScaledVector(pocketForward(), 0.04 * arc);
-    grabPoint2.y -= 0.025 * arc;
+    var pocket = pocketAnchorWorld(side2), over = pocket.clone().addScaledVector(pocketRight(), side2 * 0.05).addScaledVector(pocketForward(), 0.06);
+    over.y += POCKET_AT.over;
+    var grabPoint2 = hipPoint.clone().lerp(over, p).lerp(over.lerp(pocket, p), p);
     var quat = hipQuat.clone().slerp(targetQuat, p);
-    var baseScale = 1 - 0.24 * pocketSmooth((p - 0.5) / 0.5);
+    var baseScale = 1 - (1 - POCKET_AT.small) * pocketSmooth((p - 0.5) / 0.5);
     var scale = baseScale * (1 + (anim.startScaleOff || 0) * (anim.startOffWeight || 0));
     prop.group.scale.setScalar(scale);
     prop.group.quaternion.copy(quat);
@@ -15336,7 +15534,7 @@ three/build/three.module.js:
       );
     }
     var curScale = prop.group.scale ? prop.group.scale.x : 1;
-    var startScaleOff = Math.max(-0.5, Math.min(0.5, curScale - 1));
+    var startScaleOff = Math.max(-0.7, Math.min(0.5, curScale - 1));
     prop.pocketScale = 1;
     var anim = {
       prop,
@@ -20288,199 +20486,6 @@ three/build/three.module.js:
     });
     worldState.figure = figure;
   }
-  function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
-  function smooth(t) {
-    t = clamp(t, 0, 1);
-    return t * t * (3 - 2 * t);
-  }
-  function wrap(a) {
-    return Math.atan2(Math.sin(a), Math.cos(a));
-  }
-  function newFoot(side2) {
-    return { side: side2, at: new THREE.Vector3(), yaw: 0, pitch: 0, swing: null };
-  }
-  function newSteps() {
-    return {
-      feet: [newFoot(1), newFoot(-1)],
-      hips: 0,
-      dir: new THREE.Vector3(),
-      walk: 0,
-      back: false,
-      tidy: false,
-      brace: { side: 1, by: 0 },
-      x: NaN,
-      z: NaN
-    };
-  }
-  function settle(at, yaw) {
-    var toe = -Math.cos(yaw) * PLAYER_FIGURE.footAhead;
-    if (at.x > DOORWAY_X_MIN && at.x < DOORWAY_X_MAX) {
-      var mid = at.z + toe;
-      if (mid < CABIN_Z_AFT && mid > STEPS_Z_END) {
-        var tread = Math.floor((CABIN_Z_AFT - mid) / STEP_DEPTH);
-        at.z = CABIN_Z_AFT - (tread + 0.5) * STEP_DEPTH - toe;
-      } else if (mid > CABIN_Z_AFT && mid < CABIN_Z_AFT + PLAYER_FIGURE.footHalf) at.z = CABIN_Z_AFT + PLAYER_FIGURE.footHalf - toe;
-      else if (mid < STEPS_Z_END && mid > STEPS_Z_END - PLAYER_FIGURE.footHalf) at.z = STEPS_Z_END - PLAYER_FIGURE.footHalf - toe;
-    }
-    for (var i = 0; i < 6 && blocked(at.x, at.z); i++) {
-      at.x += (player.x - at.x) * 0.3;
-      at.z += (player.z - at.z) * 0.3;
-    }
-    at.y = stepSurfaceY(at.x, at.z + toe);
-    return at;
-  }
-  function blocked(x, z) {
-    if (Math.abs(x) > deckHalfWidthWorld(z) - 0.175 * BOAT_SCALE - PLAYER_FIGURE.clear) return true;
-    return worldState.colliders.some(function(c) {
-      return x > c.minX - PLAYER_FIGURE.clear && x < c.maxX + PLAYER_FIGURE.clear && z > c.minZ - PLAYER_FIGURE.clear && z < c.maxZ + PLAYER_FIGURE.clear;
-    });
-  }
-  function leanBlocked(dx, dz) {
-    var x = player.x + dx, z = player.z + dz;
-    return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function(c) {
-      return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
-    });
-  }
-  var _to = new THREE.Vector3();
-  function home(foot, yaw) {
-    var back2 = PLAYER_FIGURE.behind + PLAYER_FIGURE.stepBack * bow() - f.brace.by * (foot.side === f.brace.side ? PLAYER_FIGURE.braceAhead : -0.05);
-    _to.set(
-      player.x + Math.cos(yaw) * foot.side * PLAYER_FIGURE.stance + Math.sin(yaw) * back2,
-      0,
-      player.z - Math.sin(yaw) * foot.side * PLAYER_FIGURE.stance + Math.cos(yaw) * back2
-    );
-    return settle(_to, yaw);
-  }
-  function bow() {
-    return smooth((-player.pitch - PLAYER_FIGURE.bowFrom) / PLAYER_FIGURE.bowOver);
-  }
-  function lift(foot, time) {
-    foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time };
-  }
-  function carry(foot, to, yaw, u, land, high, heel) {
-    var s = foot.swing, k = smooth(u), rise = to.y - s.from.y;
-    var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
-    foot.at.set(
-      s.from.x + (to.x - s.from.x) * k,
-      s.from.y + rise * climb + high * Math.sin(Math.PI * u),
-      s.from.z + (to.z - s.from.z) * k
-    );
-    s.round += wrap(yaw - s.yaw - s.round);
-    foot.yaw = s.yaw + s.round * k;
-    foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
-  }
-  function plant(foot, to, yaw) {
-    foot.at.copy(to);
-    foot.yaw = yaw;
-    foot.pitch = 0;
-    foot.swing = null;
-  }
-  function walkFoot(foot, yaw) {
-    var c = player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0), stride = player.stride;
-    c -= 2 * Math.floor(c / 2);
-    var stand2 = PLAYER_FIGURE.standLong + (PLAYER_FIGURE.standShort - PLAYER_FIGURE.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
-    var under = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
-    var far = Math.hypot(foot.at.x - under.x, foot.at.z - under.z);
-    var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot.swing && foot.swing.start !== null);
-    if (c < stand2 && !early) {
-      if (foot.swing && foot.swing.start !== null) {
-        foot.landed = foot.swing.land;
-        plant(foot, foot.swing.to, foot.yaw);
-      }
-      if (foot.swing) return stepFoot(foot, yaw);
-      var roll = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
-      foot.pitch = (foot.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
-      if (far > PLAYER_FIGURE.reach * 1.3) lift(foot, PLAYER_FIGURE.stepTime);
-      return;
-    }
-    if (!foot.swing || foot.swing.start === null) {
-      lift(foot, 0);
-      foot.swing.start = c;
-    }
-    var s = foot.swing, ahead = (2 - c + (f.back ? PLAYER_FIGURE.aheadBack : PLAYER_FIGURE.ahead)) * stride;
-    _to.set(
-      under.x + f.dir.x * ahead + Math.cos(yaw) * foot.side * PLAYER_FIGURE.track,
-      0,
-      under.z + f.dir.z * ahead - Math.sin(yaw) * foot.side * PLAYER_FIGURE.track
-    );
-    settle(_to, yaw);
-    if (_to.y < s.from.y - 0.05) land = PLAYER_FIGURE.toesFirst;
-    if (!s.to || s.to.y !== _to.y) s.to = _to.clone();
-    s.to.add(_to.sub(s.to).clampLength(0, PLAYER_FIGURE.aimSpeed * f.dt));
-    s.land = land;
-    carry(foot, s.to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk, f.back ? 0 : PLAYER_FIGURE.heelUp * stride);
-  }
-  function stepFoot(foot, yaw, dt) {
-    var s = foot.swing;
-    s.t += f.dt;
-    home(foot, yaw);
-    if (s.t >= s.time) plant(foot, _to, yaw);
-    else carry(foot, _to, yaw, s.t / s.time, 0, PLAYER_FIGURE.liftTurn);
-  }
-  function standFoot(foot, other, view) {
-    if (foot.swing) {
-      if (foot.swing.start !== null) lift(foot, PLAYER_FIGURE.stepTime);
-      return stepFoot(foot, view);
-    }
-    foot.pitch *= Math.exp(-f.dt * 14);
-    if (other.swing) return;
-    home(foot, view);
-    var far = Math.hypot(_to.x - foot.at.x, _to.z - foot.at.z), round = Math.abs(wrap(view - foot.yaw));
-    foot.off = Math.max(far / PLAYER_FIGURE.offFar, round / PLAYER_FIGURE.offRound);
-    if (foot.off > (f.tidy ? 0.35 : 1) && !(other.off > foot.off)) {
-      f.tidy = true;
-      lift(foot, PLAYER_FIGURE.stepTime / Math.max(1, Math.min(2, foot.off * 0.7)));
-    }
-  }
-  var f = null;
-  function moveFeet(steps, brace, dt) {
-    f = steps;
-    f.brace = brace;
-    f.dt = dt;
-    var view = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
-    f.x = player.x;
-    f.z = player.z;
-    if (!(gone < 0.5)) {
-      f.hips = view;
-      f.walk = 0;
-      f.dir.set(0, 0, 0);
-      f.back = f.tidy = false;
-      f.feet.forEach(function(foot) {
-        plant(foot, home(foot, view), view);
-      });
-      return;
-    }
-    if (dt <= 0) return;
-    var pace = gone / dt, going = player.walking && pace > PLAYER_FIGURE.slowest;
-    f.walk += ((going ? Math.min(1, pace) : 0) - f.walk) * (1 - Math.exp(-dt * 9));
-    if (!going) {
-      f.feet.forEach(function(foot, i) {
-        standFoot(foot, f.feet[1 - i], view);
-      });
-      if (!f.feet[0].swing && !f.feet[1].swing && Math.max(f.feet[0].off, f.feet[1].off) <= 0.35) f.tidy = false;
-      var a = f.feet[0].yaw, mean = a + wrap(f.feet[1].yaw - a) / 2;
-      turnHips(mean + wrap(view - mean) * 0.4, view, dt, 10);
-      f.dir.multiplyScalar(Math.exp(-dt * 8));
-      return;
-    }
-    var k = f.dir.lengthSq() < 0.1 ? 1 : 1 - Math.exp(-dt * 12);
-    f.dir.x += (dx / gone - f.dir.x) * k;
-    f.dir.z += (dz / gone - f.dir.z) * k;
-    var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
-    f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
-    var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
-    turnHips(hips, view, dt, 10);
-    f.tidy = true;
-    f.feet.forEach(function(foot) {
-      walkFoot(foot, hips - foot.side * PLAYER_FIGURE.splay);
-    });
-  }
-  function turnHips(want, view, dt, rate) {
-    f.hips += wrap(want - f.hips) * (1 - Math.exp(-dt * rate));
-    f.hips = view + clamp(wrap(f.hips - view), -1.1, PLAYER_FIGURE.twist);
-  }
   var V$1 = THREE.Vector3;
   var UP$1 = new V$1(0, 1, 0);
   function newHand(side2) {
@@ -20499,6 +20504,7 @@ three/build/three.module.js:
       goal: null,
       took: new V$1(),
       since: 9,
+      on: PLAYER_FIGURE.handOn,
       thrown: null
     };
   }
@@ -20559,6 +20565,8 @@ three/build/three.module.js:
       chooseSpot(hand, hold, hold.pairPartner && all[1 - i].hold === hold.pairPartner ? all[1 - i].spotOf : null);
       gripOf(hand.spot, hold.prop, feet, hand.took).applyAxisAngle(UP$1, -player.yaw);
       hand.since = 0;
+      var anim = handState.pocketAnims[hand.side];
+      hand.on = anim && anim.dir === "out" ? PLAYER_FIGURE.handPocket : PLAYER_FIGURE.handOn;
     });
     all.forEach(function(hand) {
       hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$1()) : null;
@@ -20655,7 +20663,7 @@ three/build/three.module.js:
       hand.thrown = null;
     }
     var far = hand.hold ? Math.max(0, Math.min(1, hand.took.length() - 1.4)) : 0;
-    var u = smooth(hand.t / (hand.hold ? PLAYER_FIGURE.handOn + PLAYER_FIGURE.handFar * far : PLAYER_FIGURE.handOff));
+    var u = smooth(hand.t / (hand.hold ? hand.on + PLAYER_FIGURE.handFar * far : PLAYER_FIGURE.handOff));
     if (!hand.grip && u >= 1) {
       hand.at.copy(swinging);
       return null;

@@ -22,6 +22,10 @@ export var DEPTH_MAX = 0.95;            // compact max carried depth for free pr
 export var CONSTRAINED_DEPTH_MIN = 0.55;
 export var CONSTRAINED_DEPTH_MAX = 1.5;
 
+// The hip pocket, from the floor under the player: `up`, out to its `side`, `ahead`. Things come over its
+// mouth (`over` above it) and shrink to `small` on the way in.
+export var POCKET_AT = { up: 0.92, side: 0.17, ahead: -0.05, over: 0.24, small: 0.35,
+  bowBack: 0.25 };   // how far behind that when bowed to look straight down
 export var POCKET_OVERSHOOT = 0.55;       // m past the clamp to commit (~100px spread)
 export var POCKET_DWELL_MS = 200;         // at the clamp before commit seals
 export var POCKET_GAP_MS = 1200;          // pause restarts the dwell
@@ -32,7 +36,7 @@ export var POCKET_RETRIEVE_GAP_MS = 900;  // kept for the test hook read-out
 export var POCKET_SETTLE_MS = 260;        // longest commit/abort settle
 export var POCKET_SCRUB_WHEEL_ABORT_MS = 550; // scroll stop = fingers lifted
 export var POCKET_SCRUB_OMEGA = 28;       // critically-damped rad/s during active scrub
-export var POCKET_SETTLE_OMEGA = 26;      // critically-damped rad/s during commit/abort settle
+export var POCKET_SETTLE_OMEGA = 20;      // critically-damped rad/s during commit/abort settle
 export var POCKET_START_OFF_TAU = 0.14;   // s to decay entry start-pose offset
 export var POCKET_SCALE_RECOVER_TAU = 0.045; // s to ease residual scale back to 1.0
 export var POCKET_RESTORE_GUARD_MS = 150; // ms depenetration velocity cap after restore

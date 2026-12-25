@@ -355,6 +355,7 @@ Learned while building:
   An arm grows only to 1.2 of its length for what is still flying in, so it never shoots out across the deck.
 - **The body never wants more than it can do.** Aiming for the full distance, it dropped in four frames and then
   stayed down, stuck at its limit.
-- **The pocket is where first person has it,** 1.24 m up and just ahead, not down at the hip: the hand goes where
-  the thing really is, and sinks past the hip as it comes back empty.
+- **The pocket is on the hip in first person as well (v0.18.1),** 0.92 m up. It used to be 1.24 m up and ahead,
+  in view, which had the shadow pocketing into its chest. Things now slide out of sight past the lower edge of
+  the view, shrinking to a third as they go in. The pinch and its distances are as before.
 - **A thrown door is followed only if it goes away from the player;** flung open towards them, the hand just lets go.

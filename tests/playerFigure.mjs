@@ -136,7 +136,7 @@ try {
     h.depth = h.depthTarget = 0.45; l.pitch = -0.3; act(40, () => {});
     const clock = performance.now(); let now = clock; performance.now = () => now;
     t.pocketHeld(h); A.gone = 0; A.follow = 0;
-    A.pocketFast = act(80, () => { now += 1000 / 60; if (right.hold) { A.follow = Math.max(A.follow, right.at.distanceTo(right.grip)); if (!wrench.group.visible) A.gone++; } });
+    A.pocketFast = act(80, () => { now += 1000 / 60; if (right.hold) { A.follow = Math.max(A.follow, right.at.distanceTo(right.grip)); if (!wrench.group.visible) A.gone++; else { const k = F.pose.limbs['right thigh'].at; A.hip = right.at.distanceTo(k); A.small = wrench.group.scale.x; } } });
     A.empty = !right.hold && !right.grip && shoulder().y - right.at.y > 0.4;
     now += 2000; A.took = !!t.retrievePocket(1);
     act(60, () => { now += 1000 / 60; }); A.back = right.hold && right.at.distanceTo(right.grip) < 0.01;
@@ -212,6 +212,7 @@ try {
   assert.ok(A.dip > 0.3 && A.lowAt < 33 && A.left > 0.7 * A.dip && A.caught < 0.01, `down for it and up again ${said}`);
   assert.ok(A.eye < 1e-6, `first person does not dip ${said}`);
   assert.ok(A.follow < 0.02 && A.gone <= 1 && A.empty, `into the pocket with it, and back empty ${said}`);
+  assert.ok(A.hip < 0.2 && A.small < 0.4, `the pocket is on its hip ${said}`);
   assert.ok(A.took && A.back, `out of the pocket again ${said}`);
   assert.ok(A.ahead > 0.6 && A.straight > 0.55 && A.after, `throws are followed through ${said}`);
   assert.ok(A.dipFast < 0.3 && A.pocketFast < 0.12 && A.throwFast < 0.16, `no jumps ${said}`);

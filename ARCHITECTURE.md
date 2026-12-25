@@ -137,7 +137,7 @@ src/
   interaction/
     handHelpers.js            Dual-hand queries, prop-aware depth bounds, freeHandSide(), setActiveHand(), pair sync, mode cues
     grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, smooth far-grab reel-in, grab/release
-    pocket.js                 Close hip-pocket anchoring, critically-damped spring anims, live tracking, interruptible aborts, retrieval
+    pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the figure's hip), critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
