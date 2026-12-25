@@ -94,6 +94,28 @@ function setup() {
         m.back.push({ where, side, deep, kept: t.holdList().includes(h), far: V(at.x, at.y, at.z).distanceTo(t.eyePos()), size: h.prop.group.scale.x });
       }));
     },
+    // The pocket goes by the player's feet, which the boat carries about: the thing keeps to the player, not to the
+    // sea. Played by the game's own frame loop, for it has to be placed again after the boat has moved (`lag`).
+    'held halfway into the pocket in a rough sea': () => {
+      t.setSeaCalm(false); go(2.6, 9, 0, -0.3);
+      const h = take('wrench', 0.45), least = t.reachLimits.depthMin;
+      t.setHeldDepthTarget(least, 'wheel', performance.now(), h); run(20);
+      t.setHeldDepthTarget(least - 0.3, 'pinch', performance.now(), h); run(40);
+      const span = () => { const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9); return { add: (p) => { lo.min(p); hi.max(p); }, size: () => hi.distanceTo(lo) }; };
+      const feet = span(), thing = span();
+      m.halfway = 0; m.follow = 0; m.lag = 0;
+      S.renderer.render = () => {};   // nothing to look at
+      for (let i = 0; i < 480; i++) {
+        window.__tick(1000 / 60); window.__frame();
+        const a = t.getPocketAnims()[1], at = t.playerFeetWorld();
+        if (a && a.shownP > 0.4 && a.shownP < 0.7) m.halfway++;
+        feet.add(at); thing.add(h.prop.group.localToWorld(h.local.clone()).sub(at));
+        const shown = h.prop.group.position.clone();
+        t.poseActivePocketAnims(); m.lag = Math.max(m.lag, shown.distanceTo(h.prop.group.position));
+        m.follow = Math.max(m.follow, F.hands.all[0].at.distanceTo(F.hands.all[0].grip));
+      }
+      m.feet = feet.size(); m.drift = thing.size();
+    },
     'beside every wall': () => {
       [[1.74, 2.2], [-0.93, 3.4], [2.63, -0.8], [-2.67, 1.6], [-1.1, 3.4], [1.22, 3.39], [1.22, 4.42], [0.16, 3.43]].forEach(([x, z]) => {
         go(x, z, 0, -0.2); was = []; run(60, () => { l.yaw += 0.1; });
@@ -143,7 +165,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 300, height: 150 } });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => {
-      window.requestAnimationFrame = () => 0;
+      window.requestAnimationFrame = (frame) => { window.__frame = frame; return 0; };
       let now = 1000; window.__tick = (ms) => { now += ms; }; performance.now = () => now;
     });
     await page.goto(pageUrl + '?test=1');
@@ -179,6 +201,10 @@ try {
   assert.equal(r('switching hands on the way into the pocket').pockets, 1);
   assert.equal(r('the bucket up and down the steps').held, 1);
   assert.equal(r('a rough sea').held, 1);
+  const sway = r('held halfway into the pocket in a rough sea');
+  assert.equal(sway.halfway, 480, 'it waits halfway');
+  assert.ok(sway.feet > 0.1, `the boat carries the player about (${sway.feet})`);
+  assert.ok(sway.drift < 0.005 && sway.follow < 0.001 && sway.lag < 1e-6, `it keeps to the player, not a frame late, and the hand to it (${JSON.stringify(sway)})`);
   assert.equal(r('a held thing put back where it belongs').held, 0);
   assert.equal(r('the crate in both hands, thrown').hands, 2);
   assert.equal(r('the chair and the pillow').held, 2);

@@ -69,6 +69,7 @@ import {
   pocketHeld,
   retrievePocket,
   tryPocketRetrieve,
+  poseActivePocketAnims,
   updatePocketAnims
 } from "./interaction/pocket.js";
 import {
@@ -153,6 +154,7 @@ export function installTestHook() {
           "1": handState.pockets[1] ? handState.pockets[1].name : null
         };
       },
+      poseActivePocketAnims: poseActivePocketAnims,
       updatePocketAnims: updatePocketAnims,
       getPocketAnims: function () {
         function describe(side) {

@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.18.2</div>
+      <div class="version" id="version">v0.18.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -21804,6 +21804,7 @@ three/build/three.module.js:
             "1": handState.pockets[1] ? handState.pockets[1].name : null
           };
         },
+        poseActivePocketAnims,
         updatePocketAnims,
         getPocketAnims: function() {
           function describe(side2) {
