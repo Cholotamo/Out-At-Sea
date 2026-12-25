@@ -178,6 +178,9 @@ belly. Ours looks first, so that it does not kick itself overboard.
 - **The foot it stands on keeps the time.** Played at a fixed rate, the recording and the
   body drifted apart until it tripped. Now it steps sooner or later by where that foot is,
   and planted feet do not slide.
+- **Standing still must be nearly still.** The recorded person shifts about: at 35% of the
+  sway, but all of the hips' bobbing, its knees bounced once a second (v0.9.0 to v0.11.0) and
+  it looked fidgety. Now 20% of both, 1.6 times slower.
 - **Known slip:** in about one walk in twelve the foot it stands on rises onto its toes and
   skids for 0.4 s, making one long stride. Pinning that foot cured most of them but made it
   stumble instead (5 walks in 330, from 1), so it is left for when hits and falls touch the walk.
