@@ -26,10 +26,10 @@ Three.js r186 and Rapier3D (WASM inlined).
 
 ```text
 src/
-  index.html                  HTML shell template (stage, reticles, joystick zone/visual, start card, errorBox)
+  index.html                  HTML shell template (stage, reticles, joystick zone/visual, start menu & its Controls screen, errorBox)
   styles.css                  Retro monospace UI and joystick styles
   main.js                     Boot sequence (exact init order) + per-frame animate() loop
-  startFlow.js                startPlay(lock) and #startBtn wiring
+  startFlow.js                startPlay(lock); the start menu: its screens (SCREENS), buttons and keys
   testHook.js                 window.__littleTugTest (inert unless ?test=1)
   perfReadout.js              Speed readout (absent unless ?perf=1)
 

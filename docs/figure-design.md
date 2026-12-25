@@ -367,9 +367,15 @@ Learned while building:
 - **In rough waves too (v0.19.0, `?roughwaves=1`):** nine of the edge cases also run there, with the boat well over.
   Nothing needed changing. Standing still, the player drifts about 1.5 m in 90 s, against 0.4 m in the normal swell.
 
-## The player's own look (being agreed, 2026-12-25; nothing built)
+## The player's own look (agreed 2026-12-25)
 
 A retro low-poly likeness of the user, from a photo they sent. The photo itself stays out of the repository.
+
+Slices, each with its own phone check:
+
+1. **Built (v0.20.0).** The start menu and the Controls screen. The Character button comes with slice 2.
+2. The model, its textures and their slots, the Character screen, and the new shadow in play.
+3. Likeness: compared with the photo by the user, then face, hair and proportions adjusted.
 
 - **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
   shadow and, later, a flat pixel-art sprite in mirrors. No arms or legs in first person, no third person.
@@ -385,4 +391,9 @@ A retro low-poly likeness of the user, from a photo they sent. The photo itself 
 - **The face is pixel art** drawn for it, not the photo shrunk.
 - **The Controls screen** pairs each action with its input in short groups, for phone or PC only, whichever is in use,
   each line tried in the game first. Tips go below. Not reachable during play until there is a pause menu.
+- **A character model is defined as** the thirteen named limbs, where each joint sits, and a texture per slot. The
+  first is built in code. An importer would turn a file into the same definition; valid means complete and of a size
+  the game can pose. Limbs stay separate, overlapping parts: elbows and knees do not bend as one skin.
+- **On the Character screen it stands with its hands in its jacket pockets,** as in the photo, swaying slightly.
+  The shadow in play keeps standing as before.
 - **Mirrors come later,** with a design round of their own.

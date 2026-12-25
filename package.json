@@ -1,12 +1,13 @@
 {
   "name": "out-at-sea",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "test:parity": "node tests/parity.mjs",
+    "test:menu": "node tests/startMenu.mjs",
     "test:boat": "node tests/boatPhysics.mjs",
     "test:push": "node tests/propWeightPush.mjs",
     "test:tunnel": "node tests/antiTunneling.mjs",

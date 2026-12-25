@@ -22,9 +22,11 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 
 ## PC controls
 
-- WASD: walk
-- Mouse: look and grab
-- Scroll: pull in / push out, pocket and pull out
+- WASD or arrows: walk
+- Mouse: look
+- Hold click: grab, release to let go (click a thing taken from a pocket to let go of it)
+- Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
+- Pull in, then scroll up fast: throw
 - Q / E: switch or select hand
 - T: cycle grab mode
 - R + mouse: clutch
@@ -52,6 +54,7 @@ npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
 npm run test:parity  # Playwright build, offline file://, smoke, version & API check
+npm run test:menu    # Playwright start menu checks: screens by key and touch, every PC control on the Controls screen tried
 npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling bucket & overboard checks
 npm run test:push    # Playwright weight-tiered prop push, rolling-bucket resistance & knockback checks
 npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex bucket containment & timing checks

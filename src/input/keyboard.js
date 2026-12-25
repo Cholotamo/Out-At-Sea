@@ -10,13 +10,14 @@ import { inputState } from "../state/input.js";
 import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { abortPocketScrub } from "../interaction/pocket.js";
-import { startPlay } from "../startFlow.js";
+import { menuKey } from "../startFlow.js";
 import { toggleAudioMute } from "../audio/index.js";
 
 export function initKeyboard() {
   window.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
-    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(k) !== -1) e.preventDefault();
+    // In the menu these keys scroll the controls and press buttons.
+    if (runtimeState.started && ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(k) !== -1) e.preventDefault();
     inputState.keys[k] = true;
     // Desktop clutch: R held while holding a prop turns
     // mouse movement into the current clutch mode's drag
@@ -47,7 +48,7 @@ export function initKeyboard() {
     if (k === "m" && !e.repeat && runtimeState.started) {
       toggleAudioMute();
     }
-    if (!runtimeState.started && (k === "enter" || k === " ")) startPlay(false);
+    if (!runtimeState.started) menuKey(e, k);
   });
   window.addEventListener("keyup", function (e) {
     var k = e.key.toLowerCase();

@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div id="stage" aria-label="Tugboat deck. Drag to look around. Double-tap a prop, the fore hatch or the cabin door to grab it at that exact point. A flat thing lying on the deck can be picked up from standing height and is pulled in to the normal hold distance. You have two hands and can hold two things at once, one in each: double-tap a held thing itself to release it, and double-tap another thing to grab it with your free hand; if both hands are full, double-tapping elsewhere does nothing. The crate and the fore hatch each take both hands together in one grab, carried centred in front of you, and cannot be grabbed while either hand is busy; double-tapping either releases both hands, and pinch, clutch and throw act on it as one. Grabbing the hatch releases its latch and lifts it normally by looking up or window-wiping. When both hands are free, tapping toward the left grabs with your left hand, toward the right with your right hand, and the centre keeps your previous hand. Pulling a held thing close brings it toward that hand's side, at your hip. Pinch, clutch and throw act on the active hand only, while the other hand holds steady. Two-finger double-tap on empty space on a side switches to that hand, passing a held thing across if that hand is empty, or selecting it as active if both hands are full; if that empty hand's pocket is full, the first switch only selects it so a pinch can retrieve the pocketed thing, and switching to that same side again passes the held thing across while the pocket stays full; two-finger double-tap on a held thing itself cycles that thing's rotate, window wipe and table wipe modes and makes it active. The cabin door is one-handed: pull its handle toward you to swing it open and step into the vestibule. You can also push the hatch and door with your body by walking into them. While holding anything, spread two fingers to pull it closer or pinch to push it away. Pull close then flick-push far, fast, to throw it; the same gesture can fling the hatch or door open or slam it, depending where you aim. Drag with two fingers together for the clutch. A small pocketable thing pulled all the way to your hip and then spread well further slides down into that side's pocket in proportion to the spread; easing back or lifting your fingers before it is fully in undoes the slide and leaves it in your hand, and only spreading it fully in pockets it and empties your hand; one per pocket, and a full pocket just stops at the hip. With that hand empty, a long pinch pulls it back up out of the pocket in proportion to the pinch, spreading back or lifting before it is fully out slides it back in, and only a full pinch lands it in your hand at your hip. Held things stay in the area in front of you where you can see them: wiping sideways, up or down stiffens at the edge of that area instead of putting the thing out of sight, and pulling it close eases a wide offset back in."></div>
+    <div id="stage" aria-label="The deck of a small tug. The controls are listed under Controls on the start menu."></div>
     <div class="grabReticle" id="grabReticleLeft" aria-hidden="true"></div>
     <div class="grabReticle" id="grabReticleRight" aria-hidden="true"></div>
 
@@ -17,13 +17,80 @@
     <div id="joystick" aria-hidden="true"><div class="ring"></div><div id="joyKnob"></div></div>
 
     <div class="overlay" id="startOverlay">
-      <div class="card">
+      <div class="card" id="menuHome">
         <h1>Out At Sea - Demo</h1>
-        <p>
-          <span class="desktop-only">WASD move &middot; Mouse look<br />Hold click grab &middot; click held item: release<br />Flat on deck? Centre it, click picks up<br />Two items at once, one per hand<br />Crate + hatch take both hands, centred<br />Q / E: switch hand &middot; pocket side twice: pass<br />Scroll push/pull active hand<br />Keep scrolling well past hip: pocket<br />Scroll back or stop: stays in hand<br />Empty hand, long scroll out: unpocket<br />Scroll back or stop: stays pocketed<br />Scroll in, flick out: throw active<br />R + mouse: clutch drag &middot; T: mode<br />Hold click hatch: both hands lift it,<br />release click to let it go<br />Pull cabin door open &middot; throw flings<br />Walk into hatch/door to push</span>
-          <span class="touch-only">Left stick &middot; Drag to look<br />Double-tap item: grab exact point<br />Flat on deck? Double-tap picks it up<br />Two items at once, one per hand<br />Crate + hatch take both hands, centred<br />Double-tap held item: release it<br />Tap left / right side: that hand<br />Spread pull to hip &middot; Pinch push (active)<br />Keep spreading well past hip: pocket<br />Ease back or lift: stays in hand<br />Empty hand, long pinch: unpocket<br />Spread back or lift: stays pocketed<br />Pull close, flick push far: throw<br />2-finger drag: clutch<br />2-finger double-tap empty side: switch hand<br />Pocket side again: pass item across<br />2-finger double-tap held item: its mode<br />Double-tap hatch: both hands lift it<br />Pull cabin door open, step in<br />Throw gesture flings &middot; walk in to push</span>
-        </p>
-        <button class="btn" id="startBtn" type="button">Step inside</button>
+        <div class="menu">
+          <button class="btn" id="startBtn" type="button">Step inside</button>
+          <button class="btn quiet" id="controlsBtn" type="button">Controls</button>
+        </div>
+      </div>
+      <div class="card" id="menuControls" hidden>
+        <h2>Controls</h2>
+        <div class="controls" id="controlsList" tabindex="0">
+          <div class="desktop-only">
+            <h3>Move</h3>
+            <dl>
+              <div><dt>Walk</dt><dd>WASD or arrows</dd></div>
+              <div><dt>Look</dt><dd>Mouse</dd></div>
+            </dl>
+            <h3>Hands</h3>
+            <dl>
+              <div><dt>Grab</dt><dd>Hold click</dd></div>
+              <div><dt>Let go</dt><dd>Release click</dd></div>
+              <div><dt>Pull in / push out</dt><dd>Scroll down / up</dd></div>
+              <div><dt>Throw</dt><dd>Pull in, then scroll up fast</dd></div>
+              <div><dt>Left / right hand</dt><dd>Q / E</dd></div>
+            </dl>
+            <h3>Turn and wipe</h3>
+            <dl>
+              <div><dt>Turn or wipe with it</dt><dd>Hold R + mouse</dd></div>
+              <div><dt>Switch turning / wiping</dt><dd>T</dd></div>
+            </dl>
+            <h3>Pockets</h3>
+            <dl>
+              <div><dt>Put away</dt><dd>Scroll down past the hip</dd></div>
+              <div><dt>Take out</dt><dd>Empty hand, scroll up</dd></div>
+              <div><dt>Let go after taking out</dt><dd>Click it</dd></div>
+            </dl>
+            <h3>Sound</h3>
+            <dl>
+              <div><dt>Mute</dt><dd>M</dd></div>
+            </dl>
+          </div>
+          <div class="touch-only">
+            <h3>Move</h3>
+            <dl>
+              <div><dt>Walk</dt><dd>Stick, bottom left</dd></div>
+              <div><dt>Look</dt><dd>Drag</dd></div>
+            </dl>
+            <h3>Hands</h3>
+            <dl>
+              <div><dt>Grab</dt><dd>Double-tap it</dd></div>
+              <div><dt>Let go</dt><dd>Double-tap it again</dd></div>
+              <div><dt>Pull in / push out</dt><dd>Spread / pinch</dd></div>
+              <div><dt>Throw</dt><dd>Pull in, then pinch fast</dd></div>
+              <div><dt>Left / right hand</dt><dd>Two-finger double-tap that side</dd></div>
+            </dl>
+            <h3>Turn and wipe</h3>
+            <dl>
+              <div><dt>Turn or wipe with it</dt><dd>Drag with two fingers</dd></div>
+              <div><dt>Switch turning / wiping</dt><dd>Two-finger double-tap it</dd></div>
+            </dl>
+            <h3>Pockets</h3>
+            <dl>
+              <div><dt>Put away</dt><dd>Spread on past the hip</dd></div>
+              <div><dt>Take out</dt><dd>Empty hand, long pinch</dd></div>
+            </dl>
+          </div>
+          <h3>Good to know</h3>
+          <ul>
+            <li>Each hand holds one thing. The crate and the fore hatch take both.</li>
+            <li>Switching to an empty hand passes it what you hold. If that side's pocket is full, switch twice.</li>
+            <li>Changed your mind at a pocket? Stop halfway and it goes back.</li>
+            <li>Doors and the hatch can be pulled, thrown, or pushed by walking into them.</li>
+          </ul>
+        </div>
+        <button class="btn" id="controlsBack" type="button">Back</button>
       </div>
       <div class="version" id="version">v%VERSION%</div>
     </div>
