@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.18.1</div>
+      <div class="version" id="version">v0.18.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9579,6 +9579,10 @@ three/build/three.module.js:
     throwBody: 0.45,
     headRoom: 0.2,
     braceAhead: 0.22,
+    armClear: 0.05,
+    // a free hand, and any elbow, keeps this far from walls
+    airStretch: 1.04,
+    // a foot in the air comes along once its leg is this long
     legStretch: 1.03,
     sinkMost: 0.3,
     lowMost: 0.48,
@@ -13780,6 +13784,7 @@ three/build/three.module.js:
       dir: new THREE.Vector3(),
       walk: 0,
       back: false,
+      backwards: 0,
       tidy: false,
       brace: { side: 1, by: 0 },
       x: NaN,
@@ -13814,6 +13819,23 @@ three/build/three.module.js:
     return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function(c) {
       return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
     });
+  }
+  function clearOfWalls(at) {
+    var x = player.x + at.x, z = player.z + at.z, c = PLAYER_FIGURE.armClear, moved2 = false;
+    worldState.colliders.forEach(function(w) {
+      if (w.low) return;
+      var x0 = w.minX - c, x1 = w.maxX + c, z0 = w.minZ - c, z1 = w.maxZ + c;
+      if (x <= x0 || x >= x1 || z <= z0 || z >= z1) return;
+      var dx = player.x < x0 ? x0 - x : player.x > x1 ? x1 - x : Infinity;
+      var dz = player.z < z0 ? z0 - z : player.z > z1 ? z1 - z : Infinity;
+      if (dx === Infinity && dz === Infinity) return;
+      if (Math.abs(dx) < Math.abs(dz)) x += dx;
+      else z += dz;
+      moved2 = true;
+    });
+    at.x = x - player.x;
+    at.z = z - player.z;
+    return moved2;
   }
   var _to = new THREE.Vector3();
   function home(foot, yaw) {
@@ -13864,7 +13886,7 @@ three/build/three.module.js:
       if (foot.swing) return stepFoot(foot, yaw);
       var roll = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
       foot.pitch = (foot.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
-      if (far > PLAYER_FIGURE.reach * 1.3) lift(foot, PLAYER_FIGURE.stepTime);
+      if (far > PLAYER_FIGURE.reach * 0.85) lift(foot, PLAYER_FIGURE.stepTime);
       return;
     }
     if (!foot.swing || foot.swing.start === null) {
@@ -13916,7 +13938,7 @@ three/build/three.module.js:
     f.z = player.z;
     if (!(gone < 0.5)) {
       f.hips = view;
-      f.walk = 0;
+      f.walk = f.backwards = 0;
       f.dir.set(0, 0, 0);
       f.back = f.tidy = false;
       f.feet.forEach(function(foot) {
@@ -13942,6 +13964,7 @@ three/build/three.module.js:
     f.dir.z += (dz / gone - f.dir.z) * k;
     var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
     f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
+    f.backwards += ((f.back ? 1 : 0) - f.backwards) * (1 - Math.exp(-dt * 12));
     var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
     turnHips(hips, view, dt, 10);
     f.tidy = true;
@@ -20715,8 +20738,11 @@ three/build/three.module.js:
     });
     pose.stand = (pose.stand + dt / LOOPS.stand.time) % 1;
     addLoop(rec, LOOPS.stand, pose.stand, 1 - steps.walk);
-    var round = player.bobPhase / Math.PI / 2 - 0.5, at = PLAYER_FIGURE.landsAt + (steps.back ? -round : round);
-    addLoop(rec, LOOPS.walk, at - Math.floor(at), steps.walk);
+    var round = player.bobPhase / Math.PI / 2 - 0.5, back2 = steps.backwards;
+    [[round, 1 - back2], [-round, back2]].forEach(function(way) {
+      var at = PLAYER_FIGURE.landsAt + way[0];
+      addLoop(rec, LOOPS.walk, at - Math.floor(at), steps.walk * way[1]);
+    });
     ORDER.forEach(function(name) {
       rec.turns[name].normalize();
     });
@@ -20745,6 +20771,20 @@ three/build/three.module.js:
     point(upper, a, joint, front2);
     point(lower, joint, b, front2);
     upper.long = lower.long = long;
+  }
+  function keepClear(at) {
+    _w.copy(at).applyQuaternion(_q.copy(activeBoatQuat()).invert());
+    if (!clearOfWalls(_w)) return false;
+    at.copy(_w.applyQuaternion(activeBoatQuat()));
+    return true;
+  }
+  function bringAlong(foot, hip, ankle) {
+    var s = foot.swing;
+    if (!s) return;
+    var u = s.start === null ? s.t / s.time : player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0);
+    if (s.start !== null) u = (u - 2 * Math.floor(u / 2) - s.start) / (2 - s.start);
+    var most = PLAYER_FIGURE.airStretch + 0.15 * (1 - smooth(u / 0.35) + smooth((u - 0.75) / 0.25));
+    ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
   }
   function poseBody(pose, steps, hands, feet, dt) {
     recorded(pose, steps, dt);
@@ -20799,11 +20839,12 @@ three/build/three.module.js:
     steps.feet.forEach(function(foot, i) {
       var side2 = foot.side > 0 ? "right " : "left ";
       hip[i].y -= pose.sink;
+      bringAlong(foot, hip[i], pose.ankles[i]);
       var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
       reach(L[side2 + "thigh"], L[side2 + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
       L[side2 + "foot"].at.copy(pose.ankles[i]);
       L[side2 + "foot"].turn.copy(pose.soles[i]);
-      var swing2 = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (steps.back ? -1 : 1);
+      var swing2 = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
       var upper = L[side2 + "upper arm"], fore = L[side2 + "forearm"];
       turned(upper.turn, chest, -swing2 * PLAYER_FIGURE.armSwing).multiply(rec[side2 + "upper arm"]);
       turned(fore.turn, chest, -swing2 * PLAYER_FIGURE.foreSwing).multiply(rec[side2 + "forearm"]);
@@ -20817,12 +20858,20 @@ three/build/three.module.js:
       var at = placeHand(hand, swinging, upper.at);
       if (!at) {
         hand.pole.copy(elbow).normalize();
-        return;
-      }
+        var bent = fore.at.clone(), off = keepClear(bent);
+        if (!keepClear(swinging) && !off) return;
+        at = hand.at.copy(swinging);
+      } else if (!hand.grip) keepClear(at);
       at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
       if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
       hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate));
-      reach(upper, fore, upper.at.clone(), at.clone(), UPPER_ARM, FOREARM, hand.pole);
+      var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
+      for (var n = 0; n < 4; n++) {
+        reach(upper, fore, top, end, UPPER_ARM, FOREARM, pole);
+        var joint = fore.at.clone();
+        if (!keepClear(joint)) break;
+        pole.copy(joint).sub(top).addScaledVector(_v.copy(end).sub(top).normalize(), -joint.sub(top).dot(_v)).normalize();
+      }
     });
   }
   var JOINT_Y = { pelvis: 1, chest: 1.1, head: 1.5, "upper arm": 1.42, forearm: 1.13, thigh: 0.92, shin: 0.5, foot: 0.085 };
@@ -21805,6 +21854,7 @@ three/build/three.module.js:
         playerFeetWorld,
         magnets: worldState.magnets,
         lantern: worldState.lantern,
+        colliders: worldState.colliders,
         sceneState,
         respawnProp,
         renderShadowMap,

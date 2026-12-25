@@ -355,6 +355,8 @@ export var PLAYER_FIGURE = {
   // After a throw the arm goes on out, `throwArm` metres long, then back; the body leans after it.
   throwOut: 0.12, throwBack: 0.5, throwArm: 0.62, throwLean: 0.24, throwBody: 0.45,
   headRoom: 0.2, braceAhead: 0.22, braceBack: 0.05,
+  armClear: 0.05,        // a free hand, and any elbow, keeps this far from walls
+  airStretch: 1.04,      // a foot in the air comes along once its leg is this long
   legStretch: 1.03, sinkMost: 0.3,
   lowMost: 0.48,         // hips down at most, crouching and sinking together
   seenAhead: 2.4         // ?body=1: how far ahead the visible copy stands

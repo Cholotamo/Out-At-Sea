@@ -196,6 +196,7 @@ export function installTestHook() {
       playerFeetWorld: playerFeetWorld,
       magnets: worldState.magnets,
       lantern: worldState.lantern,
+      colliders: worldState.colliders,
       sceneState: sceneState,
       respawnProp: respawnProp,
       renderShadowMap: renderShadowMap,

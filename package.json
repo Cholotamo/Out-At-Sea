@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "test:pillow": "node tests/pillow.mjs",
     "test:figure": "node tests/figure.mjs",
     "test:body": "node tests/playerFigure.mjs",
+    "test:edge": "node tests/figureEdge.mjs",
     "test:small": "node tests/smallProps.mjs",
     "test:chair": "node tests/chair.mjs",
     "test:magnets": "node tests/magnets.mjs",

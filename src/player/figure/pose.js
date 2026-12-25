@@ -15,7 +15,7 @@ import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
 import { armMost, findGrips, leanToGrips, placeHand, restOnThigh } from "./hands.js";
-import { bow, smooth, wrap } from "./steps.js";
+import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
 var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
@@ -41,8 +41,11 @@ function recorded(pose, steps, dt) {
   pose.stand = (pose.stand + dt / LOOPS.stand.time) % 1;
   addLoop(rec, LOOPS.stand, pose.stand, 1 - steps.walk);
   // The recording's right foot lands at `P.landsAt`; backwards it plays in reverse.
-  var round = player.bobPhase / Math.PI / 2 - 0.5, at = P.landsAt + (steps.back ? -round : round);
-  addLoop(rec, LOOPS.walk, at - Math.floor(at), steps.walk);
+  var round = player.bobPhase / Math.PI / 2 - 0.5, back = steps.backwards;
+  [[round, 1 - back], [-round, back]].forEach(function (way) {
+    var at = P.landsAt + way[0];
+    addLoop(rec, LOOPS.walk, at - Math.floor(at), steps.walk * way[1]);
+  });
   ORDER.forEach(function (name) { rec.turns[name].normalize(); });
 }
 
@@ -72,6 +75,23 @@ function reach(upper, lower, a, b, l1, l2, front) {
   var joint = a.clone().addScaledVector(dir, along).addScaledVector(side, out);
   point(upper, a, joint, front); point(lower, joint, b, front);
   upper.long = lower.long = long;
+}
+
+/** Out of the wall it may be in (see clearOfWalls), for a point from the feet in world directions. */
+function keepClear(at) {
+  _w.copy(at).applyQuaternion(_q.copy(activeBoatQuat()).invert());
+  if (!clearOfWalls(_w)) return false;
+  at.copy(_w.applyQuaternion(activeBoatQuat()));
+  return true;
+}
+/** A foot in the air does not trail further than its leg reaches; it is let go of the floor, and set down, gently. */
+function bringAlong(foot, hip, ankle) {
+  var s = foot.swing;
+  if (!s) return;
+  var u = s.start === null ? s.t / s.time : (player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0));
+  if (s.start !== null) u = (u - 2 * Math.floor(u / 2) - s.start) / (2 - s.start);
+  var most = P.airStretch + 0.15 * (1 - smooth(u / 0.35) + smooth((u - 0.75) / 0.25));
+  ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
 }
 
 /** Pose every limb for this frame. `feet`: where the player stands, in the world. */
@@ -134,12 +154,13 @@ export function poseBody(pose, steps, hands, feet, dt) {
   steps.feet.forEach(function (foot, i) {
     var side = foot.side > 0 ? "right " : "left ";
     hip[i].y -= pose.sink;
+    bringAlong(foot, hip[i], pose.ankles[i]);
     var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
     reach(L[side + "thigh"], L[side + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
     L[side + "foot"].at.copy(pose.ankles[i]);
     L[side + "foot"].turn.copy(pose.soles[i]);
     // Each arm swings with the other leg, on top of what was recorded.
-    var swing = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (steps.back ? -1 : 1);
+    var swing = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
     var upper = L[side + "upper arm"], fore = L[side + "forearm"];
     turned(upper.turn, chest, -swing * P.armSwing).multiply(rec[side + "upper arm"]);
     turned(fore.turn, chest, -swing * P.foreSwing).multiply(rec[side + "forearm"]);
@@ -152,10 +173,22 @@ export function poseBody(pose, steps, hands, feet, dt) {
     // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
     var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
     var at = placeHand(hand, swinging, upper.at);
-    if (!at) { hand.pole.copy(elbow).normalize(); return; }
+    if (!at) {
+      hand.pole.copy(elbow).normalize();
+      var bent = fore.at.clone(), off = keepClear(bent);
+      if (!keepClear(swinging) && !off) return;
+      at = hand.at.copy(swinging);
+    } else if (!hand.grip) keepClear(at);
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
     if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
     hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate));
-    reach(upper, fore, upper.at.clone(), at.clone(), UPPER_ARM, FOREARM, hand.pole);
+    var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
+    // Beside a wall the elbow finds another way to bend.
+    for (var n = 0; n < 4; n++) {
+      reach(upper, fore, top, end, UPPER_ARM, FOREARM, pole);
+      var joint = fore.at.clone();
+      if (!keepClear(joint)) break;
+      pole.copy(joint).sub(top).addScaledVector(_v.copy(end).sub(top).normalize(), -joint.sub(top).dot(_v)).normalize();
+    }
   });
 }

@@ -359,3 +359,8 @@ Learned while building:
   in view, which had the shadow pocketing into its chest. Things now slide out of sight past the lower edge of
   the view, shrinking to a third as they go in. The pinch and its distances are as before.
 - **A thrown door is followed only if it goes away from the player;** flung open towards them, the hand just lets go.
+- **Edge cases (v0.18.2, `npm run test:edge`):** a free arm and any elbow are kept out of walls, a foot in the air
+  comes along once its leg is long enough, and the arms change over gradually between forwards and backwards.
+  A leg up to 1.2 of its length is normal: ordinary walking has that at the ends of a stride.
+- **A door may be held from further than an arm is long.** The arm then strains towards it, up to 0.75 m short.
+  Agreed to leave: first person keeps its reach.

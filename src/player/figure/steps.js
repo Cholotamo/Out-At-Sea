@@ -30,7 +30,7 @@ export function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function newFoot(side) { return { side: side, at: new THREE.Vector3(), yaw: 0, pitch: 0, swing: null }; }
 
 export function newSteps() {
-  return { feet: [newFoot(1), newFoot(-1)], hips: 0, dir: new THREE.Vector3(), walk: 0, back: false,
+  return { feet: [newFoot(1), newFoot(-1)], hips: 0, dir: new THREE.Vector3(), walk: 0, back: false, backwards: 0,
     tidy: false, brace: { side: 1, by: 0 }, x: NaN, z: NaN };
 }
 
@@ -65,6 +65,23 @@ export function leanBlocked(dx, dz) {
   return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function (c) {
     return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
   });
+}
+
+/** Move a point (boat-local, from the player) out of any wall, to the side the player is on. True if it was in one. */
+export function clearOfWalls(at) {
+  var x = player.x + at.x, z = player.z + at.z, c = P.armClear, moved = false;
+  worldState.colliders.forEach(function (w) {
+    if (w.low) return;
+    var x0 = w.minX - c, x1 = w.maxX + c, z0 = w.minZ - c, z1 = w.maxZ + c;
+    if (x <= x0 || x >= x1 || z <= z0 || z >= z1) return;
+    var dx = player.x < x0 ? x0 - x : player.x > x1 ? x1 - x : Infinity;
+    var dz = player.z < z0 ? z0 - z : player.z > z1 ? z1 - z : Infinity;
+    if (dx === Infinity && dz === Infinity) return;
+    if (Math.abs(dx) < Math.abs(dz)) x += dx; else z += dz;
+    moved = true;
+  });
+  at.x = x - player.x; at.z = z - player.z;
+  return moved;
 }
 
 var _to = new THREE.Vector3();
@@ -116,7 +133,7 @@ function walkFoot(foot, yaw) {
     // Flat soon after landing, and at the end up on its toes (or heel, going backwards).
     var roll = smooth((c - 0.5) / (stand - 0.5)) * Math.min(1, stride);
     foot.pitch = (foot.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -P.heelFirst : P.toeOff);
-    if (far > P.reach * 1.3) lift(foot, P.stepTime);
+    if (far > P.reach * 0.85) lift(foot, P.stepTime);   // turned right about
     return;
   }
   if (!foot.swing || foot.swing.start === null) { lift(foot, 0); foot.swing.start = c; }
@@ -165,7 +182,7 @@ export function moveFeet(steps, brace, dt) {
   var view = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
   f.x = player.x; f.z = player.z;
   if (!(gone < 0.5)) {   // the first frame, or put somewhere else
-    f.hips = view; f.walk = 0; f.dir.set(0, 0, 0); f.back = f.tidy = false;
+    f.hips = view; f.walk = f.backwards = 0; f.dir.set(0, 0, 0); f.back = f.tidy = false;
     f.feet.forEach(function (foot) { plant(foot, home(foot, view), view); });
     return;
   }
@@ -184,6 +201,7 @@ export function moveFeet(steps, brace, dt) {
   f.dir.x += (dx / gone - f.dir.x) * k; f.dir.z += (dz / gone - f.dir.z) * k;
   var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
   f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
+  f.backwards += ((f.back ? 1 : 0) - f.backwards) * (1 - Math.exp(-dt * 12));   // the arms change over in a moment, not at once
   var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -P.hipsRound, P.hipsRound);
   turnHips(hips, view, dt, 10);
   f.tidy = true;
