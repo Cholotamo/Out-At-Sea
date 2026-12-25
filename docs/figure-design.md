@@ -364,3 +364,5 @@ Learned while building:
   A leg up to 1.2 of its length is normal: ordinary walking has that at the ends of a stride.
 - **A door may be held from further than an arm is long.** The arm then strains towards it, up to 0.75 m short.
   Agreed to leave: first person keeps its reach.
+- **In rough waves too (v0.19.0, `?roughwaves=1`):** nine of the edge cases also run there, with the boat well over.
+  Nothing needed changing. Standing still, the player drifts about 1.5 m in 90 s, against 0.4 m in the normal swell.

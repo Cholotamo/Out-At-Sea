@@ -22,6 +22,19 @@ _Avoid_: Bridge, upper cabin
 The short flight of steps between the cabin door and the cabin floor.
 _Avoid_: Stairs, ladder, ramp
 
+### The sea
+
+**Swell**:
+The gentle waves of normal play, rolling the boat about 2° each way.
+_Avoid_: Rough sea
+
+**Rough waves**:
+The higher, quicker waves of the testing mode, rolling the boat about 5° each way. Never part of normal play.
+_Avoid_: Rough sea, storm
+
+**Calm sea**:
+Water that is quite flat, for tests and for players who asked for reduced motion.
+
 ### Furniture
 
 **Funnel casing**:

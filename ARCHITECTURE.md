@@ -46,7 +46,7 @@ src/
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
     figure.js                 Both figures' limbs and joints; the NPC's weight, balance, pain, spawn; `PLAYER_FIGURE`: steps, bowing, turning
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
-    sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
+    sea.js                    Sheltered-water swell spectrum (`?roughwaves=1` raises it, for testing), hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
 
   state/                      Shared mutable domain state objects (single source of truth)

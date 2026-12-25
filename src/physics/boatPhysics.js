@@ -36,6 +36,7 @@ import {
   MOOR_K_XZ,
   MOOR_K_YAW,
   PLAYER_WEIGHT_KG,
+  ROUGH_WAVES,
   WAVE_SURGE_GAIN
 } from "../config/sea.js";
 import { runtimeState } from "../state/runtime.js";
@@ -144,7 +145,7 @@ export function initBoatPhysics() {
   boatState.linVel.set(0, 0, 0);
   boatState.angVel.set(0, 0, 0);
   boatState.waveTime = 0;
-  boatState.seaCalm = !!runtimeState.reducedMotion;
+  boatState.seaCalm = !!runtimeState.reducedMotion && !ROUGH_WAVES;   // asked for by name, it is not kept flat
   boatState.manualPoseLock = false;
   boatState.inPhysicsStep = false;
   boatState.roll = 0;

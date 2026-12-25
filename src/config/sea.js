@@ -9,13 +9,18 @@
 /* ================= Sheltered-water swell wave spectrum =================
    Four non-collinear components (wavelengths ~37–52 m, periods ~9.2–13.1 s)
    yielding gentle organic motion: ~±1.5°–2.5° roll, ~±0.7°–1.2° pitch, and
-   ~±0.12–0.18 m midship heave. */
+   ~±0.12–0.18 m midship heave.
+   `?roughwaves=1`, for testing only, makes them higher and quicker. Everything reads them from
+   here, so the drawn water and the floating boat agree. */
+export var ROUGH_WAVES = /[?&]roughwaves=1/.test(window.location.search);
+var ROUGH_AMP = 2.5, ROUGH_RATE = 1.1;   // rolls it to about 5°, against 2°
 export var SEA_WAVES = [
   { dx: 0.92, dz: 0.39, k: 0.145, omega: 0.58, amp: 0.082, phase: 0.0 },
   { dx: 0.80, dz: -0.60, k: 0.17, omega: 0.68, amp: 0.056, phase: 1.3 },
   { dx: -0.26, dz: 0.965, k: 0.12, omega: 0.48, amp: 0.072, phase: 2.7 },
   { dx: -0.95, dz: -0.31, k: 0.16, omega: 0.52, amp: 0.030, phase: 4.1 }
 ];
+if (ROUGH_WAVES) SEA_WAVES.forEach(function (w) { w.amp *= ROUGH_AMP; w.omega *= ROUGH_RATE; });
 
 /* ================= Boat rigid body & hydrostatics =================
    Principal axes in boat-local space (world-scale metres):

@@ -15,8 +15,8 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 
-/** Runs in the page: `edge(name)` plays one case and returns what went on. */
-function setup() {
+/** Runs in the page: `edge(name)` plays one case and returns what went on. `rough`: with `?roughwaves=1`. */
+function setup(rough) {
   const t = window.__littleTugTest, l = t.player, S = t.sceneState, F = l.figure, L = F.pose.limbs, T = S.camera.position.constructor;
   const V = (x, y, z) => new T(x, y, z), D = 1 / 60;
   let dt = D, m, was;
@@ -96,7 +96,7 @@ function setup() {
     },
     // The pocket goes by the player's feet, which the boat carries about: the thing keeps to the player, not to the
     // sea. Played by the game's own frame loop, for it has to be placed again after the boat has moved (`lag`).
-    'held halfway into the pocket in a rough sea': () => {
+    'held halfway into the pocket in the normal swell': () => {
       t.setSeaCalm(false); go(2.6, 9, 0, -0.3);
       const h = take('wrench', 0.45), least = t.reachLimits.depthMin;
       t.setHeldDepthTarget(least, 'wheel', performance.now(), h); run(20);
@@ -124,7 +124,7 @@ function setup() {
     'walking along walls': () => { [[1.74, 2.4, 0], [2.63, 2.4, 0], [-2.63, 2.4, 0], [0.6, 3.42, 1.57]].forEach(([x, z, yaw]) => { joy(0, 0); go(x, z, yaw, 0); was = []; joy(0, 1); run(70); }); },
     'turning right about at full speed': () => { go(1.4, 9, 0, 0); run(240, (i) => { if (i % 40 === 0) { const a = i / 40; joy(a % 3 === 1 ? 1 : 0, a % 2 ? -1 : 1); } }); },
     'the bucket up and down the steps': () => { go(-0.93, 3.6, 0, -0.5); take('bucket', 0.8); joy(0, 1); run(70); joy(0, -1); run(110); m.held = t.holdList().length; },
-    'a rough sea': () => { t.setSeaCalm(false); go(1.4, 8.4, 0, -0.4); take('bucket', 0.8); run(360, (i) => { if (i % 120 === 0) joy(i % 240 ? 0.5 : 0, 0.5); if (i % 120 === 60) joy(0, 0); }); m.held = t.holdList().length; },
+    'the normal swell': () => { t.setSeaCalm(false); go(1.4, 8.4, 0, -0.4); take('bucket', 0.8); run(360, (i) => { if (i % 120 === 0) joy(i % 240 ? 0.5 : 0, 0.5); if (i % 120 === 60) joy(0, 0); }); m.held = t.holdList().length; },
     'few and uneven frames': () => { go(1.4, 9, 0, -0.4); const h = take('bucket', 0.8); joy(0, 1); run(50, (i) => { dt = i % 7 === 0 ? 0.05 : 1 / 120; }); dt = 0.05; run(20); joy(0, 0); t.throwHeld({ strength: 1 }, h); run(20); },
     'taking something else right after a throw': () => {
       go(1.4, 8.4, 0, -0.3); t.throwHeld({ strength: 0.9 }, take('mug', 0.6)); run(6);
@@ -151,7 +151,9 @@ function setup() {
   };
   window.edge = (name) => {
     m = { lost: 0, off: 0, hand: 0, leg: 0, wall: 0, hip: 0, eye: 0 }; was = []; dt = D;
-    t.setSeaCalm(true); joy(0, 0);
+    t.setSeaCalm(!rough); joy(0, 0);
+    if (rough) for (let i = 0; i < 12000 && Math.abs(S.boatRoot.rotation.z) < 0.065; i++) { t.stepPhysics(D, l.x, l.z); t.syncBoatVisual(); }   // well over
+    m.roll = Math.abs(S.boatRoot.rotation.z);
     try { cases[name](); } catch (e) { m.failed = String(e.stack).slice(0, 300); }
     return m;
   };
@@ -161,24 +163,28 @@ function setup() {
 try {
   const errors = [], results = {}, left = [];
   let names = null;
-  const fresh = async () => {
+  const fresh = async (rough) => {
     const page = await browser.newPage({ viewport: { width: 300, height: 150 } });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => {
       window.requestAnimationFrame = (frame) => { window.__frame = frame; return 0; };
       let now = 1000; window.__tick = (ms) => { now += ms; }; performance.now = () => now;
     });
-    await page.goto(pageUrl + '?test=1');
+    await page.goto(pageUrl + '?test=1' + (rough ? '&roughwaves=1' : ''));
     await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
     await page.evaluate(() => window.__littleTugTest.startPlay(false));
-    return { page, all: await page.evaluate(setup) };
+    return { page, all: await page.evaluate(setup, !!rough) };
   };
   const first = await fresh();
-  names = first.all; left.push(...names); await first.page.close();
+  const ROUGH = ['pocketing while walking', 'both pockets at once, and out again', 'turning back almost in the pocket',
+    'turning right about at full speed', 'the bucket up and down the steps', 'taking something else right after a throw',
+    'the crate in both hands, thrown', 'the chair and the pillow', 'the door held, and flung'];
+  ROUGH.forEach((n) => assert.ok(first.all.includes(n), n));
+  names = [...first.all, ...ROUGH.map((n) => n + ' (rough waves)')]; left.push(...names); await first.page.close();
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (left.length) {
-      const name = left.shift(), { page } = await fresh();   // each case on a boat of its own
-      results[name] = await page.evaluate((n) => window.edge(n), name);
+      const name = left.shift(), rough = name.endsWith(' (rough waves)'), { page } = await fresh(rough);   // each case on a boat of its own
+      results[name] = await page.evaluate((n) => window.edge(n), name.replace(' (rough waves)', ''));
       await page.close();
     }
   }));
@@ -200,8 +206,8 @@ try {
   assert.equal(r('both pockets at once, and out again').held, 2);
   assert.equal(r('switching hands on the way into the pocket').pockets, 1);
   assert.equal(r('the bucket up and down the steps').held, 1);
-  assert.equal(r('a rough sea').held, 1);
-  const sway = r('held halfway into the pocket in a rough sea');
+  assert.equal(r('the normal swell').held, 1);
+  const sway = r('held halfway into the pocket in the normal swell');
   assert.equal(sway.halfway, 480, 'it waits halfway');
   assert.ok(sway.feet > 0.1, `the boat carries the player about (${sway.feet})`);
   assert.ok(sway.drift < 0.005 && sway.follow < 0.001 && sway.lag < 1e-6, `it keeps to the player, not a frame late, and the hand to it (${JSON.stringify(sway)})`);
@@ -211,7 +217,12 @@ try {
   assert.ok(r('the chair and the pillow').up.every((y) => y > 1.4), 'upright again');
   assert.ok(r('the door held, and flung').near);
   assert.ok(r('the door held from too far').strained <= 1.76);
-  r('turning back almost in the pocket').back.forEach((b) => {
+  ROUGH.forEach((n) => assert.ok(r(n + ' (rough waves)').roll > 0.06, `${n}: the boat is well over`));
+  assert.equal(r('both pockets at once, and out again (rough waves)').held, 2);
+  assert.equal(r('the bucket up and down the steps (rough waves)').held, 1);
+  assert.equal(r('the crate in both hands, thrown (rough waves)').hands, 2);
+  assert.equal(r('the chair and the pillow (rough waves)').held, 2);
+  [...r('turning back almost in the pocket').back, ...r('turning back almost in the pocket (rough waves)').back].forEach((b) => {
     assert.ok(b.deep > 0.7 && b.kept && b.far < 0.9 && b.size > 0.99, `back in the hand, whole: ${JSON.stringify(b)}`);
   });
   console.log(`[PASS] ${names.length} edge cases of the player's figure and the pocket`);
