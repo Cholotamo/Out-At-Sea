@@ -100,7 +100,8 @@ src/
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
     figure/                   The player's figure: posed each frame, seen only as the player's shadow (`?body=1` shows it ahead)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
-      pose.js                 All limbs round those feet: eyes at the camera, recorded arms and chest, legs reaching the feet
+      hands.js                What each hand holds and where (`tuning.handSpots`), and how the body turns, leans and crouches for it
+      pose.js                 All limbs round those feet: eyes at the camera, arms swinging or on what is held, legs reaching the feet
       index.js                One mesh for the shadow passes; `buildPlayerFigure()`, `updatePlayerFigure()`
 
   physics/
@@ -189,10 +190,10 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 5. `updateHeldTargetVelocity(dt)`
 6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps; runs `stepBoatBuoyancy()`, `applyWaterForces()` + splashes, `world.step(eventQueue)`, contact force impact drain, joint limit slams & `updateAudioMotion()` inside `boatState.inPhysicsStep`)
 7. `syncBoatVisual()` (interpolates `sceneState.boatRoot` and updates water shader `uWaveTime` / `uWaveAmpScale`)
-8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`), then `updatePlayerFigure(dt)`
+8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
 9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, footsteps, pocket rustles & latch clicks, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & cabin/door filters, refreshes `?audioDebug=1` telemetry)
 10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
-11. `syncPropMeshes()`
+11. `syncPropMeshes()`, then `updatePlayerFigure(dt)` (its hands go where held objects now are)
 12. `updateGrabCue()`
 13. Flag sway (unless `reducedMotion`)
 14. `updateLightShafts()` (dust drift), `updateLampLight()` (lamp place, flicker), then `renderShadowMap()` (sun, then the lantern's sides)
@@ -225,7 +226,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | The figure wriggling loose (`figure.wriggle`, `rounds`, `tried`, `rolled`, `stuck`, `failed`, `gaveUp`): where it cannot get up, it rolls to the nearest safe clear spot; keeps still when over 40% of it hangs over the sea | `src/config/figure.js` (`FIGURE_WRIGGLE`), `src/physics/figure/wriggle.js`, `src/physics/figure/rise.js` |
 | The figure's recorded motion (`figure.motion`: `walk`, `turn`, `phase`, `legs`, wanted limb turns and foot places; `figure.carry` the foot in the air, `figure.planted` where each foot stands) | `src/assets/motion/figure.json`, `src/config/figure.js` (`FIGURE_MOTION`), `src/physics/figure/motion.js`, `src/physics/figure/joints.js` (`follow`), `src/physics/figure/steps.js`, `tools/figureMotion.mjs` |
 | The figure walking to an order (`figure.order`, `go`, `spin`, `arrived`, `blocked`): a lone tap toggles come / stay; it turns, walks, curving a little to stay on course, stops at arm's length and waits when something is in the way | `src/config/figure.js` (`FIGURE_WALK`), `src/physics/figure/walk.js`, `src/physics/figure/steps.js`, `src/interaction/orders.js`, `src/input/touchGestures.js` (`noteTap`), `src/input/pointerEvents.js` |
-| The player's figure (`player.figure`: `steps`, `pose`): casts the player's shadow, moves nothing. Walking, a foot lands on each footfall; standing, feet stay planted until the body has turned or moved off them | `src/player/figure/`, `src/config/figure.js` (`PLAYER_FIGURE`), `src/figure/`, [design notes](docs/figure-design.md) |
+| The player's figure (`player.figure`: `steps`, `hands`, `pose`): casts the player's shadow, moves nothing. Its hands follow held objects once those are placed for the frame; the body leans and crouches along, off the camera if need be, stopped by walls and bulwarks (colliders not marked `low`). Walking, a foot lands on each footfall; standing, feet stay planted until the body has turned or moved off them | `src/player/figure/`, `src/config/figure.js` (`PLAYER_FIGURE`), `src/figure/`, [design notes](docs/figure-design.md) |
 | Step length (`player.stride`): 1 m at a full walk ahead, shorter when slow, sideways or backwards; bob, footsteps and the figure's feet all follow it | `src/config/boat.js` (`STRIDE_*`), `src/player/movement.js` (`strideNow()`) |
 | Walking the companionway: at most 1.2 m/s, one footfall per tread mid-tread, a full bob going down and half going up | `src/config/cabin.js` (`STAIR_*`, `stairCount()`), `src/player/movement.js` |
 | Lantern: `tuning.grabAt` (held by the handle), `tuning.hangs` (weight carried at the grip), `worldState.lantern.lit`; hangs by a joint from a `hook` magnet | `src/world/props.js`, `src/config/lantern.js`, `src/physics/magnets.js`, `src/physics/handPhysics.js`, `src/render/lampLight.js` |

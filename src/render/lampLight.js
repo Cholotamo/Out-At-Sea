@@ -116,8 +116,11 @@ export function initLampLight() {
     side: THREE.DoubleSide,
     uniforms: { uFrom: { value: new THREE.Vector3() } },
     vertexShader: [
+      "attribute float solidLimb;",   // 0 for everything but the player's figure
       "varying vec3 vPos;",
+      "varying float vLimb;",
       "void main() {",
+      "  vLimb = solidLimb;",
       "  vec4 world = modelMatrix * vec4(position, 1.0);",
       "  vPos = world.xyz;",
       "  gl_Position = projectionMatrix * viewMatrix * world;",
@@ -125,9 +128,13 @@ export function initLampLight() {
     ].join("\n"),
     fragmentShader: [
       "varying vec3 vPos;",
+      "varying float vLimb;",
       "uniform vec3 uFrom;",
       PACK_DEPTH_GLSL,
       "void main() {",
+      // A limb of the holder with the flame inside it shows only its inner side: it alone lets the
+      // light out, and the rest of the body still casts.
+      "  if (vLimb > 0.5 && !gl_FrontFacing) discard;",
       "  gl_FragColor = packDepth(min(distance(vPos, uFrom) / " + glslFloat(LAMP_RANGE) + ", 0.9999));",
       "}"
     ].join("\n")
@@ -194,12 +201,8 @@ export function renderLampShadows() {
   if (rt.width !== q.size * 3) { rt.setSize(q.size * 3, q.size * 2); fresh.fill(false); }
   var sides = sceneState.camera.position.distanceTo(group.position) > LAMP_FAR_AWAY ? 1 : q.sides;
   // Its own frame would black out the light: the dark spot under the base is
-  // drawn by the shader instead. Nor may the holder's own chest swallow the flame.
+  // drawn by the shader instead.
   group.visible = false;
-  var body = sceneState.playerFigure, hadBody = body.visible;
-  if (Math.hypot(body.position.x - group.position.x, body.position.z - group.position.z) < 0.34) {
-    body.visible = false;
-  }
   var auto = sceneState.scene.matrixWorldAutoUpdate;
   sceneState.scene.matrixWorldAutoUpdate = false;   // the sun's pass has just done it
   sceneState.scene.overrideMaterial = sceneState.lampDepthMat;
@@ -232,7 +235,6 @@ export function renderLampShadows() {
   }
   sceneState.scene.matrixWorldAutoUpdate = auto;
   group.visible = true;
-  body.visible = hadBody;
 }
 
 var slow = { time: 0, frames: 0, first: 0, done: false };

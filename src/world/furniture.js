@@ -72,5 +72,5 @@ export function buildFurniture() {
   Object.keys(byMat).forEach(function (mat) {
     part(sceneState.boatWorldParts, mergeGeos(byMat[mat]), sceneState.materials[mat], 0, 0, 0);
   });
-  FURNITURE_FOOTPRINTS.forEach(function (f) { addWorldCollider(f.x0, f.x1, f.z0, f.z1); });
+  FURNITURE_FOOTPRINTS.forEach(function (f) { addWorldCollider(f.x0, f.x1, f.z0, f.z1, true); });
 }

@@ -299,8 +299,8 @@ what follows is our reading of the chapter titles.
 Built in three slices, each with its own phone check:
 
 1. **Built (v0.16.1).** Standing, walking, turning, the companionway, looking straight down.
-2. Holding: arms on what is held, one hand or two, dragging the chair, doors, leaning, crouching for
-   what is held low, the lantern's light. Until then its arms only swing.
+2. **Built (v0.17.0).** Holding: arms on what is held, one hand or two, dragging the chair, doors, leaning,
+   crouching for what is held low, the lantern's light. It takes and lets go in a moment until slice 3.
 3. Actions: reaching out to grab, pocketing, throwing with a follow-through.
 
 Agreed:
@@ -314,8 +314,8 @@ Agreed:
   Its body leans, turns a shoulder and bends its knees towards what is held or reached for, and the arm
   stretches for what is left, further for doors and the hatch.
 - **It collides with nothing,** arms included. What stops the player is still only the player's own round footprint.
-- **The hand goes on an object's natural spot** when one is near where it was tapped (mug, bucket, wrench, chair;
-  the lantern's handle), else right where it was tapped. A spot is only a place for the shadow's hand, never a pull.
+- **The hand goes on an object's natural spot** when one is near where it was tapped (mug, bucket, wrench, chair, door lever,
+  hatch bar; the lantern's handle), else right where it was tapped. A spot is only a place for the shadow's hand, never a pull.
 - **Pocketing:** the hand takes the thing to the hip, slides it in as it shrinks and comes back empty; taking it
   out is the reverse. It follows the fingers, pausing and turning back with them.
 - **The hips turn towards where it walks** while the chest stays with the view; backwards plays the walk in
@@ -345,3 +345,9 @@ Learned while building:
   and the foot it stood on was left far behind.
 - **One metre a step is as far as its legs go.** The foot behind goes up on its toes and leaves early when out
   of reach, and the hips sink a few centimetres.
+- **Leaning takes its head off the camera.** With the head pinned there, bending forward could only push the hips
+  back and never bring a shoulder closer.
+- **Hips first, then bending, and only as far as the thing is low.** Bending lowers the shoulders, so stooping
+  for something at chest height or above takes the arm further from it.
+- **In lamplight the body casts by its front faces only.** From inside a limb the flame sees none, so just that
+  limb lets the light out. This replaced hiding the whole body whenever the lantern was near.

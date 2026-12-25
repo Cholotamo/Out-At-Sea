@@ -31,7 +31,7 @@ function newFoot(side) { return { side: side, at: new THREE.Vector3(), yaw: 0, p
 
 export function newSteps() {
   return { feet: [newFoot(1), newFoot(-1)], hips: 0, dir: new THREE.Vector3(), walk: 0, back: false,
-    tidy: false, x: NaN, z: NaN };
+    tidy: false, brace: { side: 1, by: 0 }, x: NaN, z: NaN };
 }
 
 /** Put a landing place on the middle of a tread, inside the walls, and on the floor. */
@@ -59,10 +59,18 @@ function blocked(x, z) {
   });
 }
 
+/** Is there a wall, or the bulwark, this far from the player? Furniture and the hatch can be leaned over. */
+export function leanBlocked(dx, dz) {
+  var x = player.x + dx, z = player.z + dz;
+  return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function (c) {
+    return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
+  });
+}
+
 var _to = new THREE.Vector3();
 /** Where this foot belongs with the body standing still, looking along `yaw`. */
 function home(foot, yaw) {
-  var back = P.behind + P.stepBack * bow();
+  var back = P.behind + P.stepBack * bow() - f.brace.by * (foot.side === f.brace.side ? P.braceAhead : -P.braceBack);
   _to.set(player.x + Math.cos(yaw) * foot.side * P.stance + Math.sin(yaw) * back, 0,
     player.z - Math.sin(yaw) * foot.side * P.stance + Math.cos(yaw) * back);
   return settle(_to, yaw);
@@ -71,7 +79,7 @@ function home(foot, yaw) {
 export function bow() { return smooth((-player.pitch - P.bowFrom) / P.bowOver); }
 
 function lift(foot, time) {
-  foot.swing = { from: foot.at.clone(), yaw: foot.yaw, pitch: foot.pitch, start: null, t: 0, time: time };
+  foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time: time };
 }
 /** `u` (0..1) of the way through its step to `to`, facing `yaw`, landing with its toes `land` down. */
 function carry(foot, to, yaw, u, land, high, heel) {
@@ -80,7 +88,9 @@ function carry(foot, to, yaw, u, land, high, heel) {
   var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
   foot.at.set(s.from.x + (to.x - s.from.x) * k, s.from.y + rise * climb + high * Math.sin(Math.PI * u),
     s.from.z + (to.z - s.from.z) * k);
-  foot.yaw = s.yaw + wrap(yaw - s.yaw) * k;
+  // Going the same way round all along, even if the walk turns right about meanwhile.
+  s.round += wrap(yaw - s.yaw - s.round);
+  foot.yaw = s.yaw + s.round * k;
   // The heel comes up behind first, then the toes lift to clear the floor and land.
   foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
 }
@@ -147,9 +157,10 @@ function standFoot(foot, other, view) {
 }
 
 var f = null;
-/** Move the feet and hips on by one frame. */
-export function moveFeet(steps, dt) {
+/** Move the feet and hips on by one frame. `brace`: the foot that goes ahead for a long reach, and how much. */
+export function moveFeet(steps, brace, dt) {
   f = steps;
+  f.brace = brace;
   f.dt = dt;
   var view = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
   f.x = player.x; f.z = player.z;

@@ -344,6 +344,14 @@ export var PLAYER_FIGURE = {
   // Looking down it tips its chest a little; near its own feet it bows, stepping back under its head.
   lookDown: 0.1, lookBack: 0.12, bow: 0.4, bowFrom: 0.7, bowOver: 0.75, stepBack: 0.2, neck: 0.95,
   againstRoll: 0.25,
+  // Holding. Arms are comfortable up to `armEasy` metres; beyond, the shoulder turns, the body tips and
+  // crouches as far as it may, a foot goes ahead, and the arm stretches for what is still left.
+  spotNear: 0.24,        // a natural spot this close to where it was taken gets the hand
+  handOn: 0.16, handOff: 0.45, uncross: 0.12,
+  armEasy: 0.58, armMost: 1.75, shoulderTurn: 0.45, turnTowards: 0.35, leanRate: 14, elbowRate: 12, elbowOut: 0.45,
+  torso: 0.38, tipMost: 0.95, tipLeast: 0.1, tipLevel: 0.3, tipLow: 1, tipDown: 0.7, tipHips: 0.6, crouchMost: 0.45, hipsAhead: 0.2, hipsFirst: 0.6, hipsBack: 0.26,
+  headRoom: 0.2, braceAhead: 0.22, braceBack: 0.05,
   legStretch: 1.03, sinkMost: 0.3,
+  lowMost: 0.48,         // hips down at most, crouching and sinking together
   seenAhead: 2.4         // ?body=1: how far ahead the visible copy stands
 };

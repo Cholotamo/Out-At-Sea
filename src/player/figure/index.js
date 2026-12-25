@@ -4,7 +4,8 @@
  * frame from what the player does, has no physics, and moves nothing else (docs/figure-design.md).
  * One mesh, so its shadow is one draw. `?body=1` also shows it a few steps ahead, for testing.
  *
- * Files in here use only the ones above them: steps (feet and hips), pose (all limbs), index.
+ * Files in here use only the ones before them: steps (feet and hips), hands (what they hold, and leaning
+ * for it), pose (all limbs), index.
  */
 
 import { THREE } from "../../lib/three.js";
@@ -18,6 +19,7 @@ import { boatLocalToWorldDir } from "../../physics/boatPhysics.js";
 import { psxMaterial } from "../../render/ps1Material.js";
 import { mergeGeos } from "../../world/buildHelpers.js";
 import { playerFeetWorld } from "../silhouette.js";
+import { newHands } from "./hands.js";
 import { newPose, poseBody } from "./pose.js";
 import { moveFeet, newSteps, wrap } from "./steps.js";
 
@@ -36,7 +38,9 @@ export function buildPlayerFigure() {
   ["position", "normal"].forEach(function (key) {
     geometry.setAttribute(key, new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
   });
-  var figure = player.figure = { steps: newSteps(), pose: newPose(), parts: parts, geometry: geometry, seen: null, seenAt: 0 };
+  // Read by the lantern's shadow pass (render/lampLight.js).
+  geometry.setAttribute("solidLimb", new THREE.BufferAttribute(new Float32Array(count).fill(1), 1));
+  var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), parts: parts, geometry: geometry, seen: null, seenAt: 0 };
 
   var body = new THREE.Mesh(geometry, sceneState.shadowDepthMat);
   body.frustumCulled = false;
@@ -54,13 +58,13 @@ export function buildPlayerFigure() {
   }
 }
 
-/** Once a frame, after the player, boat and camera have moved. */
+/** Once a frame, after the player, boat, camera and everything held have moved. */
 export function updatePlayerFigure(dt) {
   var figure = player.figure;
   if (!figure) return;
   var feet = playerFeetWorld();
-  moveFeet(figure.steps, dt);
-  poseBody(figure.pose, figure.steps, feet, dt);
+  moveFeet(figure.steps, figure.hands.brace, dt);
+  poseBody(figure.pose, figure.steps, figure.hands, feet, dt);
   sceneState.playerFigure.position.copy(feet);
   if (figure.seen) showAhead(figure, feet);
   writePoints(figure);

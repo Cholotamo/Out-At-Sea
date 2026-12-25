@@ -215,6 +215,7 @@ export function buildInteractables() {
       // lid still blocks it (see applyHandForce).
       tuning: { handForceMul: 1, torqueMul: 1, throwMul: 1,
                 pairForceMul: 0.58,
+                handSpots: [new THREE.Vector3(-0.2, 0.135, -1.5), new THREE.Vector3(0.2, 0.135, -1.5)],
                 gravityComp: 0, walkLoad: 0,
                 releaseLinCap: 11.5, releaseAngCap: 6.5,
                 // Throw push cap (N) and hinge-to-free-edge (m).
@@ -271,7 +272,7 @@ export function buildInteractables() {
     // travel between the rim and either bulwark abeam
     // the hatch, and room to pass around the fore
     // corners toward the bow.
-    addWorldCollider(-1.1925, 1.1925, -8.48, -6.3825);
+    addWorldCollider(-1.1925, 1.1925, -8.48, -6.3825, true);
   })();
 
   /* Cabin door: hinged slab in the deckhouse aft doorway,
@@ -373,6 +374,7 @@ export function buildInteractables() {
       // barricade holds and the grip breaks instead.
       hand: { kp: 190, kd: 17, maxForce: 21 },
       tuning: { handForceMul: 1, torqueMul: 0.85, throwMul: 1,
+                handSpots: [new THREE.Vector3(0.69, -0.05, 0.085), new THREE.Vector3(0.69, -0.05, -0.085)],
                 gravityComp: 0, walkLoad: 0,
                 releaseLinCap: 11.5, releaseAngCap: 5.5,
                 // Throw push cap (N): flings a free door, not one

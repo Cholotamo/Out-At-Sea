@@ -354,6 +354,7 @@ export function buildProps() {
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
       { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
+        handSpots: [new THREE.Vector3(0, 0.455, 0), new THREE.Vector3(0.25, 0.225, 0), new THREE.Vector3(-0.25, 0.225, 0)],
         minDepth: 0.44, rollRadius: BUCKET_ROLL_RADIUS,
         gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.55,
         boundRadius: 0.42, releaseLinCap: 10, releaseAngCap: 12,
@@ -658,6 +659,8 @@ export function buildProps() {
       new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z), CHAIR_SPAWN.yaw, C.mass,
       [woodMat, frameMat],
       { holdClass: "dragged", sound: "chair",
+        // Top rail, either end.
+        handSpots: [-0.13, 0.13].map(function (x) { return new THREE.Vector3(x, half - 0.02, -legZ); }),
         handForceMul: 1, torqueMul: 1, throwMul: 0.8, minDepth: 0.5,
         gravityComp: 0.4, walkLoad: 0.05, heldAngDamp: 1.6,
         boundRadius: 0.6, releaseLinCap: 6.5, releaseAngCap: 7,

@@ -1,7 +1,8 @@
 /**
  * @module player/figure/pose
  * Poses the limbs of the player's figure round its feet (steps.js): its eyes are where the camera
- * is, its chest and arms move as recorded, and its legs reach from the hips to the feet. World
+ * is, its chest and arms move as recorded or reach for what is held (hands.js), and its legs reach
+ * from the hips to the feet. World
  * directions, measured from the point on the floor the player stands at. Nothing here moves the player.
  */
 
@@ -13,6 +14,7 @@ import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
+import { findGrips, leanToGrips, placeHand, restOnThigh } from "./hands.js";
 import { bow, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
@@ -21,7 +23,8 @@ var _q = new Q(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
 
 // Lengths, from the joints in config/figure.js.
 var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
-var UPPER_ARM = 0.29, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.11, HEEL = 0.07;
+var UPPER_ARM = 0.29, FOREARM = 0.34,   // to the middle of the hand
+   THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.11, HEEL = 0.07;
 
 /** Each limb: where its upper joint is (`at`), how it is turned (`turn`), and how far it is stretched. */
 export function newPose() {
@@ -72,7 +75,7 @@ function reach(upper, lower, a, b, l1, l2, front) {
 }
 
 /** Pose every limb for this frame. `feet`: where the player stands, in the world. */
-export function poseBody(pose, steps, feet, dt) {
+export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
   var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
   var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag;
@@ -96,10 +99,24 @@ export function poseBody(pose, steps, feet, dt) {
   var shift = new V(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
   shift.y += EYE + player.bobY;
 
+  // Towards what is held. This may take the head off the camera: only the shadow shows it.
+  [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
+  function shoulder(side, out) {
+    return (out || new V()).set(SHOULDER[0] * side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+  }
+  findGrips(hands, feet, dt);
+  leanToGrips(hands, shoulder, dt);
+  L.chest.turn.premultiply(_q.setFromAxisAngle(UP, hands.turn));
+  var across = new V().crossVectors(UP, hands.dir);
+  L.pelvis.turn.premultiply(_q.setFromAxisAngle(across, hands.tip * P.tipHips));
+  L.chest.turn.premultiply(_q.setFromAxisAngle(across, hands.tip));
+  L.pelvis.at.addScaledVector(hands.dir, hands.hips);
+  L.pelvis.at.y -= hands.crouch;
+
   // Hips sink as far as the legs need to reach both feet.
   var hip = steps.feet.map(function (foot, i) {
     placeFoot(foot, feet, pose.ankles[i], pose.soles[i]);
-    return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(shift);
+    return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
   });
   var need = 0, full = (THIGH + SHIN) * P.legStretch;
   steps.feet.forEach(function (foot, i) {
@@ -109,9 +126,10 @@ export function poseBody(pose, steps, feet, dt) {
     var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
     need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
   });
-  pose.sink += (Math.min(need, P.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
-  shift.y -= pose.sink;
-  [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
+  pose.sink += (Math.min(need, P.sinkMost, P.lowMost - hands.crouch) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
+  L.pelvis.at.y -= pose.sink;
+  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+  L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
 
   steps.feet.forEach(function (foot, i) {
     var side = foot.side > 0 ? "right " : "left ";
@@ -125,7 +143,20 @@ export function poseBody(pose, steps, feet, dt) {
     var upper = L[side + "upper arm"], fore = L[side + "forearm"];
     turned(upper.turn, chest, -swing * P.armSwing).multiply(rec[side + "upper arm"]);
     turned(fore.turn, chest, -swing * P.foreSwing).multiply(rec[side + "forearm"]);
-    upper.at.set(SHOULDER[0] * foot.side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+    shoulder(foot.side, upper.at);
     fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
+    upper.long = fore.long = 1;
+    var hand = hands.all[i], thigh = L[side + "thigh"];
+    var swinging = new V(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
+    restOnThigh(hands, hand, new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
+    // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
+    var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
+    var at = placeHand(hand, swinging);
+    if (!at) { hand.pole.copy(elbow).normalize(); return; }
+    // Something still on its way to the hand is met, not followed.
+    at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * P.armMost).add(upper.at);
+    if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
+    hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate));
+    reach(upper, fore, upper.at.clone(), at.clone(), UPPER_ARM, FOREARM, hand.pole);
   });
 }

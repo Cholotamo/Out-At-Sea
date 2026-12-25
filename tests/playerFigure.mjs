@@ -78,6 +78,46 @@ try {
     t.props.forEach((p) => { p.body.setTranslation({ x: 0, y: 1.6, z: 0 }, true); });
     out.strides = { slow: stride(1.6, 9, 0, 0.4), back: stride(1.6, 5, 0, -1), side: stride(-1.6, 8.3, 1, 0) };
 
+    // Holding: each hand stays on what it holds, wherever that is, and first person is none the wiser.
+    const live = () => {
+      const x = l.x, z = l.z;
+      t.updatePlayer(1 / 60); t.updateHandDepth(1 / 60); t.stepPhysics(1 / 60, x, z);
+      t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(1 / 60);
+    };
+    const hold = (name, pitch, depth, at, walk) => {
+      const q = t.props.find((p) => p.name === name);
+      put(1.4, 8.4, 0); l.pitch = pitch; live();
+      const e = t.eyePos().addScaledVector(t.lookDir(), depth);
+      q.body.setTranslation(e, true); q.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      q.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      const h = t.grabProp({ prop: q, point: e.clone().add(new THREE.Vector3(...at)), dist: depth }, 'touch', 1);
+      h.depth = h.depthTarget = depth;
+      const o = { off: 0, eye: 0, hands: t.holdsForProp(q).length };
+      for (let i = 0; i < 90; i++) {
+        if (walk && i > 40) { t.input.joyVec.z = 1; t.input.joyVec.mag = 1; }
+        live();
+        o.eye = Math.max(o.eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - l.bobY));
+        if (i > 20) t.holdsForProp(q).forEach((k) => {
+          const hand = F.hands.all.find((a) => a.side === k.handSide), spot = hand.spot.clone();
+          o.apart = spot.distanceTo(k.local);
+          const fore = F.pose.limbs[(k.handSide > 0 ? 'right' : 'left') + ' forearm'];
+          const palm = new THREE.Vector3(0, -0.34 * fore.long, 0).applyQuaternion(fore.turn).add(fore.at).add(S.playerFigure.position);
+          o.off = Math.max(o.off, palm.distanceTo(q.group.localToWorld(spot)));
+        });
+      }
+      t.input.joyVec.z = t.input.joyVec.mag = 0;
+      Object.assign(o, { crouch: F.hands.crouch, tip: F.hands.tip, thigh: F.hands.all[1].onThigh });
+      t.releaseGrab(false, h, true);
+      const was = new THREE.Vector3(), now = new THREE.Vector3(); o.leap = 0;
+      for (let i = 0; i < 60; i++) { was.copy(F.hands.all[0].at); live(); o.leap = Math.max(o.leap, now.copy(F.hands.all[0].at).distanceTo(was)); }
+      o.swings = !F.hands.all[0].grip && F.hands.crouch < 0.01;
+      return o;
+    };
+    out.hold = {
+      near: hold('bucket', -0.3, 0.6, [0, 0.4, 0]), low: hold('bucket', -0.95, 1.1, [0, 0.4, 0]),
+      pair: hold('crate', -0.4, 0.8, [0.275, 0.1, 0]), walk: hold('bucket', -0.3, 0.7, [0.25, 0, 0], true)
+    };
+
     // Turning on the spot: a small look moves no foot, a big one brings both round, and no footfall.
     put(0, 7.5, 0);
     const from = feet(), phase = l.bobPhase;
@@ -131,6 +171,16 @@ try {
   for (const way of ['down', 'up']) for (const y of [1.68 - 0.35 / 3, 1.68 - 0.7 / 3]) {
     assert.ok(r[way].landed.some((f) => Math.abs(f[2] - y) < 0.002), `${way}: a foot on the tread at ${y.toFixed(2)}`);
   }
+  for (const [name, h] of Object.entries(r.hold)) {
+    assert.ok(h.off < 0.02, `${name}: the hand stays on it (${h.off})`);
+    assert.ok(h.eye < 1e-6, `${name}: the camera does not follow the body (${h.eye})`);
+    assert.ok(h.leap < 0.12 && h.swings, `${name}: let go, the arm swings back without a jump (${h.leap})`);
+  }
+  assert.equal(r.hold.pair.hands, 2);
+  assert.ok(r.hold.near.apart > 0.01 && r.hold.near.apart < 0.24, 'the bucket is held by its handle');
+  assert.ok(r.hold.walk.apart > 0.1, `the side of the bucket is held at its rim (${r.hold.walk.apart})`);
+  assert.ok(r.hold.near.crouch < 0.05 && r.hold.near.tip < 0.2, 'no stooping for what is close');
+  assert.ok(r.hold.low.crouch > 0.15 && r.hold.low.thigh, 'it crouches for what is low, the other hand on its thigh');
   const st = r.strides;
   assert.ok(st.slow > 0.45 && st.slow < 0.7 && st.back > 0.6 && st.back < 0.85 && st.side > 0.6 && st.side < 0.85, `shorter steps: ${JSON.stringify(st)}`);
   assert.ok(r.glance < 0.01, `a glance moves no foot (${r.glance})`);

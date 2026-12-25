@@ -1,0 +1,134 @@
+/**
+ * @module player/figure/hands
+ * Where the hands of the player's figure go, and how far its body leans, turns and crouches to get
+ * them there. It only follows: a held object is wherever physics and the player's reach have it, and
+ * the figure makes do. Positions are world directions from the floor point the player stands at.
+ */
+
+import { THREE } from "../../lib/three.js";
+import { PLAYER_FIGURE as P } from "../../config/figure.js";
+import { boatState } from "../../state/boat.js";
+import { handState } from "../../state/hands.js";
+import { player } from "../../state/player.js";
+import { leanBlocked, smooth, wrap } from "./steps.js";
+
+var V = THREE.Vector3;
+var UP = new V(0, 1, 0);
+
+/** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then. */
+function newHand(side) {
+  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false,
+    t: 9, from: new V(), at: new V(), pole: new V() };
+}
+/** `reach`: how far the shoulders go for it, turned with the view; `turn`: chest; `rise`: how
+ * far above them it is; `tip`, `crouch`, `hips`: what comes of it. */
+export function newHands() {
+  return { all: [newHand(1), newHand(-1)], reach: new V(), turn: 0, rise: 0,
+    soon: { reach: new V(), turn: 0, rise: 0 },
+    tip: 0, crouch: 0, hips: 0, dir: new V(0, 0, -1), brace: { side: 1, by: 0 } };
+}
+
+/** The natural place for a hand near where it took hold (`tuning.handSpots`), else right there. */
+function chooseSpot(hand, hold, taken) {
+  var best = null, bestD = P.spotNear;
+  (hold.prop.tuning.handSpots || []).forEach(function (at) {
+    var d = hold.local.distanceTo(at);
+    if (d < bestD && at !== taken) { best = at; bestD = d; }
+  });
+  hand.spotOf = best;
+  hand.spot.copy(best || hold.local);
+}
+function changed(hand) {
+  hand.t = 0;
+  hand.from.copy(hand.at).applyAxisAngle(UP, -player.yaw);   // keeps to the body while it moves off
+}
+var _p = new V();
+function gripOf(spot, prop, feet, out) {
+  return out.copy(spot).multiply(prop.group.scale).applyQuaternion(prop.group.quaternion).add(prop.group.position).sub(feet);
+}
+
+/** Note what each hand holds this frame, and where. */
+export function findGrips(hands, feet, dt) {
+  var all = hands.all;
+  all.forEach(function (hand, i) {
+    var hold = handState.hands[hand.side];
+    hand.t += dt;
+    if (hold === hand.hold) return;
+    changed(hand);
+    hand.hold = hold;
+    if (hold) chooseSpot(hand, hold, hold.pairPartner && all[1 - i].hold === hold.pairPartner ? all[1 - i].spotOf : null);
+  });
+  all.forEach(function (hand) {
+    hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V()) : null;
+  });
+  // Something held in both hands may turn right round: the arms do not stay crossed.
+  var r = all[0], l = all[1];
+  if (r.hold && r.hold.pairPartner && r.hold.pairPartner === l.hold) {
+    if (_p.copy(r.grip).sub(l.grip).dot(new V(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -P.uncross) {
+      var spot = r.spot, grip = r.grip;
+      r.spot = l.spot; l.spot = spot; r.grip = l.grip; l.grip = grip;
+      changed(r); changed(l);
+    }
+  }
+}
+
+/** How the body helps the hands along. `shoulder(side)`: where it would be without that. */
+export function leanToGrips(hands, shoulder, dt) {
+  var want = new V(), turn = 0, count = 0, side = 0, rise = 0;
+  hands.all.forEach(function (hand) {
+    if (!hand.grip) return;
+    var to = _p.copy(hand.grip).sub(shoulder(hand.side)), far = Math.max(0, to.length() - P.armEasy);
+    rise += to.y;
+    // That shoulder comes forward, and the chest turns a little towards the thing.
+    var round = wrap(Math.atan2(-hand.grip.x, -hand.grip.z) - player.yaw);
+    turn += hand.side * Math.min(P.shoulderTurn, far) + Math.max(-0.8, Math.min(0.8, round)) * P.turnTowards;
+    want.add(to.setLength(Math.max(0, far - 0.15 * Math.min(1, far * 3))));
+    count++; side += hand.side;
+  });
+  if (count) { want.divideScalar(count); turn /= count; rise /= count; }
+  want.y = Math.min(0, want.y);
+  // Not into a wall or out over the rail.
+  var flat = Math.hypot(want.x, want.z), room = 1;
+  if (flat > 0.02) {
+    var a = Math.atan2(-want.x, -want.z) - boatState.yaw;
+    while (room > 0 && leanBlocked(-Math.sin(a) * (flat * room + P.headRoom), -Math.cos(a) * (flat * room + P.headRoom))) room -= 0.25;
+    want.x *= Math.max(0, room); want.z *= Math.max(0, room);
+  }
+  // A little late, like the rest of a body behind its hand.
+  // Sets off gently and arrives gently: `soon` runs ahead, and the body follows that.
+  var k = dt > 0 ? 1 - Math.exp(-dt * P.leanRate) : 1, soon = hands.soon;
+  soon.reach.lerp(want.applyAxisAngle(UP, -player.yaw), k); hands.reach.lerp(soon.reach, k);
+  soon.turn += (turn - soon.turn) * k; hands.turn += (soon.turn - hands.turn) * k;
+  soon.rise += (rise - soon.rise) * k; hands.rise += (soon.rise - hands.rise) * k;
+
+  var reach = _p.copy(hands.reach).applyAxisAngle(UP, player.yaw), down = -reach.y;
+  flat = Math.hypot(reach.x, reach.z);
+  if (flat > 0.01) hands.dir.set(reach.x / flat, 0, reach.z / flat);
+  // The hips go along first, then it bends forward: only so far as the thing is low, for bending
+  // takes the shoulders down. The knees do the rest.
+  var bent = Math.max(0, flat - Math.min(P.hipsAhead, flat * P.hipsFirst));
+  hands.tip = Math.max(Math.asin(Math.min(1, bent / P.torso)), Math.min(P.tipDown, down * 1.2));
+  hands.tip = Math.min(P.tipMost, Math.max(P.tipLeast, P.tipLevel - hands.rise * P.tipLow), hands.tip);
+  hands.crouch = Math.max(0, Math.min(P.crouchMost, down - P.torso * (1 - Math.cos(hands.tip))));
+  hands.hips = Math.max(-P.hipsBack, Math.min(P.hipsAhead, flat - P.torso * Math.sin(hands.tip)));
+  // At the end of its reach the other foot goes ahead.
+  if (side) hands.brace.side = -side;
+  hands.brace.by = smooth((flat + hands.crouch - 0.14) / 0.25);
+}
+
+/** In a crouch for what the other hand holds, a free hand leans on its thigh. `thigh`: where that would be. */
+export function restOnThigh(hands, hand, thigh, walk) {
+  var busy = hands.all.some(function (other) { return other.hold; });
+  var on = busy && !hand.hold && walk < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14);
+  if (on !== hand.onThigh) { if (!hand.hold) changed(hand); hand.onThigh = on; }
+  if (on) hand.grip = (hand.grip || new V()).copy(thigh);
+}
+
+/** Where the hand is now: `swinging` when free, else on its grip, moving over in between. Null: just swing. */
+export function placeHand(hand, swinging) {
+  var u = smooth(hand.t / (hand.hold ? P.handOn : P.handOff));
+  if (!hand.grip && u >= 1) { hand.at.copy(swinging); return null; }
+  _p.copy(hand.from).applyAxisAngle(UP, player.yaw);
+  hand.at.copy(_p.lerp(hand.grip || swinging, u));
+  return hand.at;
+}

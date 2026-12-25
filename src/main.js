@@ -67,10 +67,10 @@ function animate() {
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();
     syncCameraAndShadow();
-    updatePlayerFigure(dt);
     updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
+    updatePlayerFigure(dt);
     updateGrabCue();
     if (!runtimeState.reducedMotion) {
       sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;

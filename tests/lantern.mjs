@@ -188,7 +188,8 @@ async function run() {
       const rt = S.rt, u = S.lampUniforms, R = S.renderer;
       function draw(bodyAt) {
         t.syncBoatVisual(); t.syncCameraAndShadow(); t.updatePlayerFigure(0);
-        if (bodyAt) { S.playerFigure.position.x = bodyAt[0]; S.playerFigure.position.z = bodyAt[1]; } t.syncPropMeshes();
+        if (bodyAt === 'round the flame') S.playerFigure.position.copy(prop.group.position).sub(t.player.figure.pose.limbs.chest.at).y -= 0.12;
+        else if (bodyAt) { S.playerFigure.position.x = bodyAt[0]; S.playerFigure.position.z = bodyAt[1]; } t.syncPropMeshes();
         t.updateLampLight(); for (let i = 0; i < 6; i++) t.renderShadowMap();
       }
       function seen(x, y, z, from, bodyAt) {
@@ -208,6 +209,7 @@ async function run() {
       };
       const spot = [2.04, 1.9, 0.4, [1.5, 2.0]];
       out.ownShadow = [seen(...spot), seen(...spot, [1.45, 0.3])];
+      out.inside = seen(...spot, 'round the flame');   // the chest lets it out, or the room would go black
       out.quality = [0, 1, 2, 3, 4].map((q) => { S.shadowQuality = q; u.uShadowTaps.value = q ? 4 : 8; return seen(0.6, FLOOR + 0.75, 0.1, [0.0, 1.6]); });
       S.shadowQuality = 0; u.uShadowTaps.value = 8;
       grab(); l.yaw += 1.4; step(60); drop();
@@ -248,6 +250,7 @@ async function run() {
     for (const k of ['table', 'ceiling', 'floor', 'pastCasing', 'deck']) assert.ok(L[k] > 8, `${k} lit ${say(L)}`);
     for (const k of ['underLamp', 'underTable', 'behindCasing', 'behindWall']) assert.ok(L[k] < 1, `${k} dark ${say(L)}`);
     assert.ok(r.ownShadow[0] > 5 && r.ownShadow[1] < 1, `own shadow ${say(r.ownShadow)}`);
+    assert.ok(r.inside > 5, `a flame inside the holder still lights the room ${r.inside}`);
     assert.ok(r.quality.every((v) => v > 8), `every quality level ${say(r.quality)}`);
     console.log('[PASS] Light is blocked by table, casing, walls and the player');
 

@@ -17,9 +17,9 @@ export function addCollider(cx, cz, w, d) {
     minZ: (cz - d / 2) * BOAT_SCALE, maxZ: (cz + d / 2) * BOAT_SCALE
   });
 }
-export function addWorldCollider(minX, maxX, minZ, maxZ) {
-  // For geometry already built in world units (the fore hatch).
-  worldState.colliders.push({ minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ });
+export function addWorldCollider(minX, maxX, minZ, maxZ, low) {
+  // For geometry already built in world units. `low`: a body can lean over it.
+  worldState.colliders.push({ minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ, low: !!low });
 }
 export function segCount(v) { return Math.max(1, Math.min(6, Math.round(v * 1.6))); }
 export function boxGeo(w, h, d) {
