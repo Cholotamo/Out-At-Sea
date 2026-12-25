@@ -32,10 +32,10 @@ function head() {
 }
 
 /* Hair: a thick cap that falls from a parting on top down to its own edge. The
-   edge is high in the middle of the forehead and falls past the temples to the eyes, then rises over the
-   ears. Each: share of the way round from the back, height of the edge, how far the hair stands off there. */
-var EDGE = [[0, 0.035, 0], [0.11, 0.04, 0], [0.17, 0.062, 0], [0.225, 0.135, 0.002], [0.28, 0.152, 0.008], [0.33, 0.144, 0.016],
-  [0.375, 0.186, 0.016], [0.42, 0.22, 0.013], [0.465, 0.236, 0.006], [0.5, 0.24, -0.004]];
+   edge is high in the middle of the forehead and falls in two curtains, standing forward of it, past the
+   brows to the eyes, then rises over the ears. Each: share of the way round from the back, height of the edge, how far the hair stands off there. */
+var EDGE = [[0, 0.035, 0], [0.11, 0.04, 0], [0.17, 0.062, 0], [0.225, 0.135, 0.002], [0.28, 0.152, 0.008], [0.33, 0.13, 0.016],
+  [0.375, 0.15, 0.03], [0.42, 0.194, 0.034], [0.465, 0.23, 0.03], [0.5, 0.244, 0.014]];
 var ROUND = 18, CROWN = 0.31, PARTING = 0.004;
 function edgeAt(share) {
   var s = Math.min(share, 1 - share), i = 1;
@@ -59,7 +59,7 @@ function hair() {
       if (front > 0) y += (0.034 * Math.min(1, Math.abs(Math.sin(a)) * 2.6) - 0.014) * front * (i ? 1 - down : 0);
       if (!i) y -= 0.014;   // the dip of the parting
       if (under) { out *= 0.8; y += 0.008; }
-      row.push([Math.sin(a) * (0.1 * out + off) + PARTING * (1 - down), y,
+      row.push([Math.sin(a) * (0.1 * out + off * (1 - 0.8 * Math.max(0, front))) + PARTING * (1 - down), y,
         Math.cos(a) * ((front < 0 ? 0.118 : 0.114) * out + off) - 0.05 * (1 - down) * (1 - out), 1 - Math.abs(1 - 2 * share), down]);
     }
     rows.push(row);

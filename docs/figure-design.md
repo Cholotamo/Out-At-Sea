@@ -406,6 +406,6 @@ Learned while building:
   leaning open no gap.
 - **Stylised beats accurate.** A smoother, truer face (128-pixel texture, painted shading, more hair: v0.21.1) was turned
   down for the blocky v0.21.0 one with its 64-pixel face. Likeness comes from which features are drawn and from moving
-  corners that are already there: arched level brows, a broad nose, fuller lips, a square jaw, stubble on the chin and none on the lip, an open forehead under
-  parted hair. No finer textures, no painted shading. The expression is stern: mouth closed and level.
+  corners that are already there: arched level brows, a broad nose, fuller lips, a square jaw, stubble on the chin and none on the lip, hair in curtains from a middle
+  parting. No finer textures, no painted shading. The expression is stern: mouth closed and level.
 - **Black clothes vanish** on the dark backdrop and in the shade: the jacket, trousers and boots are three charcoals.

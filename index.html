@@ -380,7 +380,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.21.3</div>
+      <div class="version" id="version">v0.21.4</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -20752,11 +20752,11 @@ three/build/three.module.js:
     [0.17, 0.062, 0],
     [0.225, 0.135, 2e-3],
     [0.28, 0.152, 8e-3],
-    [0.33, 0.144, 0.016],
-    [0.375, 0.186, 0.016],
-    [0.42, 0.22, 0.013],
-    [0.465, 0.236, 6e-3],
-    [0.5, 0.24, -4e-3]
+    [0.33, 0.13, 0.016],
+    [0.375, 0.15, 0.03],
+    [0.42, 0.194, 0.034],
+    [0.465, 0.23, 0.03],
+    [0.5, 0.244, 0.014]
   ];
   var ROUND = 18, CROWN = 0.31, PARTING = 4e-3;
   function edgeAt(share) {
@@ -20783,7 +20783,7 @@ three/build/three.module.js:
           y += 8e-3;
         }
         row.push([
-          Math.sin(a) * (0.1 * out + off) + PARTING * (1 - down),
+          Math.sin(a) * (0.1 * out + off * (1 - 0.8 * Math.max(0, front2))) + PARTING * (1 - down),
           y,
           Math.cos(a) * ((front2 < 0 ? 0.118 : 0.114) * out + off) - 0.05 * (1 - down) * (1 - out),
           1 - Math.abs(1 - 2 * share),
