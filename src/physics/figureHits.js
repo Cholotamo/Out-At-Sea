@@ -28,7 +28,16 @@ export function newHits() {
  * Where a hit lands: a bucket is as wide as a body and brushes whatever sticks out first, so
  * go by how high and how far to its side the thing is. Returns [where, "left " or "right "].
  */
-function struck(figure, prop, at) {
+export function struck(figure, prop, at) {
+  var kind = prop.limb.kind;
+  if (!figure.braced) {   // lying down there is no such thing as how high: the limb it is
+    if (kind === "chest" && at) {
+      var c = prop.body.translation(), low = _v.set(at.x - c.x, at.y - c.y, at.z - c.z).applyQuaternion(bodyTurn(prop, _q).invert()).y;
+      return [low < -0.06 ? "belly" : "chest", "right "];
+    }
+    return [kind === "pelvis" ? "belly" : kind === "head" ? kind : /arm/.test(kind) ? "arm" : "leg",
+      prop.limb.side < 0 ? "left " : "right "];
+  }
   var hips = figure.byName.pelvis.body.translation(), high = at.y - hips.y;
   _v.set(at.x - hips.x, 0, at.z - hips.z).applyQuaternion(_q.copy(figure.motion.facing).invert());
   var side = prop.limb.side ? prop.limb.name.replace(prop.limb.kind, "") : _v.x < 0 ? "left " : "right ";
@@ -56,11 +65,11 @@ function reaction(kind, side) {
  * A blow from a loose object on one of its limbs. `blow` is what has added up so far, in
  * N·s; (vx, vz) how the object came at it.
  */
-export function feelHit(figure, prop, blow, vx, vz, at) {
+export function feelHit(figure, spot, blow, vx, vz, at) {
   var H = FIGURE_HIT, hit = figure.hits, size = Math.min(1, blow / H.full);
   if (blow < H.felt || size <= hit.size) return;
   if (!hit.size) {
-    hit.where = struck(figure, prop, at);
+    hit.where = spot;
     hit.done = 0;
     hit.push.set(vx, 0, vz);
     if (hit.push.length() < 0.5) hit.push.set(0, 0, 0); else hit.push.normalize();

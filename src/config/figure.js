@@ -218,10 +218,10 @@ export var FIGURE_HIT = {
   felt: 1.5,             // N·s of a blow it reacts to at all
   full: 12,              // N·s of one that gets the whole reaction
   loose: 0.95,           // how far the joints there let go
-  hold: 0.12,            // s before they tighten again, and
+  hold: 0.18,            // s before they tighten again, and
   tighten: 0.45,         // s for that
-  snap: 14,              // rad/s a head,
-  rock: 5,               // a chest is thrown back at,
+  snap: 18,              // rad/s a head,
+  rock: 8,               // a chest is thrown back at,
   fold: 9,               // a chest folds forward at when hit in the belly,
   spin: 5,               // and it is turned at when hit off its middle
   high: 0.48, middle: 0.2, low: -0.2,   // m above its hips where head, chest and belly begin
@@ -238,4 +238,52 @@ export var FIGURE_FALL = {
   low: 0.42,             // m its chest is over the deck when it has landed, and
   catching: 0.12,        // s it still holds itself off then
   longest: 1.3           // s
+};
+
+/* Pain: what a hit brings (N·s) times where it lands and how hard the thing is (`hurts` in world/props.js). */
+export var FIGURE_PAIN = {
+  head: 1.8, chest: 1, belly: 1.1, arm: 1, leg: 1.2,
+  felt: 2.2,             // less than that does not hurt
+  moving: 1.2,           // m/s over the deck a thing must have to hurt it; else it bumped into that itself
+  same: 0.4,             // s within which it is still the same hit
+  shortest: 0.8, lasts: 0.16, longest: 4,   // s it hurts at least, s more for each further one, and at most
+  both: 15,              // from which it takes both hands, and
+  worst: 18,             // it cannot bend over it any further
+  fells: 32,             // it goes down at once, or
+  fellsLeg: 10.5,        // from a hit on the shin
+  outcold: 60,           // and is out, limp
+  recoils: 6.6,          // from which it is thrown back further than the blow does:
+  jolt: 22, joltMore: 0.7, joltMost: 32, joltHead: 0.75, joltTime: 0.15,
+                         // N·s, more for each further one, at most, part of it for the head (that tips it by itself), and s
+  stepBack: 0.2, stepIn: 0.6   // m it steps back, and s it has to begin that
+};
+/* Holding a sore spot. Standing: rad its chest bends and its head bows, m it sinks, part of its pace it loses. */
+export var FIGURE_NURSE = {
+  notice: 0.12, reach: 0.22, bend: 0.3, easeOff: 0.4,   // s
+  head: { bend: 0.3, nod: 0.5, low: 0.03, slow: 0.35 },
+  chest: { bend: 0.4, nod: 0.3, low: 0.03, slow: 0.35 },
+  belly: { bend: 0.8, nod: 0.3, low: 0.07, slow: 0.5 },
+  arm: { bend: 0.2, nod: 0.3, low: 0.02, slow: 0.25 },
+  leg: { bend: 0.5, nod: 0.2, low: 0.05, slow: 0.55 },
+  dip: 0.05,             // m further when it has to stand on a sore leg
+  arms: 90, armDrag: 2.5,        // N·m/rad its shoulders swing an arm with, and per rad/s
+  twist: 10, twistDrag: 0.5,     // the same for rolling it about its length
+  elbow: 15, back: 6,            // times stiffer, less one
+  near: 0.25,            // m from which palm and spot pull at each other,
+  pull: 300, pullDrag: 12, pullMost: 40,   // N/m, N per m/s, and N at most
+  // Lying: rad.
+  lying: {
+    head: { bend: 0.35, nod: 0.3, hip: 0.8, knee: 1.2 },
+    chest: { bend: 0.4, nod: 0.3, hip: 0.8, knee: 1.2 },
+    belly: { bend: 0.75, nod: 0.5, hip: 1.6, knee: 1.9 },
+    arm: { bend: 0.3, nod: 0.3, hip: 0.6, knee: 1 },
+    leg: { bend: 0.6, nod: 0.3, hip: 0.4, knee: 0.7 },
+    kneeUp: { hip: 1.8, knee: 1.8 }
+  },
+  curl: 0.5,             // s to curl up
+  firm: 0.8,             // of its strength
+  shortest: 1.6, longest: 3.5,   // s
+  settled: 1.2,          // m/s, once it has stopped falling
+  after: 0.8,            // s from uncurling to getting up
+  roll: 2.5, rock: 0.35, torque: 60   // rad/s over onto its side, and to and fro; N·m
 };

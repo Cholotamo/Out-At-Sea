@@ -47,6 +47,9 @@ export function followOrder(figure) {
       spin = Math.max(-most, Math.min(most, off * 2.5));
     }
   }
+  // Sore it comes slower, and gets its feet under it again before it goes on, or it never would.
+  pace *= figure.pain.slow;
+  if (figure.pain.shaken) pace = 0;
   figure.lookOff = look;
   figure.pace += Math.max(-W.slow * PHYS_DT, Math.min(W.quicken * PHYS_DT, pace - figure.pace));
   figure.spin += Math.max(-W.swerve * PHYS_DT, Math.min(W.swerve * PHYS_DT, spin - figure.spin));

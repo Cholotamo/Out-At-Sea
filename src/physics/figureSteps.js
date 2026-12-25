@@ -7,7 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_MOTION, FIGURE_STAGGER, FIGURE_STEADY, FIGURE_WALK } from "../config/figure.js";
+import { FIGURE_MOTION, FIGURE_PAIN, FIGURE_STAGGER, FIGURE_STEADY, FIGURE_WALK } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { floorBelow, standsAt } from "./figureBalance.js";
@@ -33,6 +33,10 @@ export function stepFeet(figure, feet, weight, height) {
   var leanX = _v.x * m.side * sure * (1 - m.legs), leanZ = _v.z * m.side * sure * (1 - m.legs);
   var go = figure.go, slipX = weight.vx - go.x - _v.x * m.sway * sure, slipZ = weight.vz - go.z - _v.z * m.sway * sure;
   var headX = weight.x - leanX + slipX * G.foresee, headZ = weight.z - leanZ + slipZ * G.foresee;
+  var jolt = figure.pain.jolt;
+  if (jolt.step > 0 && !figure.stagger) {   // hurt, it steps back from it, needed or not
+    headX += jolt.x * FIGURE_PAIN.stepBack; headZ += jolt.z * FIGURE_PAIN.stepBack;
+  }
   var pastX = headX - (at[0].x + at[1].x) / 2, pastZ = headZ - (at[0].z + at[1].z) / 2;
   var past = Math.hypot(pastX, pastZ);
   var gone = past;

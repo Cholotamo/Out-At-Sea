@@ -239,7 +239,7 @@ function buildPillow() {
   }
   var pillow = registerProp("pillow", g, new THREE.Vector3(S.x, S.y, S.z), 0, P.mass, [clothMat], {
     sound: "bedding",
-    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85,
+    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85, hurts: 0.15,
     gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5,
     boundRadius: 0.38, releaseLinCap: 9, releaseAngCap: 9,
     floppy: { at: [-P.piece, 0, P.piece], stiffness: P.stiffness, damping: P.damping,
@@ -562,6 +562,7 @@ export function buildProps() {
       new THREE.Vector3(-2.22, 2.247, 6.54), 0.7, 0.45,
       [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
       { handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
+        hurts: 2.2,   // hard and narrow (config/figure.js FIGURE_PAIN)
         // Gripped tool: stronger gravity compensation
         // and angular damping than a free prop, so it
         // rides steady in the fist instead of dangling.

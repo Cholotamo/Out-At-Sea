@@ -10,6 +10,7 @@ import {
   FIGURE_JOINT_DRAG,
   FIGURE_JOINTS,
   FIGURE_MOTION,
+  FIGURE_NURSE,
   FIGURE_SOFT_STOP,
   FIGURE_SOFT_STOP_DRAG,
   FIGURE_SOFT_STOP_MAX,
@@ -22,11 +23,13 @@ import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { stepBalance } from "./figureBalance.js";
 import { firmness } from "./figureHits.js";
+import { handFirm, soreness } from "./figurePain.js";
 import { wantedTurn } from "./figureMotion.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
 var ANG_X = 3;
 var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
+var _pull = new THREE.Vector3(), _down = new THREE.Vector3(), _v = new THREE.Vector3();
 
 /** Joint the limbs together, once their bodies stand in their starting pose. */
 export function initFigure() {
@@ -81,7 +84,7 @@ function joinLimbs(figure, spec, side) {
       stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], aim: 0, lo: lo, hi: hi, eased: false };
   });
   axes.forEach(function (axis) { axis.aim = axis.stand; });
-  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, want: null, thin: 0 };
+  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, want: null, thin: 0, stiff: 1 };
   if (spec.reach) {
     var inertia = b.body.principalInertia();
     made.thin = Math.min(inertia.x, inertia.y, inertia.z);   // about its length
@@ -100,8 +103,8 @@ function driveAxis(made, axis, angle, brace) {
   var edge = Math.max(axis.softLo, Math.min(axis.softHi, angle)), over = angle - edge;
   if (!over && !brace && axis.eased) return;   // nothing changed since last time
   axis.eased = !over && !brace;
-  var loose = 1 - brace, ease = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace, soft = 0;
-  var drag = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold) * brace;   // no overshoot
+  var loose = 1 - brace, ease = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace * made.stiff, soft = 0;
+  var drag = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold * made.stiff) * brace;   // no overshoot
   if (over) {
     var room = over < 0 ? axis.softLo - axis.lo : axis.hi - axis.softHi;
     soft = FIGURE_SOFT_STOP_PULL * loose;
@@ -125,8 +128,10 @@ function reachPose(made, brace) {
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
   if (sin < 1e-4) return;
   // Upset, or held by you, its arms are no stronger than they need to be.
-  var firm = made.want && !heldAsWhole(made.b) ? Math.max(worldState.figure.sure, worldState.figure.motion.arms * FIGURE_MOTION.armsFirm) : 0;
+  var firm = made.want && !heldAsWhole(made.b) ? Math.max(worldState.figure.sure, worldState.figure.motion.arms * FIGURE_MOTION.armsFirm,
+    made.side ? handFirm(worldState.figure, made.side) : 0) : 0;
   var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
+  if (made.side) pull *= 1 - handFirm(worldState.figure, made.side);   // holdArm does the rest
   var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
   // A limb weighs next to nothing about its own length: pulled as hard that way, it shakes.
   _along.set(0, 1, 0).applyQuaternion(_child.copy(made.b.limb.stand).invert()).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
@@ -138,9 +143,51 @@ function reachPose(made, brace) {
   made.a.body.applyTorqueImpulse({ x: -_turn.x * k, y: -_turn.y * k, z: -_turn.z * k }, true);
 }
 
+/**
+ * Hold an arm where it is aimed so that the hand gets there: its shoulder carries its weight and
+ * swings it, and rolls it by the forearm, which sticks out. By the shortest way both at once it wobbles.
+ */
+function holdArm(figure, made, part) {
+  if (!part || !made.want) return;
+  var N = FIGURE_NURSE, arm = made.b, fore = figure.byName[(made.side > 0 ? "right " : "left ") + "forearm"], k = part * figure.brace * PHYS_DT;
+  var p = made.a.body.rotation(), q = arm.body.rotation(), r = fore.body.rotation(), s = made.joint.anchor1(), c = made.a.body.translation();
+  _child.set(q.x, q.y, q.z, q.w);
+  _want.set(p.x, p.y, p.z, p.w);
+  _pull.set(s.x, s.y, s.z).applyQuaternion(_want);
+  var x = 0, z = 0;
+  [arm, fore].forEach(function (limb) {
+    var at = limb.body.translation(), force = limb.mass * 9.81;
+    x += (at.x - c.x - _pull.x) * force; z += (at.z - c.z - _pull.z) * force;
+  });
+  _want.multiply(made.want);
+  _down.set(0, -1, 0).applyQuaternion(_turn.copy(arm.limb.stand).invert());   // along the arm, in its own frame
+  _along.copy(_down).applyQuaternion(_child);
+  _down.applyQuaternion(_want);
+  _turn.setFromUnitVectors(_along, _down);
+  var v = arm.body.angvel(), w = made.a.body.angvel(), swing = 2 * Math.acos(Math.min(1, _turn.w)), sin = Math.sqrt(1 - _turn.w * _turn.w) || 1;
+  _pull.set(_turn.x, _turn.y, _turn.z).multiplyScalar(Math.min(1, swing) * N.arms / sin);
+  _v.set(v.x - w.x, v.y - w.y, v.z - w.z);
+  var spin = _v.dot(_along);
+  _pull.addScaledVector(_v.addScaledVector(_along, -spin), -N.armDrag);
+  _pull.x -= z; _pull.z += x;   // its weight out there, times straight up
+  arm.body.applyTorqueImpulse({ x: _pull.x * k, y: _pull.y * k, z: _pull.z * k }, true);
+  made.a.body.applyTorqueImpulse({ x: -_pull.x * k, y: -_pull.y * k, z: -_pull.z * k }, true);
+  // What is left is roll, about where the arm should point.
+  _child.premultiply(_turn).invert().premultiply(_want);
+  var roll = 2 * Math.atan2(_child.x * _down.x + _child.y * _down.y + _child.z * _down.z, _child.w);
+  roll = Math.atan2(Math.sin(roll), Math.cos(roll));
+  // Only a bent elbow gives it something to turn by.
+  var out = _v.set(0, -1, 0).applyQuaternion(_turn.copy(fore.limb.stand).invert()).applyQuaternion(_turn.set(r.x, r.y, r.z, r.w)).cross(_along).lengthSq();
+  v = fore.body.angvel();
+  spin = (v.x - w.x) * _along.x + (v.y - w.y) * _along.y + (v.z - w.z) * _along.z;
+  var turn = (Math.max(-1, Math.min(1, roll)) * N.twist - spin * N.twistDrag) * out * k;
+  fore.body.applyTorqueImpulse({ x: _along.x * turn, y: _along.y * turn, z: _along.z * turn }, true);
+  made.a.body.applyTorqueImpulse({ x: -_along.x * turn, y: -_along.y * turn, z: -_along.z * turn }, true);
+}
+
 /** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
 function follow(figure, made) {
-  if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall) { made.want = null; return; }
+  if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall && !figure.pain.down) { made.want = null; return; }
   wantedTurn(figure, made.a, made.b, _want);
   if (made.spec.reach) { made.want = (made.want || new THREE.Quaternion()).copy(_want); return; }
   var kind = made.b.limb.kind, legs = kind === "thigh" || kind === "shin" || kind === "foot";
@@ -157,13 +204,19 @@ export function stepFigure() {
   var figure = worldState.figure;
   if (!figure) return;
   stepBalance(figure);
-  var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall;
+  var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall || !!figure.pain.down;
   if (figure.passing !== active) {
     figure.passing = active;
     figure.passes.forEach(function (pass) { pass.setContactsEnabled(!figure.passing); });
   }
   figure.joints.forEach(function (made) {
     follow(figure, made);
+    // Bent over or curled up in pain, its joints carry the weight of more than the limb they turn.
+    var kind = made.b.limb.kind;
+    if (kind === "forearm") made.stiff = 1 + FIGURE_NURSE.elbow * handFirm(figure, made.side);
+    else if (kind === "chest" || figure.pain.down && kind === "thigh") made.stiff = 1 + FIGURE_NURSE.back * soreness(figure);
+    else made.stiff = 1;
+    if (kind === "upper arm") holdArm(figure, made, handFirm(figure, made.side));
     var brace = figure.brace * firmness(figure, made.b.limb.name);
     if (made.spec.reach) reachPose(made, brace);
     if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;

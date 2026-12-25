@@ -58,6 +58,18 @@ _Avoid_: Flinch animation, stagger
 What the figure does once it cannot save itself: its hands reach for the deck for a moment, then it goes limp.
 _Avoid_: Collapse, ragdoll, die
 
+**Pain**:
+How much a hit hurts the figure, by where it lands, how hard, and with what. Apart from how far the hit pushes it.
+_Avoid_: Damage, health, injury
+
+**Sore spot**:
+The place on the figure that a painful hit left, until it stops hurting. It minds two at most, the newest first.
+_Avoid_: Wound, hit point
+
+**Nurse**:
+What the figure does with a sore spot: it holds it with its hands, bent over it standing or curled up lying.
+_Avoid_: Clutch, heal, grab
+
 **Recorded motion**:
 Movement captured from a real person, which the figure's muscles follow as well as physics lets them.
 _Avoid_: Canned animation, clip, mocap

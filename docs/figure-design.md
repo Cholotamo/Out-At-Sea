@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0). Next: its phone check, then hits and falls (2026-12-24).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0). Next: pain's phone check (2026-12-25).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -73,19 +73,12 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - **Hits, staggering and falling come from physics, not recordings**, so each answers
   where, how hard and from which side. The stagger and fall limits of slice 3 stay.
 
-  | Hit | Response |
-  |---|---|
-  | Light (a mug, a nudge) | Carries on; the part hit gives a little |
-  | Medium (a thrown bucket) | Hit reaction, maybe one step, carries on |
-  | Strong (a hard shove) | Hit reaction, then staggers with its arms out, carries on |
-  | Too strong (a hard-thrown crate) | Loses its balance, reaches for the deck about half a second, goes limp, later gets up |
-  | Extreme (something heavy at full speed) | Limp at once |
-
+  How it responds to each strength of hit is under "Pain", which replaced the first table here.
   A hit on the head snaps it back, on the belly folds it, on a leg can buckle the knee.
 - After a medium or strong hit it **looks towards where it came from** for about a second.
   Off once it is the player's body.
 - **Order of work**, a phone check after each: the comparison page (built); standing and
-  walking (built); getting up (built); hits and falls (built).
+  walking (built); getting up (built); hits and falls (built); pain (built).
 - **Built from seven recordings:** standing (139_02), the walk, and turning on the spot each
   way (69_16, 69_18). Setting off and stopping are blends between them with a lean, not
   recordings of their own. Getting up: 140_01 (front), 140_08 (back), 140_03 (side), each
@@ -206,6 +199,39 @@ belly. Ours looks first, so that it does not kick itself overboard.
   them; and a foot is tidied beside the other one, not under a body that sways.
 - A lone tap is only known once no second one follows, so an order starts half a
   second after the tap.
+
+## Pain (agreed 2026-12-25)
+
+v0.12.0 felt too resistant: it had been tuned with crates at 7 to 10 m/s, and the game throws
+one at 5.6 at most. Now hits **hurt**, apart from how hard they push, and it holds the sore spot.
+
+| Hardest real throw | Response |
+|---|---|
+| Mug to the head | Flinches, a quick touch of the spot (0.8 s) |
+| Bucket | Steps back, holds it bent over for 1 to 3 s, seldom falls |
+| Wrench to the head | Very painful: both hands on its head, staggers, sometimes falls |
+| Crate to the body | Staggers, holds it over 3 s, falls about one time in three |
+| Crate to the head | Falls, holding its head |
+| Bucket or wrench on the shin, hard | Goes down and holds the shin with both hands, knee to its chest |
+| Far beyond a throw | Limp at once, feels nothing |
+
+- **It holds the spot itself:** head one hand, both if it is bad; belly both arms, bent over;
+  chest and arm the other hand; the lower back a hand if one can get there. A shin is out of
+  reach standing, so it limps.
+- **The newest hit comes first,** and the one before keeps the other hand, standing or lying.
+- **Staying up comes before nursing:** staggering, one hand keeps to the spot and the other
+  balances; falling, both go to the deck. Called, it gets its balance first, then comes slower.
+- **Lying it curls up:** into a ball on its side for the belly, a little for the rest. Then it gets up as usual.
+- Sound is a later step, with recordings the user picks.
+
+What building it taught:
+
+- **The hand is drawn to the spot (the user's idea).** Aimed by the joints alone it hovered 15 to
+  35 cm off. Palm and spot now pull at each other from 25 cm, equally, so nothing else moves: about 5 cm.
+- **Swing an arm and roll it separately.** Turned the shortest way at once, it whirled about its own length.
+- **Something that hits its head falls past its legs.** Each brush is a new place but the same hit.
+- **It steps back because it hurts,** not only when it has to. Left to balance alone it stood like a post or fell.
+- **Do not set off while staggering:** walking keeps it from ever being steady, and it ran out of steps.
 
 ## Reference
 

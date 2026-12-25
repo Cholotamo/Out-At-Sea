@@ -7,14 +7,15 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
+import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_PAIN, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
-import { feelHit, newHits, firmness, startFall, stepFall, stepHits } from "./figureHits.js";
+import { feelHit, newHits, firmness, startFall, stepFall, stepHits, struck } from "./figureHits.js";
 import { stepMotion, wantedInWorld } from "./figureMotion.js";
+import { hurt, newPain, nurse, stepCurl, stepJolt, stepPain } from "./figurePain.js";
 import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
 import { followOrder } from "./figureWalk.js";
@@ -35,6 +36,8 @@ export function goLimp(figure, daze) {
   figure.rise = figure.wriggle = figure.fall = null;
   figure.hits = newHits();
   figure.motion.arms = 0;
+  figure.pain.down = null;
+  figure.pain.jolt.left = figure.pain.jolt.step = 0;
   figure.lie = figure.go.x = figure.go.z = figure.spin = figure.pace = figure.lookOff = figure.sure = 0;
   figure.motion.face = null;
   figure.motion.after = 0;
@@ -51,22 +54,34 @@ export function goLimp(figure, daze) {
  * dig in, so it counts for no more than its own weight and speed can deliver.
  */
 export function knockFigure(prop, blow, by, part) {
-  var figure = prop.figure;
-  if (!(figure.braced || figure.rise) || prop.limb.kind === "foot") return;
-  if (figure.rise && !by) return;   // it is still lying on the deck; that is no blow
-  var most = by ? by.mass * BOUNCE * Math.hypot(part.preRelVx - prop.preRelVx,
-    part.preRelVy - prop.preRelVy, part.preRelVz - prop.preRelVz) : Infinity;
-  figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, most));
-  var B = FIGURE_BRACE, vx = by ? part.preRelVx - prop.preRelVx : 0, vz = by ? part.preRelVz - prop.preRelVz : 0;
-  if (figure.blow > (figure.rise ? FIGURE_RISE.knock : B.floor)) goLimp(figure, B.daze);
-  else if (figure.rise) return;
-  else if (figure.blow > B.knock) startFall(figure, vx, vz);
-  else if (by) feelHit(figure, prop, figure.blow, vx, vz, part.body.translation());
+  var figure = prop.figure, B = FIGURE_BRACE, up = figure.braced || figure.rise;
+  if (!by && (!figure.braced || prop.limb.kind === "foot")) return;   // lying on the deck is no blow
+  var vx = by ? part.preRelVx - prop.preRelVx : 0, vy = by ? part.preRelVy - prop.preRelVy : 0, vz = by ? part.preRelVz - prop.preRelVz : 0;
+  var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
+  var foot = prop.limb.kind === "foot";   // it kicks things all the time: that may hurt, but never knocks it over
+  if (!foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
+  var much = 0, at = by && part.body.translation(), spot = by && struck(figure, prop, at);
+  // What it bumps into itself does not hurt.
+  if (by && Math.hypot(part.preRelVx, part.preRelVy, part.preRelVz) > FIGURE_PAIN.moving) {
+    much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (foot ? blow : figure.blow)), flat(vx, vz));
+  }
+  if (!up) { if (figure.wriggle && much) goLimp(figure); return; }
+  if (figure.blow > (figure.rise ? FIGURE_RISE.knock : B.floor) || much > FIGURE_PAIN.outcold) {
+    if (figure.braced) figure.pain = newPain();   // out cold: it feels nothing
+    goLimp(figure, B.daze);
+  } else if (figure.rise) { if (much > FIGURE_PAIN.recoils) goLimp(figure); } else if (figure.blow > B.knock || much > FIGURE_PAIN.fells ||
+    spot && spot[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
+  else if (by && !foot) feelHit(figure, spot, Math.max(figure.blow, much), vx, vz, at);
+}
+function flat(x, z) {
+  var far = Math.hypot(x, z);
+  return far < 0.5 ? { x: 0, z: 0 } : { x: x / far, z: z / far };
 }
 
 /** Back where it started: lying there until handled or called. */
 export function layDown(figure) {
   goLimp(figure);
+  figure.pain = newPain();
   figure.resting = true;
   figure.order = figure.arrived = figure.blocked = false;
 }
@@ -92,7 +107,12 @@ export function stepBalance(figure) {
   var B = FIGURE_BRACE, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
   figure.daze = Math.max(0, figure.daze - PHYS_DT);
   figure.blow *= 1 - PHYS_DT / B.knockFade;
+  if (pelvis.inWater) figure.pain = newPain();
+  stepPain(figure, figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0);
   if (figure.fall) { stepFall(figure); return; }
+  if (!figure.braced && !figure.rise && !figure.wriggle && (figure.pain.sores.length || figure.pain.down)) {
+    if (stepCurl(figure, weightOf(figure, pelvis), !heldAsWhole(pelvis) && !pelvis.inWater)) return;
+  }
   if (!figure.braced && (figure.daze || pelvis.inWater)) return;
   // Mostly by its hips: straightening a chest that flops forward is the muscles' job.
   var lean = (2 * upOf(pelvis, _up).y + upOf(chest, _spine).y) / 3;
@@ -127,12 +147,14 @@ export function stepBalance(figure) {
   if (lean < B.fallen) { topple(figure, weight); return; }
   followOrder(figure);
   stepHits(figure);
+  stepJolt(figure);
   var catching = figure.stagger > 0 && figure.calm < 0.25;
   // Not while it catches itself, or dangles from your hands with its feet barely down.
   figure.sure = catching || !feet.length || height > figure.tall + 0.05 ? 0 : Math.min(1, figure.sure + PHYS_DT / FIGURE_MOTION.back);
   if (heldAsWhole(pelvis)) figure.motion.free = 0; else if (!catching) figure.motion.free += PHYS_DT;
   stepMotion(figure, catching);
-  figure.tall = FIGURE_STEADY.height + (figure.motion.tall - STOOD) * figure.sure;
+  nurse(figure);
+  figure.tall = FIGURE_STEADY.height + (figure.motion.tall - STOOD) * figure.sure - figure.pain.low;
   if (!stepFeet(figure, feet, weight, height)) { topple(figure, weight); return; }
   if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
 }
