@@ -287,7 +287,7 @@ export function renderShadowMap() {
   sceneState.shadowMatrix.multiply(sceneState.shadowCam.matrixWorldInverse);
   sceneState.water.visible = false;
   sceneState.modeCue.visible = false;   // cue ring never casts
-  sceneState.shadowBody.visible = true;
+  sceneState.playerFigure.visible = true;
   sceneState.scene.overrideMaterial = sceneState.shadowDepthMat;
   // White clear = packed depth 1.0 (far), so empty texels are lit.
   sceneState.renderer.setClearColor(0xffffff, 1);
@@ -296,7 +296,7 @@ export function renderShadowMap() {
   renderLampShadows();
   sceneState.renderer.setRenderTarget(null);
   sceneState.scene.overrideMaterial = null;
-  sceneState.shadowBody.visible = false;
+  sceneState.playerFigure.visible = false;
   sceneState.water.visible = true;
   updateModeCue();   // restore for the camera pass
   sceneState.renderer.setClearColor(0xc3cbc4, 1);

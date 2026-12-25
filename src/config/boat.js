@@ -45,4 +45,4 @@ export var BOB_RISE = 0.01;    // ...and rises this far between footfalls
 export var BOB_HZ = 13;        // bob offset update rate (sample-and-hold)
 
 export var PITCH_UP = 1.45;
-export var PITCH_DOWN = -55 * Math.PI / 180;
+export var PITCH_DOWN = -PITCH_UP;

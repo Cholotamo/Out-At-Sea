@@ -2,11 +2,20 @@
  * @module player/movement
  * Substepped player movement, bulwark clamping, circle-vs-box wall sliding,
  * weight-tiered prop blocking with heavy slow-cargo yielding, knockback decay,
- * carried-item walk speed scaling, deck/companionway/cabin standing level, and head bob.
+ * carried-item walk speed scaling, deck/companionway/cabin standing level, and head bob
+ * (one step per tread in the companionway).
  */
 
 import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
-import { standingLevelY } from "../config/cabin.js";
+import {
+  onStairs,
+  stairCount,
+  STAIR_BOB_DOWN,
+  STAIR_BOB_UP,
+  STAIR_SPEED,
+  standingLevelY,
+  STEP_DEPTH
+} from "../config/cabin.js";
 import { PLAYER_KNOCKBACK_DECAY, PROP_HEAVY_YIELD_MASS } from "../config/interaction.js";
 import {
   FOOTING_DEADZONE_G,
@@ -205,12 +214,18 @@ export function updatePlayer(dt) {
     gz = gLocal.z;
     gSlope = Math.hypot(gx, gz);
   }
+  var wasWalking = player.walking;
   player.walking = mag > 0.001;
   if (player.walking) {
+    // Setting off, the first step is half a stride: that far from landing is where a foot is when standing.
+    if (!wasWalking && player.bobAmp < 0.05) player.bobPhase = (Math.floor(player.bobPhase / Math.PI) + 0.5) * Math.PI;
     var inputLen = Math.hypot(ix, iz);
     var nx = ix / inputLen, nz = iz / inputLen;
     var baseDirX = cos * nx - sin * nz;
     var baseDirZ = -sin * nx - cos * nz;
+    if (onStairs(player.x, player.z)) {
+      speed = Math.min(speed, WALK + (STAIR_SPEED - WALK) * Math.abs(baseDirZ));
+    }
     if (!boatState.seaCalm && gSlope > 1e-4) {
       var downDot = (baseDirX * gx + baseDirZ * gz) / 9.81;
       var slopeBias = Math.max(-WALK_SLOPE_MAX,
@@ -249,7 +264,19 @@ export function updatePlayer(dt) {
   // bulwark or cabin, the feet stop too. Footstep sounds follow it as well,
   // so it advances even when reduced motion hides the bob.
   var travelled = Math.hypot(player.x - startX, player.z - startZ);
-  player.bobPhase += (travelled / BOB_GAIT) * Math.PI * 2;
+  player.stride = BOB_GAIT / 2;
+  var steps = travelled / player.stride, stairBob = 0;
+  var climbed = player.z - startZ;
+  if (travelled > 0 && onStairs(player.x, player.z)) {
+    // Going along the companionway, one step per tread, drawn towards landing mid-tread.
+    var along = Math.abs(climbed) / travelled, down = climbed < 0;
+    var off = stairCount(player.z, down) - player.bobPhase / Math.PI;
+    off -= Math.round(off);
+    stairBob = along * (down ? STAIR_BOB_DOWN : STAIR_BOB_UP);
+    steps += along * (travelled / STEP_DEPTH * (1 + Math.max(-0.6, Math.min(0.8, 2.5 * off))) - steps);
+    player.stride += (STEP_DEPTH - player.stride) * along;
+  }
+  player.bobPhase += steps * Math.PI;
 
   if (runtimeState.reducedMotion) {
     player.bobAmp = 0;
@@ -259,15 +286,16 @@ export function updatePlayer(dt) {
     // Amplitude follows real speed; it eases in as you set off
     // and settles back to centre when you stop, never snapping.
     var targetAmp = actualSpeed < 0.04 ? 0
-      : Math.min(1, actualSpeed / (WALK * 0.9));
+      : stairBob || Math.min(1, actualSpeed / (WALK * 0.9));
     var ampRate = targetAmp > player.bobAmp ? 7 : 4.2;
     player.bobAmp += (targetAmp - player.bobAmp) * (1 - Math.exp(-ampRate * dt));
     if (targetAmp === 0 && player.bobAmp < 0.002) player.bobAmp = 0;
     // Sample-and-hold the offset at BOB_HZ for the steppy,
     // low-update-rate feel; look and translation are untouched.
     player.bobTimer += dt;
-    if (player.bobTimer >= 1 / BOB_HZ) {
-      player.bobTimer %= 1 / BOB_HZ;
+    var hold = 1 / (stairBob ? 2 * BOB_HZ : BOB_HZ);   // quick steps need more samples
+    if (player.bobTimer >= hold) {
+      player.bobTimer %= hold;
       var amp = player.bobAmp;
       // Two dips per gait cycle, sharpened so the eye drops
       // into each footfall instead of gliding through it.

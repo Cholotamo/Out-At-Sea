@@ -24,7 +24,8 @@ import { updateLightShafts } from "./world/lightShafts.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
 import { buildFigure } from "./world/figure.js";
-import { buildShadowBody, syncCameraAndShadow } from "./player/silhouette.js";
+import { syncCameraAndShadow } from "./player/silhouette.js";
+import { buildPlayerFigure, updatePlayerFigure } from "./player/figure/index.js";
 import { updatePlayer } from "./player/movement.js";
 import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
@@ -66,6 +67,7 @@ function animate() {
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();
     syncCameraAndShadow();
+    updatePlayerFigure(dt);
     updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
@@ -106,7 +108,7 @@ function boot() {
   buildFigure();
   buildFenders();
 
-  buildShadowBody();
+  buildPlayerFigure();
   initModeCue();
   initGrabReticles();
   // MUST run after all boat geometry/props are mounted on sceneState.boatRoot.
@@ -129,6 +131,7 @@ function boot() {
 
   // Place the camera and shadow silhouette for the very first frame.
   syncCameraAndShadow();
+  updatePlayerFigure(0);
 
   runtimeState.lastT = performance.now();
   runtimeState.elapsed = 0;

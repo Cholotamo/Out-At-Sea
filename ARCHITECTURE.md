@@ -44,7 +44,7 @@ src/
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
-    figure.js                 The figure: limbs, joints and their limits, weight, hand strength on it, spawn
+    figure.js                 Both figures' limbs and joints; the NPC's weight, balance, pain, spawn; `PLAYER_FIGURE`: steps, bowing, turning
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
@@ -59,6 +59,10 @@ src/
     hands.js                  hands (-1/+1), activeHand, pockets, pocketAnims, timing guards
     input.js                  keys, pointer/touch maps, twoTouch, pairTapCandidate, joystick refs
     audio.js                  AudioContext, buses, decoded buffer cache, variant history, crossfade loops, creak cooldowns/stride state, impact voice cap/cooldowns/counters, continuous voice map/telemetry, live spatial & roll metrics
+
+  figure/                     Shared by both kinds of figure, the NPC and the player's
+    shape.js                  The mannequin's limbs, once per side
+    recordings.js             The recorded movement and blending a pose from it
 
   audio/
     index.js                  Public audio facade (initAudioSystem, startAudioOnPlay, updateAudio, creak/impact/slam/splash triggers, stopAllContinuousVoices, mute, snapshot)
@@ -88,12 +92,16 @@ src/
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
-    figure.js                 The figure, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
+    figure.js                 The NPC, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
     props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
-    silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow(), shadow rig
-    movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob
+    silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
+    movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
+    figure/                   The player's figure: posed each frame, seen only as the player's shadow (`?body=1` shows it ahead)
+      steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
+      pose.js                 All limbs round those feet: eyes at the camera, recorded arms and chest, legs reaching the feet
+      index.js                One mesh for the shadow passes; `buildPlayerFigure()`, `updatePlayerFigure()`
 
   physics/
     world.js                  Rapier init, kinematic boatBody w/ merged deck strips, prop/joint bodies (6-sided hex rolling bucket), speed-gated CCD, overboard water forces, updateAudioMotion() slide/roll/hinge tracking, stepPhysics()
@@ -104,7 +112,7 @@ src/
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, hooks to hang from, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
-    figure/                   The figure (active ragdoll), unused for now: aboard only with ?figure=1. Files use only those listed above them
+    figure/                   The NPC (active ragdoll), unused for now: aboard only with ?figure=1. Files use only those listed above them
       body.js                 Looking at it: how it is turned, its weight, the floor below and room around
       motion.js               The recordings its muscles follow: standing, walking and turning blended by pace and turn, kept in time with the foot it stands on; getting up (`RISES`)
       steps.js                The braced figure's feet: when and where it steps to catch its weight, feet planted or carried along the recorded walk, legs bent to reach
@@ -150,9 +158,9 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Module | Export | Owns |
 | --- | --- | --- |
 | `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
-| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
+| `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `playerFigure`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
-| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
+| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `stride`, `bobAmp`, `bobTimer`, `bobY`, `figure`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `magnets`, `lantern`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
@@ -164,7 +172,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
 3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFigure()`, `buildFenders()`
-4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
+4. `buildPlayerFigure()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`), then `mergeShadowCasters()`
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
 7. `initStartFlow()`, `initKeyboard()`, `initMouse()`, `initPointerEvents()`, `initJoystick()`, `initTouchRecovery()`, `initAudioSystem()`
@@ -181,7 +189,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 5. `updateHeldTargetVelocity(dt)`
 6. `stepPhysics(dt, prevPlayerX, prevPlayerZ)` (fixed 60 Hz, max 3 substeps; runs `stepBoatBuoyancy()`, `applyWaterForces()` + splashes, `world.step(eventQueue)`, contact force impact drain, joint limit slams & `updateAudioMotion()` inside `boatState.inPhysicsStep`)
 7. `syncBoatVisual()` (interpolates `sceneState.boatRoot` and updates water shader `uWaveTime` / `uWaveAmpScale`)
-8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
+8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`), then `updatePlayerFigure(dt)`
 9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, footsteps, pocket rustles & latch clicks, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & cabin/door filters, refreshes `?audioDebug=1` telemetry)
 10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
 11. `syncPropMeshes()`
@@ -217,6 +225,8 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | The figure wriggling loose (`figure.wriggle`, `rounds`, `tried`, `rolled`, `stuck`, `failed`, `gaveUp`): where it cannot get up, it rolls to the nearest safe clear spot; keeps still when over 40% of it hangs over the sea | `src/config/figure.js` (`FIGURE_WRIGGLE`), `src/physics/figure/wriggle.js`, `src/physics/figure/rise.js` |
 | The figure's recorded motion (`figure.motion`: `walk`, `turn`, `phase`, `legs`, wanted limb turns and foot places; `figure.carry` the foot in the air, `figure.planted` where each foot stands) | `src/assets/motion/figure.json`, `src/config/figure.js` (`FIGURE_MOTION`), `src/physics/figure/motion.js`, `src/physics/figure/joints.js` (`follow`), `src/physics/figure/steps.js`, `tools/figureMotion.mjs` |
 | The figure walking to an order (`figure.order`, `go`, `spin`, `arrived`, `blocked`): a lone tap toggles come / stay; it turns, walks, curving a little to stay on course, stops at arm's length and waits when something is in the way | `src/config/figure.js` (`FIGURE_WALK`), `src/physics/figure/walk.js`, `src/physics/figure/steps.js`, `src/interaction/orders.js`, `src/input/touchGestures.js` (`noteTap`), `src/input/pointerEvents.js` |
+| The player's figure (`player.figure`: `steps`, `pose`): casts the player's shadow, moves nothing. Walking, a foot lands on each footfall; standing, feet stay planted until the body has turned or moved off them | `src/player/figure/`, `src/config/figure.js` (`PLAYER_FIGURE`), `src/figure/`, [design notes](docs/figure-design.md) |
+| Walking the companionway: at most 1.2 m/s, one footfall per tread mid-tread, a full bob going down and half going up | `src/config/cabin.js` (`STAIR_*`, `stairCount()`), `src/player/movement.js` |
 | Lantern: `tuning.grabAt` (held by the handle), `tuning.hangs` (weight carried at the grip), `worldState.lantern.lit`; hangs by a joint from a `hook` magnet | `src/world/props.js`, `src/config/lantern.js`, `src/physics/magnets.js`, `src/physics/handPhysics.js`, `src/render/lampLight.js` |
 | Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |

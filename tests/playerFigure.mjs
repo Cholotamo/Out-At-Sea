@@ -1,0 +1,129 @@
+/**
+ * The player's figure: only a shadow, never seen or felt. Its feet land on the footfalls and stay put
+ * in between, on every tread of the companionway; standing, they step round after a turn without a sound;
+ * its eyes stay at the camera; and nothing let go of straight below the player jumps or sinks.
+ */
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+  await page.goto(pageUrl + '?test=1');
+  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
+  const r = await page.evaluate(() => {
+    const t = window.__littleTugTest, l = t.player, S = t.sceneState, F = l.figure, out = {};
+    t.startPlay(false); t.setSeaCalm(true);
+    const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(3).toLowerCase(), bubbles: true }));
+    const put = (x, z, yaw) => {
+      Object.assign(l, { x: 0, z: -5, yaw, pitch: 0, vx: 0, vz: 0, knockVx: 0, knockVz: 0, bobAmp: 0 });
+      frame();   // from far off, so it starts afresh
+      l.x = x; l.z = z; frame();
+    };
+    const frame = () => { t.updatePlayer(1 / 60); t.syncCameraAndShadow(); t.updatePlayerFigure(1 / 60); };
+    const feet = () => F.steps.feet.map((f) => ({ x: f.at.x, y: f.at.y, z: f.at.z, up: !!f.swing }));
+    // Walk so many frames; note what the feet do, and where each lands.
+    const walk = (code, n) => {
+      const o = { slip: 0, landed: [], falls: 0, late: 0, reach: 0, fastest: 0, eye: 0 };
+      key('keydown', code);
+      let was = feet(), step = Math.floor(l.bobPhase / Math.PI), since = 9, z = l.z;
+      for (let i = 0; i < n; i++) {
+        frame();
+        const now = feet(), s = Math.floor(l.bobPhase / Math.PI);
+        if (s > step) { o.falls++; since = 0; } else since++;
+        step = s;
+        now.forEach((f, k) => {
+          if (!f.up && !was[k].up) o.slip = Math.max(o.slip, Math.hypot(f.x - was[k].x, f.z - was[k].z));
+          if (!f.up && was[k].up) { o.landed.push([k, +f.z.toFixed(2), +f.y.toFixed(3)]); o.late = Math.max(o.late, since); }
+          o.reach = Math.max(o.reach, Math.hypot(f.x - l.x, f.z - l.z));
+        });
+        o.fastest = Math.max(o.fastest, Math.abs(l.z - z) * 60); z = l.z;
+        was = now;
+      }
+      key('keyup', code);
+      for (let i = 0; i < 90; i++) frame();
+      o.rest = feet();
+      return o;
+    };
+
+    put(1.6, 8.5, 0); out.ahead = walk('KeyW', 100);
+    put(1.6, 5, 0); out.back = walk('KeyS', 75);
+    put(-1.5, 8, 0); out.side = walk('KeyD', 80);
+    t.constrained.length = 0;   // no door in the way
+    put(-0.93, 5.2, 0); out.down = walk('KeyW', 120);
+    put(-0.93, 2, Math.PI); out.up = walk('KeyW', 95);
+
+    // Turning on the spot: a small look moves no foot, a big one brings both round, and no footfall.
+    put(0, 7.5, 0);
+    const from = feet(), phase = l.bobPhase;
+    l.yaw = 0.3; for (let i = 0; i < 60; i++) frame();
+    out.glance = Math.max(...feet().map((f, k) => Math.hypot(f.x - from[k].x, f.z - from[k].z)));
+    l.yaw = 2.2; for (let i = 0; i < 90; i++) frame();
+    out.turned = F.steps.feet.map((f) => Math.abs(f.yaw - 2.2));
+    out.quiet = l.bobPhase === phase;
+
+    // The head is where the camera is, looking anywhere.
+    out.head = [-1.45, -0.9, 0, 1.45].map((pitch) => {
+      l.pitch = pitch; for (let i = 0; i < 90; i++) frame();
+      const h = F.pose.limbs.head.at, g = S.playerFigure.position;
+      return S.camera.position.distanceTo(h.clone().add(g));
+    });
+
+    // Seen only by the shadow cameras, and in one draw.
+    const meshes = []; S.playerFigure.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    out.meshes = meshes.length;
+    out.unseen = meshes.every((m) => !m.layers.test(S.camera.layers)) && !S.playerFigure.visible;
+    out.finite = Array.from(F.geometry.attributes.position.array).every(Number.isFinite);
+
+    // Let go of a mug straight below the eyes.
+    l.pitch = -1.45; l.yaw = 0; frame();
+    const mug = t.props.find((p) => p.name === 'mug');
+    const e = t.eyePos();
+    mug.body.setTranslation({ x: e.x, y: e.y - 0.5, z: e.z - 0.1 }, true); mug.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    t.syncPropMeshes();
+    t.grabProp({ prop: mug, point: mug.group.position.clone(), dist: 0.5 }, 'pointer', 1);
+    const px = l.x, pz = l.z; let top = 0;
+    for (let i = 0; i < 40; i++) { frame(); t.updateHandDepth(1 / 60); t.stepPhysics(1 / 60, l.x, l.z); }
+    t.releaseGrab(false);
+    for (let i = 0; i < 150; i++) {
+      frame(); t.stepPhysics(1 / 60, l.x, l.z);
+      const v = mug.body.linvel(); top = Math.max(top, Math.hypot(v.x, v.z), v.y);
+    }
+    out.mug = { y: mug.body.translation().y - t.playerFeetWorld().y, top, moved: Math.hypot(l.x - px, l.z - pz) };
+    return out;
+  });
+
+  for (const way of ['ahead', 'back', 'side', 'down', 'up']) {
+    const w = r[way];
+    assert.ok(w.falls >= 2 && w.landed.length >= w.falls - 1, `${way}: steps (${JSON.stringify(w)})`);
+    assert.ok(w.slip < 1e-6, `${way}: planted feet stay put (${w.slip})`);
+    assert.ok(w.late <= 1, `${way}: feet land on the footfall (${w.late} frames off)`);
+    assert.ok(w.reach < 0.95, `${way}: feet stay under it (${w.reach})`);
+    w.landed.slice(1).forEach((f, i) => assert.notEqual(f[0], w.landed[i][0], `${way}: left and right take turns`));
+    assert.ok(w.rest.every((f) => !f.up), `${way}: both feet down once stopped`);
+  }
+  // Two treads: 11.7 and 23.3 cm below the deck, each met by a foot, mid-tread, at a careful pace.
+  for (const way of ['down', 'up']) for (const y of [1.68 - 0.35 / 3, 1.68 - 0.7 / 3]) {
+    assert.ok(r[way].landed.some((f) => Math.abs(f[2] - y) < 0.002), `${way}: a foot on the tread at ${y.toFixed(2)}`);
+  }
+  assert.ok(r.glance < 0.01, `a glance moves no foot (${r.glance})`);
+  assert.ok(r.turned.every((a) => a < 0.4), `both feet come round (${r.turned})`);
+  assert.ok(r.quiet, 'turning makes no footfall');
+  assert.ok(r.head.every((d) => d < 0.4), `head at the camera (${r.head})`);
+  assert.equal(r.meshes, 1); assert.ok(r.unseen, 'never seen by the player'); assert.ok(r.finite);
+  assert.ok(r.mug.y > -0.02 && r.mug.y < 0.3 && r.mug.top < 2 && r.mug.moved < 0.01, `mug let go underfoot: ${JSON.stringify(r.mug)}`);
+  assert.deepEqual(errors, []);
+  console.log('[PASS] player figure', JSON.stringify({ down: r.down.landed, up: r.up.landed, head: r.head, mug: r.mug }));
+} finally {
+  await browser.close();
+}

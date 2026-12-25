@@ -7,15 +7,12 @@
  */
 
 import { THREE } from "../../lib/three.js";
-import LOOPS from "../../assets/motion/figure.json";
+import { addLoop as add, LOOPS, ORDER } from "../../figure/recordings.js";
 import { FIGURE_MOTION, FIGURE_WALK } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
 import { boatLocalToWorldDir } from "../boatPhysics.js";
 import { facingOf } from "./body.js";
 
-// The order of limbs in the recordings; before them, how far the hips are to the side and how high.
-var ORDER = ["pelvis", "chest", "head", "right upper arm", "left upper arm", "right forearm", "left forearm",
-  "right thigh", "left thigh", "right shin", "left shin", "right foot", "left foot"];
 // Left and right of each limb in that order, for a movement seen in a mirror.
 var OTHER = [0, 1, 2, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11];
 /** Getting up, by how it lies. Its frames start with where the hips are from where they end up. */
@@ -36,22 +33,6 @@ export function newMotion() {
     from: ORDER.map(function () { return new THREE.Quaternion(); }), after: 0,
     // `arms`: how far they are thrown out to balance; `free`: s it stood steady since you last held it.
     stand: 0, phase: 0, walk: 0, turn: 0, legs: 0, lean: 0, look: 0, going: 0, arms: 0, free: 0 };
-}
-
-/** Add a loop at `phase` (0..1) with this much weight; quaternions are summed and normalised at the end. */
-function add(motion, loop, phase, weight) {
-  if (weight < 1e-3) return;
-  var frames = loop.frames, at = (phase % 1) * frames.length, i = Math.floor(at), u = at - i;
-  var a = frames[i], b = frames[(i + 1) % frames.length];
-  motion.side += weight * (a[0] + (b[0] - a[0]) * u);
-  motion.tall += weight * (a[1] + (b[1] - a[1]) * u);
-  ORDER.forEach(function (name, k) {
-    var sum = motion.turns[name], j = 2 + 4 * k;
-    _q.set(a[j], a[j + 1], a[j + 2], a[j + 3]); _p.set(b[j], b[j + 1], b[j + 2], b[j + 3]);
-    _q.slerp(_p, u);
-    var w = _q.x * sum.x + _q.y * sum.y + _q.z * sum.z + _q.w * sum.w < 0 ? -weight : weight;
-    sum.set(sum.x + _q.x * w, sum.y + _q.y * w, sum.z + _q.z * w, sum.w + _q.w * w);
-  });
 }
 
 /** Take the pose of getting up at `clock` seconds. Returns where the hips are, facing -z. */

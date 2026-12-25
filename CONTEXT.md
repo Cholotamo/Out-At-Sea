@@ -165,7 +165,7 @@ The dull sound of anything landing on something soft, or of something soft landi
 _Avoid_: Soft impact, mattress sound
 
 **Footfall**:
-The moment a walking foot lands, which is also the lowest point of the head bob. Sliding with the tilt of the boat makes no footfalls.
+The moment a walking foot lands, which is also the lowest point of the head bob. Sliding with the tilt of the boat makes no footfalls, nor does turning on the spot. In the companionway there is one per tread.
 _Avoid_: Step timer, stride
 
 **Rustle**:

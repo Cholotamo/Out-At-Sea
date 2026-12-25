@@ -45,7 +45,7 @@ export var sceneState = {
   waterMat: null,
   deckMesh: null,
   flagGroup: null,
-  shadowBody: null,
+  playerFigure: null,
   lightShafts: null,
   shaftDust: null,
 

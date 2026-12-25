@@ -57,7 +57,7 @@ Read the matching note before changing these areas; each records agreed decision
 
 - `docs/special-interactions.md`: objects acting on other objects, and why hold styles are left alone
 - `docs/cabin-design.md`: the cabin and its build slices
-- `docs/figure-design.md`: the NPC (active ragdoll), paused and only aboard with `?figure=1`, and the player's figure, which casts the player's shadow (being designed)
+- `docs/figure-design.md`: the NPC (active ragdoll), paused and only aboard with `?figure=1`, and the player's figure, which casts the player's shadow (slice 1 of 3 built)
 - `docs/performance.md`: speed, merged shadows, and what must never be merged
 
 ## Documentation

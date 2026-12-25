@@ -68,3 +68,21 @@ export function standingLevelY(x, z) {
   var t = (z - RAMP_Z_END) / (CABIN_Z_AFT - RAMP_Z_END);
   return CABIN_FLOOR_Y + (DECK_WORLD_Y - CABIN_FLOOR_Y) * t * t * (3 - 2 * t);
 }
+
+/* ================= The player on the steps =================
+   Each tread is heard and felt, so there the player takes a short step per tread and
+   goes a little slower. `STAIR_AHEAD` is how far a landing foot is ahead of the body. */
+export var STAIR_SPEED = 1.2;            // m/s at most, going straight up or down
+export var STAIR_AHEAD = 0.12;
+export var STAIR_BOB_DOWN = 1;           // share of the full head bob: going down lands harder
+export var STAIR_BOB_UP = 0.5;
+
+/** Is the player where a step should land on each tread, from the last on deck to the first on the floor? */
+export function onStairs(x, z) {
+  return x > DOORWAY_X_MIN && x < DOORWAY_X_MAX && z > STEPS_Z_END - STEP_DEPTH && z < CABIN_Z_AFT + STEP_DEPTH;
+}
+/** How many steps along the stairs the player is; whole when a foot should be landing mid-tread. */
+export function stairCount(z, down) {
+  var first = CABIN_Z_AFT - STEP_DEPTH / 2;
+  return down ? (first + STAIR_AHEAD - z) / STEP_DEPTH : (z - first + STAIR_AHEAD) / STEP_DEPTH;
+}

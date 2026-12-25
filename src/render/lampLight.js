@@ -196,7 +196,7 @@ export function renderLampShadows() {
   // Its own frame would black out the light: the dark spot under the base is
   // drawn by the shader instead. Nor may the holder's own chest swallow the flame.
   group.visible = false;
-  var body = sceneState.shadowBody, hadBody = body.visible;
+  var body = sceneState.playerFigure, hadBody = body.visible;
   if (Math.hypot(body.position.x - group.position.x, body.position.z - group.position.z) < 0.34) {
     body.visible = false;
   }

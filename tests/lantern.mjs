@@ -187,8 +187,8 @@ async function run() {
       home(); others.forEach((p, i) => { place(p, -1.4 + i * 0.4, 2.2, 7.5); }); step(200);
       const rt = S.rt, u = S.lampUniforms, R = S.renderer;
       function draw(bodyAt) {
-        t.syncBoatVisual(); t.syncCameraAndShadow();
-        if (bodyAt) { S.shadowBody.position.x = bodyAt[0]; S.shadowBody.position.z = bodyAt[1]; } t.syncPropMeshes();
+        t.syncBoatVisual(); t.syncCameraAndShadow(); t.updatePlayerFigure(0);
+        if (bodyAt) { S.playerFigure.position.x = bodyAt[0]; S.playerFigure.position.z = bodyAt[1]; } t.syncPropMeshes();
         t.updateLampLight(); for (let i = 0; i < 6; i++) t.renderShadowMap();
       }
       function seen(x, y, z, from, bodyAt) {
@@ -206,8 +206,8 @@ async function run() {
         ceiling: seen(0.4, 3.65, 0.4, [-0.4, -0.6]), floor: seen(0.1, FLOOR, 0.4, [0, -1.0]),
         underTable: seen(0.72, FLOOR, 0.05, [-0.2, -0.3])
       };
-      const spot = [2.04, 2.2, 0.4, [1.5, 2.0]];
-      out.ownShadow = [seen(...spot), seen(...spot, [1.45, 0.4])];
+      const spot = [2.04, 1.9, 0.4, [1.5, 2.0]];
+      out.ownShadow = [seen(...spot), seen(...spot, [1.45, 0.3])];
       out.quality = [0, 1, 2, 3, 4].map((q) => { S.shadowQuality = q; u.uShadowTaps.value = q ? 4 : 8; return seen(0.6, FLOOR + 0.75, 0.1, [0.0, 1.6]); });
       S.shadowQuality = 0; u.uShadowTaps.value = 8;
       grab(); l.yaw += 1.4; step(60); drop();

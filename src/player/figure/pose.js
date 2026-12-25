@@ -1,0 +1,129 @@
+/**
+ * @module player/figure/pose
+ * Poses the limbs of the player's figure round its feet (steps.js): its eyes are where the camera
+ * is, its chest and arms move as recorded, and its legs reach from the hips to the feet. World
+ * directions, measured from the point on the floor the player stands at. Nothing here moves the player.
+ */
+
+import { THREE } from "../../lib/three.js";
+import { EYE } from "../../config/boat.js";
+import { PLAYER_FIGURE as P } from "../../config/figure.js";
+import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
+import { eachLimb } from "../../figure/shape.js";
+import { player } from "../../state/player.js";
+import { boatState } from "../../state/boat.js";
+import { activeBoatQuat, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
+import { bow, smooth, wrap } from "./steps.js";
+
+var V = THREE.Vector3, Q = THREE.Quaternion;
+var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
+var _q = new Q(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
+
+// Lengths, from the joints in config/figure.js.
+var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
+var UPPER_ARM = 0.29, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.11, HEEL = 0.07;
+
+/** Each limb: where its upper joint is (`at`), how it is turned (`turn`), and how far it is stretched. */
+export function newPose() {
+  var limbs = {}, turns = {};
+  eachLimb(function (limb, name) { limbs[name] = { at: new V(), turn: new Q(), long: 1 }; });
+  ORDER.forEach(function (name) { turns[name] = new Q(); });
+  return { limbs: limbs, rec: { turns: turns, side: 0, tall: 0 }, stand: 0, sink: 0,
+    ankles: [new V(), new V()], soles: [new Q(), new Q()] };
+}
+
+function recorded(pose, steps, dt) {
+  var rec = pose.rec;
+  ORDER.forEach(function (name) { rec.turns[name].set(0, 0, 0, 0); });
+  pose.stand = (pose.stand + dt / LOOPS.stand.time) % 1;
+  addLoop(rec, LOOPS.stand, pose.stand, 1 - steps.walk);
+  // The recording's right foot lands at `P.landsAt`; backwards it plays in reverse.
+  var round = player.bobPhase / Math.PI / 2 - 0.5, at = P.landsAt + (steps.back ? -round : round);
+  addLoop(rec, LOOPS.walk, at - Math.floor(at), steps.walk);
+  ORDER.forEach(function (name) { rec.turns[name].normalize(); });
+}
+
+/** Ankle and sole of a foot rolled `pitch` over its ball (or, toes up, its heel). */
+function placeFoot(foot, feet, ankle, sole) {
+  var from = foot.pitch > 0 ? -BALL : HEEL, c = Math.cos(foot.pitch), s = Math.sin(foot.pitch);
+  var ahead = from * c + ANKLE * s - from, up = ANKLE * c - from * s;
+  _v.set(foot.at.x - Math.sin(foot.yaw) * ahead, foot.at.y + up, foot.at.z - Math.cos(foot.yaw) * ahead);
+  ankle.copy(boatLocalToWorldPoint(_v)).sub(feet);
+  sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP, foot.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -foot.pitch));
+}
+
+/** Turn a hanging limb so it points from `a` to `b`, its front towards `front`. */
+function point(limb, a, b, front) {
+  var y = _v.copy(a).sub(b).normalize(), z = _w.copy(front).addScaledVector(y, -front.dot(y)).normalize().negate();
+  _m.makeBasis(new V().crossVectors(y, z), y, z);
+  limb.at.copy(a);
+  limb.turn.setFromRotationMatrix(_m);
+}
+/** Two limbs reaching from `a` to `b`, bending towards `front`, stretched if that is too far. */
+function reach(upper, lower, a, b, l1, l2, front) {
+  var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
+  l1 *= long; l2 *= long;
+  var along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+  var dir = b.clone().sub(a).normalize();
+  var side = front.clone().addScaledVector(dir, -front.dot(dir)).normalize();
+  var joint = a.clone().addScaledVector(dir, along).addScaledVector(side, out);
+  point(upper, a, joint, front); point(lower, joint, b, front);
+  upper.long = lower.long = long;
+}
+
+/** Pose every limb for this frame. `feet`: where the player stands, in the world. */
+export function poseBody(pose, steps, feet, dt) {
+  recorded(pose, steps, dt);
+  var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
+  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag;
+  var bend = -player.pitch * (player.pitch > 0 ? P.lookBack : P.lookDown) + P.bow * bow();
+
+  // A little uphill against the roll, like anyone keeping their feet.
+  var deckUp = _v.copy(UP).applyQuaternion(activeBoatQuat());
+  var lean = new Q().setFromUnitVectors(UP, new V(-deckUp.x * P.againstRoll, 1, -deckUp.z * P.againstRoll).normalize());
+  function turned(limb, about, forward) {
+    return limb.copy(lean).multiply(_q.setFromAxisAngle(UP, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
+  }
+  turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
+  turned(L.chest.turn, chest, bend).multiply(rec.chest);
+  L.head.turn.setFromAxisAngle(UP, view).multiply(_q.setFromAxisAngle(RIGHT,
+    Math.max(player.pitch, -bend - P.neck)));
+
+  // From the hips up, then all of it moved so the eyes are where the camera is.
+  L.pelvis.at.set(0, 0, 0);
+  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
+  L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+  var shift = new V(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
+  shift.y += EYE + player.bobY;
+
+  // Hips sink as far as the legs need to reach both feet.
+  var hip = steps.feet.map(function (foot, i) {
+    placeFoot(foot, feet, pose.ankles[i], pose.soles[i]);
+    return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(shift);
+  });
+  var need = 0, full = (THIGH + SHIN) * P.legStretch;
+  steps.feet.forEach(function (foot, i) {
+    var a = pose.ankles[i], flat = Math.hypot(hip[i].x - a.x, hip[i].z - a.z);
+    var top = a.y + Math.sqrt(Math.max(0.1, full * full - flat * flat));
+    // A foot in the air only counts as it comes down.
+    var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
+    need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
+  });
+  pose.sink += (Math.min(need, P.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 22 : 9)) : 1);
+  shift.y -= pose.sink;
+  [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
+
+  steps.feet.forEach(function (foot, i) {
+    var side = foot.side > 0 ? "right " : "left ";
+    hip[i].y -= pose.sink;
+    var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
+    reach(L[side + "thigh"], L[side + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
+    L[side + "foot"].at.copy(pose.ankles[i]);
+    L[side + "foot"].turn.copy(pose.soles[i]);
+    var upper = L[side + "upper arm"], fore = L[side + "forearm"];
+    turned(upper.turn, chest, 0).multiply(rec[side + "upper arm"]);
+    turned(fore.turn, chest, 0).multiply(rec[side + "forearm"]);
+    upper.at.set(SHOULDER[0] * foot.side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+    fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
+  });
+}

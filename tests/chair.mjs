@@ -239,8 +239,8 @@ async function run() {
       const steps = (frames, k) => { const r = { tilt: 0, heldFor: 0 }; const p0 = at().z; key(k, true);
         step(frames, () => { r.tilt = Math.max(r.tilt, tilt()); if (held()) r.heldFor++;}); key(k, false);
         return { ...r, frames, from: p0, z: at().z, feet: at().y - HALF, player: t.player.z }; };
-      out.up = steps(170, 'w');
-      out.down = steps(200, 's');
+      out.up = steps(195, 'w');   // slower on the companionway, a step per tread
+      out.down = steps(225, 's');
       if (held()) letGo();
 
       // 7. Walking into it shoves it along upright.

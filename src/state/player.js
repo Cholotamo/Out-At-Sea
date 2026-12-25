@@ -19,10 +19,12 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
  * @property {number} knockVz - Transient Z knockback velocity from heavy/fast prop impacts (m/s)
  * @property {boolean} walking - Move input held this frame (false while merely sliding on the tilt)
  * @property {number} bobPhase - Stride phase for head bob
+ * @property {number} stride - Metres the player covers per step right now (shorter on the companionway)
  * @property {number} bobAmp - Current bob amplitude
  * @property {number} bobTimer - Sample-and-hold bob update timer
  * @property {number} bobY - Current vertical bob offset (m)
  * @property {number} feetY - Boat-local Y of the surface under the feet
+ * @property {any} figure - The player's figure, posed each frame (player/figure/)
  */
 
 /** @type {PlayerState} */
@@ -31,7 +33,8 @@ export var player = {
   vx: 0, vz: 0,
   knockVx: 0, knockVz: 0,
   walking: false,
-  bobPhase: 0, bobAmp: 0, bobTimer: 0,
+  bobPhase: 0, stride: 1, bobAmp: 0, bobTimer: 0,
+  figure: null,
   bobY: 0,
   // Boat-local Y of the surface under the feet — the standing
   // level. updatePlayer() reads it from standingLevelY(): the

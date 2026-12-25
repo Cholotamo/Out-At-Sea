@@ -3,7 +3,7 @@
 Status: **paused on 2026-12-25 and unused: it is only aboard with `?figure=1` in the address**, so other
 features can go first. Built and approved: slices 1 to 4, redone from recorded motion, with getting up,
 wriggling loose, hits, falls and pain (v0.15.1). Not built: grunts (the user picks the recordings) and
-slice 5, the player's figure, whose design talk is under way (last section). Words are defined in
+slice 5, which became the player's figure (last section). Words are defined in
 [CONTEXT.md](../CONTEXT.md). Everything up to that section is about the NPC, called just "the figure" there.
 
 ## Intent (agreed 2026-12-24)
@@ -294,9 +294,16 @@ what follows is our reading of the chapter titles.
 - *Thrown down the stairs*, *Explosions*: a hard fall is the way to judge limpness.
 - *Self-balancing Active Ragdolls*: slice 2, designed on its own from the title alone.
 
-## The player's figure (design talk under way, 2026-12-25)
+## The player's figure (agreed 2026-12-25)
 
-Settled so far; nothing here is built.
+Built in three slices, each with its own phone check:
+
+1. **Built (v0.16.0).** Standing, walking, turning, the companionway, looking straight down.
+2. Holding: arms on what is held, one hand or two, dragging the chair, doors, leaning, crouching for
+   what is held low, the lantern's light. Until then its arms only swing.
+3. Actions: reaching out to grab, pocketing, throwing with a follow-through.
+
+Agreed:
 
 - **Two kinds of figure, one shape.** The NPC keeps today's behaviour, unchanged and only aboard with
   `?figure=1`. The player's figure replaces the plain column that casts the player's shadow, always on.
@@ -318,3 +325,22 @@ Settled so far; nothing here is built.
 - **Empty hands swing and hang;** they reach only to grab, hold, pocket and throw.
 - **Everything casts in lamplight too,** the hand and arm holding the lantern included.
   Only a part the flame is actually inside is left out, or the room would go black.
+- **On a tilting deck it stands upright,** a foot flat on the slope each, leaning a little against the roll.
+- **You can look down as far as up (83°),** no longer only 55°. Bowed to look at its own feet, its hips and
+  feet shift back under a head that stays near the camera, so a thing held there hangs in front of it.
+- **The companionway is felt and heard tread by tread.** At full speed that would rattle, so the player goes
+  at most 1.2 m/s there; the bob is full going down and half going up. The camera keeps its smooth slope,
+  which runs up to 10 cm above the real treads, so its hips sink to reach them.
+- **Picking up from afar or off the floor** stays instant: it catches the thing on its way up. Holding
+  something low, it crouches for as long as that lasts, a foot forward at the furthest reach.
+- **Leaning stops at walls and rails;** the arm stretches for the rest.
+- **What is let go of over your own body** still passes through you until you are clear of it, as before.
+- **Its outline** is the NPC's mannequin for now; clothes may come later.
+- **`?body=1`** shows it a few steps ahead, for testing only.
+
+Learned while building:
+
+- **Setting off, the first footfall comes after half a stride.** It used to come anywhere within a whole one,
+  and the foot it stood on was left far behind.
+- **One metre a step is as far as its legs go.** The foot behind goes up on its toes and leaves early when out
+  of reach, and the hips sink a few centimetres.

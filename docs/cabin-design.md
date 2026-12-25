@@ -26,7 +26,8 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 - Cabin floor ~0.35m below deck level, two companionway steps down from
   the door, headroom ~2.3m.
 - Player: invisible smooth ramp / step-up allowance, gentle camera dip,
-  no snagging, no jump. Feet height must follow the sunken floor
+  no snagging, no jump. Since v0.16.0 a slower footfall per tread, each with its bob
+  (`docs/figure-design.md`). Feet height must follow the sunken floor
   (floor reach is feet-relative and must keep working).
 - Props: real step box colliders with corners, so dropped items clatter
   down tread by tread and can rest on a step. Collision groups: ramp
