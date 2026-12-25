@@ -21,6 +21,7 @@
         <h1>Out At Sea - Demo</h1>
         <div class="menu">
           <button class="btn" id="startBtn" type="button">Step inside</button>
+          <button class="btn quiet" id="characterBtn" type="button">Character</button>
           <button class="btn quiet" id="controlsBtn" type="button">Controls</button>
         </div>
       </div>
@@ -91,6 +92,12 @@
           </ul>
         </div>
         <button class="btn" id="controlsBack" type="button">Back</button>
+      </div>
+      <div class="character" id="menuCharacter" hidden>
+        <h2>Character</h2>
+        <div class="characterArea" id="characterArea" role="img" aria-label="Your character, standing with hands in the jacket pockets"></div>
+        <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
+        <button class="btn" id="characterBack" type="button">Back</button>
       </div>
       <div class="version" id="version">v%VERSION%</div>
     </div>

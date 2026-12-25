@@ -130,6 +130,25 @@ body.touch.playing #joystick { display: block; }
 }
 #menuControls[hidden] { display: none; }
 #menuControls .btn { flex: none; align-self: center; margin-top: 16px; }
+.character { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.character[hidden] { display: none; }
+.character h2 {
+  position: absolute; left: 0; right: 0; top: calc(18px + env(safe-area-inset-top, 0px));
+  margin: 0; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.characterArea { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.characterArea:active { cursor: grabbing; }
+.character p {
+  position: absolute; left: 0; right: 0; bottom: calc(80px + var(--bottom-pad));
+  margin: 0; color: var(--ink-dim); font-size: 12px; letter-spacing: 0.06em;
+}
+.character .btn { position: absolute; left: 50%; bottom: calc(22px + var(--bottom-pad)); margin-left: -52px; width: 104px; }
+.overlay:has(.character:not([hidden])) { background: none; }
+@media (max-height: 480px) {   /* a phone on its side: beside the character, not over its feet */
+  .character h2 { left: calc(24px + env(safe-area-inset-left, 0px)); right: auto; }
+  .character p { left: auto; right: 24px; bottom: calc(76px + var(--bottom-pad)); width: 150px; }
+  .character .btn { left: auto; right: 47px; margin: 0; }
+}
 .controls {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   touch-action: pan-y; text-align: left; font-size: 13px; line-height: 1.4;

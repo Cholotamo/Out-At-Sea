@@ -59,6 +59,14 @@ _Avoid_: Crewmate, ragdoll, the figure (when the player's figure could be meant)
 The player's own body. In play it is never seen itself, only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
 _Avoid_: Shadow body, silhouette, avatar
 
+**Character model**:
+What the player's figure looks like: the shapes of its thirteen limbs and what they are painted with. The figure poses it; another model could take its place.
+_Avoid_: Skin, avatar, mesh
+
+**Texture slot**:
+One part of a character model that is painted by one picture of its own (face, hair, jacket, trousers, boots), and can be given another.
+_Avoid_: Skin, material
+
 **Limp**:
 Said of the figure when its muscles are off, so it hangs, folds and lies as gravity has it.
 _Avoid_: Ragdolled, unconscious, dead

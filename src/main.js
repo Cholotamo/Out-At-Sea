@@ -39,6 +39,7 @@ import {
   initModeCue,
   updateGrabCue
 } from "./interaction/cues.js";
+import { characterScreen, drawCharacterScreen } from "./character/screen.js";
 import { initStartFlow } from "./startFlow.js";
 import { initKeyboard } from "./input/keyboard.js";
 import { initMouse } from "./input/mouse.js";
@@ -78,9 +79,13 @@ function animate() {
     }
     updateLightShafts();
     updateLampLight();
-    renderShadowMap();
-    sceneState.renderer.setRenderTarget(sceneState.rt);
-    sceneState.renderer.render(sceneState.scene, sceneState.camera);
+    if (characterScreen()) {
+      drawCharacterScreen(dt);
+    } else {
+      renderShadowMap();
+      sceneState.renderer.setRenderTarget(sceneState.rt);
+      sceneState.renderer.render(sceneState.scene, sceneState.camera);
+    }
     sceneState.renderer.setRenderTarget(null);
     sceneState.renderer.render(sceneState.finalScene, sceneState.finalCam);
     updatePerfReadout(frameMs, performance.now() - now);

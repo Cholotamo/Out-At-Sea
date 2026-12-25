@@ -139,6 +139,25 @@ body.touch.playing #joystick { display: block; }
 }
 #menuControls[hidden] { display: none; }
 #menuControls .btn { flex: none; align-self: center; margin-top: 16px; }
+.character { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.character[hidden] { display: none; }
+.character h2 {
+  position: absolute; left: 0; right: 0; top: calc(18px + env(safe-area-inset-top, 0px));
+  margin: 0; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.characterArea { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+.characterArea:active { cursor: grabbing; }
+.character p {
+  position: absolute; left: 0; right: 0; bottom: calc(80px + var(--bottom-pad));
+  margin: 0; color: var(--ink-dim); font-size: 12px; letter-spacing: 0.06em;
+}
+.character .btn { position: absolute; left: 50%; bottom: calc(22px + var(--bottom-pad)); margin-left: -52px; width: 104px; }
+.overlay:has(.character:not([hidden])) { background: none; }
+@media (max-height: 480px) {   /* a phone on its side: beside the character, not over its feet */
+  .character h2 { left: calc(24px + env(safe-area-inset-left, 0px)); right: auto; }
+  .character p { left: auto; right: 24px; bottom: calc(76px + var(--bottom-pad)); width: 150px; }
+  .character .btn { left: auto; right: 47px; margin: 0; }
+}
 .controls {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   touch-action: pan-y; text-align: left; font-size: 13px; line-height: 1.4;
@@ -283,6 +302,7 @@ body.touch.playing #joystick { display: block; }
         <h1>Out At Sea - Demo</h1>
         <div class="menu">
           <button class="btn" id="startBtn" type="button">Step inside</button>
+          <button class="btn quiet" id="characterBtn" type="button">Character</button>
           <button class="btn quiet" id="controlsBtn" type="button">Controls</button>
         </div>
       </div>
@@ -354,7 +374,13 @@ body.touch.playing #joystick { display: block; }
         </div>
         <button class="btn" id="controlsBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.20.0</div>
+      <div class="character" id="menuCharacter" hidden>
+        <h2>Character</h2>
+        <div class="characterArea" id="characterArea" role="img" aria-label="Your character, standing with hands in the jacket pockets"></div>
+        <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
+        <button class="btn" id="characterBack" type="button">Back</button>
+      </div>
+      <div class="version" id="version">v0.21.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6855,8 +6881,8 @@ three/build/three.module.js:
       var side2 = sides[i];
       var h = handState.hands[side2];
       if (h && h.prop && h.prop.kind === "free") {
-        var load = h.prop.tuning && h.prop.tuning.walkLoad || 0;
-        total += h.prop.mass * load;
+        var load2 = h.prop.tuning && h.prop.tuning.walkLoad || 0;
+        total += h.prop.mass * load2;
       }
       var p = handState.pockets[side2];
       if (p) {
@@ -9731,7 +9757,7 @@ three/build/three.module.js:
       sum.set(sum.x + _q$b.x * w, sum.y + _q$b.y * w, sum.z + _q$b.z * w, sum.w + _q$b.w * w);
     });
   }
-  var DOWN$2 = { x: 0, y: -1, z: 0 }, UP$9 = new THREE.Vector3(0, 1, 0);
+  var DOWN$2 = { x: 0, y: -1, z: 0 }, UP$a = new THREE.Vector3(0, 1, 0);
   var _q$a = new THREE.Quaternion(), _v$c = new THREE.Vector3(), _up$1 = new THREE.Vector3();
   var _ray = null;
   function bodyTurn(prop, out) {
@@ -9740,14 +9766,14 @@ three/build/three.module.js:
   }
   function upOf(prop, out) {
     var r = prop.body.rotation();
-    return out.copy(UP$9).applyQuaternion(_q$a.set(r.x, r.y, r.z, r.w));
+    return out.copy(UP$a).applyQuaternion(_q$a.set(r.x, r.y, r.z, r.w));
   }
   function facingOf(figure) {
     var r = figure.byName.pelvis.body.rotation();
     boatWorldToLocalDir(_v$c.set(0, 0, -1).applyQuaternion(_q$a.set(r.x, r.y, r.z, r.w)), _v$c);
     return Math.atan2(-_v$c.x, -_v$c.z);
   }
-  function weightOf(figure, pelvis) {
+  function weightOf(figure, pelvis2) {
     var w = { x: 0, z: 0, vx: 0, vy: 0, vz: 0 }, mass = 0;
     figure.limbs.forEach(function(limb) {
       var c = limb.body.translation(), v = limb.body.linvel(), m = limb.mass;
@@ -9759,14 +9785,14 @@ three/build/three.module.js:
       mass += m;
     });
     for (var key in w) w[key] /= mass;
-    var deck = boatPointVelocityWorld(pelvis.body.translation());
+    var deck = boatPointVelocityWorld(pelvis2.body.translation());
     w.vx -= deck.x;
     w.vy -= deck.y;
     w.vz -= deck.z;
     return w;
   }
-  function standsAt(foot) {
-    var r = foot.body.rotation(), c = foot.body.translation();
+  function standsAt(foot2) {
+    var r = foot2.body.rotation(), c = foot2.body.translation();
     _up$1.set(0, 0, 1).applyQuaternion(_q$a.set(r.x, r.y, r.z, r.w)).setY(0).setLength(FIGURE_STEADY.heel);
     return { x: c.x + _up$1.x, y: c.y, z: c.z + _up$1.z };
   }
@@ -9786,7 +9812,7 @@ three/build/three.module.js:
   }
   var OTHER = [0, 1, 2, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11];
   var RISES = { front: LOOPS.front, back: LOOPS.back, side: LOOPS.side };
-  var UP$8 = new THREE.Vector3(0, 1, 0), RIGHT$1 = new THREE.Vector3(1, 0, 0);
+  var UP$9 = new THREE.Vector3(0, 1, 0), RIGHT$1 = new THREE.Vector3(1, 0, 0);
   var DOWN$1 = new THREE.Vector3(0, -1, 0), OUT = new THREE.Vector3(0, 0, 1);
   var _q$9 = new THREE.Quaternion(), _p$5 = new THREE.Quaternion(), _v$b = new THREE.Vector3(), _hips$1 = new THREE.Vector3();
   function newMotion() {
@@ -9896,25 +9922,25 @@ three/build/three.module.js:
       m.turns[arm[0] + "upper arm"].premultiply(_q$9);
       m.turns[arm[0] + "forearm"].premultiply(_q$9);
     });
-    m.turns.head.slerp(_q$9.identity(), M.headUp).premultiply(_q$9.setFromAxisAngle(UP$8, m.look));
-    m.turns.chest.premultiply(_q$9.setFromAxisAngle(UP$8, m.look * 0.3));
+    m.turns.head.slerp(_q$9.identity(), M.headUp).premultiply(_q$9.setFromAxisAngle(UP$9, m.look));
+    m.turns.chest.premultiply(_q$9.setFromAxisAngle(UP$9, m.look * 0.3));
     boatLocalToWorldDir(_v$b.set(-Math.sin(m.face), 0, -Math.cos(m.face)), _v$b);
-    m.facing.setFromAxisAngle(UP$8, Math.atan2(-_v$b.x, -_v$b.z));
+    m.facing.setFromAxisAngle(UP$9, Math.atan2(-_v$b.x, -_v$b.z));
   }
   function trailing(figure, m) {
-    var i = m.swing[0] < m.swing[1] ? 0 : 1, foot = figure.byName[i ? "left foot" : "right foot"].body.translation();
-    _v$b.copy(foot).sub(figure.byName.pelvis.body.translation()).applyQuaternion(_q$9.copy(m.facing).invert());
+    var i = m.swing[0] < m.swing[1] ? 0 : 1, foot2 = figure.byName[i ? "left foot" : "right foot"].body.translation();
+    _v$b.copy(foot2).sub(figure.byName.pelvis.body.translation()).applyQuaternion(_q$9.copy(m.facing).invert());
     return _v$b.z - m.feet[i].z;
   }
   function placeFeet(m) {
     var low = [0, 0];
     [["right ", 1], ["left ", -1]].forEach(function(leg, i) {
-      var was = m.feet[i].z, foot = m.feet[i].set(0.09 * leg[1], -0.08, 0).applyQuaternion(m.turns.pelvis), turn2 = m.turns[leg[0] + "foot"];
-      foot.add(_v$b.set(0, -0.42, 0).applyQuaternion(m.turns[leg[0] + "thigh"]));
-      foot.add(_v$b.set(0, -0.415, 0).applyQuaternion(m.turns[leg[0] + "shin"]));
-      foot.add(_v$b.set(0, -0.043, -0.05).applyQuaternion(turn2));
-      m.swing[i] = m.walk < 0.05 ? 0 : Math.max(0, Math.min(1, ((was - foot.z) / PHYS_DT / m.walk - 0.15) / 0.4));
-      low[i] = foot.y - 0.04 - 0.125 * Math.abs(_v$b.set(0, 0, 1).applyQuaternion(turn2).y);
+      var was = m.feet[i].z, foot2 = m.feet[i].set(0.09 * leg[1], -0.08, 0).applyQuaternion(m.turns.pelvis), turn2 = m.turns[leg[0] + "foot"];
+      foot2.add(_v$b.set(0, -0.42, 0).applyQuaternion(m.turns[leg[0] + "thigh"]));
+      foot2.add(_v$b.set(0, -0.415, 0).applyQuaternion(m.turns[leg[0] + "shin"]));
+      foot2.add(_v$b.set(0, -0.043, -0.05).applyQuaternion(turn2));
+      m.swing[i] = m.walk < 0.05 ? 0 : Math.max(0, Math.min(1, ((was - foot2.z) / PHYS_DT / m.walk - 0.15) / 0.4));
+      low[i] = foot2.y - 0.04 - 0.125 * Math.abs(_v$b.set(0, 0, 1).applyQuaternion(turn2).y);
     });
     var floor = Math.min(low[0], low[1]);
     [0, 1].forEach(function(i) {
@@ -10063,7 +10089,7 @@ three/build/three.module.js:
     figure.resting = true;
     figure.order = figure.arrived = figure.blocked = false;
   }
-  var UP$7 = new THREE.Vector3(0, 1, 0), X$1 = new THREE.Vector3(1, 0, 0);
+  var UP$8 = new THREE.Vector3(0, 1, 0), X$1 = new THREE.Vector3(1, 0, 0);
   var _q$8 = new THREE.Quaternion(), _body$2 = new THREE.Quaternion(), _back = new THREE.Quaternion(), _v$a = new THREE.Vector3(), _dir$3 = new THREE.Vector3();
   function startFall(figure, x, z) {
     goLimp(figure);
@@ -10075,19 +10101,19 @@ three/build/three.module.js:
     else startFall(figure, weight.vx, weight.vz);
   }
   function stepFall(figure) {
-    var F2 = FIGURE_FALL, fall = figure.fall, chest = figure.byName.chest, pelvis = figure.byName.pelvis;
-    var c = chest.body.translation(), v = chest.body.linvel(), deck = boatPointVelocityWorld(c), turns = figure.motion.turns;
+    var F2 = FIGURE_FALL, fall = figure.fall, chest2 = figure.byName.chest, pelvis2 = figure.byName.pelvis;
+    var c = chest2.body.translation(), v = chest2.body.linvel(), deck = boatPointVelocityWorld(c), turns = figure.motion.turns;
     fall.t += PHYS_DT;
     if (floorBelow(c, F2.low) < Infinity) fall.down += PHYS_DT;
-    if (pelvis.inWater || fall.t > F2.longest || fall.down > F2.catching) {
+    if (pelvis2.inWater || fall.t > F2.longest || fall.down > F2.catching) {
       goLimp(figure, FIGURE_BRACE.daze);
       return;
     }
     figure.sure = Math.min(1, fall.t / F2.notice);
     _v$a.set(v.x - deck.x, 0, v.z - deck.z);
     if (_v$a.length() > 0.4) fall.way.lerp(_v$a.normalize(), PHYS_DT / 0.1).normalize();
-    bodyTurn(pelvis, turns.pelvis);
-    bodyTurn(chest, _body$2);
+    bodyTurn(pelvis2, turns.pelvis);
+    bodyTurn(chest2, _body$2);
     _back.copy(_body$2).invert();
     _dir$3.copy(fall.way).applyQuaternion(_back);
     var ahead = Math.max(-1, Math.min(1, -_dir$3.z));
@@ -10095,7 +10121,7 @@ three/build/three.module.js:
     turns.head.copy(_body$2).multiply(_q$8.setFromAxisAngle(X$1, 0.45 * ahead));
     ["right ", "left "].forEach(function(side2) {
       var s = side2 === "right " ? 1 : -1;
-      _v$a.copy(fall.way).multiplyScalar(1.1).addScaledVector(UP$7, -1).applyQuaternion(_back);
+      _v$a.copy(fall.way).multiplyScalar(1.1).addScaledVector(UP$8, -1).applyQuaternion(_back);
       _v$a.x = Math.max(-0.25, _v$a.x * s + 0.35) * s;
       _v$a.y = Math.min(_v$a.y, _v$a.z > 0 ? -_v$a.z / 0.8 : 0.3);
       pointLimb(turns, side2 + "upper arm", side2 + "forearm", _v$a.applyQuaternion(_body$2), F2.elbow, _body$2);
@@ -10107,7 +10133,7 @@ three/build/three.module.js:
     });
     figure.hits.loose.chest = 0.5;
   }
-  var UP$6 = new THREE.Vector3(0, 1, 0);
+  var UP$7 = new THREE.Vector3(0, 1, 0);
   var _q$7 = new THREE.Quaternion(), _v$9 = new THREE.Vector3(), _axis$1 = new THREE.Vector3();
   function struck(figure, prop, at) {
     if (!figure.braced) return limbSpot(prop, at);
@@ -10167,9 +10193,9 @@ three/build/three.module.js:
       var kind = hit.where[0], way = reaction(kind, hit.where[1]), more = hit.size - hit.done;
       for (var name in way.loose) hit.loose[name] = Math.max(hit.loose[name] || 0, way.loose[name] * H.loose * Math.sqrt(hit.size));
       if (more > 0) {
-        _axis$1.crossVectors(UP$6, hit.push);
+        _axis$1.crossVectors(UP$7, hit.push);
         for (var limb in way.tip) jerk(figure.byName[limb], _axis$1, way.tip[limb] * more);
-        if (kind !== "belly" && kind !== "leg") jerk(figure.byName.chest, UP$6, H.spin * hit.twist * more);
+        if (kind !== "belly" && kind !== "leg") jerk(figure.byName.chest, UP$7, H.spin * hit.twist * more);
         hit.done = hit.size;
       }
       hit.held -= PHYS_DT;
@@ -10220,7 +10246,7 @@ three/build/three.module.js:
         by,
         seen: pain.clock
       };
-      place(figure, sore, prop, at);
+      place$1(figure, sore, prop, at);
       pain.sores = [sore].concat(pain.sores.filter(function(s) {
         return s !== old;
       }));
@@ -10284,7 +10310,7 @@ three/build/three.module.js:
       pain.cold = FIGURE_LAND.cold;
     }
   }
-  function place(figure, sore, prop, at) {
+  function place$1(figure, sore, prop, at) {
     var names = {
       head: ["head"],
       chest: ["chest"],
@@ -10450,7 +10476,7 @@ three/build/three.module.js:
   function handFirm(figure, side2) {
     return figure.pain.hands[side2 > 0 ? 0 : 1].w;
   }
-  var X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), DOWN = new THREE.Vector3(0, -1, 0), UP$5 = new THREE.Vector3(0, 1, 0);
+  var X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), DOWN = new THREE.Vector3(0, -1, 0), UP$6 = new THREE.Vector3(0, 1, 0);
   var SHOULDER$1 = { x: 0.215, y: 0.13 }, UPPER = 0.29, LOWER = 0.37;
   var _q$5 = new THREE.Quaternion(), _p$4 = new THREE.Quaternion(), _best = new THREE.Quaternion(), _chest = new THREE.Quaternion(), _body$1 = new THREE.Quaternion();
   var _v$7 = new THREE.Vector3(), _to$2 = new THREE.Vector3(), _dir$2 = new THREE.Vector3(), _pole = new THREE.Vector3(), _hold = new THREE.Vector3();
@@ -10478,8 +10504,8 @@ three/build/three.module.js:
     layHands(figure);
   }
   function layHands(figure) {
-    var chest = figure.byName.chest, c = chest.body.translation();
-    bodyTurn(chest, _chest);
+    var chest2 = figure.byName.chest, c = chest2.body.translation();
+    bodyTurn(chest2, _chest);
     figure.pain.hands.forEach(function(hand, i) {
       if (!hand.w || !hand.sore) return;
       var sore = hand.sore, limb = sore.limb, b = limb.body.translation();
@@ -10545,7 +10571,7 @@ three/build/three.module.js:
     turns[name + "forearm"].slerp(_best.multiply(_p$4.setFromAxisAngle(X, bend)), part2);
   }
   function stepCurl(figure, weight, able) {
-    var N = FIGURE_NURSE, pain = figure.pain, down = pain.down, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
+    var N = FIGURE_NURSE, pain = figure.pain, down = pain.down, pelvis2 = figure.byName.pelvis, chest2 = figure.byName.chest;
     if (!hurting(figure) || !able) {
       if (down) {
         goLimp(figure);
@@ -10553,12 +10579,12 @@ three/build/three.module.js:
       }
       return false;
     }
-    var p = pelvis.body.translation();
+    var p = pelvis2.body.translation();
     if (!down) {
       if (floorBelow(p, 0.45) === Infinity || Math.hypot(weight.vx, weight.vy, weight.vz) > N.settled) return false;
       var worst = pain.sores[0];
       worst.left = worst.all = Math.max(worst.left, Math.min(N.longest, N.shortest + worst.pain * 0.06));
-      bodyTurn(pelvis, _body$1);
+      bodyTurn(pelvis2, _body$1);
       var lean = _v$7.copy(X).applyQuaternion(_body$1).y;
       down = pain.down = { t: 0, side: Math.abs(lean) > 0.15 ? Math.sign(lean) : figure.lastFoot ? 1 : -1 };
     }
@@ -10569,8 +10595,8 @@ three/build/three.module.js:
     figure.brace = Math.max(0, Math.min(1, down.t / N.curl, left / N.easeOff)) * N.firm;
     figure.sure = figure.brace;
     var turns = figure.motion.turns, curl = { bend: 0, nod: 0, hip: [0, 0], knee: [0, 0] };
-    bodyTurn(pelvis, turns.pelvis);
-    var over = Math.max(0, Math.min(1, (0.8 - _v$7.copy(UP$5).applyQuaternion(turns.pelvis).y) / 0.3));
+    bodyTurn(pelvis2, turns.pelvis);
+    var over = Math.max(0, Math.min(1, (0.8 - _v$7.copy(UP$6).applyQuaternion(turns.pelvis).y) / 0.3));
     pain.sores.forEach(function(sore, n) {
       if (sore.left <= 0) return;
       var way = N.lying[sore.back ? "chest" : sore.where], k = n ? 0.6 : 1;
@@ -10592,32 +10618,32 @@ three/build/three.module.js:
       turns[side2 + "forearm"].copy(turns[side2 + "upper arm"]).multiply(_q$5.setFromAxisAngle(X, 1.2));
     });
     layHands(figure);
-    rock(figure, down, pelvis, chest, p);
+    rock(figure, down, pelvis2, chest2, p);
     return true;
   }
-  function rock(figure, down, pelvis, chest, p) {
+  function rock(figure, down, pelvis2, chest2, p) {
     var N = FIGURE_NURSE, safe = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way) {
       return floorBelow({ x: p.x + way[0] * 0.6, y: p.y + 0.1, z: p.z + way[1] * 0.6 }, 0.7) < Infinity;
     });
     if (!safe) return;
-    bodyTurn(pelvis, _body$1);
+    bodyTurn(pelvis2, _body$1);
     var lean = _v$7.copy(X).applyQuaternion(_body$1).y;
     var over = figure.pain.sores.some(function(s) {
       return s.where === "belly" && !s.back;
     });
     var want = over ? Math.max(-1, Math.min(1, (down.side * 0.95 - lean) * 2)) * N.roll : 0;
     want += N.rock * Math.sin(down.t * 3);
-    _dir$2.copy(UP$5).applyQuaternion(_body$1);
+    _dir$2.copy(UP$6).applyQuaternion(_body$1);
     var lifts = _to$2.crossVectors(_dir$2, _v$7).y;
     if (over) want = Math.sign(lifts || 1) * want;
-    [pelvis, chest].forEach(function(limb) {
+    [pelvis2, chest2].forEach(function(limb) {
       var v = limb.body.angvel(), b = boatState.angVel;
       var now = (v.x - b.x) * _dir$2.x + (v.y - b.y) * _dir$2.y + (v.z - b.z) * _dir$2.z;
       var t = Math.max(-1, Math.min(1, (want - now) / 2)) * N.torque * figure.brace * PHYS_DT / 2;
       limb.body.applyTorqueImpulse({ x: _dir$2.x * t, y: _dir$2.y * t, z: _dir$2.z * t }, true);
     });
   }
-  var UP$4 = new THREE.Vector3(0, 1, 0);
+  var UP$5 = new THREE.Vector3(0, 1, 0);
   var _q$4 = new THREE.Quaternion(), _hips = new THREE.Quaternion(), _twist = new THREE.Quaternion();
   var _v$6 = new THREE.Vector3(), _to$1 = new THREE.Vector3(), _axis = new THREE.Vector3(), _spine$1 = new THREE.Vector3();
   var _local = new THREE.Vector3();
@@ -10693,7 +10719,7 @@ three/build/three.module.js:
           if (there === Infinity || there < high - 0.15) bad = true;
           else if (there > high + 0.15) tight++;
         }
-        if (bad || tight > 2 || clearance({ x, y: p.y, z }, UP$4, W2.headroom) < W2.headroom) continue;
+        if (bad || tight > 2 || clearance({ x, y: p.y, z }, UP$5, W2.headroom) < W2.headroom) continue;
         var cost = far * (1 + 0.6 * Math.abs(dx * _spine$1.x + dz * _spine$1.z)) + tight * FIGURE_WRIGGLE.tight - (dx * _to$1.x + dz * _to$1.z);
         if (!best || cost < best.cost) best = { cost, x, z, angle: a };
         if (!tight) break;
@@ -10703,7 +10729,7 @@ three/build/three.module.js:
   }
   function lengthOf(figure, out) {
     var r = figure.byName.pelvis.body.rotation();
-    return out.copy(UP$4).applyQuaternion(figure.byName.pelvis.limb.hang).applyQuaternion(_q$4.set(r.x, r.y, r.z, r.w));
+    return out.copy(UP$5).applyQuaternion(figure.byName.pelvis.limb.hang).applyQuaternion(_q$4.set(r.x, r.y, r.z, r.w));
   }
   function startWriggle(figure) {
     var p = figure.byName.pelvis.body.translation();
@@ -10729,8 +10755,8 @@ three/build/three.module.js:
     goLimp(figure);
   }
   function stepWriggle(figure, weight, free) {
-    var W2 = FIGURE_WRIGGLE, w = figure.wriggle, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
-    var p = pelvis.body.translation(), turns = figure.motion.turns;
+    var W2 = FIGURE_WRIGGLE, w = figure.wriggle, pelvis2 = figure.byName.pelvis, chest2 = figure.byName.chest;
+    var p = pelvis2.body.translation(), turns = figure.motion.turns;
     var ahead = 0.4, soon = floorAt(p.x + weight.vx * ahead, p.y, p.z + weight.vz * ahead, w.low);
     if (soon === Infinity && (!w.edge || floorAt(p.x, p.y, p.z, w.low) === Infinity)) {
       stop(figure);
@@ -10764,19 +10790,19 @@ three/build/three.module.js:
     figure.sure = figure.brace * power;
     _to$1.normalize();
     if (far < 0.05) _to$1.set(1, 0, 0);
-    var body = bodyTurn(pelvis, _hips);
-    _spine$1.copy(UP$4).applyQuaternion(body);
+    var body = bodyTurn(pelvis2, _hips);
+    _spine$1.copy(UP$5).applyQuaternion(body);
     var side2 = _axis.set(1, 0, 0).applyQuaternion(body), right = side2.y - side2.dot(_to$1) > 0;
     var over = right ? "right " : "left ", under = right ? "left " : "right ";
-    var roll = _axis.copy(UP$4).cross(_to$1).dot(_spine$1), lean = back2 ? -0.4 * 0.7 : W2.twist * power;
+    var roll = _axis.copy(UP$5).cross(_to$1).dot(_spine$1), lean = back2 ? -0.4 * 0.7 : W2.twist * power;
     _twist.setFromAxisAngle(_spine$1, Math.sign(roll) * lean * Math.min(1, Math.abs(roll) * 2));
     turns.pelvis.copy(body);
     turns.chest.copy(_twist).multiply(body);
     turns.head.copy(turns.chest);
-    _v$6.copy(_spine$1).multiplyScalar(back2 ? -1 : -0.7).addScaledVector(UP$4, back2 ? 0.2 : 0.7).addScaledVector(_to$1, back2 ? -0.7 : 1);
+    _v$6.copy(_spine$1).multiplyScalar(back2 ? -1 : -0.7).addScaledVector(UP$5, back2 ? 0.2 : 0.7).addScaledVector(_to$1, back2 ? -0.7 : 1);
     pointLimb(turns, over + "thigh", over + "shin", _v$6, back2 ? -1.5 : -0.2, _hips);
     pointLimb(turns, over + "upper arm", over + "forearm", _v$6, 0.4, _hips);
-    _v$6.copy(_spine$1).multiplyScalar(-1).addScaledVector(UP$4, 0.15);
+    _v$6.copy(_spine$1).multiplyScalar(-1).addScaledVector(UP$5, 0.15);
     pointLimb(turns, under + "thigh", under + "shin", _v$6, -0.4, _hips);
     pointLimb(turns, under + "upper arm", under + "forearm", _v$6, 0.3, _hips);
     turns["right foot"].copy(turns["right shin"]);
@@ -10784,7 +10810,7 @@ three/build/three.module.js:
     if (!on) return;
     if (w.edge) roll *= 0.3;
     var turn2 = (back2 ? -4 * 0.4 : W2.spin) * roll, push = back2 ? 0 : power;
-    [pelvis, chest].forEach(function(limb) {
+    [pelvis2, chest2].forEach(function(limb) {
       var v = limb.body.angvel(), b = boatState.angVel;
       var now = (v.x - b.x) * _spine$1.x + (v.y - b.y) * _spine$1.y + (v.z - b.z) * _spine$1.z;
       var torque = Math.max(-1, Math.min(1, (turn2 - now) / 2)) * W2.torque * power * Math.abs(roll) * PHYS_DT / 2;
@@ -10794,7 +10820,7 @@ three/build/three.module.js:
       limb.body.applyImpulse({ x: _to$1.x * force, y: weight.vy < 0.4 ? W2.lift * push * PHYS_DT / 2 : 0, z: _to$1.z * force }, true);
     });
   }
-  var UP$3 = new THREE.Vector3(0, 1, 0);
+  var UP$4 = new THREE.Vector3(0, 1, 0);
   var _q$3 = new THREE.Quaternion(), _p$3 = new THREE.Quaternion();
   var _v$5 = new THREE.Vector3(), _w$1 = new THREE.Vector3(), _at = new THREE.Vector3(), _turn$3 = new THREE.Vector3();
   function onFloor(hips) {
@@ -10805,7 +10831,7 @@ three/build/three.module.js:
     });
   }
   function canRise(hips) {
-    return onFloor(hips) && clearance(hips, UP$3, FIGURE_RISE.headroom) >= FIGURE_RISE.headroom;
+    return onFloor(hips) && clearance(hips, UP$4, FIGURE_RISE.headroom) >= FIGURE_RISE.headroom;
   }
   function startAfresh(figure) {
     figure.stuck = "";
@@ -10814,10 +10840,10 @@ three/build/three.module.js:
     figure.rolled = false;
   }
   function upIn(turn2, out) {
-    return out.copy(UP$3).applyQuaternion(_q$3.copy(turn2).invert());
+    return out.copy(UP$4).applyQuaternion(_q$3.copy(turn2).invert());
   }
-  function spineOf(pelvis, chest, out) {
-    return out.copy(UP$3).applyQuaternion(pelvis).add(_w$1.copy(UP$3).applyQuaternion(chest)).setY(0);
+  function spineOf(pelvis2, chest2, out) {
+    return out.copy(UP$4).applyQuaternion(pelvis2).add(_w$1.copy(UP$4).applyQuaternion(chest2)).setY(0);
   }
   function begin$1(figure) {
     var R = FIGURE_RISE, m = figure.motion, best = null;
@@ -10851,15 +10877,15 @@ three/build/three.module.js:
       at: new THREE.Vector3()
     };
     var hips = figure.byName.pelvis.body.translation();
-    _at.copy(at).setY(0).applyAxisAngle(UP$3, yaw).negate().add(hips);
+    _at.copy(at).setY(0).applyAxisAngle(UP$4, yaw).negate().add(hips);
     clearSpot(_at, hips);
     boatWorldToLocalPoint(_at, figure.rise.at);
   }
   function stepRise(figure, lean) {
-    var R = FIGURE_RISE, pelvis = figure.byName.pelvis, m = figure.motion, rise = figure.rise;
-    var weight = weightOf(figure, pelvis), p = pelvis.body.translation();
+    var R = FIGURE_RISE, pelvis2 = figure.byName.pelvis, m = figure.motion, rise = figure.rise;
+    var weight = weightOf(figure, pelvis2), p = pelvis2.body.translation();
     if (!rise) {
-      var held = heldAsWhole(pelvis);
+      var held = heldAsWhole(pelvis2);
       if (held || figure.resting) startAfresh(figure);
       if (figure.wriggle) {
         if (!held) {
@@ -10868,8 +10894,8 @@ three/build/three.module.js:
         }
         goLimp(figure);
       }
-      var still = Math.hypot(weight.vx, weight.vy, weight.vz) < R.stillSpeed;
-      figure.lie = still && !figure.resting && !held ? figure.lie + PHYS_DT : 0;
+      var still2 = Math.hypot(weight.vx, weight.vy, weight.vz) < R.stillSpeed;
+      figure.lie = still2 && !figure.resting && !held ? figure.lie + PHYS_DT : 0;
       if (figure.lie < (figure.order ? R.waitOrdered : R.wait)) return false;
       var here = boatWorldToLocalPoint(p, _at);
       if (here.distanceTo(figure.gaveUp) > R.moved) startAfresh(figure);
@@ -10897,7 +10923,7 @@ three/build/three.module.js:
     figure.sure = figure.brace;
     var at = _at.copy(showRise(m, rise.name, rise.mirror, rise.clock));
     boatLocalToWorldDir(rise.ahead, _v$5);
-    m.facing.setFromAxisAngle(UP$3, Math.atan2(-_v$5.x, -_v$5.z));
+    m.facing.setFromAxisAngle(UP$4, Math.atan2(-_v$5.x, -_v$5.z));
     var tall = at.y, height = Math.min(1.2, floorBelow(p, 1.4));
     at.setY(0).applyQuaternion(m.facing).add(boatLocalToWorldPoint(rise.at, _v$5)).sub(p).setY(0);
     placeFeet(m);
@@ -10918,7 +10944,7 @@ three/build/three.module.js:
     var fx = at.x * R.slide - weight.vx * R.slideDrag, fz = at.z * R.slide - weight.vz * R.slideDrag;
     var k = Math.min(1, R.slideMax / (Math.hypot(fx, fz) || 1)) * on;
     var fy = Math.max(0, Math.min(R.liftMax, (tall - height) * R.lift - weight.vy * R.liftDrag)) * on;
-    [pelvis, figure.byName.chest].forEach(function(limb) {
+    [pelvis2, figure.byName.chest].forEach(function(limb) {
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var r = limb.body.rotation(), w = limb.body.angvel(), b = boatState.angVel;
       wantedInWorld(figure, limb, _q$3).multiply(_p$3.set(-r.x, -r.y, -r.z, r.w));
@@ -10939,7 +10965,7 @@ three/build/three.module.js:
     }
     return true;
   }
-  var HIP$1 = { x: 0.09, y: -0.08 }, THIGH$1 = 0.42, SHIN$1 = 0.415, ANKLE_UP = 0.043, ANKLE_BACK = 0.05;
+  var HIP$1 = { x: 0.09, y: -0.08 }, THIGH$2 = 0.42, SHIN$2 = 0.415, ANKLE_UP = 0.043, ANKLE_BACK = 0.05;
   var _q$2 = new THREE.Quaternion(), _v$4 = new THREE.Vector3(), _right = new THREE.Vector3();
   var SIDES$2 = ["left ", "right "];
   function sideOf(name) {
@@ -11014,10 +11040,10 @@ three/build/three.module.js:
     return true;
   }
   function plantFeet(figure, feet) {
-    var M = FIGURE_MOTION, still = !figure.step && !figure.stagger && figure.motion.legs < 0.3;
+    var M = FIGURE_MOTION, still2 = !figure.step && !figure.stagger && figure.motion.legs < 0.3;
     SIDES$2.forEach(function(name, i) {
-      var foot = figure.byName[name + "foot"], c = foot.body.translation();
-      if (!still || feet.indexOf(foot) < 0) {
+      var foot2 = figure.byName[name + "foot"], c = foot2.body.translation();
+      if (!still2 || feet.indexOf(foot2) < 0) {
         figure.planted[i] = null;
         return;
       }
@@ -11027,11 +11053,11 @@ three/build/three.module.js:
         figure.planted[i] = null;
         return;
       }
-      var v = foot.body.linvel(), deck = boatPointVelocityWorld(c);
+      var v = foot2.body.linvel(), deck = boatPointVelocityWorld(c);
       _v$4.multiplyScalar(M.plant);
       _v$4.x -= (v.x - deck.x) * M.plantDrag;
       _v$4.z -= (v.z - deck.z) * M.plantDrag;
-      foot.body.applyImpulse(_v$4.clampLength(0, M.plantMax).multiplyScalar(PHYS_DT), true);
+      foot2.body.applyImpulse(_v$4.clampLength(0, M.plantMax).multiplyScalar(PHYS_DT), true);
     });
   }
   function carryFeet(figure, height) {
@@ -11044,13 +11070,13 @@ three/build/three.module.js:
       if (figure.carry[i] > 0.05) guideFoot(figure.byName[name].body, to, figure.carry[i] * M.carry);
     });
   }
-  function twistOf(foot) {
-    var r = foot.body.rotation();
+  function twistOf(foot2) {
+    var r = foot2.body.rotation();
     _v$4.set(1, 0, 0).applyQuaternion(_q$2.set(r.x, r.y, r.z, r.w)).setY(0);
     return _v$4.angleTo(_right);
   }
   function begin(figure, pick, catching, headX, headZ, dirX, dirZ, weight, height, time) {
-    var G = FIGURE_STAGGER, foot = figure.byName[SIDES$2[pick] + "foot"], from = foot.body.translation();
+    var G = FIGURE_STAGGER, foot2 = figure.byName[SIDES$2[pick] + "foot"], from = foot2.body.translation();
     var hipY = figure.byName.pelvis.body.translation().y, s = sideOf(SIDES$2[pick]) * (catching ? G.halfStance : FIGURE_MOTION.stance);
     var extra = catching ? G.extra : 0, heel = FIGURE_STEADY.heel;
     var x = headX + dirX * extra + _right.x * s + _right.z * heel - weight.x;
@@ -11063,7 +11089,7 @@ three/build/three.module.js:
       floor = height;
     }
     figure.step = {
-      foot,
+      foot: foot2,
       pick,
       catching,
       t: 0,
@@ -11076,37 +11102,37 @@ three/build/three.module.js:
     if (catching) figure.stagger++;
   }
   function swing(figure, G) {
-    var step = figure.step, foot = step.foot.body;
+    var step = figure.step, foot2 = step.foot.body;
     step.t += PHYS_DT / step.time;
     var u = Math.min(1, step.t), ease = u * u * (3 - 2 * u);
     step.now = boatLocalToWorldPoint(_v$4.lerpVectors(step.from, step.to, ease), step.now || new THREE.Vector3());
     step.now.y += G.lift * Math.sin(Math.PI * u);
-    guideFoot(foot, step.now);
+    guideFoot(foot2, step.now);
     if (step.t >= 1.15) figure.step = null;
   }
-  function guideFoot(foot, to, part2) {
-    var G = FIGURE_STAGGER, c = foot.translation(), v = foot.linvel(), deck = boatPointVelocityWorld(c);
+  function guideFoot(foot2, to, part2) {
+    var G = FIGURE_STAGGER, c = foot2.translation(), v = foot2.linvel(), deck = boatPointVelocityWorld(c);
     _v$4.set(
       (to.x - c.x) * G.guide - (v.x - deck.x) * G.guideDrag,
       (to.y - c.y) * G.guide - (v.y - deck.y) * G.guideDrag,
       (to.z - c.z) * G.guide - (v.z - deck.z) * G.guideDrag
     ).clampLength(0, G.guideMax).multiplyScalar(PHYS_DT * (part2 || 1));
-    foot.applyImpulse({ x: _v$4.x, y: _v$4.y, z: _v$4.z }, true);
+    foot2.applyImpulse({ x: _v$4.x, y: _v$4.y, z: _v$4.z }, true);
   }
   function bendLegs(figure, height, right) {
     var p = figure.byName.pelvis.body.translation();
     figure.joints.forEach(function(made) {
       var kind = made.b.limb.kind;
       if (kind !== "thigh" && kind !== "shin" && kind !== "foot") return;
-      var foot = figure.byName[(made.side > 0 ? "right " : "left ") + "foot"], carried = figure.carry[made.side > 0 ? 1 : 0] > 0.05;
-      var swinging = figure.step && figure.step.foot === foot && figure.step.now;
-      _v$4.copy(swinging ? figure.step.now : carried ? figure.carryTo[made.side > 0 ? 1 : 0] : foot.body.translation()).sub(p);
+      var foot2 = figure.byName[(made.side > 0 ? "right " : "left ") + "foot"], carried = figure.carry[made.side > 0 ? 1 : 0] > 0.05;
+      var swinging = figure.step && figure.step.foot === foot2 && figure.step.now;
+      _v$4.copy(swinging ? figure.step.now : carried ? figure.carryTo[made.side > 0 ? 1 : 0] : foot2.body.translation()).sub(p);
       if (!swinging && !carried) _v$4.y -= figure.tall - height;
       var side2 = _v$4.x * right.x + _v$4.z * right.z - HIP$1.x * made.side;
       var ahead = _v$4.x * right.z - _v$4.z * right.x - ANKLE_BACK, down = HIP$1.y - ANKLE_UP - _v$4.y;
-      var far = Math.max(0.35, Math.min(THIGH$1 + SHIN$1 - 2e-3, Math.hypot(side2, down, ahead)));
-      var knee = Math.PI - Math.acos((THIGH$1 * THIGH$1 + SHIN$1 * SHIN$1 - far * far) / (2 * THIGH$1 * SHIN$1));
-      var pitch = Math.atan2(ahead, down) + Math.asin(Math.min(1, SHIN$1 * Math.sin(knee) / far));
+      var far = Math.max(0.35, Math.min(THIGH$2 + SHIN$2 - 2e-3, Math.hypot(side2, down, ahead)));
+      var knee = Math.PI - Math.acos((THIGH$2 * THIGH$2 + SHIN$2 * SHIN$2 - far * far) / (2 * THIGH$2 * SHIN$2));
+      var pitch = Math.atan2(ahead, down) + Math.asin(Math.min(1, SHIN$2 * Math.sin(knee) / far));
       var roll = Math.atan2(side2, down);
       var aim = kind === "thigh" ? [pitch, 0, roll] : kind === "shin" ? [-knee] : [knee - pitch, 0, -roll];
       made.axes.forEach(function(axis, i) {
@@ -11160,51 +11186,51 @@ three/build/three.module.js:
     });
   }
   var STOOD = 0.98;
-  var UP$2 = new THREE.Vector3(0, 1, 0);
+  var UP$3 = new THREE.Vector3(0, 1, 0);
   var _up = new THREE.Vector3(), _spine = new THREE.Vector3(), _turn$2 = new THREE.Vector3(), _side = new THREE.Vector3(), _q$1 = new THREE.Quaternion(), _p$2 = new THREE.Quaternion();
   function stepBalance(figure) {
-    var B = FIGURE_BRACE, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
+    var B = FIGURE_BRACE, pelvis2 = figure.byName.pelvis, chest2 = figure.byName.chest;
     figure.daze = Math.max(0, figure.daze - PHYS_DT);
     figure.blow *= 1 - PHYS_DT / B.knockFade;
-    if (pelvis.inWater) numb(figure);
+    if (pelvis2.inWater) numb(figure);
     var arms = figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0;
-    stepSores(figure, !!figure.fall || !figure.braced && hurting(figure) && !heldAsWhole(pelvis) && speedOf(weightOf(figure, pelvis)) > FIGURE_NURSE.settled);
+    stepSores(figure, !!figure.fall || !figure.braced && hurting(figure) && !heldAsWhole(pelvis2) && speedOf(weightOf(figure, pelvis2)) > FIGURE_NURSE.settled);
     stepHands(figure, arms);
     if (figure.fall) {
       stepFall(figure);
       return;
     }
     if (!figure.braced && !figure.rise && !figure.wriggle && (hurting(figure) || figure.pain.down)) {
-      if (stepCurl(figure, weightOf(figure, pelvis), !heldAsWhole(pelvis) && !pelvis.inWater)) return;
+      if (stepCurl(figure, weightOf(figure, pelvis2), !heldAsWhole(pelvis2) && !pelvis2.inWater)) return;
     }
-    if (!figure.braced && (figure.daze || pelvis.inWater)) return;
-    var lean = (2 * upOf(pelvis, _up).y + upOf(chest, _spine).y) / 3;
-    if (heldAsWhole(pelvis)) figure.resting = false;
+    if (!figure.braced && (figure.daze || pelvis2.inWater)) return;
+    var lean = (2 * upOf(pelvis2, _up).y + upOf(chest2, _spine).y) / 3;
+    if (heldAsWhole(pelvis2)) figure.resting = false;
     if (!figure.braced && stepRise(figure, lean)) return;
     if (!figure.braced && lean < B.upright) {
       figure.ready = 0;
       return;
     }
-    var feet = [figure.byName["left foot"], figure.byName["right foot"]].filter(function(foot) {
-      return floorBelow(foot.body.translation(), B.footReach) < Infinity;
+    var feet = [figure.byName["left foot"], figure.byName["right foot"]].filter(function(foot2) {
+      return floorBelow(foot2.body.translation(), B.footReach) < Infinity;
     });
-    var height = floorBelow(pelvis.body.translation(), B.maxHeight + 0.2);
+    var height = floorBelow(pelvis2.body.translation(), B.maxHeight + 0.2);
     if (figure.braced && feet.length) {
-      var under = Math.min.apply(null, feet.map(function(foot) {
-        return foot.body.translation().y;
+      var under = Math.min.apply(null, feet.map(function(foot2) {
+        return foot2.body.translation().y;
       }));
-      var tall = pelvis.body.translation().y - under + 0.042;
+      var tall = pelvis2.body.translation().y - under + 0.042;
       if (tall > height + 0.1) height = tall;
     }
     if (!figure.braced) {
-      var p = pelvis.body.translation(), v = pelvis.body.linvel(), deck = boatPointVelocityWorld(p);
+      var p = pelvis2.body.translation(), v = pelvis2.body.linvel(), deck = boatPointVelocityWorld(p);
       var ok = feet.length && height > B.minHeight && height < B.maxHeight && Math.hypot(v.x - deck.x, v.y - deck.y, v.z - deck.z) < B.maxSpeed;
       figure.ready = ok ? figure.ready + PHYS_DT : 0;
       if (figure.ready < B.settle) return;
       stand(figure);
     }
     figure.offFeet = feet.length ? 0 : figure.offFeet + PHYS_DT;
-    if (height < B.dropHeight || pelvis.inWater) {
+    if (height < B.dropHeight || pelvis2.inWater) {
       goLimp(figure, B.daze);
       return;
     }
@@ -11213,7 +11239,7 @@ three/build/three.module.js:
       return;
     }
     figure.brace = Math.min(1, figure.brace + PHYS_DT / B.ramp);
-    var weight = weightOf(figure, pelvis);
+    var weight = weightOf(figure, pelvis2);
     if (lean < B.fallen) {
       topple(figure, weight);
       return;
@@ -11223,7 +11249,7 @@ three/build/three.module.js:
     stepJolt(figure);
     var catching = figure.stagger > 0 && figure.calm < 0.25;
     figure.sure = catching || !feet.length || height > figure.tall + 0.05 ? 0 : Math.min(1, figure.sure + PHYS_DT / FIGURE_MOTION.back);
-    if (heldAsWhole(pelvis)) figure.motion.free = 0;
+    if (heldAsWhole(pelvis2)) figure.motion.free = 0;
     else if (!catching) figure.motion.free += PHYS_DT;
     stepMotion(figure, catching);
     nurse(figure);
@@ -11232,22 +11258,22 @@ three/build/three.module.js:
       topple(figure, weight);
       return;
     }
-    if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
+    if (feet.length) steady(figure, feet, weight, height, pelvis2, chest2);
   }
   function speedOf(weight) {
     return Math.hypot(weight.vx, weight.vy, weight.vz);
   }
-  function steady(figure, feet, weight, height, pelvis, chest) {
+  function steady(figure, feet, weight, height, pelvis2, chest2) {
     var S = FIGURE_STEADY, M = FIGURE_MOTION, on = figure.brace * PHYS_DT, m = figure.motion, sure = figure.sure;
     function mix(a, b) {
       return a + (b - a) * sure;
     }
     var footX = 0, footZ = 0, step = figure.step;
-    if (step && !step.catching && feet.length === 2) feet = feet.filter(function(foot) {
-      return foot !== step.foot;
+    if (step && !step.catching && feet.length === 2) feet = feet.filter(function(foot2) {
+      return foot2 !== step.foot;
     });
-    feet.forEach(function(foot) {
-      var c = standsAt(foot);
+    feet.forEach(function(foot2) {
+      var c = standsAt(foot2);
       footX += c.x / feet.length;
       footZ += c.z / feet.length;
     });
@@ -11259,10 +11285,10 @@ three/build/three.module.js:
     var k = Math.min(1, mix(S.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on / 2;
     var up = sure * m.legs, lift2 = S.lift + (M.lift - S.lift) * up, liftMax = S.liftMax + (M.liftMax - S.liftMax) * up;
     var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift2 - weight.vy * S.liftDrag)) * on / 2;
-    [pelvis, chest].forEach(function(limb) {
+    [pelvis2, chest2].forEach(function(limb) {
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var w = limb.body.angvel(), b = boatState.angVel, r = limb.body.rotation();
-      _turn$2.crossVectors(upOf(limb, _up), UP$2).multiplyScalar(S.turn * (1 - sure));
+      _turn$2.crossVectors(upOf(limb, _up), UP$3).multiplyScalar(S.turn * (1 - sure));
       wantedInWorld(figure, limb, _q$1).multiply(_p$2.set(-r.x, -r.y, -r.z, r.w));
       var half = Math.acos(Math.min(1, Math.abs(_q$1.w))), sin = Math.max(1e-4, Math.sin(half));
       var pull = (_q$1.w < 0 ? -1 : 1) * 2 * half / sin * M.turn * sure, slow2 = mix(S.turnDrag, M.turnDrag);
@@ -11280,11 +11306,11 @@ three/build/three.module.js:
     if (!by && (!figure.braced || prop.limb.kind === "foot")) return;
     var vx = by ? part2.preRelVx - prop.preRelVx : 0, vy = by ? part2.preRelVy - prop.preRelVy : 0, vz = by ? part2.preRelVz - prop.preRelVz : 0;
     var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
-    var foot = prop.limb.kind === "foot";
-    if (up && !foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
+    var foot2 = prop.limb.kind === "foot";
+    if (up && !foot2) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
     var much = 0, at = by && part2.body.translation(), spot = by && struck(figure, prop, at);
     if (by && Math.hypot(part2.preRelVx, part2.preRelVy, part2.preRelVz) > FIGURE_PAIN.moving) {
-      much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (up && !foot ? figure.blow : blow)), flat(vx, vz));
+      much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (up && !foot2 ? figure.blow : blow)), flat(vx, vz));
     }
     if (!up) {
       if (figure.wriggle && much) goLimp(figure);
@@ -11296,7 +11322,7 @@ three/build/three.module.js:
     } else if (figure.rise) {
       if (much > FIGURE_PAIN.recoils) goLimp(figure);
     } else if (figure.blow > B.knock || much > FIGURE_PAIN.fells || spot && spot[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
-    else if (by && !foot) feelHit(figure, spot, Math.max(figure.blow, much), vx, vz, at);
+    else if (by && !foot2) feelHit(figure, spot, Math.max(figure.blow, much), vx, vz, at);
   }
   function flat(x, z) {
     var far = Math.hypot(x, z);
@@ -11342,15 +11368,15 @@ three/build/three.module.js:
     made.a.body.applyTorqueImpulse({ x: -_along$1.x * turn2, y: -_along$1.y * turn2, z: -_along$1.z * turn2 }, true);
   }
   function keepNatural(figure, made) {
-    var chest = made.a, side2 = made.side, fore = figure.byName[(side2 > 0 ? "right " : "left ") + "forearm"];
-    var c = chest.body.translation(), a = made.b.body.translation(), f2 = fore.body.translation();
-    bodyTurn(chest, _want$1);
+    var chest2 = made.a, side2 = made.side, fore = figure.byName[(side2 > 0 ? "right " : "left ") + "forearm"];
+    var c = chest2.body.translation(), a = made.b.body.translation(), f2 = fore.body.translation();
+    bodyTurn(chest2, _want$1);
     bodyTurn(made.b, _child$1);
-    pushBack(chest, made.b, _v$2.set(0, -0.145, 0).applyQuaternion(_child$1).add(a), c, side2, FIGURE_NATURAL.elbow);
+    pushBack(chest2, made.b, _v$2.set(0, -0.145, 0).applyQuaternion(_child$1).add(a), c, side2, FIGURE_NATURAL.elbow);
     bodyTurn(fore, _child$1);
-    pushBack(chest, fore, _v$2.set(0, -0.16, 0).applyQuaternion(_child$1).add(f2), c, side2, FIGURE_NATURAL.hand);
+    pushBack(chest2, fore, _v$2.set(0, -0.16, 0).applyQuaternion(_child$1).add(f2), c, side2, FIGURE_NATURAL.hand);
   }
-  function pushBack(chest, limb, at, c, side2, L) {
+  function pushBack(chest2, limb, at, c, side2, L) {
     var K = FIGURE_NATURAL;
     _along$1.copy(at).sub(c).applyQuaternion(_turn$1.copy(_want$1).invert());
     var low = Math.max(0, Math.min(1, (K.top - _along$1.y) / K.over));
@@ -11358,7 +11384,7 @@ three/build/three.module.js:
     var behind = _along$1.z - L.back, past = (L.across - _along$1.x * side2) * Math.max(0, Math.min(1, (_along$1.z - L.free) / K.over));
     if (behind <= 0 && past <= 0) return;
     _pull.set(past > 0 ? side2 * past : 0, 0, behind > 0 ? -behind : past > 0 ? -past * 0.5 : 0).applyQuaternion(_want$1).multiplyScalar(K.push * low);
-    var v = limb.body.linvel(), w = limb.body.angvel(), p = limb.body.translation(), u = chest.body.linvel(), o = chest.body.angvel();
+    var v = limb.body.linvel(), w = limb.body.angvel(), p = limb.body.translation(), u = chest2.body.linvel(), o = chest2.body.angvel();
     _down.set(w.x, w.y, w.z).cross(_along$1.copy(at).sub(p));
     _down.x += v.x - u.x;
     _down.y += v.y - u.y;
@@ -11367,7 +11393,7 @@ three/build/three.module.js:
     var way = _along$1.copy(_pull).normalize(), firm = Math.max(0, Math.min(K.most, _pull.length() - _down.dot(way) * K.drag));
     _pull.copy(way).multiplyScalar(firm * PHYS_DT);
     limb.body.applyImpulseAtPoint({ x: _pull.x, y: _pull.y, z: _pull.z }, at, true);
-    chest.body.applyImpulseAtPoint({ x: -_pull.x, y: -_pull.y, z: -_pull.z }, at, true);
+    chest2.body.applyImpulseAtPoint({ x: -_pull.x, y: -_pull.y, z: -_pull.z }, at, true);
   }
   var ANG_X = 3;
   var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
@@ -13775,8 +13801,8 @@ three/build/three.module.js:
     var h = prop.tuning.dragHalf, best = -Infinity;
     [-1, 1].forEach(function(sx) {
       [-1, 1].forEach(function(sz) {
-        var foot = boatWorldToLocalDir(new THREE.Vector3(sx * h.x, -h.y, sz * h.z).applyQuaternion(quat));
-        best = Math.max(best, stepSurfaceY(centre.x + foot.x + dx, centre.z + foot.z + dz) - centre.y - foot.y);
+        var foot2 = boatWorldToLocalDir(new THREE.Vector3(sx * h.x, -h.y, sz * h.z).applyQuaternion(quat));
+        best = Math.max(best, stepSurfaceY(centre.x + foot2.x + dx, centre.z + foot2.z + dz) - centre.y - foot2.y);
       });
     });
     return best;
@@ -13934,94 +13960,94 @@ three/build/three.module.js:
     return moved2;
   }
   var _to = new THREE.Vector3();
-  function home(foot, yaw) {
-    var back2 = PLAYER_FIGURE.behind + PLAYER_FIGURE.stepBack * bow() - f.brace.by * (foot.side === f.brace.side ? PLAYER_FIGURE.braceAhead : -0.05);
+  function home(foot2, yaw) {
+    var back2 = PLAYER_FIGURE.behind + PLAYER_FIGURE.stepBack * bow() - f.brace.by * (foot2.side === f.brace.side ? PLAYER_FIGURE.braceAhead : -0.05);
     _to.set(
-      player.x + Math.cos(yaw) * foot.side * PLAYER_FIGURE.stance + Math.sin(yaw) * back2,
+      player.x + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.stance + Math.sin(yaw) * back2,
       0,
-      player.z - Math.sin(yaw) * foot.side * PLAYER_FIGURE.stance + Math.cos(yaw) * back2
+      player.z - Math.sin(yaw) * foot2.side * PLAYER_FIGURE.stance + Math.cos(yaw) * back2
     );
     return settle(_to, yaw);
   }
   function bow() {
     return smooth((-player.pitch - PLAYER_FIGURE.bowFrom) / PLAYER_FIGURE.bowOver);
   }
-  function lift(foot, time) {
-    foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time };
+  function lift(foot2, time) {
+    foot2.swing = { from: foot2.at.clone(), yaw: foot2.yaw, round: 0, pitch: foot2.pitch, start: null, t: 0, time };
   }
-  function carry(foot, to, yaw, u, land, high, heel) {
-    var s = foot.swing, k = smooth(u), rise = to.y - s.from.y;
+  function carry(foot2, to, yaw, u, land, high, heel) {
+    var s = foot2.swing, k = smooth(u), rise = to.y - s.from.y;
     var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
-    foot.at.set(
+    foot2.at.set(
       s.from.x + (to.x - s.from.x) * k,
       s.from.y + rise * climb + high * Math.sin(Math.PI * u),
       s.from.z + (to.z - s.from.z) * k
     );
     s.round += wrap(yaw - s.yaw - s.round);
-    foot.yaw = s.yaw + s.round * k;
-    foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
+    foot2.yaw = s.yaw + s.round * k;
+    foot2.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
   }
-  function plant(foot, to, yaw) {
-    foot.at.copy(to);
-    foot.yaw = yaw;
-    foot.pitch = 0;
-    foot.swing = null;
+  function plant(foot2, to, yaw) {
+    foot2.at.copy(to);
+    foot2.yaw = yaw;
+    foot2.pitch = 0;
+    foot2.swing = null;
   }
-  function walkFoot(foot, yaw) {
-    var c = player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0), stride = player.stride;
+  function walkFoot(foot2, yaw) {
+    var c = player.bobPhase / Math.PI - (foot2.side > 0 ? 1 : 0), stride = player.stride;
     c -= 2 * Math.floor(c / 2);
     var stand2 = PLAYER_FIGURE.standLong + (PLAYER_FIGURE.standShort - PLAYER_FIGURE.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
     var under = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
-    var far = Math.hypot(foot.at.x - under.x, foot.at.z - under.z);
-    var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot.swing && foot.swing.start !== null);
+    var far = Math.hypot(foot2.at.x - under.x, foot2.at.z - under.z);
+    var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot2.swing && foot2.swing.start !== null);
     if (c < stand2 && !early) {
-      if (foot.swing && foot.swing.start !== null) {
-        foot.landed = foot.swing.land;
-        plant(foot, foot.swing.to, foot.yaw);
+      if (foot2.swing && foot2.swing.start !== null) {
+        foot2.landed = foot2.swing.land;
+        plant(foot2, foot2.swing.to, foot2.yaw);
       }
-      if (foot.swing) return stepFoot(foot, yaw);
+      if (foot2.swing) return stepFoot(foot2, yaw);
       var roll = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
-      foot.pitch = (foot.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
-      if (far > PLAYER_FIGURE.reach * 0.85) lift(foot, PLAYER_FIGURE.stepTime);
+      foot2.pitch = (foot2.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
+      if (far > PLAYER_FIGURE.reach * 0.85) lift(foot2, PLAYER_FIGURE.stepTime);
       return;
     }
-    if (!foot.swing || foot.swing.start === null) {
-      lift(foot, 0);
-      foot.swing.start = c;
+    if (!foot2.swing || foot2.swing.start === null) {
+      lift(foot2, 0);
+      foot2.swing.start = c;
     }
-    var s = foot.swing, ahead = (2 - c + (f.back ? PLAYER_FIGURE.aheadBack : PLAYER_FIGURE.ahead)) * stride;
+    var s = foot2.swing, ahead = (2 - c + (f.back ? PLAYER_FIGURE.aheadBack : PLAYER_FIGURE.ahead)) * stride;
     _to.set(
-      under.x + f.dir.x * ahead + Math.cos(yaw) * foot.side * PLAYER_FIGURE.track,
+      under.x + f.dir.x * ahead + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.track,
       0,
-      under.z + f.dir.z * ahead - Math.sin(yaw) * foot.side * PLAYER_FIGURE.track
+      under.z + f.dir.z * ahead - Math.sin(yaw) * foot2.side * PLAYER_FIGURE.track
     );
     settle(_to, yaw);
     if (_to.y < s.from.y - 0.05) land = PLAYER_FIGURE.toesFirst;
     if (!s.to || s.to.y !== _to.y) s.to = _to.clone();
     s.to.add(_to.sub(s.to).clampLength(0, PLAYER_FIGURE.aimSpeed * f.dt));
     s.land = land;
-    carry(foot, s.to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk, f.back ? 0 : PLAYER_FIGURE.heelUp * stride);
+    carry(foot2, s.to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk, f.back ? 0 : PLAYER_FIGURE.heelUp * stride);
   }
-  function stepFoot(foot, yaw, dt) {
-    var s = foot.swing;
+  function stepFoot(foot2, yaw, dt) {
+    var s = foot2.swing;
     s.t += f.dt;
-    home(foot, yaw);
-    if (s.t >= s.time) plant(foot, _to, yaw);
-    else carry(foot, _to, yaw, s.t / s.time, 0, PLAYER_FIGURE.liftTurn);
+    home(foot2, yaw);
+    if (s.t >= s.time) plant(foot2, _to, yaw);
+    else carry(foot2, _to, yaw, s.t / s.time, 0, PLAYER_FIGURE.liftTurn);
   }
-  function standFoot(foot, other, view) {
-    if (foot.swing) {
-      if (foot.swing.start !== null) lift(foot, PLAYER_FIGURE.stepTime);
-      return stepFoot(foot, view);
+  function standFoot(foot2, other, view2) {
+    if (foot2.swing) {
+      if (foot2.swing.start !== null) lift(foot2, PLAYER_FIGURE.stepTime);
+      return stepFoot(foot2, view2);
     }
-    foot.pitch *= Math.exp(-f.dt * 14);
+    foot2.pitch *= Math.exp(-f.dt * 14);
     if (other.swing) return;
-    home(foot, view);
-    var far = Math.hypot(_to.x - foot.at.x, _to.z - foot.at.z), round = Math.abs(wrap(view - foot.yaw));
-    foot.off = Math.max(far / PLAYER_FIGURE.offFar, round / PLAYER_FIGURE.offRound);
-    if (foot.off > (f.tidy ? 0.35 : 1) && !(other.off > foot.off)) {
+    home(foot2, view2);
+    var far = Math.hypot(_to.x - foot2.at.x, _to.z - foot2.at.z), round = Math.abs(wrap(view2 - foot2.yaw));
+    foot2.off = Math.max(far / PLAYER_FIGURE.offFar, round / PLAYER_FIGURE.offRound);
+    if (foot2.off > (f.tidy ? 0.35 : 1) && !(other.off > foot2.off)) {
       f.tidy = true;
-      lift(foot, PLAYER_FIGURE.stepTime / Math.max(1, Math.min(2, foot.off * 0.7)));
+      lift(foot2, PLAYER_FIGURE.stepTime / Math.max(1, Math.min(2, foot2.off * 0.7)));
     }
   }
   var f = null;
@@ -14029,16 +14055,16 @@ three/build/three.module.js:
     f = steps;
     f.brace = brace;
     f.dt = dt;
-    var view = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
+    var view2 = player.yaw - boatState.yaw, dx = player.x - f.x, dz = player.z - f.z, gone = Math.hypot(dx, dz);
     f.x = player.x;
     f.z = player.z;
     if (!(gone < 0.5)) {
-      f.hips = view;
+      f.hips = view2;
       f.walk = f.backwards = 0;
       f.dir.set(0, 0, 0);
       f.back = f.tidy = false;
-      f.feet.forEach(function(foot) {
-        plant(foot, home(foot, view), view);
+      f.feet.forEach(function(foot2) {
+        plant(foot2, home(foot2, view2), view2);
       });
       return;
     }
@@ -14046,31 +14072,31 @@ three/build/three.module.js:
     var pace = gone / dt, going = player.walking && pace > PLAYER_FIGURE.slowest;
     f.walk += ((going ? Math.min(1, pace) : 0) - f.walk) * (1 - Math.exp(-dt * 9));
     if (!going) {
-      f.feet.forEach(function(foot, i) {
-        standFoot(foot, f.feet[1 - i], view);
+      f.feet.forEach(function(foot2, i) {
+        standFoot(foot2, f.feet[1 - i], view2);
       });
       if (!f.feet[0].swing && !f.feet[1].swing && Math.max(f.feet[0].off, f.feet[1].off) <= 0.35) f.tidy = false;
       var a = f.feet[0].yaw, mean = a + wrap(f.feet[1].yaw - a) / 2;
-      turnHips(mean + wrap(view - mean) * 0.4, view, dt, 10);
+      turnHips(mean + wrap(view2 - mean) * 0.4, view2, dt, 10);
       f.dir.multiplyScalar(Math.exp(-dt * 8));
       return;
     }
     var k = f.dir.lengthSq() < 0.1 ? 1 : 1 - Math.exp(-dt * 12);
     f.dir.x += (dx / gone - f.dir.x) * k;
     f.dir.z += (dz / gone - f.dir.z) * k;
-    var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
+    var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view2);
     f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
     f.backwards += ((f.back ? 1 : 0) - f.backwards) * (1 - Math.exp(-dt * 12));
-    var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
-    turnHips(hips, view, dt, 10);
+    var hips = view2 + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
+    turnHips(hips, view2, dt, 10);
     f.tidy = true;
-    f.feet.forEach(function(foot) {
-      walkFoot(foot, hips - foot.side * PLAYER_FIGURE.splay);
+    f.feet.forEach(function(foot2) {
+      walkFoot(foot2, hips - foot2.side * PLAYER_FIGURE.splay);
     });
   }
-  function turnHips(want, view, dt, rate) {
+  function turnHips(want, view2, dt, rate) {
     f.hips += wrap(want - f.hips) * (1 - Math.exp(-dt * rate));
-    f.hips = view + clamp(wrap(f.hips - view), -1.1, PLAYER_FIGURE.twist);
+    f.hips = view2 + clamp(wrap(f.hips - view2), -1.1, PLAYER_FIGURE.twist);
   }
   function figureAt(ndcX, ndcY) {
     var dx = 24 / (window.innerWidth / 2), dy = 24 / (window.innerHeight / 2);
@@ -19024,9 +19050,9 @@ three/build/three.module.js:
     sceneState.scene.overrideMaterial = sceneState.lampDepthMat;
     sceneState.lampDepthMat.uniforms.uFrom.value.copy(group.position);
     rt.scissorTest = true;
-    var view = sceneState.camera;
-    view.updateMatrixWorld();
-    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+    var view2 = sceneState.camera;
+    view2.updateMatrixWorld();
+    viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view2.projectionMatrix, view2.matrixWorldInverse));
     var due = [], waiting = [];
     for (var i = 1; i <= 6; i++) {
       var next = (sceneState.lampSide + i) % 6, c = sceneState.lampCams[next];
@@ -19688,9 +19714,9 @@ three/build/three.module.js:
     var rimMat = psxMaterial({ color: 3099243 });
     var insideMat = psxMaterial({ color: 13223608, side: THREE.BackSide });
     var g = new THREE.Group();
-    function ring(r, tube, y) {
+    function ring(r, tube2, y) {
       return [
-        new THREE.TorusGeometry(r, tube, 4, segs),
+        new THREE.TorusGeometry(r, tube2, 4, segs),
         new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)
       ];
     }
@@ -20605,23 +20631,382 @@ three/build/three.module.js:
     });
     worldState.figure = figure;
   }
-  var V$1 = THREE.Vector3;
-  var UP$1 = new V$1(0, 1, 0);
+  function tube(slot, on, rings, sides, options) {
+    var o = options || {}, top = rings[0][0], tall = top - rings[rings.length - 1][0];
+    var from = o.from || 0, to = o.to || 1;
+    return sheet(slot, on, rings.map(function(r) {
+      var row = [];
+      for (var j = 0; j <= sides; j++) {
+        var a = j % sides / sides * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), k = o.square || 1;
+        row.push([
+          (r[4] || 0) + Math.sign(s) * Math.pow(Math.abs(s), k) * r[1],
+          r[0],
+          (r[5] || 0) + Math.sign(c) * Math.pow(Math.abs(c), k) * (c > 0 ? r[3] : r[2]),
+          Math.min(1, Math.max(0, (j / sides - from) / (to - from))),
+          (top - r[0]) / tall
+        ]);
+      }
+      return row;
+    }));
+  }
+  function sheet(slot, on, rows, bothSides) {
+    var points = [], uvs = [];
+    function corner2(p) {
+      points.push(p[0], p[1], p[2]);
+      uvs.push(p[3], p[4]);
+    }
+    function same(p, q) {
+      return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 1e-6;
+    }
+    function triangle(p, q, r) {
+      if (same(p, q) || same(q, r) || same(r, p)) return;
+      [p, q, r].forEach(corner2);
+      if (bothSides) [p, r, q].forEach(corner2);
+    }
+    for (var i = 0; i + 1 < rows.length; i++) {
+      for (var j = 0; j + 1 < rows[i].length; j++) {
+        triangle(rows[i][j], rows[i + 1][j], rows[i][j + 1]);
+        triangle(rows[i][j + 1], rows[i + 1][j], rows[i + 1][j + 1]);
+      }
+    }
+    return { slot, points, normals: shade(points), uvs: place(uvs, on) };
+  }
+  function place(uvs, on) {
+    return uvs.map(function(at, i) {
+      return i % 2 ? 1 - (on[1] + (on[3] - on[1]) * at) / on[4] : (on[0] + (on[2] - on[0]) * at) / on[4];
+    });
+  }
+  var SHARP = 0.35;
+  function shade(points) {
+    var faces = [], at = {};
+    for (var i = 0; i < points.length; i += 9) {
+      var p = points.slice(i, i + 9);
+      var a = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], b = [p[6] - p[0], p[7] - p[1], p[8] - p[2]];
+      var n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      var face = { n, long: Math.hypot(n[0], n[1], n[2]) || 1 };
+      faces.push(face);
+      for (var k = 0; k < 3; k++) {
+        var key = p.slice(k * 3, k * 3 + 3).map(function(v) {
+          return Math.round(v * 1e4);
+        }).join();
+        (at[key] = at[key] || []).push(face);
+        (face.keys = face.keys || []).push(key);
+      }
+    }
+    var normals = [];
+    faces.forEach(function(face2) {
+      face2.keys.forEach(function(key2) {
+        var sum = [0, 0, 0];
+        at[key2].forEach(function(other) {
+          var d = (face2.n[0] * other.n[0] + face2.n[1] * other.n[1] + face2.n[2] * other.n[2]) / face2.long / other.long;
+          if (d > SHARP) for (var k2 = 0; k2 < 3; k2++) sum[k2] += other.n[k2];
+        });
+        var long = Math.hypot(sum[0], sum[1], sum[2]) || 1;
+        normals.push(sum[0] / long, sum[1] / long, sum[2] / long);
+      });
+    });
+    return normals;
+  }
+  function mirrored(shape) {
+    function flip(list, size) {
+      var out = [];
+      for (var i = 0; i < list.length; i += size * 3) {
+        [0, 2, 1].forEach(function(k) {
+          var one = list.slice(i + k * size, i + (k + 1) * size);
+          if (size === 3) one[0] = -one[0];
+          out.push.apply(out, one);
+        });
+      }
+      return out;
+    }
+    return { slot: shape.slot, points: flip(shape.points, 3), normals: flip(shape.normals, 3), uvs: flip(shape.uvs, 2) };
+  }
+  var TAU = Math.PI * 2;
+  var FACE$1 = [0, 0, 64, 56, 64], SKIN = [2, 58, 62, 63, 64], HAIR = [0, 0, 32, 32, 32];
+  var BODY = [0, 0, 128, 56, 128], SKIRT = [0, 56, 128, 84, 128], SLEEVE = [0, 84, 56, 128, 128], CUFF = [56, 84, 112, 128, 128], COLLAR = [113, 85, 127, 105, 128], KNIT = [113, 107, 127, 127, 128];
+  var THIGH$1 = [0, 0, 64, 32, 64], SHIN$1 = [0, 32, 64, 64, 64], BOOT = [0, 0, 64, 64, 64];
+  function head() {
+    var skull = tube("face", FACE$1, [
+      [0.285, 0, 0, 0],
+      [0.25, 0.066, 0.08, 0.085],
+      [0.2, 0.079, 0.1, 0.1],
+      [0.168, 0.078, 0.102, 0.099],
+      [0.148, 0.076, 0.095, 0.097],
+      [0.118, 0.075, 0.099, 0.088],
+      [0.088, 0.072, 0.1, 0.072],
+      [0.058, 0.063, 0.098, 0.052],
+      [0.034, 0.038, 0.088, 0.03]
+    ], 10, { from: 0.2, to: 0.8 });
+    var nose = sheet("face", [30, 26, 34, 40, 64], [
+      [[7e-3, 0.16, -0.097, 0, 0], [0, 0.162, -0.103, 0.5, 0], [-7e-3, 0.16, -0.097, 1, 0]],
+      [[0.016, 0.108, -0.096, 0, 0.8], [0, 0.112, -0.122, 0.5, 0.8], [-0.016, 0.108, -0.096, 1, 0.8]],
+      [[0.016, 0.108, -0.096, 0, 0.8], [0, 0.101, -0.1, 0.5, 1], [-0.016, 0.108, -0.096, 1, 0.8]]
+    ]);
+    var ear = tube("face", SKIN, [[0.158, 0, 0, 0, 0.084], [0.15, 9e-3, 0.014, 0.018, 0.085], [0.118, 7e-3, 0.01, 0.01, 0.08], [0.108, 0, 0, 0, 0.077]], 4);
+    var neck = tube("face", SKIN, [[0.09, 0.046, 0.05, 0.05, 0, 0.012], [-0.03, 0.05, 0.05, 0.052, 0, 0.012]], 6);
+    return [skull, nose, ear, mirrored(ear), neck, hair()];
+  }
+  var EDGE = [
+    [0, 0.05, 0],
+    [0.11, 0.055, 0],
+    [0.17, 0.068, 0],
+    [0.225, 0.135, 2e-3],
+    [0.28, 0.152, 8e-3],
+    [0.33, 0.138, 0.014],
+    [0.375, 0.17, 0.014],
+    [0.42, 0.205, 0.012],
+    [0.465, 0.238, 4e-3],
+    [0.5, 0.248, -4e-3]
+  ];
+  var ROUND = 18, CROWN = 0.318, PARTING = 0.012;
+  function edgeAt(share) {
+    var s = Math.min(share, 1 - share), i = 1;
+    while (s > EDGE[i][0]) i++;
+    var a = EDGE[i - 1], b = EDGE[i], u = (s - a[0]) / (b[0] - a[0]);
+    return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+  function hair() {
+    var rows = [], downs = [0, 0.14, 0.42, 0.74, 1, 1];
+    downs.forEach(function(down, i) {
+      var row = [], under = i === downs.length - 1;
+      for (var j = 0; j <= ROUND; j++) {
+        var share = j % ROUND / ROUND, a = share * TAU, front2 = -Math.cos(a), at = edgeAt(share);
+        var edge = at[0] + (j % 2 ? 6e-3 : -4e-3) * (front2 < 0.95 ? 1 : 0);
+        var y = CROWN - (CROWN - edge) * down;
+        var high = Math.max(0, (y - 0.205) / (CROWN - 0.205)), out = Math.sqrt(Math.max(0, 1 - high * high));
+        if (y < 0.12) out *= 1 - (0.12 - y) * 2.2;
+        var off = at[1] * Math.sin(Math.min(1, down * 1.2) * Math.PI * 0.75);
+        if (front2 > 0) y += (0.014 * Math.min(1, Math.abs(Math.sin(a)) * 2.2) - 0.012) * front2 * (i ? 1 - down : 0);
+        if (under) {
+          out *= 0.8;
+          y += 8e-3;
+        }
+        row.push([
+          Math.sin(a) * (0.1 * out + off) + PARTING * (1 - down),
+          y,
+          Math.cos(a) * ((front2 < 0 ? 0.118 : 0.114) * out + off) - 0.05 * (1 - down) * (1 - out),
+          1 - Math.abs(1 - 2 * share),
+          down
+        ]);
+      }
+      rows.push(row);
+    });
+    return sheet("hair", HAIR, rows);
+  }
+  function chest() {
+    var body = tube("jacket", BODY, [
+      [0.4, 0.062, 0.05, 0.062],
+      [0.385, 0.13, 0.074, 0.09],
+      [0.35, 0.218, 0.092, 0.1],
+      [0.25, 0.218, 0.132, 0.128],
+      [0.08, 0.202, 0.138, 0.124],
+      [-0.075, 0.194, 0.132, 0.118]
+    ], 10, { square: 0.85 });
+    var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 8e-3], [0.36, 0.068, 0.066, 0.07, 0, 4e-3]], 7);
+    var inside = [], top = [], outside = [], n = 8;
+    for (var j = 0; j <= n; j++) {
+      var u = j / n, b = (u - 0.5) * 2 * 2.55, open = Math.max(0, Math.abs(b) - 1.5), s = Math.sin(b), c = Math.cos(b);
+      inside.push([s * 0.085, 0.385 - open * 0.035, c * 0.078 - open * 0.012, u, 1]);
+      top.push([s * (0.108 + open * 0.02), 0.47 - open * 0.028, c * 0.098 + 4e-3 - open * 0.012, u, 0.45]);
+      outside.push([s * (0.14 + open * 0.05), 0.405 - open * 0.062, c * 0.118 + 4e-3 - open * 0.02, u, 0]);
+    }
+    return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [top, inside], true)];
+  }
+  function pelvis() {
+    return [
+      tube("jacket", SKIRT, [
+        [0.1, 0.17, 0.115, 0.105],
+        [-0.03, 0.2, 0.139, 0.13],
+        [-0.175, 0.203, 0.144, 0.138]
+      ], 10, { square: 0.85 }),
+      tube("trousers", THIGH$1, [[-0.06, 0.17, 0.11, 0.11], [-0.165, 0.165, 0.108, 0.11], [-0.18, 0, 0, 0]], 6),
+      // The underside of the hem.
+      tube("jacket", [0, 80, 128, 84, 128], [[-0.175, 0.203, 0.144, 0.138], [-0.17, 0.16, 0.105, 0.105]], 10, { square: 0.85 })
+    ];
+  }
+  function upperArm() {
+    return [tube("jacket", SLEEVE, [
+      [0.036, 0, 0, 0],
+      [0.018, 0.05, 0.058, 0.058],
+      [-0.07, 0.074, 0.081, 0.081],
+      [-0.31, 0.064, 0.068, 0.068]
+    ], 7)];
+  }
+  function forearm() {
+    return [
+      tube("jacket", CUFF, [
+        [0.058, 0, 0, 0],
+        [0.03, 0.055, 0.058, 0.058],
+        [-0.06, 0.067, 0.071, 0.071],
+        [-0.272, 0.049, 0.052, 0.052]
+      ], 7),
+      tube("face", SKIN, [[-0.24, 0.022, 0.028, 0.028], [-0.31, 0.02, 0.044, 0.04], [-0.36, 0.018, 0.042, 0.037], [-0.412, 9e-3, 0.026, 0.022]], 5),
+      tube("face", SKIN, [[-0.288, 0.01, 0.014, 0.014, 0, -0.036], [-0.35, 0, 0, 0, 0, -0.06]], 4)
+    ];
+  }
+  function thigh() {
+    return [tube("trousers", THIGH$1, [
+      [0.07, 0, 0, 0],
+      [0.03, 0.078, 0.084, 0.084],
+      [-0.06, 0.092, 0.096, 0.098],
+      [-0.43, 0.069, 0.073, 0.073]
+    ], 7)];
+  }
+  function shin() {
+    return [tube("trousers", SHIN$1, [
+      [0.055, 0, 0, 0],
+      [0.02, 0.063, 0.066, 0.066],
+      [-0.12, 0.07, 0.072, 0.077],
+      [-0.375, 0.071, 0.074, 0.077]
+    ], 7)];
+  }
+  function foot() {
+    return [tube("boots", BOOT, [
+      [0.075, 0.05, 0.052, 0.054],
+      [5e-3, 0.053, 0.078, 0.065],
+      [-0.035, 0.055, 0.165, 0.071],
+      [-0.06, 0.061, 0.19, 0.081],
+      [-0.085, 0.061, 0.186, 0.081],
+      [-0.0855, 0, 0, 0]
+    ], 7, { square: 0.75 })];
+  }
+  function buildDeckhand() {
+    var make = { head, chest, pelvis, "upper arm": upperArm, forearm, thigh, shin, foot };
+    var limbs = {};
+    eachLimb(function(limb, name, side2) {
+      var shapes = make[limb.name]();
+      limbs[name] = side2 < 0 ? shapes.map(mirrored) : shapes;
+    });
+    return { name: "deckhand", limbs };
+  }
+  const faceUrl = "data:image/png;base64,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";
+  const hairUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAADWklEQVR4nGVVW5LbOAxsPiSb8swmOcPW1t7/aKmxLFmi2PkQ8VDGU2XZGJDobjTg8P+//w15eM5PhHAbx23fYwg55/e2kRyHIcY43cu6vV/LklJ6lFKPYxzGGGNr7ffX718/fi7ruu97I//5+Pyav9rRUk6fj89lXSIAgAQAymeSBCgRsKcQJOW7RNxhjWgOEM/L0MPuWrmwvxyAs468n6FexyKCNApoEA65fJCXJHS4UqfnuiSNyAXR3SXIaRRUKdqbY0SVS/4crisDYa6CdtLnw6n4FwMq/wtFam5MKY3j7TyXUw4AQkjxbD5ijCmlqUw5ZwIh4Dbecs7lXh7TVO53gFMpOecQQgDKvQSARAixlCmlFLX9CtpL5NCKRF0KerpwXdYzJ42YcrqNtzPtZBBCSCmdOTHGnNJjeuQ8kAgh3MbbMOSpTB+Px1QKiY9pynk4GUylhACAIYTHNKWcogpP3yTXaTo2FL7OvefDWcr6QJBRnGXHXYvo5DBxpARMUW9/9SJBIKpdNKriO0d5y5KuqMy9PCyrw8nmLRsHyVTTKwZnSd0oykvSRQGSQK61rusbBAL3upOttVhrPe87jgPA8/Xc9g1gI5d13fdtXub0TsdxEHjO87bvbI3ka3mRDWBrbZ7nWmvsBN3E6+LymsBkU9jWWVsD3tsgyVyPI2wbgQDWWs/L6lHP460dIF/La993EK3x/X4f7cCKGGJjAzgvr71WspFc1qWRJFrja1nqcURoky4bQvD67WtrQn3i5sp7xbYGozLyy81Me7GmtNHtZ0Xh/H35FP2Ko8cn21EB+Onz9r1MkMU6imyDETqa4HvoUMudsntdK20HeImEgRS9jIMhV7LOZaQ9fYeuA0MSiN8ybKlaSd0Ucsw2mPT3G/qOIfqfC89RWOgmU5V8t/465M3YMUSA8DXMHPpF/+XbaAPq5LcKqrAwcD4V85jq1nIRTRmY4t55ag1lYHgvpJ0DPH3PQI9559ne6b8HZjR9OKj0vF3EekOjR6vRXWSW9XOk1xsDrSIRv0Zcl64iRBh87acVEuWUnG5W21iSL2wA639vMi/ILnT0bp0ya/hVnQtypd8HzRHrlWSaPFa71KH2HrNeq8xnk738OqAXJ/WT/MYAqh3oIua5Py0ONc8Pai3fAAAAAElFTkSuQmCC";
+  const jacketUrl = "data:image/png;base64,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";
+  const trousersUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAQXUlEQVR4nGVa23JcSW5MoErqCynNaDZ21uuwP8B+9P9/jF/WG9bM6EJ2N5vsAuCHBNBHY4ZC0WyeU6cKlUgkso78x3/+V0SIIAIiEBkRDkBEgBBREQGw1lJVAKfT0y9/+fV2e3OziFDVCFcdImK2VCcQZjbGBEJEzExE+Ncxppmpqoi4OxBjzIgAwO8BPD19+9u//Nvl/CSi7i4iYwwOggiPGGNEBMdca01VNTNOWEREJQxAAMIhVJUTFRF3iwAAgfB5fDAn8fp6NTMBDsdHdxPAAT4PgIgC4MUiIqJAAOBKKhBTRCKcKxxjRthaK8OhGmYMLtemvIGDRsQYA4DqMFscvYJnY0x30zFF8PHjz+fzs5tdLs8RcDfG6dMvf+WSbm+v7g6RoepugNTUwYi4O+qnlgfVwalHBC93t1ot1jIAc04z41TdfYwxGQMBRODuES6im7BxOD4oCJvPn//n7fUqIrvdIW8XicDlfOIkIpyTbmDwMmIVQKPCzOZ8FxERxg3nhhDGnExEmNmcMyI4yBiTF6y1pvtSlUJz8Gb3BBkAQMZQEaiKu0fYw8MjIrjXUR94fUQmRm8xH6/KEbRWAkK6lmaVcnnNGOruh+MjJ8DlVSDs+vLSgZhcIqPFQM45uNFrLWIjIIwNR49whpC/6hi2FmHtbsRhAW8QhhHx8PjBbDF+gPDK8+mZT+fjxpjua4xxA0T165ffav8TzO4movv9kc91s1kguV/HB7s707rxWpNOEuA1hGplkRWitGHaSP/j9//t0R4ePyLCKiMJUO4SI805HI+PfYuIioCPJpDcVgRmxTXzeLPLoWNKJlmiidjglb3OiNAiO4afTLAhk+Hu+/2R4Xe3yzkDfzx+4IcGHp/eIOxfIzwC/X0RESY/9WN6H5iynRgAWVZUlZtAYs2QRMR934RpNOdcazVtEyRc1W53EAEphHu72QQtPDPRsKWBnjqjKV2nxhgiMsbkjDOumlzBFTqryZ12wt1URFXHGBWbHLDpa7NjzJP8UR3u7h6cDWtRg4qc2xWmq0dzYxWl6D9wiCDLkoBE0JDgzWR9XiaiEZAqZ+7M6UT2GCMCjAjvZbWOIgOGiZMgB7gvBsVsVZGQMeZ23sXF3HmVZlkmEgMz5+xq31ArlnQRHfPdGENVuDxOiLjqH6KF1WOz/pAqmogQyRhVoQF3kkudc5otMyMKCKQ5Z+MWgNlSQABZy9xh5mYWgbUMMgDhBrojAu4BSHiEBSC83j1lQt4FUR0QjUAEzBwQ3lijCf95IEIiZC2W+RhjmjkCCInAWovDqo61ljv3PyIYU3UPoFhlztlxqhq5ANhaDNJW8xDQZovlljjuUkhcV7prsWhUUq1MPk2qbfIheitzTHV0ptaDvOqdFmHGbLVDVcfS4754w5hzmwMFTVSdjsIPdU6Vtqx3seFEq0dKQ7mrZycJSzJLdSd0M2wVO0Ijd36S1/iMMYZIz0M6X3uLWmtQ7Ywx3MPdGCbVFBcRCEAzf8JscQ9Lp+Q4tVoptjUgqpYnTRfBLI5fGja6VijIBpY80HU0IVTyvcMJQFS5Gc3HDHDTa4RLMXdEVUHAPTaVbvJK3zA1YdPIcXfy25yzpJ51ceTy5piz5xFBqFnBQKo7yV3LcW31zlZoAdxRS/5h/W44zXyQlMqIeyFXpUghdNe6VXSy44kqc4C2+shhKy/drPkkaY3URgmehaHKcVUiok6KpG2TKsyNyQ3mIKU0RwQ3PhfDGPF/jlbLxnZjaxpoJo2IWRhAr6xSghIq+EjCtMr2jAiRVuBbzRcU7pISzbFR/406IMs8t6UnxGvmnK/XiyadOGlnQxXOTEjp0MKhIpelngRH7cVBOdyP+xOF15YkyVprrU0/JV13qyRJg4rih8uggLe1IGJm7ouTDvemb4pWZlTSKGc/xuSfkykAINzRSKXWZYnYIE3IWg3lzf6iF1N0ji78IrrWarAla1Oij6E6GGN3ZxCHKqHY26sqZou/qyoCMcbk4phSXE8LijFmR7EhqIrqpLUJnmBr8YhS82utOWe4i+hWtzV0UQ0Jsccu3DNDFlOCQSENZD8AuGQD7u5RaGMbSi/jHl0KFfYxsnFNtvnQBXtDoLwM7o6a9DYQW4XDCRBOvhaEyFbOM7V9ac2ZIjHCPShs2BCbRVe0Uhaiqh6xlrkHo8gEuON7zHB3jzEIdClwMt70CmStpdqsulgTs0PazERERSUi1mJPTOGT2ZdKxGytdUO22KkQq9N3d3NftQkpwQGv7i4vFgEbf1u3LtURZnajQ6MqqlJ5xWYl/+8vyzqgJl8APN0dehmsLZhz8LmZA9mDc0sQkd3TaDJ1D5ReGmOI6sePn06nJ4Z2rduWuc/nZ9z7j8EEjSy5/qOMS2HD3O38ZrJ17UNWRIrCaCz0aLOHZiUfg1yGrupjjKh0ZEp+/u2f15fTYf8AEXqSUY4fiok5521qbvmn+0zaXtscIMrp/JSGrRYi82qIpNSL8NkBYzDcuVZp8UgGl2wgDICbiej3p6/v3++6ad7vH1g6zFaTL5/EWBTkRg/VjWKGU5UixSybMmIBG0nm7qpgmWIhm8z37qdU0Sve7Q4Mw/n01NTh4X//+7+fzyd3e3k5o374+Xh8ZNWLTdfPULHeE761mMxyYa8HZaPMi1lu3Vd36k2ynD0ROHsvDocHbuj1eiGlfP36G+vLfn/sACBwOj1dzs+io6ueqraHwwYKZesyKGbeKyGbUUrs98f2CSkZ3t5ef/rpl/P5mRN9ebngbli0KE5x4O6TOgcITjciDocHdsbv3r1nm1JwStVgZtSwLBptxdFa2+ofbkXjmAWjVYOqfvv2O+89HB6YEm9vb+fz6Xq9cCuoJreGDUqM8edu2HOIribsP1RnV8rWF6VDckM5Ysn6pZpdYs++UBb0HlkNuJiHh4/klsvlxIve3q7Pz18pw9baytiUpWYWtL7HUNrruLd/NsZkwUf57D9KThOROd9dr5cNLbFjSn1WujWt5jt9SXr3HIoAa52y3x+ZCWutx8efvnz5zAHHeKzAyz1em9BMES2Jp61kIqlftj1uUtDGFSu6jKZLWiOF9T9f5u50wuk1MFnrXmn1Shi3gmry3eZxZ4VWw5aislYZAEotIiIIWe4YLWJ35wVNwfzTj94TOZFfkosZFk1HqIUB7g4c0sWgrYQOaIQXNO4FcQJuFojQMSLYgGu4RR37JF4RZmvMGeGqYnarGTglxhiDIWz5DQDQMcgeMFvMJk8HN1q0qYpZ95xBlUEHWkR2u31EauHz+UTIAHh7W6o6Vae7QZRnOGNOBts9RFpOSnYxHtyN6kKik7WiNduKKoNjrGXVRiZaIk0Up2FBPPAyKjn3UJ2sGF++/FEAGYfDsftPsgVVB6XpdDc3o+pqMx6bVgMlS/h5jEEDkAAtsSBduUXTTel1+v0w4U9HWNJnMMV7ERAAu92eLNQU3LQOIEumm8nsjgS1hmy6a5Ep7lka/9TobBsa7qqq4n5yRasww1Ep2M2hl87Vqhga4Spi3o382FhYaQ2BLkVEIM0S3RSmbgJpDaTzA4AKNM8tK5z00jp4+UGkVyU/Ni7lKGPLtt2gbnvuyvVoQ44rSSeY97NwoNqoZrfmh80pr8/5jk/qcsauoEsynxQRtlZfQ9uvwYC06UJ6I4AIukNef3X6X6VeWZrYQtDT99nT9fu5YoqNmhy9Damt1I1/nyZHCS+vKC4AtOlJ06U7siNrizc7kAJ0H66xR0s+pQJDGnI6hhR3g0dj29kwtBWwPgP/4cCP5+Zxb3lpzHhvYKcNH1mmUJ/yjho2xyx6yAqF7MUyW1AGR9aoSNSx5nTl4rO1Z7bW4rkYgOpfe53WiwQCRbVS5071ML4igG05Z3eBVHuL4oVRpvjL1ir5tILS7ATwrLZ0gt4LW5XYlKksllyb1nl1g4pPtbUC0DJ22CB3DvSpD5M7WSgASXxTOInk/lRH1dG8p6I0yFWjSIyh1Gqx6aRS3+c3ZjxU5OpFJOfkXr220uQgqZlbWgGAk4jd11o31Zwf4Dr4Ugdt46XKNWVP0+5L9T1WTkJOj+7BnIMXA6FU9g2+NrIJVjqKpbpalqE5TkX6pRZSO/mndlW7enT7S7zxMhGJPJtTERl3G90B4IeXQ+7+bnOM6shaUwxDS341HdHY2u4pr1z1bkEgna+4V6jkFuCexF13eSrbDn7kmxvpR6QsS9kHLc+PGq7aaPQRU0RMM1cdFVSeLSuVVt8Q+UZUmK1wnm/qWm17MV/EA0BANNwB50kmx69jfaOcFkm7AMiDQNbXCJdAhADS399u6XCmnAl6dVLOsqq76RjFYnerdRuqqpRoHVZNqrc+SfY0I3JaEUUEG6vk9Yit78CsQjX+m7KVUCkDIr8kq5LcI7wq7uYlAy/Lm7nV/N1T3GAseNa90c88gLJNYcm9ZbHnyFIGKJGgJUj7JaLmn142EqvM5tFDbQ1xLank3QakSKzer1g1vRpua+TrIlKi6P+/jZV5TOIXQR53V/5wqH5XpLdL6+if9TsCqhN55MydL68iyv6nxqIrURMK5DsHUj/ZQ/WJXZRzKklEuYA+Bs5VBRefg3gVFta71g6NyYioW/IlpRR5ab+G2ZodLcp6bvdut2MCbLCeJel8eiIFqeput+vuJMJVD91tcELn84kgzI62UkJEyBx8hIjsdnve8np9+fXXf316+tY0xQ38/u3r7fYaEY8fPl4u5woEptbBWydohH//9gXA+92+1fz2p6X/1y+/lz4D2+tW8wzV/nDkHVnFq9nH/RW61FfXl2/FvPaPf/z329uriLxer+/evaff8/OnX9gqXq8Xrpb7OBPHd+sUInI4PkTE9eXSR/7v3r1/ePzg7q/XF1og7r7fH2rZGhGvry+tGdn4NzGUS0fdr1RQVNGM3TgcOdSXPz6LjrfXa0Ts9/vL5XQ6PQH47bd/Nqft98eqTk4TWMuOFLMb0rWz3X7fsulyfnp6+sqpvL6+XK93x695JtxRnX4xbDpFNdGcA5G23QHUS7bv37//9MtfLucT53M4PlzOJ/71cHygwNgqy5nHwFWuNc3DfJGjQojjw4fd/jjn/PLH59Pp++3ttSXu8eGRmTfqRNnvJ+eO8nrNKDyx3+99Yy61lgbkfH4mRZS45At2H9riFmDd+z642yyxwXde7m9reh3QNiGQp+d89+HDz9xWhv98euZcd/tjq/+qDFLqkB0mEPHt6x+ol0A6p/mBsUgyvkehXcNRjklKrzHur3CwAUi8NjxaS20L5Fpv/TkiM7VryLbfL/oi/QWV8G5/YIykTgaKJyLyNTPv0iEiPJ/sVyJQzjF/nafn776xOuTOdKiTJ9lG6/X1ZXyft9tbrxD1NmMzQzfpPWAzTx+y/xh7pD4XvV7PquN2e+sL/jRg4S174Hk4flAdkvKI4DFsXirqBaTp8CyPHz/d3l77e+pkSrq247e7j00Ly0eg7HipF0WZA3yp/PHjp7fXa0uyftGh9ZxsjjkyiSk/3Z0H161tKOnk/ho7uhghvceotzAlNp5uRz3qdY4N22QRKC8RES462S7yro1bE7QFOFYLxBYB/wfH/D2oO+no1wAAAABJRU5ErkJggg==";
+  const bootsUrl = "data:image/png;base64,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";
+  var TEXTURES = {
+    face: { plain: faceUrl },
+    // all skin: hands, neck and ears too
+    hair: { black: hairUrl },
+    jacket: { charcoal: jacketUrl },
+    // and the high-neck under it
+    trousers: { black: trousersUrl },
+    boots: { black: bootsUrl }
+  };
+  var SLOTS = Object.keys(TEXTURES);
+  var materials = null, loaded = {}, worn = {};
+  function load(url) {
+    if (loaded[url]) return loaded[url];
+    var tex = loaded[url] = new THREE.TextureLoader().load(url);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestMipmapLinearFilter;
+    return tex;
+  }
+  function characterMaterials() {
+    if (!materials) {
+      materials = SLOTS.map(function(slot) {
+        worn[slot] = Object.keys(TEXTURES[slot])[0];
+        return psxMaterial({ map: load(TEXTURES[slot][worn[slot]]) });
+      });
+    }
+    return materials;
+  }
+  function wear(slot, name) {
+    var url = TEXTURES[slot] && TEXTURES[slot][name];
+    if (!url) return false;
+    characterMaterials()[SLOTS.indexOf(slot)].uniforms.uMap.value = load(url);
+    worn[slot] = name;
+    return true;
+  }
+  function wearing() {
+    return Object.assign({}, worn);
+  }
+  var JOINT_Y = { pelvis: 1, foot: 0.085 };
+  var FURTHEST = 0.6, MOST_TRIANGLES = 3e3;
+  function checkModel(model) {
+    var wrong = null, triangles = 0;
+    if (!model || !model.limbs) return "it has no limbs";
+    eachLimb(function(limb, name) {
+      var shapes = model.limbs[name];
+      if (!shapes || !shapes.length) {
+        wrong = wrong || "it has no " + name;
+        return;
+      }
+      shapes.forEach(function(shape) {
+        var count = shape.points.length / 9;
+        triangles += count;
+        if (SLOTS.indexOf(shape.slot) < 0) wrong = wrong || name + " is painted from an unknown slot, " + shape.slot;
+        if (count % 1 || shape.normals.length !== shape.points.length || shape.uvs.length !== count * 6) wrong = wrong || name + " is incomplete";
+        if (!shape.points.every(function(v) {
+          return Math.abs(v) <= FURTHEST;
+        })) wrong = wrong || name + " reaches too far from its joint";
+      });
+    });
+    return wrong || (triangles > MOST_TRIANGLES ? "it has too many triangles" : null);
+  }
+  function buildCharacter(model) {
+    var wrong = checkModel(model);
+    if (wrong) throw new Error("Character model " + (model && model.name) + " cannot be used: " + wrong);
+    var parts = [], uvs = [], count = 0, geometry2 = new THREE.BufferGeometry();
+    SLOTS.forEach(function(slot, i) {
+      var first = count;
+      eachLimb(function(limb, name) {
+        model.limbs[name].forEach(function(shape) {
+          if (shape.slot !== slot) return;
+          parts.push({ name, from: count, points: new Float32Array(shape.points), normals: new Float32Array(shape.normals) });
+          uvs.push.apply(uvs, shape.uvs);
+          count += shape.points.length / 3;
+        });
+      });
+      if (count > first) geometry2.addGroup(first, count - first, i);
+    });
+    ["position", "normal"].forEach(function(key) {
+      geometry2.setAttribute(key, new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    });
+    geometry2.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uvs), 2));
+    return { parts, geometry: geometry2 };
+  }
+  function seenMesh(character) {
+    var mesh = new THREE.Mesh(character.geometry, characterMaterials());
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+  var _m$1 = new THREE.Matrix4(), _long = new THREE.Vector3();
+  function poseCharacter(character, limbs, normals) {
+    var at = character.geometry.attributes.position, normal = character.geometry.attributes.normal;
+    character.parts.forEach(function(part2) {
+      var limb = limbs[part2.name], e = _m$1.compose(limb.at, limb.turn, _long.set(1, limb.long, 1)).elements;
+      turn(part2.points, at.array, part2.from * 3, e, 1);
+      if (normals) turn(part2.normals, normal.array, part2.from * 3, e, 0);
+    });
+    at.needsUpdate = true;
+    if (normals) normal.needsUpdate = true;
+  }
+  function turn(from, to, start, e, place2) {
+    for (var i = 0; i < from.length; i += 3) {
+      var x = from[i], y = from[i + 1], z = from[i + 2];
+      to[start + i] = e[0] * x + e[4] * y + e[8] * z + e[12] * place2;
+      to[start + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13] * place2;
+      to[start + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] * place2;
+    }
+  }
+  var V$2 = THREE.Vector3;
+  var UP$2 = new V$2(0, 1, 0);
   function newHand(side2) {
     return {
       side: side2,
       hold: null,
-      spot: new V$1(),
+      spot: new V$2(),
       swapped: false,
       grip: null,
       onThigh: false,
       t: 9,
-      from: new V$1(),
-      at: new V$1(),
-      pole: new V$1(),
-      shoulder: new V$1(),
+      from: new V$2(),
+      at: new V$2(),
+      pole: new V$2(),
+      shoulder: new V$2(),
       goal: null,
-      took: new V$1(),
+      took: new V$2(),
       since: 9,
       on: PLAYER_FIGURE.handOn,
       thrown: null
@@ -20630,14 +21015,14 @@ three/build/three.module.js:
   function newHands() {
     return {
       all: [newHand(1), newHand(-1)],
-      reach: new V$1(),
+      reach: new V$2(),
       turn: 0,
       rise: 0,
-      soon: { reach: new V$1(), turn: 0, rise: 0 },
+      soon: { reach: new V$2(), turn: 0, rise: 0 },
       tip: 0,
       crouch: 0,
       hips: 0,
-      dir: new V$1(0, 0, -1),
+      dir: new V$2(0, 0, -1),
       brace: { side: 1, by: 0 }
     };
   }
@@ -20655,9 +21040,9 @@ three/build/three.module.js:
   }
   function changed(hand) {
     hand.t = 0;
-    hand.from.copy(hand.at).sub(hand.shoulder).applyAxisAngle(UP$1, -player.yaw);
+    hand.from.copy(hand.at).sub(hand.shoulder).applyAxisAngle(UP$2, -player.yaw);
   }
-  var _p = new V$1();
+  var _p = new V$2();
   function gripOf(spot, prop, feet, out) {
     return out.copy(spot).multiply(prop.group.scale).applyQuaternion(prop.group.quaternion).add(prop.group.position).sub(feet);
   }
@@ -20676,23 +21061,23 @@ three/build/three.module.js:
       hand.thrown = null;
       var thrown = !hold && hand.hold.thrown;
       if (thrown) {
-        var dir = thrown.dir.clone().applyAxisAngle(UP$1, -player.yaw);
+        var dir = thrown.dir.clone().applyAxisAngle(UP$2, -player.yaw);
         if (dir.z < 0.2) hand.thrown = { by: thrown.strength, dir };
       }
       hand.hold = hold;
       if (!hold) return;
       chooseSpot(hand, hold, hold.pairPartner && all[1 - i].hold === hold.pairPartner ? all[1 - i].spotOf : null);
-      gripOf(hand.spot, hold.prop, feet, hand.took).applyAxisAngle(UP$1, -player.yaw);
+      gripOf(hand.spot, hold.prop, feet, hand.took).applyAxisAngle(UP$2, -player.yaw);
       hand.since = 0;
       var anim = handState.pocketAnims[hand.side];
       hand.on = anim && anim.dir === "out" ? PLAYER_FIGURE.handPocket : PLAYER_FIGURE.handOn;
     });
     all.forEach(function(hand) {
-      hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$1()) : null;
+      hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$2()) : null;
     });
     var r = all[0], l = all[1];
     if (r.hold && r.hold.pairPartner && r.hold.pairPartner === l.hold) {
-      if (_p.copy(r.grip).sub(l.grip).dot(new V$1(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -0.12) {
+      if (_p.copy(r.grip).sub(l.grip).dot(new V$2(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -0.12) {
         var spot = r.spot, grip2 = r.grip;
         r.spot = l.spot;
         l.spot = spot;
@@ -20704,18 +21089,18 @@ three/build/three.module.js:
     }
     all.forEach(function(hand) {
       if (hand.grip) {
-        hand.goal = (hand.goal || new V$1()).copy(hand.took).applyAxisAngle(UP$1, player.yaw).lerp(hand.grip, 1 - PLAYER_FIGURE.dipShare * (1 - smooth((hand.since - PLAYER_FIGURE.dipTime) / PLAYER_FIGURE.riseTime)));
+        hand.goal = (hand.goal || new V$2()).copy(hand.took).applyAxisAngle(UP$2, player.yaw).lerp(hand.grip, 1 - PLAYER_FIGURE.dipShare * (1 - smooth((hand.since - PLAYER_FIGURE.dipTime) / PLAYER_FIGURE.riseTime)));
       } else if (hand.thrown && hand.t < PLAYER_FIGURE.throwLean) {
         hand.goal = shoulder(hand.side).addScaledVector(throwDir(hand), PLAYER_FIGURE.armEasy + PLAYER_FIGURE.throwBody * (0.4 + 0.6 * hand.thrown.by));
       } else hand.goal = null;
     });
   }
-  var _dir = new V$1();
+  var _dir = new V$2();
   function throwDir(hand) {
-    return _dir.copy(hand.thrown.dir).applyAxisAngle(UP$1, player.yaw);
+    return _dir.copy(hand.thrown.dir).applyAxisAngle(UP$2, player.yaw);
   }
   function leanToGrips(hands, shoulder, dt) {
-    var want = new V$1(), turn2 = 0, count = 0, side2 = 0, rise = 0, steady2 = 1, quick = false;
+    var want = new V$2(), turn2 = 0, count = 0, side2 = 0, rise = 0, steady2 = 1, quick = false;
     hands.all.forEach(function(hand) {
       if (!hand.goal) return;
       var to = _p.copy(hand.goal).sub(shoulder(hand.side)), far = Math.max(0, to.length() - PLAYER_FIGURE.armEasy);
@@ -20747,13 +21132,13 @@ three/build/three.module.js:
       want.z *= Math.max(0, room);
     }
     var k = dt > 0 ? 1 - Math.exp(-dt * (quick ? PLAYER_FIGURE.quickRate : PLAYER_FIGURE.leanRate)) : 1, soon = hands.soon;
-    soon.reach.lerp(want.applyAxisAngle(UP$1, -player.yaw), k);
+    soon.reach.lerp(want.applyAxisAngle(UP$2, -player.yaw), k);
     hands.reach.lerp(soon.reach, k);
     soon.turn += (turn2 - soon.turn) * k;
     hands.turn += (soon.turn - hands.turn) * k;
     soon.rise += (rise - soon.rise) * k;
     hands.rise += (soon.rise - hands.rise) * k;
-    var reach2 = _p.copy(hands.reach).applyAxisAngle(UP$1, player.yaw), down = -reach2.y;
+    var reach2 = _p.copy(hands.reach).applyAxisAngle(UP$2, player.yaw), down = -reach2.y;
     flat2 = Math.hypot(reach2.x, reach2.z);
     if (flat2 > 0.01) hands.dir.set(reach2.x / flat2, 0, reach2.z / flat2);
     var bent = Math.max(0, flat2 - Math.min(PLAYER_FIGURE.hipsAhead, flat2 * PLAYER_FIGURE.hipsFirst));
@@ -20764,7 +21149,7 @@ three/build/three.module.js:
     if (side2) hands.brace.side = -side2;
     hands.brace.by = smooth((flat2 + hands.crouch - 0.14) / 0.25) * steady2;
   }
-  function restOnThigh(hands, hand, thigh, walk2) {
+  function restOnThigh(hands, hand, thigh2, walk2) {
     var busy = hands.all.some(function(other) {
       return other.hold;
     });
@@ -20773,7 +21158,7 @@ three/build/three.module.js:
       if (!hand.hold) changed(hand);
       hand.onThigh = on;
     }
-    if (on) hand.grip = (hand.grip || new V$1()).copy(thigh);
+    if (on) hand.grip = (hand.grip || new V$2()).copy(thigh2);
   }
   function placeHand(hand, swinging, shoulder) {
     hand.shoulder.copy(shoulder);
@@ -20787,33 +21172,33 @@ three/build/three.module.js:
       hand.at.copy(swinging);
       return null;
     }
-    _p.copy(hand.from).applyAxisAngle(UP$1, player.yaw).add(shoulder);
+    _p.copy(hand.from).applyAxisAngle(UP$2, player.yaw).add(shoulder);
     hand.at.copy(_p.lerp(hand.grip || swinging, u));
     return hand.at;
   }
   function followThrough(hand, swinging, shoulder) {
-    var out = new V$1().copy(shoulder).addScaledVector(throwDir(hand), PLAYER_FIGURE.throwArm);
+    var out = new V$2().copy(shoulder).addScaledVector(throwDir(hand), PLAYER_FIGURE.throwArm);
     if (hand.t < PLAYER_FIGURE.throwOut) {
       var u = hand.t / PLAYER_FIGURE.throwOut;
-      _p.copy(hand.from).applyAxisAngle(UP$1, player.yaw).add(shoulder);
+      _p.copy(hand.from).applyAxisAngle(UP$2, player.yaw).add(shoulder);
       return hand.at.copy(_p.lerp(out, u * (2 - u)));
     }
-    var down = new V$1(-hand.side * 0.12, 0.98, -0.34).applyAxisAngle(UP$1, player.yaw), w = smooth((hand.t - PLAYER_FIGURE.throwOut) / PLAYER_FIGURE.throwBack);
+    var down = new V$2(-hand.side * 0.12, 0.98, -0.34).applyAxisAngle(UP$2, player.yaw), w = smooth((hand.t - PLAYER_FIGURE.throwOut) / PLAYER_FIGURE.throwBack);
     return hand.at.copy(out.lerp(down, w).lerp(down.lerp(swinging, w), w));
   }
   function armMost(hand) {
     var coming = hand.hold && hand.hold.prop.kind === "free" ? 1 - smooth((hand.since - 0.3) / 0.3) : 0;
     return PLAYER_FIGURE.armMost + (PLAYER_FIGURE.armMeets - PLAYER_FIGURE.armMost) * coming;
   }
-  var V = THREE.Vector3, Q = THREE.Quaternion;
-  var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
-  var _q = new Q(), _v = new V(), _w = new V(), _m$1 = new THREE.Matrix4();
+  var V$1 = THREE.Vector3, Q = THREE.Quaternion;
+  var UP$1 = new V$1(0, 1, 0), RIGHT = new V$1(1, 0, 0);
+  var _q = new Q(), _v = new V$1(), _w = new V$1(), _m = new THREE.Matrix4();
   var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
   var UPPER_ARM = 0.29, FOREARM = 0.34, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, HEEL = 0.07;
   function newPose() {
     var limbs = {}, turns = {};
     eachLimb(function(limb, name) {
-      limbs[name] = { at: new V(), turn: new Q(), long: 1 };
+      limbs[name] = { at: new V$1(), turn: new Q(), long: 1 };
     });
     ORDER.forEach(function(name) {
       turns[name] = new Q();
@@ -20823,7 +21208,7 @@ three/build/three.module.js:
       rec: { turns, side: 0, tall: 0 },
       stand: 0,
       sink: 0,
-      ankles: [new V(), new V()],
+      ankles: [new V$1(), new V$1()],
       soles: [new Q(), new Q()]
     };
   }
@@ -20843,18 +21228,18 @@ three/build/three.module.js:
       rec.turns[name].normalize();
     });
   }
-  function placeFoot(foot, feet, ankle, sole) {
-    var from = foot.pitch > 0 ? -0.11 : HEEL, c = Math.cos(foot.pitch), s = Math.sin(foot.pitch);
+  function placeFoot(foot2, feet, ankle, sole) {
+    var from = foot2.pitch > 0 ? -0.11 : HEEL, c = Math.cos(foot2.pitch), s = Math.sin(foot2.pitch);
     var ahead = from * c + ANKLE * s - from, up = ANKLE * c - from * s;
-    _v.set(foot.at.x - Math.sin(foot.yaw) * ahead, foot.at.y + up, foot.at.z - Math.cos(foot.yaw) * ahead);
+    _v.set(foot2.at.x - Math.sin(foot2.yaw) * ahead, foot2.at.y + up, foot2.at.z - Math.cos(foot2.yaw) * ahead);
     ankle.copy(boatLocalToWorldPoint(_v)).sub(feet);
-    sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP, foot.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -foot.pitch));
+    sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP$1, foot2.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -foot2.pitch));
   }
   function point(limb, a, b, front2) {
     var y = _v.copy(a).sub(b).normalize(), z = _w.copy(front2).addScaledVector(y, -front2.dot(y)).normalize().negate();
-    _m$1.makeBasis(new V().crossVectors(y, z), y, z);
+    _m.makeBasis(new V$1().crossVectors(y, z), y, z);
     limb.at.copy(a);
-    limb.turn.setFromRotationMatrix(_m$1);
+    limb.turn.setFromRotationMatrix(_m);
   }
   function reach(upper, lower, a, b, l1, l2, front2) {
     var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
@@ -20874,82 +21259,82 @@ three/build/three.module.js:
     at.copy(_w.applyQuaternion(activeBoatQuat()));
     return true;
   }
-  function bringAlong(foot, hip, ankle) {
-    var s = foot.swing;
+  function bringAlong(foot2, hip, ankle) {
+    var s = foot2.swing;
     if (!s) return;
-    var u = s.start === null ? s.t / s.time : player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0);
+    var u = s.start === null ? s.t / s.time : player.bobPhase / Math.PI - (foot2.side > 0 ? 1 : 0);
     if (s.start !== null) u = (u - 2 * Math.floor(u / 2) - s.start) / (2 - s.start);
     var most = PLAYER_FIGURE.airStretch + 0.15 * (1 - smooth(u / 0.35) + smooth((u - 0.75) / 0.25));
     ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
   }
   function poseBody(pose, steps, hands, feet, dt) {
     recorded(pose, steps, dt);
-    var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
-    var hips = steps.hips + yaw, chest = view + wrap(hips - view) * PLAYER_FIGURE.chestLag;
+    var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view2 = player.yaw;
+    var hips = steps.hips + yaw, chest2 = view2 + wrap(hips - view2) * PLAYER_FIGURE.chestLag;
     var bend = -player.pitch * (player.pitch > 0 ? PLAYER_FIGURE.lookBack : PLAYER_FIGURE.lookDown) + PLAYER_FIGURE.bow * bow();
-    var deckUp = _v.copy(UP).applyQuaternion(activeBoatQuat());
-    var lean = new Q().setFromUnitVectors(UP, new V(-deckUp.x * PLAYER_FIGURE.againstRoll, 1, -deckUp.z * PLAYER_FIGURE.againstRoll).normalize());
+    var deckUp = _v.copy(UP$1).applyQuaternion(activeBoatQuat());
+    var lean = new Q().setFromUnitVectors(UP$1, new V$1(-deckUp.x * PLAYER_FIGURE.againstRoll, 1, -deckUp.z * PLAYER_FIGURE.againstRoll).normalize());
     function turned(limb, about, forward) {
-      return limb.copy(lean).multiply(_q.setFromAxisAngle(UP, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
+      return limb.copy(lean).multiply(_q.setFromAxisAngle(UP$1, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
     }
     turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
-    turned(L.chest.turn, chest, bend).multiply(rec.chest);
-    L.head.turn.setFromAxisAngle(UP, view).multiply(_q.setFromAxisAngle(
+    turned(L.chest.turn, chest2, bend).multiply(rec.chest);
+    L.head.turn.setFromAxisAngle(UP$1, view2).multiply(_q.setFromAxisAngle(
       RIGHT,
       Math.max(player.pitch, -bend - PLAYER_FIGURE.neck)
     ));
     L.pelvis.at.set(0, 0, 0);
     L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
     L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-    var shift = new V(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
+    var shift = new V$1(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
     shift.y += EYE + player.bobY;
     [L.pelvis, L.chest, L.head].forEach(function(limb) {
       limb.at.add(shift);
     });
     function shoulder(side2, out) {
-      return (out || new V()).set(SHOULDER[0] * side2, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+      return (out || new V$1()).set(SHOULDER[0] * side2, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
     }
     findGrips(hands, shoulder, feet, dt);
     leanToGrips(hands, shoulder, dt);
-    L.chest.turn.premultiply(_q.setFromAxisAngle(UP, hands.turn));
-    var across = new V().crossVectors(UP, hands.dir);
+    L.chest.turn.premultiply(_q.setFromAxisAngle(UP$1, hands.turn));
+    var across = new V$1().crossVectors(UP$1, hands.dir);
     L.pelvis.turn.premultiply(_q.setFromAxisAngle(across, hands.tip * PLAYER_FIGURE.tipHips));
     L.chest.turn.premultiply(_q.setFromAxisAngle(across, hands.tip));
     L.pelvis.at.addScaledVector(hands.dir, hands.hips);
     L.pelvis.at.y -= hands.crouch;
-    var hip = steps.feet.map(function(foot, i) {
-      placeFoot(foot, feet, pose.ankles[i], pose.soles[i]);
-      return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+    var hip = steps.feet.map(function(foot2, i) {
+      placeFoot(foot2, feet, pose.ankles[i], pose.soles[i]);
+      return new V$1(HIP[0] * foot2.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
     });
     var need = 0, full = (THIGH + SHIN) * PLAYER_FIGURE.legStretch;
-    steps.feet.forEach(function(foot, i) {
+    steps.feet.forEach(function(foot2, i) {
       var a = pose.ankles[i], flat2 = Math.hypot(hip[i].x - a.x, hip[i].z - a.z);
       var top = a.y + Math.sqrt(Math.max(0.1, full * full - flat2 * flat2));
-      var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
+      var s = foot2.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
       need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
     });
     pose.sink += (Math.min(need, PLAYER_FIGURE.sinkMost, PLAYER_FIGURE.lowMost - hands.crouch) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
     L.pelvis.at.y -= pose.sink;
     L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
     L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-    steps.feet.forEach(function(foot, i) {
-      var side2 = foot.side > 0 ? "right " : "left ";
+    steps.feet.forEach(function(foot2, i) {
+      var side2 = foot2.side > 0 ? "right " : "left ";
       hip[i].y -= pose.sink;
-      bringAlong(foot, hip[i], pose.ankles[i]);
-      var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
+      bringAlong(foot2, hip[i], pose.ankles[i]);
+      var knee = new V$1(0, 0, -1).applyAxisAngle(UP$1, yaw + steps.hips + wrap(foot2.yaw - steps.hips) * 0.6);
       reach(L[side2 + "thigh"], L[side2 + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
       L[side2 + "foot"].at.copy(pose.ankles[i]);
       L[side2 + "foot"].turn.copy(pose.soles[i]);
-      var swing2 = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
+      var swing2 = Math.cos(player.bobPhase - (foot2.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
       var upper = L[side2 + "upper arm"], fore = L[side2 + "forearm"];
-      turned(upper.turn, chest, -swing2 * PLAYER_FIGURE.armSwing).multiply(rec[side2 + "upper arm"]);
-      turned(fore.turn, chest, -swing2 * PLAYER_FIGURE.foreSwing).multiply(rec[side2 + "forearm"]);
-      shoulder(foot.side, upper.at);
+      turned(upper.turn, chest2, -swing2 * PLAYER_FIGURE.armSwing).multiply(rec[side2 + "upper arm"]);
+      turned(fore.turn, chest2, -swing2 * PLAYER_FIGURE.foreSwing).multiply(rec[side2 + "forearm"]);
+      shoulder(foot2.side, upper.at);
       fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
       upper.long = fore.long = 1;
-      var hand = hands.all[i], thigh = L[side2 + "thigh"];
-      var swinging = new V(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
-      restOnThigh(hands, hand, new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
+      var hand = hands.all[i], thigh2 = L[side2 + "thigh"];
+      var swinging = new V$1(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
+      restOnThigh(hands, hand, new V$1(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at), steps.walk);
       var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
       var at = placeHand(hand, swinging, upper.at);
       if (!at) {
@@ -20959,7 +21344,7 @@ three/build/three.module.js:
         at = hand.at.copy(swinging);
       } else if (!hand.grip) keepClear(at);
       at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
-      if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
+      if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot2.side, -0.8, 0.35).applyAxisAngle(UP$1, chest2 + hands.turn);
       hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate));
       var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
       for (var n = 0; n < 4; n++) {
@@ -20970,21 +21355,10 @@ three/build/three.module.js:
       }
     });
   }
-  var JOINT_Y = { pelvis: 1, chest: 1.1, head: 1.5, "upper arm": 1.42, forearm: 1.13, thigh: 0.92, shin: 0.5, foot: 0.085 };
   function buildPlayerFigure() {
-    var parts = [], count = 0;
-    eachLimb(function(limb, name, side2, rest) {
-      var geo = mergeGeos(LIMB_SHAPES[limb.name]());
-      geo.translate(0, rest.y - JOINT_Y[limb.name], limb.at[2]);
-      parts.push({ name, from: count, points: geo.attributes.position.array, normals: geo.attributes.normal.array });
-      count += geo.attributes.position.count;
-    });
-    var geometry2 = new THREE.BufferGeometry();
-    ["position", "normal"].forEach(function(key) {
-      geometry2.setAttribute(key, new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    });
-    geometry2.setAttribute("solidLimb", new THREE.BufferAttribute(new Float32Array(count).fill(1), 1));
-    var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), parts, geometry: geometry2, seen: null, seenAt: 0 };
+    var character = buildCharacter(buildDeckhand()), geometry2 = character.geometry;
+    geometry2.setAttribute("solidLimb", new THREE.BufferAttribute(new Float32Array(geometry2.attributes.position.count).fill(1), 1));
+    var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), character, seen: null, seenAt: 0 };
     var body = new THREE.Mesh(geometry2, sceneState.shadowDepthMat);
     body.frustumCulled = false;
     body.layers.set(LAYER_SHADOW_ONLY);
@@ -20993,8 +21367,7 @@ three/build/three.module.js:
     group.add(body);
     sceneState.scene.add(group);
     if (/[?&]body=1/.test(window.location.search)) {
-      figure.seen = new THREE.Mesh(geometry2, psxMaterial({ color: 15327952 }));
-      figure.seen.frustumCulled = false;
+      figure.seen = seenMesh(character);
       figure.seen.layers.set(LAYER_NO_SHADOW);
       sceneState.scene.add(figure.seen);
     }
@@ -21007,32 +21380,13 @@ three/build/three.module.js:
     poseBody(figure.pose, figure.steps, figure.hands, feet, dt);
     sceneState.playerFigure.position.copy(feet);
     if (figure.seen) showAhead(figure, feet);
-    writePoints(figure);
+    poseCharacter(figure.character, figure.pose.limbs, !!figure.seen);
   }
   function showAhead(figure, feet) {
-    var view = player.yaw - boatState.yaw;
-    if (Math.abs(wrap(view - figure.seenAt)) > 0.7) figure.seenAt = view;
+    var view2 = player.yaw - boatState.yaw;
+    if (Math.abs(wrap(view2 - figure.seenAt)) > 0.7) figure.seenAt = view2;
     figure.seen.position.set(-Math.sin(figure.seenAt), 0, -Math.cos(figure.seenAt)).multiplyScalar(PLAYER_FIGURE.seenAhead);
     figure.seen.position.copy(boatLocalToWorldDir(figure.seen.position)).add(feet);
-  }
-  var _m = new THREE.Matrix4(), _long = new THREE.Vector3();
-  function writePoints(figure) {
-    var at = figure.geometry.attributes.position, normal = figure.geometry.attributes.normal;
-    figure.parts.forEach(function(part2) {
-      var limb = figure.pose.limbs[part2.name], e = _m.compose(limb.at, limb.turn, _long.set(1, limb.long, 1)).elements;
-      turn(part2.points, at.array, part2.from * 3, e, 1);
-      if (figure.seen) turn(part2.normals, normal.array, part2.from * 3, e, 0);
-    });
-    at.needsUpdate = true;
-    normal.needsUpdate = !!figure.seen;
-  }
-  function turn(from, to, start, e, place2) {
-    for (var i = 0; i < from.length; i += 3) {
-      var x = from[i], y = from[i + 1], z = from[i + 2];
-      to[start + i] = e[0] * x + e[4] * y + e[8] * z + e[12] * place2;
-      to[start + i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13] * place2;
-      to[start + i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14] * place2;
-    }
   }
   function requestLock() {
     if (runtimeState.coarsePointer) return;
@@ -21105,6 +21459,147 @@ three/build/three.module.js:
       );
     }, { passive: false });
   }
+  var V = THREE.Vector3;
+  var STANCE = 0.115, SPLAY = 0.2, SINK = 0.012;
+  var POCKET = [0.1, -0.055, -0.07];
+  var ELBOW = [0.75, 0, 0.7];
+  var UP = new V(0, 1, 0), still = new THREE.Quaternion();
+  function newIdle() {
+    var turns = {};
+    ORDER.forEach(function(name) {
+      turns[name] = new THREE.Quaternion();
+    });
+    return { pose: newPose(), rec: { turns, side: 0, tall: 0 }, phase: 0 };
+  }
+  function poseIdle(idle, dt) {
+    var L = idle.pose.limbs, rec = idle.rec;
+    idle.phase = (idle.phase + dt / LOOPS.stand.time) % 1;
+    ORDER.forEach(function(name) {
+      rec.turns[name].set(0, 0, 0, 0);
+    });
+    rec.side = rec.tall = 0;
+    addLoop(rec, LOOPS.stand, idle.phase, 1);
+    ["pelvis", "chest", "head"].forEach(function(name, i) {
+      L[name].turn.copy(rec.turns[name].normalize()).slerp(still, i === 2 ? 0.5 : 0.25);
+    });
+    L.pelvis.at.set(0, JOINT_Y.pelvis - SINK, 0);
+    L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+    L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+    [["right ", 1], ["left ", -1]].forEach(function(way) {
+      var name = way[0], side2 = way[1], foot2 = L[name + "foot"];
+      foot2.at.set(STANCE * side2, JOINT_Y.foot, 0.02);
+      foot2.turn.setFromAxisAngle(UP, -SPLAY * side2);
+      var hip = new V(HIP[0] * side2, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+      reach(L[name + "thigh"], L[name + "shin"], hip, foot2.at, THIGH, SHIN, new V(Math.sin(SPLAY) * side2, 0, -1));
+      var shoulder = new V(SHOULDER[0] * side2, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+      var hand = new V(POCKET[0] * side2, POCKET[1], POCKET[2]).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+      reach(L[name + "upper arm"], L[name + "forearm"], shoulder, hand, UPPER_ARM, FOREARM, new V(ELBOW[0] * side2, ELBOW[1], ELBOW[2]));
+    });
+    return L;
+  }
+  var BACKDROP = 1382683;
+  var FAR_AWAY = 400;
+  var FACING = 0.3, CAMERA_SIDE = 0.45;
+  var FOV = 30, WHOLE = { high: 0.81, tall: 2.42, wide: 0.95 }, FACE = { high: 1.61, tall: 0.5, wide: 0.36 };
+  var TURN = 9e-3, SCROLL = 11e-4;
+  var EASE = 12;
+  var view = null;
+  function build() {
+    var character = buildCharacter(buildDeckhand()), mesh = seenMesh(character);
+    var scene = new THREE.Scene(), stand2 = new THREE.Group(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 20);
+    stand2.add(mesh);
+    stand2.position.y = FAR_AWAY;
+    scene.add(stand2);
+    return {
+      open: false,
+      character,
+      idle: newIdle(),
+      scene,
+      stand: stand2,
+      camera,
+      turn: 0,
+      zoom: 0,
+      turnNow: 0,
+      zoomNow: 0,
+      fingers: {}
+    };
+  }
+  function openCharacterScreen() {
+    view = view || build();
+    view.open = true;
+    view.turn = view.turnNow = view.zoom = view.zoomNow = 0;
+    view.fingers = {};
+  }
+  function closeCharacterScreen() {
+    if (view) view.open = false;
+  }
+  function characterScreen() {
+    return view && view.open ? view : null;
+  }
+  function drawCharacterScreen(dt) {
+    var k = 1 - Math.exp(-dt * EASE), renderer = sceneState.renderer, camera = view.camera;
+    view.turnNow += (view.turn - view.turnNow) * k;
+    view.zoomNow += (view.zoom - view.zoomNow) * k;
+    poseCharacter(view.character, poseIdle(view.idle, dt), true);
+    view.stand.rotation.y = Math.PI + CAMERA_SIDE - FACING + view.turnNow;
+    function between(a, b) {
+      return a * Math.pow(b / a, view.zoomNow);
+    }
+    camera.aspect = sceneState.camera.aspect;
+    camera.updateProjectionMatrix();
+    var tall = Math.max(between(WHOLE.tall, FACE.tall), between(WHOLE.wide, FACE.wide) / camera.aspect);
+    var share = (WHOLE.tall - between(WHOLE.tall, FACE.tall)) / (WHOLE.tall - FACE.tall);
+    var high = FAR_AWAY + WHOLE.high + (FACE.high - WHOLE.high) * share;
+    var away = tall / 2 / Math.tan(FOV * Math.PI / 360);
+    camera.position.set(Math.sin(CAMERA_SIDE) * away, high, Math.cos(CAMERA_SIDE) * away);
+    camera.lookAt(0, high, 0);
+    renderer.setClearColor(BACKDROP, 1);
+    renderer.setRenderTarget(sceneState.rt);
+    renderer.render(view.scene, camera);
+    renderer.setClearColor(12831684, 1);
+  }
+  function zoomBy(amount) {
+    view.zoom = Math.max(0, Math.min(1, view.zoom + amount));
+  }
+  function initCharacterScreen(area) {
+    function apart() {
+      var ids = Object.keys(view.fingers);
+      return ids.length === 2 ? Math.hypot(view.fingers[ids[0]].x - view.fingers[ids[1]].x, view.fingers[ids[0]].y - view.fingers[ids[1]].y) : 0;
+    }
+    area.addEventListener("pointerdown", function(e) {
+      if (!characterScreen()) return;
+      view.fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try {
+        area.setPointerCapture(e.pointerId);
+      } catch (err) {
+      }
+    });
+    area.addEventListener("pointermove", function(e) {
+      var finger = characterScreen() && view.fingers[e.pointerId];
+      if (!finger) return;
+      var before = apart(), dx = e.clientX - finger.x;
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      if (before) zoomBy(Math.log(Math.max(1, apart()) / Math.max(1, before)) / Math.log(WHOLE.tall / FACE.tall));
+      else if (Object.keys(view.fingers).length === 1) view.turn += dx * TURN;
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function(type) {
+      area.addEventListener(type, function(e) {
+        if (view) delete view.fingers[e.pointerId];
+      });
+    });
+    area.addEventListener("wheel", function(e) {
+      if (!characterScreen()) return;
+      e.preventDefault();
+      zoomBy(-Math.max(-150, Math.min(150, e.deltaY * (e.deltaMode ? 33 : 1))) * SCROLL);
+    }, { passive: false });
+  }
+  function characterKey(key) {
+    if (key === "arrowleft") view.turn -= 0.3;
+    if (key === "arrowright") view.turn += 0.3;
+    if (key === "arrowup") zoomBy(0.2);
+    if (key === "arrowdown") zoomBy(-0.2);
+  }
   function startPlay(lock) {
     if (runtimeState.started) return;
     runtimeState.started = true;
@@ -21117,35 +21612,50 @@ three/build/three.module.js:
   }
   var SCREENS = {
     menuHome: { focus: null },
+    menuCharacter: { focus: "characterBack", open: openCharacterScreen, close: closeCharacterScreen },
     menuControls: { focus: "controlsBack" }
   };
+  var shown = "menuHome";
   function showScreen(id, focus) {
+    if (SCREENS[shown].close) SCREENS[shown].close();
+    shown = id;
+    if (SCREENS[id].open) SCREENS[id].open();
     Object.keys(SCREENS).forEach(function(key) {
       document.getElementById(key).hidden = key !== id;
     });
     var target = document.getElementById(focus || SCREENS[id].focus);
     if (target) target.focus({ preventScroll: true });
   }
+  function goBack() {
+    showScreen("menuHome", shown === "menuCharacter" ? "characterBtn" : "controlsBtn");
+  }
   function menuKey(e, key) {
-    var home2 = !document.getElementById("menuHome").hidden;
-    if (key === "escape" && !home2) showScreen("menuHome", "controlsBtn");
+    var home2 = shown === "menuHome";
+    if (key === "escape" && !home2) goBack();
     if ((key === "enter" || key === " ") && home2 && !(e.target && e.target.closest && e.target.closest("button"))) startPlay(false);
+    if (shown === "menuCharacter") characterKey(key);
   }
   function initStartFlow() {
     inputState.startOverlay = document.getElementById("startOverlay");
     inputState.startOverlay.addEventListener("pointerdown", function(e) {
       if (e.pointerType === "touch") document.body.classList.add("touch");
     });
-    document.getElementById("startBtn").addEventListener("click", function() {
+    function press(id, act) {
+      document.getElementById(id).addEventListener("click", act);
+    }
+    press("startBtn", function() {
       startPlay(true);
     });
-    document.getElementById("controlsBtn").addEventListener("click", function() {
+    press("characterBtn", function() {
+      showScreen("menuCharacter");
+    });
+    press("controlsBtn", function() {
       showScreen("menuControls");
       document.getElementById("controlsList").scrollTop = 0;
     });
-    document.getElementById("controlsBack").addEventListener("click", function() {
-      showScreen("menuHome", "controlsBtn");
-    });
+    press("characterBack", goBack);
+    press("controlsBack", goBack);
+    initCharacterScreen(document.getElementById("characterArea"));
   }
   function initKeyboard() {
     window.addEventListener("keydown", function(e) {
@@ -21307,14 +21817,14 @@ three/build/three.module.js:
         total += hold.prop.tuning.pullLoad * hold.pull;
         return;
       }
-      var load = hold.prop.tuning && hold.prop.tuning.walkLoad || 0;
-      total += hold.prop.mass * load;
+      var load2 = hold.prop.tuning && hold.prop.tuning.walkLoad || 0;
+      total += hold.prop.mass * load2;
     });
     [-1, 1].forEach(function(side2) {
       var prop = handState.pockets[side2];
       if (!prop) return;
-      var load = prop.tuning && prop.tuning.walkLoad || 0;
-      total += prop.mass * load;
+      var load2 = prop.tuning && prop.tuning.walkLoad || 0;
+      total += prop.mass * load2;
     });
     return 1 / (1 + total);
   }
@@ -21982,6 +22492,7 @@ three/build/three.module.js:
         respawnProp,
         renderShadowMap,
         updatePlayerFigure,
+        character: { build: buildDeckhand, check: checkModel, screen: characterScreen, textures: TEXTURES, wear, wearing },
         updateLampLight,
         boatState,
         boatRoot: sceneState.boatRoot,
@@ -22073,9 +22584,13 @@ three/build/three.module.js:
       }
       updateLightShafts();
       updateLampLight();
-      renderShadowMap();
-      sceneState.renderer.setRenderTarget(sceneState.rt);
-      sceneState.renderer.render(sceneState.scene, sceneState.camera);
+      if (characterScreen()) {
+        drawCharacterScreen(dt);
+      } else {
+        renderShadowMap();
+        sceneState.renderer.setRenderTarget(sceneState.rt);
+        sceneState.renderer.render(sceneState.scene, sceneState.camera);
+      }
       sceneState.renderer.setRenderTarget(null);
       sceneState.renderer.render(sceneState.finalScene, sceneState.finalCam);
       updatePerfReadout(frameMs, performance.now() - now);

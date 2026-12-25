@@ -22,8 +22,8 @@ var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
 var _q = new Q(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
 
 // Lengths, from the joints in config/figure.js.
-var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
-var UPPER_ARM = 0.29, FOREARM = 0.34,   // to the middle of the hand
+export var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
+export var UPPER_ARM = 0.29, FOREARM = 0.34,   // to the middle of the hand
    THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.11, HEEL = 0.07;
 
 /** Each limb: where its upper joint is (`at`), how it is turned (`turn`), and how far it is stretched. */
@@ -66,7 +66,7 @@ function point(limb, a, b, front) {
   limb.turn.setFromRotationMatrix(_m);
 }
 /** Two limbs reaching from `a` to `b`, bending towards `front`, stretched if that is too far. */
-function reach(upper, lower, a, b, l1, l2, front) {
+export function reach(upper, lower, a, b, l1, l2, front) {
   var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
   l1 *= long; l2 *= long;
   var along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));

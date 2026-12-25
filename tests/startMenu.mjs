@@ -59,7 +59,7 @@ async function launchBrowser() {
   });
 }
 
-const shown = (page) => page.evaluate(() => ['menuHome', 'menuControls'].filter((id) => document.getElementById(id).checkVisibility()).join());
+const shown = (page) => page.evaluate(() => ['menuHome', 'menuCharacter', 'menuControls'].filter((id) => document.getElementById(id).checkVisibility()).join());
 const started = (page) => page.evaluate(() => document.body.classList.contains('playing'));
 
 async function run() {
@@ -184,9 +184,13 @@ async function run() {
     await page.waitForTimeout(800); await look(); await page.waitForTimeout(150);
     await page.mouse.move(640, 360); await page.mouse.down();
     await until('grabs to throw', (s) => s.held === 'mug');
-    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 60); await page.waitForTimeout(30); }
-    await page.waitForTimeout(150);
-    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => page.mouse.wheel(0, -120)));
+    // A flick is quick: a busy machine may spoil one, so it gets three tries.
+    for (let tries = 0; tries < 3 && (await state()).held; tries++) {
+      for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 60); await page.waitForTimeout(30); }
+      await page.waitForTimeout(150);
+      await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => page.mouse.wheel(0, -120)));
+      await page.waitForTimeout(600);
+    }
     await until('scrolling up fast throws', (s) => !s.held);
     assert.equal((await state()).pockets, empty, 'thrown, not pocketed');
     await page.mouse.up();

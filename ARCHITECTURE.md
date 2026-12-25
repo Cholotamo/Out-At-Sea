@@ -26,7 +26,7 @@ Three.js r186 and Rapier3D (WASM inlined).
 
 ```text
 src/
-  index.html                  HTML shell template (stage, reticles, joystick zone/visual, start menu & its Controls screen, errorBox)
+  index.html                  HTML shell template (stage, reticles, joystick zone/visual, start menu with its Character & Controls screens, errorBox)
   styles.css                  Retro monospace UI and joystick styles
   main.js                     Boot sequence (exact init order) + per-frame animate() loop
   startFlow.js                startPlay(lock); the start menu: its screens (SCREENS), buttons and keys
@@ -60,8 +60,16 @@ src/
     input.js                  keys, pointer/touch maps, twoTouch, pairTapCandidate, joystick refs
     audio.js                  AudioContext, buses, decoded buffer cache, variant history, crossfade loops, creak cooldowns/stride state, impact voice cap/cooldowns/counters, continuous voice map/telemetry, live spatial & roll metrics
 
+  character/                  How the player's figure looks (docs/figure-design.md, "The player's own look")
+    sculpt.js                 Low-poly shapes: tubes of rings and sheets, with their place on a texture; mirroring
+    textures.js               Texture slots (face, hair, jacket, trousers, boots), the PNGs to choose from, `wear()`
+    model.js                  What a character model is, `checkModel()`, and building & posing its one mesh
+    deckhand.js               The first model, the player's own look
+    idle.js                   How it stands on the Character screen: hands in pockets, swaying
+    screen.js                 The Character screen: its own scene and camera, drawn instead of the boat; turn & zoom
+
   figure/                     Shared by both kinds of figure, the NPC and the player's
-    shape.js                  The mannequin's limbs, once per side
+    shape.js                  The limbs, once per side, and the NPC's mannequin shapes
     recordings.js             The recorded movement and blending a pose from it
 
   audio/
@@ -102,7 +110,7 @@ src/
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
       hands.js                What each hand holds and where (`tuning.handSpots`), how the body turns, leans and crouches for it, going down for what is taken, and following a throw through
       pose.js                 All limbs round those feet: eyes at the camera, arms swinging or on what is held, legs reaching the feet
-      index.js                One mesh for the shadow passes; `buildPlayerFigure()`, `updatePlayerFigure()`
+      index.js                Its character model as one mesh for the shadow passes; `buildPlayerFigure()`, `updatePlayerFigure()`
 
   physics/
     world.js                  Rapier init, kinematic boatBody w/ merged deck strips, prop/joint bodies (6-sided hex rolling bucket), speed-gated CCD, overboard water forces, updateAudioMotion() slide/roll/hinge tracking, stepPhysics()

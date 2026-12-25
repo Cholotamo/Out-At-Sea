@@ -165,7 +165,7 @@ try {
     const meshes = []; S.playerFigure.traverse((o) => { if (o.isMesh) meshes.push(o); });
     out.meshes = meshes.length;
     out.unseen = meshes.every((m) => !m.layers.test(S.camera.layers)) && !S.playerFigure.visible;
-    out.finite = Array.from(F.geometry.attributes.position.array).every(Number.isFinite);
+    out.finite = Array.from(F.character.geometry.attributes.position.array).every(Number.isFinite);
 
     // Let go of a mug straight below the eyes.
     l.pitch = -1.45; l.yaw = 0; frame();

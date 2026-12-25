@@ -33,6 +33,10 @@ import { inputState } from "./state/input.js";
 import { boatState } from "./state/boat.js";
 import { audioState } from "./state/audio.js";
 import { playerFeetWorld, playerFeetY, syncCameraAndShadow } from "./player/silhouette.js";
+import { buildDeckhand } from "./character/deckhand.js";
+import { checkModel } from "./character/model.js";
+import { characterScreen } from "./character/screen.js";
+import { TEXTURES, wear, wearing } from "./character/textures.js";
 import { updatePlayerFigure } from "./player/figure/index.js";
 import { renderShadowMap } from "./render/ps1Material.js";
 import { updateLampLight } from "./render/lampLight.js";
@@ -203,6 +207,7 @@ export function installTestHook() {
       respawnProp: respawnProp,
       renderShadowMap: renderShadowMap,
       updatePlayerFigure: updatePlayerFigure,
+      character: { build: buildDeckhand, check: checkModel, screen: characterScreen, textures: TEXTURES, wear: wear, wearing: wearing },
       updateLampLight: updateLampLight,
       boatState: boatState,
       boatRoot: sceneState.boatRoot,

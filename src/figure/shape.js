@@ -1,7 +1,7 @@
 /**
  * @module figure/shape
- * What both kinds of figure look like: the NPC (world/figure.js) and the player's figure
- * (player/figure/). Limbs, sizes and joints are listed in config/figure.js.
+ * The limbs both kinds of figure have, and what the NPC (world/figure.js) looks like. The player's
+ * figure has a look of its own (character/). Limbs, sizes and joints are listed in config/figure.js.
  */
 
 import { THREE } from "../lib/three.js";
@@ -33,7 +33,7 @@ function squashed(entry, x, y, z) {
   entry[1].multiply(new THREE.Matrix4().makeScale(x, y, z));
   return entry;
 }
-// Simple solid shapes with a ball at each limb's upper joint; no face.
+// The NPC, a plain mannequin: simple solid shapes with a ball at each limb's upper joint; no face.
 export var LIMB_SHAPES = {
   pelvis: function () { return [squashed(taper(0.13, 0.155, 0.19, -0.005), 1, 1, 0.68), squashed(ball(0.115, 0, 0.1, 0), 1, 0.8, 0.8)]; },
   chest: function () { return [squashed(taper(0.18, 0.13, 0.3, 0), 1.05, 1, 0.62), squashed(ball(0.178, 0, 0.13, 0), 1.05, 0.45, 0.6),

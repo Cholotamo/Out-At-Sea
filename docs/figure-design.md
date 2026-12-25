@@ -305,7 +305,7 @@ Built in three slices:
 
 Agreed:
 
-- **Two kinds of figure, one shape.** The NPC keeps today's behaviour, unchanged and only aboard with
+- **Two kinds of figure** (at first one shape, no longer). The NPC keeps today's behaviour, unchanged and only aboard with
   `?figure=1`. The player's figure replaces the plain column that casts the player's shadow, always on.
 - **It is only seen as a shadow** showing what the player does and holds. The camera is never attached to it.
 - **It is posed, not simulated:** placed each frame from where the player is and what they hold. This
@@ -336,7 +336,7 @@ Agreed:
   something low, it crouches for as long as that lasts, a foot forward at the furthest reach.
 - **Leaning stops at walls and rails;** the arm stretches for the rest.
 - **What is let go of over your own body** still passes through you until you are clear of it, as before.
-- **Its outline** is the NPC's mannequin for now; clothes may come later.
+- **Its outline** was the NPC's mannequin; since v0.21.0 it has the player's own look (last section).
 - **`?body=1`** shows it a few steps ahead, for testing only.
 
 Learned while building:
@@ -373,8 +373,8 @@ A retro low-poly likeness of the user, from a photo they sent. The photo itself 
 
 Slices, each with its own phone check:
 
-1. **Built (v0.20.0).** The start menu and the Controls screen. The Character button comes with slice 2.
-2. The model, its textures and their slots, the Character screen, and the new shadow in play.
+1. **Built (v0.20.0).** The start menu and the Controls screen.
+2. **Built (v0.21.0).** The model, its textures and their slots, the Character screen, and the new shadow in play.
 3. Likeness: compared with the photo by the user, then face, hair and proportions adjusted.
 
 - **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
@@ -397,3 +397,11 @@ Slices, each with its own phone check:
 - **On the Character screen it stands with its hands in its jacket pockets,** as in the photo, swaying slightly.
   The shadow in play keeps standing as before.
 - **Mirrors come later,** with a design round of their own.
+
+Learned while building:
+
+- **Hands go in the pockets by going into the jacket.** The hand is placed well inside the skirt of the jacket, so the
+  sleeve ends at the painted pocket. There is no opening.
+- **The skirt of the jacket belongs to the pelvis, the rest to the chest.** They overlap at the waist, so bowing and
+  leaning open no gap.
+- **Black clothes vanish** on the dark backdrop and in the shade: the jacket, trousers and boots are three charcoals.
