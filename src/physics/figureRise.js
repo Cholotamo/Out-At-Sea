@@ -14,6 +14,7 @@ import { boatState } from "../state/boat.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalDir, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { clearance, floorBelow, goLimp, stand, weightOf } from "./figureBalance.js";
 import { heldAsWhole } from "./figure.js";
+import { layHands } from "./figurePain.js";
 import { clearSpot, onTop, startWriggle, stepWriggle } from "./figureWriggle.js";
 import { placeFeet, RISES, showRise, wantedInWorld } from "./figureMotion.js";
 
@@ -137,6 +138,8 @@ export function stepRise(figure, lean) {
     boatWorldToLocalPoint(boatLocalToWorldPoint(rise.at, _v).addScaledVector(at, R.dragged / away - 1), rise.at);
     at.setLength(R.dragged);
   }
+
+  layHands(figure);   // one to what aches, the other pushes
 
   // The hidden push: hips and chest to where the recording has them.
   var on = figure.brace * PHYS_DT / 2, worst = 0;

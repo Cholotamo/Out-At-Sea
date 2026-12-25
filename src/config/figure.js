@@ -247,6 +247,9 @@ export var FIGURE_PAIN = {
   moving: 1.2,           // m/s over the deck a thing must have to hurt it; else it bumped into that itself
   same: 0.4,             // s within which it is still the same hit
   shortest: 0.8, lasts: 0.16, longest: 4,   // s it hurts at least, s more for each further one, and at most
+  fades: 0.13,           // a spot aches as much as all hits there hurt, less this each second,
+  acheMost: 45, mild: 7, // at most, and until that is all that is left: up to five minutes
+  spots: 4,              // it keeps in mind
   both: 15,              // from which it takes both hands, and
   worst: 18,             // it cannot bend over it any further
   fells: 32,             // it goes down at once, or
@@ -260,6 +263,8 @@ export var FIGURE_PAIN = {
 /* Holding a sore spot. Standing: rad its chest bends and its head bows, m it sinks, part of its pace it loses. */
 export var FIGURE_NURSE = {
   notice: 0.12, reach: 0.22, bend: 0.3, easeOff: 0.4,   // s
+  aching: 0.45,          // as hard as it does while it hurts, once it only aches,
+  again: 8, keeps: 0.4,  // and its hand comes back every so many s, for that part of it and more the worse it aches
   head: { bend: 0.3, nod: 0.5, low: 0.03, slow: 0.35 },
   chest: { bend: 0.4, nod: 0.3, low: 0.03, slow: 0.35 },
   belly: { bend: 0.8, nod: 0.3, low: 0.07, slow: 0.5 },

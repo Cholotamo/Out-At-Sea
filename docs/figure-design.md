@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0). Next: pain's phone check (2026-12-25).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0, aching on v0.14.0). Next: pain's phone check (2026-12-25).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -222,6 +222,10 @@ one at 5.6 at most. Now hits **hurt**, apart from how hard they push, and it hol
 - **Staying up comes before nursing:** staggering, one hand keeps to the spot and the other
   balances; falling, both go to the deck. Called, it gets its balance first, then comes slower.
 - **Lying it curls up:** into a ball on its side for the belly, a little for the rest. Then it gets up as usual.
+- **Hard hits go on aching, for up to five minutes.** All hits on a spot add up. A mug leaves nothing, a
+  bucket about a minute, a crate two to four. Until it wears off it stands a little bent, walks slower, and
+  keeps one hand there, letting go now and then as it eases; a sore shin makes it limp.
+- **It gets up holding it too:** one hand on what aches, the other pushes.
 - Sound is a later step, with recordings the user picks.
 
 What building it taught:
@@ -231,6 +235,8 @@ What building it taught:
 - **Swing an arm and roll it separately.** Turned the shortest way at once, it whirled about its own length.
 - **Something that hits its head falls past its legs.** Each brush is a new place but the same hit.
 - **It steps back because it hurts,** not only when it has to. Left to balance alone it stood like a post or fell.
+- **In trouble it stops nursing:** bent over it could not find its balance again, even standing still. Aching
+  it now stops, straightens up and goes on: it falls in under 1 walk in 100 (none in 144 without an ache).
 - **Do not set off while staggering:** walking keeps it from ever being steady, and it ran out of steps.
 
 ## Reference

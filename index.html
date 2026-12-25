@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.13.0</div>
+      <div class="version" id="version">v0.14.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9370,6 +9370,13 @@ three/build/three.module.js:
     lasts: 0.16,
     longest: 4,
     // s it hurts at least, s more for each further one, and at most
+    fades: 0.13,
+    // a spot aches as much as all hits there hurt, less this each second,
+    acheMost: 45,
+    mild: 7,
+    // at most, and until that is all that is left: up to five minutes
+    spots: 4,
+    // it keeps in mind
     both: 15,
     // from which it takes both hands, and
     worst: 18,
@@ -9398,6 +9405,11 @@ three/build/three.module.js:
     bend: 0.3,
     easeOff: 0.4,
     // s
+    aching: 0.45,
+    // as hard as it does while it hurts, once it only aches,
+    again: 8,
+    keeps: 0.4,
+    // and its hand comes back every so many s, for that part of it and more the worse it aches
     head: { bend: 0.3, nod: 0.5, low: 0.03, slow: 0.35 },
     chest: { bend: 0.4, nod: 0.3, low: 0.03, slow: 0.35 },
     belly: { bend: 0.8, nod: 0.3, low: 0.07, slow: 0.5 },
@@ -9832,8 +9844,9 @@ three/build/three.module.js:
   var _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
   function newPain() {
     return {
-      // Newest first, two at most: { where, side, limb, at (in that limb's own frame, hanging and facing -z), out
-      // (away from it there), pain, all and left (s), w (0..1), by (what hit it), seen }.
+      // What hurts now, newest first, then what still aches, worst first: { where, side, limb, at (in that limb's own
+      // frame, hanging and facing -z), out (away from it there), pain (of the last hit), all and left (s it hurts),
+      // ache (of all hits there, wearing off), w (0..1), by (what hit it), seen }.
       sores: [],
       clock: 0,
       // What each hand (right, left) holds and how surely.
@@ -9841,8 +9854,9 @@ three/build/three.module.js:
       // The jolt a hit still has to give it, N·s over the deck, and s it still wants to step back from it.
       jolt: { x: 0, z: 0, left: 0, step: 0 },
       // Lying curled up: { t, side }. How much lower it stands and slower it walks for the pain,
-      // and whether a hit has it staggering still.
+      // how far it has bent over since it stood up, and whether a hit has it staggering still.
       down: null,
+      bent: 0,
       low: 0,
       slow: 1,
       shaken: false
@@ -9857,17 +9871,34 @@ three/build/three.module.js:
     if (sore) sore.seen = pain.clock;
     if (much <= before || much < P.felt) return 0;
     if (sore && (sore.where !== where || sore.side !== side2)) {
-      pain.sores.splice(pain.sores.indexOf(sore), 1);
+      sore.ache -= sore.pain;
+      sore.left = 0;
+      sore.by = null;
       sore = null;
     }
     if (!sore) {
-      pain.sores = pain.sores.filter(function(s) {
-        return s.where !== where || s.side !== side2;
-      }).slice(0, 1);
-      sore = { where, side: side2, limb: null, at: new THREE.Vector3(), out: new THREE.Vector3(), pain: 0, w: 0, by, seen: pain.clock };
+      var old = pain.sores.find(function(s) {
+        return s.where === where && s.side === side2;
+      });
+      sore = {
+        where,
+        side: side2,
+        limb: null,
+        at: new THREE.Vector3(),
+        out: new THREE.Vector3(),
+        pain: 0,
+        ache: old ? old.ache : 0,
+        w: old ? old.w : 0,
+        by,
+        seen: pain.clock
+      };
       place(figure, sore, prop, at);
-      pain.sores.unshift(sore);
+      pain.sores = [sore].concat(pain.sores.filter(function(s) {
+        return s !== old;
+      }));
+      before = 0;
     }
+    sore.ache = Math.min(P.acheMost, sore.ache + much - before);
     sore.pain = much;
     sore.all = sore.left = Math.min(P.longest, P.shortest + (much - P.felt) * P.lasts);
     if (figure.braced && push.x + push.z) {
@@ -9877,8 +9908,38 @@ three/build/three.module.js:
       pain.jolt.left += more;
       if (more > 0) pain.jolt.step = P.stepIn;
     }
+    sort(pain);
     assign(figure);
     return much;
+  }
+  function sort(pain) {
+    var now = pain.sores.filter(function(s) {
+      return s.left > 0;
+    }), later = pain.sores.filter(function(s) {
+      return s.left <= 0;
+    });
+    later.sort(function(a, b) {
+      return b.ache - a.ache;
+    });
+    pain.sores = now.concat(later).slice(0, FIGURE_PAIN.spots);
+  }
+  function hurting(figure) {
+    return figure.pain.sores.some(function(s) {
+      return s.left > 0;
+    });
+  }
+  function numb(figure) {
+    figure.pain.sores.forEach(function(s) {
+      s.left = 0;
+    });
+    figure.pain.jolt.left = figure.pain.jolt.step = 0;
+  }
+  function nursed(sore) {
+    var P = FIGURE_PAIN, now = sore.left > 0 ? Math.min(1, sore.pain / P.worst) * Math.min(1, 0.25 + 1.5 * sore.left / sore.all) : 0;
+    return sore.w * Math.max(now, aches(sore) * FIGURE_NURSE.aching);
+  }
+  function aches(sore) {
+    return sore.ache > FIGURE_PAIN.mild ? Math.min(1, sore.ache / FIGURE_PAIN.worst) : 0;
   }
   function jolt(pain) {
     var P = FIGURE_PAIN;
@@ -9916,7 +9977,7 @@ three/build/three.module.js:
     function can(i, sore) {
       if (sore.where === "arm") return sore.side !== SIDES$3[i];
       if (sore.back) return sore.limb.limb.kind === "pelvis" && (sore.at.x > 0 ? 0 : 1) === i;
-      return !sore.shin || !!pain.down || !figure.braced;
+      return !sore.shin || !!pain.down;
     }
     var take = [null, null];
     pain.sores.forEach(function(sore) {
@@ -9932,8 +9993,9 @@ three/build/three.module.js:
     });
     [0, 1].forEach(function(i) {
       var sore = take[1 - i];
-      if (free[i] && sore && can(i, sore) && (sore.where === "belly" || sore.shin || sore.pain > FIGURE_PAIN.both)) take[i] = sore;
+      if (free[i] && sore && can(i, sore) && sore.left > 0 && (sore.where === "belly" || sore.shin || sore.pain > FIGURE_PAIN.both)) take[i] = sore;
     });
+    if (figure.rise && take[0] && take[1]) take[take[0] === pain.sores[0] ? 1 : 0] = null;
     pain.hands.forEach(function(hand, i) {
       hand.want = take[i];
       if (take[i]) hand.sore = take[i];
@@ -9941,39 +10003,55 @@ three/build/three.module.js:
     });
   }
   function stepPain(figure, busy) {
-    var N = FIGURE_NURSE, pain = figure.pain, had = pain.sores.length;
+    var N = FIGURE_NURSE, P = FIGURE_PAIN, pain = figure.pain, up = figure.braced || !!figure.rise;
     pain.clock += PHYS_DT;
     pain.low = 0;
     pain.slow = 1;
-    pain.shaken = figure.braced && (pain.jolt.step > 0 || figure.stagger > 0 && (pain.shaken || pain.sores.length > 0));
-    pain.sores.forEach(function(sore) {
-      if (pain.clock - sore.seen < N.notice && !sore.w) return;
-      sore.left -= PHYS_DT;
-      sore.w = Math.max(0, Math.min(1, sore.w + PHYS_DT / N.bend, sore.left / N.easeOff));
-    });
-    pain.sores = pain.sores.filter(function(sore) {
-      return sore.left > 0;
-    });
-    if (pain.sores.length !== had) assign(figure);
+    var upright = figure.stagger > 2 && !hurting(figure);
+    pain.bent = figure.braced ? Math.max(0, Math.min(1, pain.bent + (upright ? -1 : 1) * PHYS_DT / N.bend)) : 0;
+    pain.shaken = figure.braced && (pain.jolt.step > 0 || figure.stagger > 0 && (pain.shaken || hurting(figure) || figure.stagger > 2 && pain.sores.length > 0 && !heldAsWhole(figure.byName.pelvis)));
+    if (pain.sores.length) {
+      var ended = false;
+      pain.sores.forEach(function(sore) {
+        if (pain.clock - sore.seen < N.notice && !sore.w) return;
+        if (sore.left > 0) {
+          sore.left -= PHYS_DT;
+          ended = ended || sore.left <= 0;
+        }
+        sore.ache = Math.max(0, sore.ache - P.fades * PHYS_DT);
+        sore.w = Math.max(0, Math.min(1, sore.w + (sore.left > 0 || aches(sore) ? PHYS_DT / N.bend : -PHYS_DT / N.easeOff)));
+      });
+      pain.sores = pain.sores.filter(function(sore) {
+        return sore.left > 0 || sore.w > 0;
+      });
+      if (ended) sort(pain);
+    }
+    assign(figure);
     pain.hands.forEach(function(hand, i) {
-      var spare = busy > 0 && (!hand.want || hand.want !== pain.sores[0] || pain.hands[1 - i].want === hand.want && i === 1);
-      var want = hand.want && hand.want.w > 0 && !(busy > 1) && !spare ? 1 : 0;
+      var sore = hand.want;
+      var spare = busy > 0 && (!sore || sore.left <= 0 || sore !== pain.sores[0] || pain.hands[1 - i].want === sore && i === 1);
+      var want = sore && sore.w > 0 && busy < 2 && !spare && (up || pain.down) && !armHeld(figure, SIDES$3[i]);
+      if (want && sore.left <= 0 && !figure.rise) {
+        want = (pain.clock - sore.seen) / N.again % 1 < N.keeps + aches(sore) || sore.left > 0;
+      }
       hand.w = Math.max(0, Math.min(1, hand.w + (want ? 1 : -1) * PHYS_DT / N.reach));
     });
+  }
+  function armHeld(figure, side2) {
+    return !!(holdForProp(figure.byName[side2 + "forearm"]) || holdForProp(figure.byName[side2 + "upper arm"]));
   }
   function handFirm(figure, side2) {
     return figure.pain.hands[side2 > 0 ? 0 : 1].w;
   }
   function soreness(figure) {
     return figure.pain.sores.reduce(function(most, sore) {
-      return Math.max(most, sore.w);
+      return Math.max(most, sore.left > 0 ? sore.w : nursed(sore));
     }, 0);
   }
   function nurse(figure) {
     var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend = 0, nod = 0;
     pain.sores.forEach(function(sore) {
-      var k = Math.min(1, sore.pain / FIGURE_PAIN.worst) * sore.w * Math.min(1, 0.25 + 1.5 * sore.left / sore.all);
-      var way = FIGURE_NURSE[sore.where];
+      var k = nursed(sore) * pain.bent, way = FIGURE_NURSE[sore.where];
       bend = Math.max(bend, way.bend * k * (sore.back ? -0.3 : 1));
       nod = Math.max(nod, way.nod * k);
       pain.low = Math.max(pain.low, way.low * k);
@@ -10055,7 +10133,7 @@ three/build/three.module.js:
   }
   function stepCurl(figure, weight, able) {
     var N = FIGURE_NURSE, pain = figure.pain, down = pain.down, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
-    if (!pain.sores.length || !able) {
+    if (!hurting(figure) || !able) {
       if (down) {
         goLimp(figure);
         if (able) figure.lie = FIGURE_RISE.wait - N.after;
@@ -10082,6 +10160,7 @@ three/build/three.module.js:
     bodyTurn(pelvis, turns.pelvis);
     var over = Math.max(0, Math.min(1, (0.8 - _v$6.copy(UP$3).applyQuaternion(turns.pelvis).y) / 0.3));
     pain.sores.forEach(function(sore, n) {
+      if (sore.left <= 0) return;
       var way = N.lying[sore.back ? "chest" : sore.where], k = n ? 0.6 : 1;
       curl.bend = Math.max(curl.bend, way.bend * k * (sore.back ? -0.3 : 1));
       curl.nod = Math.max(curl.nod, way.nod * k);
@@ -10432,6 +10511,7 @@ three/build/three.module.js:
       boatWorldToLocalPoint(boatLocalToWorldPoint(rise.at, _v$4).addScaledVector(at, R.dragged / away - 1), rise.at);
       at.setLength(R.dragged);
     }
+    layHands(figure);
     var on = figure.brace * PHYS_DT / 2, worst = 0;
     var fx = at.x * R.slide - weight.vx * R.slideDrag, fz = at.z * R.slide - weight.vz * R.slideDrag;
     var k = Math.min(1, R.slideMax / (Math.hypot(fx, fz) || 1)) * on;
@@ -10708,17 +10788,17 @@ three/build/three.module.js:
     var vx = by ? part2.preRelVx - prop.preRelVx : 0, vy = by ? part2.preRelVy - prop.preRelVy : 0, vz = by ? part2.preRelVz - prop.preRelVz : 0;
     var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
     var foot = prop.limb.kind === "foot";
-    if (!foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
+    if (up && !foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
     var much = 0, at = by && part2.body.translation(), spot = by && struck(figure, prop, at);
     if (by && Math.hypot(part2.preRelVx, part2.preRelVy, part2.preRelVz) > FIGURE_PAIN.moving) {
-      much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (foot ? blow : figure.blow)), flat(vx, vz));
+      much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (up && !foot ? figure.blow : blow)), flat(vx, vz));
     }
     if (!up) {
       if (figure.wriggle && much) goLimp(figure);
       return;
     }
     if (figure.blow > (figure.rise ? FIGURE_RISE.knock : B.floor) || much > FIGURE_PAIN.outcold) {
-      if (figure.braced) figure.pain = newPain();
+      if (figure.braced) numb(figure);
       goLimp(figure, B.daze);
     } else if (figure.rise) {
       if (much > FIGURE_PAIN.recoils) goLimp(figure);
@@ -10763,13 +10843,13 @@ three/build/three.module.js:
     var B = FIGURE_BRACE, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
     figure.daze = Math.max(0, figure.daze - PHYS_DT);
     figure.blow *= 1 - PHYS_DT / B.knockFade;
-    if (pelvis.inWater) figure.pain = newPain();
+    if (pelvis.inWater) numb(figure);
     stepPain(figure, figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0);
     if (figure.fall) {
       stepFall(figure);
       return;
     }
-    if (!figure.braced && !figure.rise && !figure.wriggle && (figure.pain.sores.length || figure.pain.down)) {
+    if (!figure.braced && !figure.rise && !figure.wriggle && (hurting(figure) || figure.pain.down)) {
       if (stepCurl(figure, weightOf(figure, pelvis), !heldAsWhole(pelvis) && !pelvis.inWater)) return;
     }
     if (!figure.braced && (figure.daze || pelvis.inWater)) return;

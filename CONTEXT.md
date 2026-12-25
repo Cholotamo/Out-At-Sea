@@ -63,8 +63,12 @@ How much a hit hurts the figure, by where it lands, how hard, and with what. Apa
 _Avoid_: Damage, health, injury
 
 **Sore spot**:
-The place on the figure that a painful hit left, until it stops hurting. It minds two at most, the newest first.
+The place on the figure that a painful hit left, until it stops hurting and aching. It has a hand for two, the newest first.
 _Avoid_: Wound, hit point
+
+**Ache**:
+What is left at a sore spot once it no longer hurts: all the hits there added up, wearing off over minutes.
+_Avoid_: Damage, bruise, status effect
 
 **Nurse**:
 What the figure does with a sore spot: it holds it with its hands, bent over it standing or curled up lying.

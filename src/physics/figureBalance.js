@@ -15,7 +15,7 @@ import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
 import { feelHit, newHits, firmness, startFall, stepFall, stepHits, struck } from "./figureHits.js";
 import { stepMotion, wantedInWorld } from "./figureMotion.js";
-import { hurt, newPain, nurse, stepCurl, stepJolt, stepPain } from "./figurePain.js";
+import { hurt, hurting, newPain, numb, nurse, stepCurl, stepJolt, stepPain } from "./figurePain.js";
 import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
 import { followOrder } from "./figureWalk.js";
@@ -59,15 +59,15 @@ export function knockFigure(prop, blow, by, part) {
   var vx = by ? part.preRelVx - prop.preRelVx : 0, vy = by ? part.preRelVy - prop.preRelVy : 0, vz = by ? part.preRelVz - prop.preRelVz : 0;
   var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
   var foot = prop.limb.kind === "foot";   // it kicks things all the time: that may hurt, but never knocks it over
-  if (!foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
+  if (up && !foot) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
   var much = 0, at = by && part.body.translation(), spot = by && struck(figure, prop, at);
   // What it bumps into itself does not hurt.
   if (by && Math.hypot(part.preRelVx, part.preRelVy, part.preRelVz) > FIGURE_PAIN.moving) {
-    much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (foot ? blow : figure.blow)), flat(vx, vz));
+    much = hurt(figure, prop, by, at, spot[0], spot[1], Math.min(brings, 2 * (up && !foot ? figure.blow : blow)), flat(vx, vz));
   }
   if (!up) { if (figure.wriggle && much) goLimp(figure); return; }
   if (figure.blow > (figure.rise ? FIGURE_RISE.knock : B.floor) || much > FIGURE_PAIN.outcold) {
-    if (figure.braced) figure.pain = newPain();   // out cold: it feels nothing
+    if (figure.braced) numb(figure);   // out cold
     goLimp(figure, B.daze);
   } else if (figure.rise) { if (much > FIGURE_PAIN.recoils) goLimp(figure); } else if (figure.blow > B.knock || much > FIGURE_PAIN.fells ||
     spot && spot[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
@@ -107,10 +107,10 @@ export function stepBalance(figure) {
   var B = FIGURE_BRACE, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
   figure.daze = Math.max(0, figure.daze - PHYS_DT);
   figure.blow *= 1 - PHYS_DT / B.knockFade;
-  if (pelvis.inWater) figure.pain = newPain();
+  if (pelvis.inWater) numb(figure);
   stepPain(figure, figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0);
   if (figure.fall) { stepFall(figure); return; }
-  if (!figure.braced && !figure.rise && !figure.wriggle && (figure.pain.sores.length || figure.pain.down)) {
+  if (!figure.braced && !figure.rise && !figure.wriggle && (hurting(figure) || figure.pain.down)) {
     if (stepCurl(figure, weightOf(figure, pelvis), !heldAsWhole(pelvis) && !pelvis.inWater)) return;
   }
   if (!figure.braced && (figure.daze || pelvis.inWater)) return;
