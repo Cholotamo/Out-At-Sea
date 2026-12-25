@@ -10,6 +10,7 @@ import {
   FIGURE_JOINT_DRAG,
   FIGURE_JOINTS,
   FIGURE_MOTION,
+  FIGURE_NATURAL,
   FIGURE_NURSE,
   FIGURE_SOFT_STOP,
   FIGURE_SOFT_STOP_DRAG,
@@ -24,12 +25,12 @@ import { holdForProp } from "../interaction/handHelpers.js";
 import { stepBalance } from "./figureBalance.js";
 import { firmness } from "./figureHits.js";
 import { handFirm, soreness } from "./figurePain.js";
-import { wantedTurn } from "./figureMotion.js";
+import { bodyTurn, wantedTurn } from "./figureMotion.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
 var ANG_X = 3;
 var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
-var _pull = new THREE.Vector3(), _down = new THREE.Vector3(), _v = new THREE.Vector3();
+var _pull = new THREE.Vector3(), _down = new THREE.Vector3(), _v = new THREE.Vector3(), _arm = new THREE.Vector3();
 
 /** Joint the limbs together, once their bodies stand in their starting pose. */
 export function initFigure() {
@@ -185,6 +186,40 @@ function holdArm(figure, made, part) {
   made.a.body.applyTorqueImpulse({ x: -_along.x * turn, y: -_along.y * turn, z: -_along.z * turn }, true);
 }
 
+/**
+ * Its shoulders turn about three axes, each with its own stops, and all three together would still let
+ * an arm go where nobody's does. So elbow and hand are pushed back out from behind it, limp or not.
+ */
+function keepNatural(figure, made) {
+  var chest = made.a, side = made.side, fore = figure.byName[(side > 0 ? "right " : "left ") + "forearm"];
+  var c = chest.body.translation(), a = made.b.body.translation(), f = fore.body.translation();
+  bodyTurn(chest, _want);
+  bodyTurn(made.b, _child);
+  pushBack(chest, made.b, _v.set(0, -0.145, 0).applyQuaternion(_child).add(a), c, side, FIGURE_NATURAL.elbow);
+  bodyTurn(fore, _child);
+  pushBack(chest, fore, _v.set(0, -0.16, 0).applyQuaternion(_child).add(f), c, side, FIGURE_NATURAL.hand);
+}
+/** How far behind it that point may be, and how far across there, seen from its chest. */
+function pushBack(chest, limb, at, c, side, L) {
+  var K = FIGURE_NATURAL;
+  _along.copy(at).sub(c).applyQuaternion(_turn.copy(_want).invert());
+  // Up over its head they have more room.
+  var low = Math.max(0, Math.min(1, (K.top - _along.y) / K.over));
+  if (!low) return;
+  var behind = _along.z - L.back, past = (L.across - _along.x * side) * Math.max(0, Math.min(1, (_along.z - L.free) / K.over));
+  if (behind <= 0 && past <= 0) return;
+  _pull.set(past > 0 ? side * past : 0, 0, behind > 0 ? -behind : past > 0 ? -past * 0.5 : 0).applyQuaternion(_want).multiplyScalar(K.push * low);
+  var v = limb.body.linvel(), w = limb.body.angvel(), p = limb.body.translation(), u = chest.body.linvel(), o = chest.body.angvel();
+  _down.set(w.x, w.y, w.z).cross(_along.copy(at).sub(p));
+  _down.x += v.x - u.x; _down.y += v.y - u.y; _down.z += v.z - u.z;
+  _down.sub(_along.set(o.x, o.y, o.z).cross(_arm.copy(at).sub(c)));
+  // It never pulls, and lets go gently.
+  var way = _along.copy(_pull).normalize(), firm = Math.max(0, Math.min(K.most, _pull.length() - _down.dot(way) * K.drag));
+  _pull.copy(way).multiplyScalar(firm * PHYS_DT);
+  limb.body.applyImpulseAtPoint({ x: _pull.x, y: _pull.y, z: _pull.z }, at, true);
+  chest.body.applyImpulseAtPoint({ x: -_pull.x, y: -_pull.y, z: -_pull.z }, at, true);
+}
+
 /** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
 function follow(figure, made) {
   if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall && !figure.pain.down) { made.want = null; return; }
@@ -220,6 +255,7 @@ export function stepFigure() {
     var brace = figure.brace * firmness(figure, made.b.limb.name);
     if (made.spec.reach) reachPose(made, brace);
     if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
+    if (kind === "upper arm") keepNatural(figure, made);
     var p = made.a.body.rotation(), q = made.b.body.rotation();
     _turn.set(-p.x, -p.y, -p.z, p.w).multiply(_child.set(q.x, q.y, q.z, q.w));
     var flip = _turn.w < 0 ? -2 : 2;

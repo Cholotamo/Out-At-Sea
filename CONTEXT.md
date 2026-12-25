@@ -59,16 +59,20 @@ What the figure does once it cannot save itself: its hands reach for the deck fo
 _Avoid_: Collapse, ragdoll, die
 
 **Pain**:
-How much a hit hurts the figure, by where it lands, how hard, and with what. Apart from how far the hit pushes it.
+How much a hit or a hard landing hurts the figure, by where, how hard, and with what. Apart from how far the hit pushes it.
 _Avoid_: Damage, health, injury
 
 **Sore spot**:
-The place on the figure that a painful hit left, until it stops hurting and aching. It has a hand for two, the newest first.
+The place on the figure that a painful hit left, until it stops hurting and aching. It has a hand for two, the worst first.
 _Avoid_: Wound, hit point
 
 **Ache**:
 What is left at a sore spot once it no longer hurts: all the hits there added up, wearing off over minutes.
 _Avoid_: Damage, bruise, status effect
+
+**Out cold**:
+Lying limp and feeling nothing for a while after a very hard blow to the head; what it did to the head aches afterwards.
+_Avoid_: Dead, asleep, dazed
 
 **Nurse**:
 What the figure does with a sore spot: it holds it with its hands, bent over it standing or curled up lying.

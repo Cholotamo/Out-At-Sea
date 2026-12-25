@@ -1,6 +1,6 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0, aching on v0.14.0). Next: pain's phone check (2026-12-25).** Words are defined in
+Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0, aching on v0.14.0, calmer hands and hard floors v0.15.0). Next: its phone check (2026-12-25).** Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -218,7 +218,7 @@ one at 5.6 at most. Now hits **hurt**, apart from how hard they push, and it hol
 - **It holds the spot itself:** head one hand, both if it is bad; belly both arms, bent over;
   chest and arm the other hand; the lower back a hand if one can get there. A shin is out of
   reach standing, so it limps.
-- **The newest hit comes first,** and the one before keeps the other hand, standing or lying.
+- **The worst spots get its hands** (changed in v0.15.0; it was the newest first). See below.
 - **Staying up comes before nursing:** staggering, one hand keeps to the spot and the other
   balances; falling, both go to the deck. Called, it gets its balance first, then comes slower.
 - **Lying it curls up:** into a ball on its side for the belly, a little for the rest. Then it gets up as usual.
@@ -238,6 +238,34 @@ What building it taught:
 - **In trouble it stops nursing:** bent over it could not find its balance again, even standing still. Aching
   it now stops, straightens up and goes on: it falls in under 1 walk in 100 (none in 144 without an ache).
 - **Do not set off while staggering:** walking keeps it from ever being steady, and it ran out of steps.
+
+### Calmer hands, natural arms, hard floors (agreed 2026-12-25, v0.15.0)
+
+With three or more sore spots its hands flitted between them: it chose again every step, and each new
+pain or fading ache reshuffled both.
+
+- **The worst first.** A hand leaves its spot only for one a third worse, and not within 1.5 s unless that is
+  twice as bad. What only aches counts half. It lets go, moves over, then holds; hands never swap. Only
+  one hand at a time rests from an ache. Spots without a hand still make it stoop or limp.
+- **It reaches as people do.** The other hand goes across the chest to the front of an arm, and over the top to
+  the back of a shoulder; the hand on that side to the lower back or the back of the head. The
+  middle of its back it cannot reach, so it arches and rolls its shoulders.
+- **No arm goes far behind its back,** limp or not: elbow and hand are pushed out from there. Each joint's
+  own stops could not do that, as it takes three turns at once to get there.
+- **The floor hurts,** and so do walls, rails and steps, by how fast each part was stopped:
+
+| Fall | Response |
+|---|---|
+| Ordinary, caught with its hands | Nothing, or a quick rub |
+| Its head hits the deck | Holds its head; the ache goes on for a minute or more |
+| Down the cabin steps, or off the roof | Mostly its head, sometimes an arm or hip too |
+| Its head stopped from 9 m/s or more | Out cold for 7 s, then gets up holding its head |
+
+- **Tumbling, it only gathers pain,** and holds the worst once it lies still. Carried, dragged, wriggling,
+  getting up or lying where it started, the floor does not hurt.
+
+What building it taught: a push that starts at full strength at some line makes a hanging arm kick, so it
+comes in over 8 cm; and arms held up overhead must be left out of it.
 
 ## Reference
 

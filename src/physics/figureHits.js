@@ -29,20 +29,20 @@ export function newHits() {
  * go by how high and how far to its side the thing is. Returns [where, "left " or "right "].
  */
 export function struck(figure, prop, at) {
-  var kind = prop.limb.kind;
-  if (!figure.braced) {   // lying down there is no such thing as how high: the limb it is
-    if (kind === "chest" && at) {
-      var c = prop.body.translation(), low = _v.set(at.x - c.x, at.y - c.y, at.z - c.z).applyQuaternion(bodyTurn(prop, _q).invert()).y;
-      return [low < -0.06 ? "belly" : "chest", "right "];
-    }
-    return [kind === "pelvis" ? "belly" : kind === "head" ? kind : /arm/.test(kind) ? "arm" : "leg",
-      prop.limb.side < 0 ? "left " : "right "];
-  }
+  if (!figure.braced) return limbSpot(prop, at);   // lying down there is no such thing as how high
   var hips = figure.byName.pelvis.body.translation(), high = at.y - hips.y;
   _v.set(at.x - hips.x, 0, at.z - hips.z).applyQuaternion(_q.copy(figure.motion.facing).invert());
   var side = prop.limb.side ? prop.limb.name.replace(prop.limb.kind, "") : _v.x < 0 ? "left " : "right ";
   if (/arm/.test(prop.limb.kind) && Math.abs(_v.x) > FIGURE_HIT.aside) return ["arm", side];
   return [high > FIGURE_HIT.high ? "head" : high > FIGURE_HIT.middle ? "chest" : high > FIGURE_HIT.low ? "belly" : "leg", side];
+}
+
+/** The same by the limb it is, with `at` near it. */
+export function limbSpot(prop, at) {
+  var kind = prop.limb.kind, c = prop.body.translation();
+  _v.set(at.x - c.x, at.y - c.y, at.z - c.z).applyQuaternion(bodyTurn(prop, _q).invert());
+  if (kind === "chest") return [_v.y < -0.06 ? "belly" : "chest", "right "];
+  return [kind === "pelvis" ? "belly" : kind === "head" ? kind : /arm/.test(kind) ? "arm" : "leg", prop.limb.side < 0 ? "left " : "right "];
 }
 
 /** Which joints let go, and how each limb is jerked: `tip` along with the push at its top, in rad/s. */

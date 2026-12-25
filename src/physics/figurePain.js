@@ -2,41 +2,47 @@
  * @module physics/figurePain
  * What hurts, and what the figure does about it: every painful hit leaves a sore spot,
  * which it holds with whatever hands can get there, bent over it on its feet or curled up
- * on the deck. The newest spot comes first; the one before gets the other hand. Hit hard or often
+ * on the deck. The worst spots get its hands, and a hand stays where it is unless something
+ * clearly worse comes along. Loose things hurt it, and so does the floor. Hit hard or often
  * enough a spot goes on aching for minutes, and it holds that getting up and walking too. How much a
  * hit hurts is not how hard it pushes: a wrench on the head weighs little.
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_NURSE, FIGURE_PAIN, FIGURE_RISE } from "../config/figure.js";
+import { FIGURE_LAND, FIGURE_NURSE, FIGURE_PAIN, FIGURE_RISE } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { boatState } from "../state/boat.js";
+import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
 import { floorBelow, goLimp } from "./figureBalance.js";
+import { limbSpot } from "./figureHits.js";
 import { bodyTurn } from "./figureMotion.js";
 
-var X = new THREE.Vector3(1, 0, 0), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
+var X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
 var SIDES = ["right ", "left "];
 // From the joints in config/figure.js: shoulder from the middle of the chest, upper arm, elbow to palm.
 var SHOULDER = { x: 0.215, y: 0.13 }, UPPER = 0.29, LOWER = 0.37, PALM = 0.16;
 var _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _best = new THREE.Quaternion(), _chest = new THREE.Quaternion(), _body = new THREE.Quaternion();
-var _v = new THREE.Vector3(), _to = new THREE.Vector3(), _dir = new THREE.Vector3(), _pole = new THREE.Vector3();
+var _v = new THREE.Vector3(), _to = new THREE.Vector3(), _dir = new THREE.Vector3(), _pole = new THREE.Vector3(), _hold = new THREE.Vector3();
 var _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+function newHand() { return { want: null, since: 0, sore: null, w: 0, off: 0, rest: false }; }
 
 export function newPain() {
   return {
-    // What hurts now, newest first, then what still aches, worst first: { where, side, limb, at (in that limb's own
-    // frame, hanging and facing -z), out (away from it there), pain (of the last hit), all and left (s it hurts),
+    // What hurts or still aches, worst first: { where, side, limb and at (where to hold it, in that limb's own
+    // frame, hanging and facing -z), out (away from it there), back, shin, pain (of the last hit), all and left (s it hurts),
     // ache (of all hits there, wearing off), w (0..1), by (what hit it), seen }.
     sores: [], clock: 0,
-    // What each hand (right, left) holds and how surely.
-    hands: [{ sore: null, w: 0, off: 0 }, { sore: null, w: 0, off: 0 }],
+    // What each hand (right, left) is meant to hold, since when (s), what it is on, how surely (`w`), and whether it rests.
+    hands: [newHand(), newHand()],
     // The jolt a hit still has to give it, N·s over the deck, and s it still wants to step back from it.
     jolt: { x: 0, z: 0, left: 0, step: 0 },
     // Lying curled up: { t, side }. How much lower it stands and slower it walks for the pain,
     // how far it has bent over since it stood up, and whether a hit has it staggering still.
-    down: null, bent: 0, low: 0, slow: 1, shaken: false
+    // `cold`: s it still lies out cold, feeling nothing.
+    down: null, bent: 0, low: 0, slow: 1, shaken: false, cold: 0
   };
 }
 
@@ -67,20 +73,20 @@ export function hurt(figure, prop, by, at, where, side, force, push) {
   sore.ache = Math.min(P.acheMost, sore.ache + much - before);
   sore.pain = much;
   sore.all = sore.left = Math.min(P.longest, P.shortest + (much - P.felt) * P.lasts);
-  if (figure.braced && push.x + push.z) {
+  if (figure.braced && (push.x || push.z)) {
     var more = (jolt(much) - jolt(before)) * (where === "head" ? P.joltHead : 1);
     pain.jolt.x = push.x; pain.jolt.z = push.z; pain.jolt.left += more;
     if (more > 0) pain.jolt.step = P.stepIn;
   }
   sort(pain);
-  assign(figure);
   return much;
 }
-/** What hurts now before what only aches, and no more than it can keep in mind. */
+/** How much a spot asks for a hand: what only aches counts for less. */
+function weigh(sore) { return Math.max(sore.left > 0 ? sore.pain : 0, sore.ache * FIGURE_PAIN.aching); }
+/** The worst first, and no more than it can keep in mind. */
 function sort(pain) {
-  var now = pain.sores.filter(function (s) { return s.left > 0; }), later = pain.sores.filter(function (s) { return s.left <= 0; });
-  later.sort(function (a, b) { return b.ache - a.ache; });
-  pain.sores = now.concat(later).slice(0, FIGURE_PAIN.spots);
+  pain.sores.sort(function (a, b) { return weigh(b) - weigh(a); });
+  pain.sores.length = Math.min(pain.sores.length, FIGURE_PAIN.spots);
 }
 /** Is anything hurting right now, not just aching? */
 export function hurting(figure) { return figure.pain.sores.some(function (s) { return s.left > 0; }); }
@@ -102,7 +108,26 @@ function jolt(pain) {
   return Math.max(0, Math.min(1, (pain - P.recoils) / 2)) * Math.min(P.joltMost, P.jolt + (pain - P.recoils) * P.joltMore);
 }
 
-/** Where on the body that is: the nearest point of a limb there to the thing that hit it. */
+/**
+ * The floor, a wall or a rail stopped one of its limbs. How hard it landed is what counts, not
+ * its weight; an ordinary fall, caught with its hands, does not hurt.
+ */
+export function landed(figure, prop) {
+  var kind = prop.limb.kind, F = FIGURE_LAND[kind], pain = figure.pain;
+  if (!F || figure.resting || figure.rise || figure.wriggle || pain.down || heldAsWhole(prop)) return;
+  var c = prop.body.translation(), v = prop.body.linvel(), deck = boatPointVelocityWorld(c);
+  _v.set(prop.preRelVx - v.x + deck.x, prop.preRelVy - v.y + deck.y, prop.preRelVz - v.z + deck.z);   // what it lost
+  var speed = _v.length();
+  if (speed <= F.from) return;
+  var at = _v.multiplyScalar(0.5 / speed).add(c), spot = limbSpot(prop, at), much = (speed - F.from) * F.hurts;
+  hurt(figure, prop, prop, new THREE.Vector3().copy(at), spot[0], spot[1], much / FIGURE_PAIN[spot[0]], { x: 0, z: 0 });
+  if (kind === "head" && speed > FIGURE_LAND.outcold) {
+    goLimp(figure, FIGURE_LAND.cold);
+    pain.cold = FIGURE_LAND.cold;
+  }
+}
+
+/** Where on the body that is: the nearest point of a limb there to the thing that hit it, or the nearest a hand gets. */
 function place(figure, sore, prop, at) {
   var names = { head: ["head"], chest: ["chest"], belly: ["pelvis", "chest"], arm: [sore.side + "upper arm", sore.side + "forearm"],
     leg: [sore.side + "thigh", sore.side + "shin"] }[sore.where], best = Infinity;
@@ -118,49 +143,94 @@ function place(figure, sore, prop, at) {
     sore.at.set(near.point.x - c.x, near.point.y - c.y, near.point.z - c.z).applyQuaternion(_q);
   });
   if (!sore.limb) sore.limb = prop;
+  var kind = sore.limb.limb.kind, x = sore.at.x > 0 ? 1 : -1;
+  sore.shin = kind === "shin";
+  sore.back = !!sore.limb.limb.torso && sore.at.z > 0.04;
   // Its hands go round the limb, not through it.
   sore.out.copy(sore.at);
-  if (sore.limb.limb.kind !== "head") sore.out.y = 0;
+  if (kind !== "head") sore.out.y = 0;
+  var armHit = prop.limb.kind === "upper arm";   // something wide may touch its back as well
+  if (sore.where === "arm") x = sore.side === "right " ? 1 : -1;
+  else if (armHit) x = prop.limb.side;
+  if (kind === "upper arm" && sore.at.z > 0.01 || kind === "chest" && sore.back && (armHit || sore.at.y > -0.02 && Math.abs(sore.at.x) > 0.1)) {
+    // The back of a shoulder: the other hand comes over the top of it, not round behind its back.
+    if (sore.where !== "arm") { sore.where = "arm"; sore.side = x > 0 ? "right " : "left "; }
+    sore.limb = figure.byName.chest;
+    sore.back = false;
+    sore.at.set(0.19 * x, 0.16, 0);
+    sore.out.set(0, 1, -0.4);
+  } else if (kind === "forearm" && sore.at.z > 0) {
+    sore.at.z *= -1; sore.out.z *= -1;
+  } else if (kind === "head" && sore.at.z > 0.03) {
+    sore.at.set(0.08 * x, sore.at.y, 0.03);   // round the side of its head
+    sore.out.set(x, 0, 0.3);
+  } else if (sore.back) {
+    sore.at.x = x * Math.max(0.08, Math.abs(sore.at.x));
+    sore.out.set(x * 0.6, 0, 0.8);
+  }
   if (sore.out.lengthSq() < 1e-6) sore.out.set(0, 0, -1);
   sore.out.normalize();
-  sore.shin = sore.limb.limb.kind === "shin";
-  sore.back = !!sore.limb.limb.torso && sore.at.z > 0.04;
 }
 
-/** Which hand goes where. An arm cannot hold itself, and nobody reaches between their own shoulders. */
-function assign(figure) {
-  var pain = figure.pain, free = [true, true];
-  function can(i, sore) {
-    if (sore.where === "arm") return sore.side !== SIDES[i];
-    if (sore.back) return sore.limb.limb.kind === "pelvis" && (sore.at.x > 0 ? 0 : 1) === i;
-    return !sore.shin || !!pain.down;
-  }
-  var take = [null, null];
-  pain.sores.forEach(function (sore) {
-    var near = sore.limb.limb.side ? (sore.limb.limb.side > 0 ? 0 : 1) : sore.at.x > 0 ? 0 : 1;
-    if (sore.where === "chest") near = 1 - near;   // across its chest
-    var i = [near, 1 - near].find(function (k) { return free[k] && can(k, sore); });
-    if (i !== undefined) { take[i] = sore; free[i] = false; }
-  });
-  // Bad enough, and the other hand has nothing to do: both.
-  [0, 1].forEach(function (i) {
-    var sore = take[1 - i];
-    if (free[i] && sore && can(i, sore) && sore.left > 0 &&
-      (sore.where === "belly" || sore.shin || sore.pain > FIGURE_PAIN.both)) take[i] = sore;
-  });
-  // Getting up it needs one to push itself up.
-  if (figure.rise && take[0] && take[1]) take[take[0] === pain.sores[0] ? 1 : 0] = null;
-  pain.hands.forEach(function (hand, i) {
-    hand.want = take[i];
-    if (take[i]) hand.sore = take[i];
-    hand.off = take[i] && take[0] === take[1] ? (i ? -1 : 1) * (take[i].where === "belly" ? -0.05 : 0.05) : 0;
-  });
+/** Can that hand (0 right, 1 left) get there at all, as a person would? */
+function reaches(figure, i, sore) {
+  if (sore.where === "arm") return sore.side !== SIDES[i];
+  if (sore.back) return (sore.limb.limb.kind === "pelvis" || sore.at.y < -0.08) && (sore.at.x > 0 ? 0 : 1) === i;
+  if (sore.where === "head" && sore.at.z > 0.02) return (sore.at.x > 0 ? 0 : 1) === i;
+  return !sore.shin || !!figure.pain.down;
+}
+/** The hand it would rather use. */
+function handFor(sore) {
+  var near = sore.limb.limb.side ? (sore.limb.limb.side > 0 ? 0 : 1) : sore.at.x > 0 ? 0 : 1;
+  return sore.where === "chest" || sore.where === "arm" ? 1 - near : near;
+}
+/** Bad enough for both hands? */
+function needsBoth(sore) {
+  return sore.left > 0 && (sore.where === "belly" || sore.shin || sore.pain > FIGURE_PAIN.both);
 }
 
-/** Time passes: spots stop hurting, later aching. `busy`: its arms are needed to balance or to break a fall. */
-export function stepPain(figure, busy) {
+/**
+ * Which hand goes where. A hand keeps to its spot unless something clearly worse has none, and
+ * not at once unless that is far worse; the two never swap.
+ */
+function chooseHands(figure) {
+  var pain = figure.pain, hands = pain.hands, N = FIGURE_NURSE;
+  hands.forEach(function (hand, i) {
+    hand.since += PHYS_DT;
+    if (hand.want && (pain.sores.indexOf(hand.want) < 0 || !reaches(figure, i, hand.want))) send(hand, null);
+  });
+  if (figure.rise && hands[0].want && hands[1].want) send(hands[lighter(hands)], null);   // it pushes itself up with that one
+  [0, 1].sort(function (a, b) { return !!hands[a].want - !!hands[b].want; }).forEach(function (i) {
+    var hand = hands[i], other = hands[1 - i], now = hand.want;
+    if (figure.rise && other.want) return;
+    var extra = now && now === other.want && lighter(hands) === i;
+    if (now && now === other.want && !extra) return;
+    var worst = pain.sores.find(function (sore) {
+      if (sore === now || sore === other.want || !reaches(figure, i, sore) || pain.clock - sore.seen < N.notice) return false;
+      return other.want || handFor(sore) === i || !reaches(figure, 1 - i, sore);   // else the other, free one takes it
+    });
+    var more = worst && now && !extra ? weigh(worst) / weigh(now) : Infinity;
+    if (worst && (more > N.farWorse || more > N.worse && hand.since > N.stay)) send(hand, worst);
+    else if (!now && other.want && needsBoth(other.want) && reaches(figure, i, other.want)) send(hand, other.want);
+    else if (extra && !needsBoth(now)) send(hand, null);
+  });
+}
+/** Of two hands that hold something, the one that can better be spared. */
+function lighter(hands) {
+  var a = hands[0].want, b = hands[1].want;
+  if (a === b) return 1 - handFor(a);
+  return weigh(a) < weigh(b) ? 0 : 1;
+}
+function send(hand, sore) { hand.want = sore; hand.since = 0; hand.rest = false; }
+
+/**
+ * Time passes: spots stop hurting, later aching. `busy`: 1 its arms are needed to balance, 2 to break a
+ * fall. `tumbling`: it is still falling, and only gathers what hurts.
+ */
+export function stepPain(figure, busy, tumbling) {
   var N = FIGURE_NURSE, P = FIGURE_PAIN, pain = figure.pain, up = figure.braced || !!figure.rise;
   pain.clock += PHYS_DT;
+  if (pain.cold > 0) { pain.cold -= PHYS_DT; numb(figure); }
   pain.low = 0; pain.slow = 1;
   // Having trouble staying up it straightens: bent over it would never find its balance.
   var upright = figure.stagger > 2 && !hurting(figure);
@@ -172,24 +242,29 @@ export function stepPain(figure, busy) {
     var ended = false;
     pain.sores.forEach(function (sore) {
       if (pain.clock - sore.seen < N.notice && !sore.w) return;
-      if (sore.left > 0) { sore.left -= PHYS_DT; ended = ended || sore.left <= 0; }
+      if (sore.left > 0 && !tumbling) { sore.left -= PHYS_DT; ended = ended || sore.left <= 0; }
       sore.ache = Math.max(0, sore.ache - P.fades * PHYS_DT);
       sore.w = Math.max(0, Math.min(1, sore.w + (sore.left > 0 || aches(sore) ? PHYS_DT / N.bend : -PHYS_DT / N.easeOff)));
     });
-    pain.sores = pain.sores.filter(function (sore) { return sore.left > 0 || sore.w > 0; });
+    pain.sores = pain.sores.filter(function (sore) { return sore.left > 0 || sore.w > 0 || aches(sore); });
     if (ended) sort(pain);
   }
-  assign(figure);
+  if (up || pain.down) chooseHands(figure);
+  else pain.hands.forEach(function (hand) { if (hand.want) send(hand, null); });   // it has other worries: it feels what is worst once it lies still
+  var spare = busy && pain.hands[0].want && pain.hands[1].want ? lighter(pain.hands) : -1;
   pain.hands.forEach(function (hand, i) {
-    var sore = hand.want;
+    var sore = hand.want, other = pain.hands[1 - i];
     // Staggering, the hand on what hurts most stays there and the other one balances.
-    var spare = busy > 0 && (!sore || sore.left <= 0 || sore !== pain.sores[0] || (pain.hands[1 - i].want === sore && i === 1));
-    var want = sore && sore.w > 0 && busy < 2 && !spare && (up || pain.down) && !armHeld(figure, SIDES[i]);
-    // What only aches it lets go of now and then, more often as it wears off.
-    if (want && sore.left <= 0 && !figure.rise) {
-      want = (pain.clock - sore.seen) / N.again % 1 < N.keeps + aches(sore) || sore.left > 0;
-    }
-    hand.w = Math.max(0, Math.min(1, hand.w + (want ? 1 : -1) * PHYS_DT / N.reach));
+    var want = sore && busy < 2 && !(busy && (i === spare || sore.left <= 0)) && !armHeld(figure, SIDES[i]);
+    // What only aches it lets go of now and then, more often as it wears off, and never with both hands at once.
+    hand.rest = !!want && sore.left <= 0 && !figure.rise && (hand.rest || !other.rest) &&
+      hand.since / N.again % 1 > N.keeps + aches(sore);
+    // To another spot it lets go, moves over and then takes hold.
+    if (hand.sore !== sore && hand.w <= 0 && sore) hand.sore = sore;
+    var on = want && !hand.rest && hand.sore === sore;
+    hand.w = Math.max(0, Math.min(1, hand.w + (on ? 1 : -1) * PHYS_DT / N.reach));
+    var off = sore && sore === other.want ? (i ? -1 : 1) * (sore.where === "belly" ? -0.05 : 0.05) : 0;   // side by side
+    hand.off += Math.max(-0.005, Math.min(0.005, off - hand.off));
   });
 }
 function armHeld(figure, side) {
@@ -206,10 +281,12 @@ export function soreness(figure) {
 
 /** On its feet: bent over what hurts, a hand on it. Changes the pose its muscles aim for. */
 export function nurse(figure) {
-  var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend = 0, nod = 0;
+  var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend = 0, nod = 0, arch = 0, roll = 0;
   pain.sores.forEach(function (sore) {
     var k = nursed(sore) * pain.bent, way = FIGURE_NURSE[sore.where];
-    bend = Math.max(bend, way.bend * k * (sore.back ? -0.3 : 1));
+    // Hit in the back it arches; out of reach there, it rolls its shoulders.
+    if (sore.back) { arch = Math.max(arch, way.bend * k * 0.3); if (!reaches(figure, 0, sore) && !reaches(figure, 1, sore)) roll = Math.max(roll, 0.12 * k); }
+    else bend = Math.max(bend, way.bend * k);
     nod = Math.max(nod, way.nod * k);
     pain.low = Math.max(pain.low, way.low * k);
     pain.slow = Math.min(pain.slow, 1 - way.slow * k);
@@ -217,8 +294,9 @@ export function nurse(figure) {
       pain.low += FIGURE_NURSE.dip * k * m.swing[sore.side === "right " ? 1 : 0] * m.walk;
     }
   });
-  if (bend || nod) {
-    turns.chest.multiply(_q.setFromAxisAngle(X, -bend));
+  bend = bend || -arch;
+  if (bend || nod || roll) {
+    turns.chest.multiply(_q.setFromAxisAngle(X, -bend)).multiply(_q.setFromAxisAngle(Z, roll * Math.sin(pain.clock * 3)));
     turns.head.multiply(_q.setFromAxisAngle(X, -bend * 0.5 - nod));
   }
   layHands(figure);
@@ -236,10 +314,12 @@ export function layHands(figure) {
     _to.copy(sore.at).addScaledVector(sore.out, 0.04);
     _to.x += hand.off;
     _to.y += 0.015 * Math.sin(figure.pain.clock * 8);
-    _to.applyQuaternion(_body).add(b);
-    grip(figure.byName[SIDES[i] + "forearm"], limb, _to, hand.w * figure.brace);
-    _to.sub(c).applyQuaternion(_p.copy(_chest).invert());
-    reachFor(figure.motion.turns, i ? -1 : 1, _to, hand.w * hand.w * (3 - 2 * hand.w));
+    _to.applyQuaternion(_body).add(b).sub(c).applyQuaternion(_p.copy(_chest).invert());
+    // Never round behind its back, except to its own side of it.
+    var side = i ? -1 : 1, most = _to.x * side > 0.02 ? 0.2 : _to.y > 0.12 ? 0.06 : -0.04, close = _to.z <= most;
+    _to.z = Math.min(_to.z, most);
+    if (close) grip(figure.byName[SIDES[i] + "forearm"], limb, _dir.copy(_to).applyQuaternion(_chest).add(c), hand.w * figure.brace);
+    reachFor(figure.motion.turns, side, _to, hand.w * hand.w * (3 - 2 * hand.w));
   });
 }
 
@@ -248,6 +328,7 @@ export function layHands(figure) {
  * it and stays there as the limb moves. As much on the one as on the other, so it moves nothing else.
  */
 function grip(arm, limb, to, part) {
+  to = _hold.copy(to);
   var N = FIGURE_NURSE, a = arm.body.translation(), b = limb.body.translation();
   _y.set(0, -PALM, 0).applyQuaternion(bodyTurn(arm, _q));   // from the middle of the forearm
   _x.copy(_y).add(a);
@@ -280,7 +361,7 @@ function reachFor(turns, side, to, part) {
     _v.copy(_pole).applyAxisAngle(_dir, i * 0.4);
     _y.copy(_dir).multiplyScalar(Math.cos(a)).addScaledVector(_v, Math.sin(a)).normalize();   // shoulder to elbow
     _z.copy(_dir).multiplyScalar(far).addScaledVector(_y, -UPPER).normalize();                  // elbow to hand
-    var angle = Math.acos(Math.max(-1, Math.min(1, _z.dot(_y)))), inside = Math.max(0, 0.05 - _y.x * side);
+    var angle = Math.acos(Math.max(-1, Math.min(1, _z.dot(_y)))), inside = Math.max(0, 0.05 - _y.x * side) + Math.max(0, _y.z - 0.6);
     // The elbow turns about its own x, towards its own -z.
     _z.addScaledVector(_y, -_z.dot(_y)).normalize().negate();
     _p.setFromUnitVectors(DOWN, _y);
@@ -315,7 +396,6 @@ export function stepCurl(figure, weight, able) {
     // The way it already lies more, else whichever foot it stepped with last.
     var lean = _v.copy(X).applyQuaternion(_body).y;
     down = pain.down = { t: 0, side: Math.abs(lean) > 0.15 ? Math.sign(lean) : figure.lastFoot ? 1 : -1 };
-    assign(figure);
   }
   down.t += PHYS_DT;
   var left = Math.max.apply(null, pain.sores.map(function (s) { return s.left; }));

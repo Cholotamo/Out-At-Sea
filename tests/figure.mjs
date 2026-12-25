@@ -351,6 +351,38 @@ async function run() {
       };
       out.thrown = { mug: thrown('mug', 8, 'head', Math.PI), head: thrown('bucket', 9.7, 'head', Math.PI), belly: thrown('bucket', 9.7, 'pelvis', Math.PI),
         wrench: thrown('wrench', 10, 'head', Math.PI), shin: thrown('bucket', 9.7, 'left shin', Math.PI), pillow: thrown('pillow', 7.9, 'head', Math.PI) };
+      // Hit all over, each hand moves from spot to spot by letting go first. The back of a shoulder it reaches over the top.
+      const calm = out.calm = { sores: 0, jumps: 0, moves: 0, behind: 0 }, held = [null, null], sure = [0, 0];
+      const follow = () => F.pain.hands.forEach((hand, i) => {
+        calm.sores = Math.max(calm.sores, F.pain.sores.length);
+        if (hand.sore && hand.sore !== held[i]) { if (held[i]) calm.moves++; if (sure[i] > 0.1) calm.jumps++; held[i] = hand.sore; }
+        sure[i] = hand.w;
+      });
+      thrown('bucket', 8, 'head', Math.PI);
+      for (const part of ['pelvis', 'right upper arm', 'left thigh']) {
+        const b = t.props.find((p) => p.name.includes('bucket')), c = pos(part);
+        b.body.setTranslation({ x: c.x, y: c.y + 0.05, z: c.z + 0.7 }, true); b.body.setLinvel({ x: 0, y: 0.3, z: -8 }, true); step(60, follow);
+        t.respawnProp(b);
+      }
+      step(900, follow);
+      out.shoulder = thrown('wrench', 9, 'right upper arm', 0, true);
+      step(60, () => {
+        const chest = L('chest'), q = chest.body.rotation(), hand = vec(pos('left forearm')).sub(vec(pos('chest')));
+        hand.applyQuaternion(t.camera.quaternion.clone().set(q.x, q.y, q.z, q.w).multiply(chest.limb.stand.clone().invert()).invert());
+        calm.behind = Math.max(calm.behind, hand.z);
+      });
+      t.respawnProp(t.props.find((p) => p.name.includes('wrench')));
+      // The floor hurts too: dropped on its head from the height of the roof it is out cold, and gets up holding its head.
+      t.respawnProp(L('pelvis')); step(200); out.landed = { rest: F.pain.sores.length, cold: 0, up: false };
+      const upside = t.camera.quaternion.clone().setFromAxisAngle({ x: 1, y: 0, z: 0 }, Math.PI);
+      for (const p of F.limbs) {
+        const r = p.limb.rest.clone().applyQuaternion(upside);
+        p.body.setTranslation({ x: r.x, y: r.y + 6.4, z: r.z + 7.8 }, true); p.body.setRotation(upside.clone().multiply(p.limb.stand), true);
+        p.body.setLinvel({ x: 0, y: -1, z: 0 }, true); p.body.setAngvel(zero, true);
+      }
+      F.daze = 0; F.resting = false;
+      step(1200, () => { out.landed.cold = Math.max(out.landed.cold, F.pain.cold); out.landed.up = out.landed.up || F.braced; });
+      out.landed.sore = F.pain.sores.length ? F.pain.sores[0].where : '';
       // Knocked down holding its head, a wrench on the belly gets a hand too; then it gets up.
       out.floor = thrown('crate', 5.6, 'head', Math.PI); step(10);
       const tool = t.props.find((p) => p.name.includes('wrench')), over = pos('pelvis');
@@ -524,6 +556,9 @@ async function run() {
     assert.ok(r.floor.limp > 60 && r.floor.sore === 'head', `a crate on the head fells it ${JSON.stringify(r.floor)}`);
     assert.ok(r.nursed.sores.length >= 2 && r.nursed.hands === 2 && r.nursed.up > 0, `a hand for each sore spot, then up ${JSON.stringify(r.nursed)}`);
     assert.ok(r.nursed.aches > 15 && r.nursed.rising > 0.5 && r.nursed.walking > 0.5 && !r.nursed.after, `holds what aches getting up and walking ${JSON.stringify(r.nursed)}`);
+    assert.ok(r.calm.sores >= 3 && !r.calm.jumps && r.calm.moves < 12, `its hands do not flit from spot to spot ${JSON.stringify(r.calm)}`);
+    assert.ok(r.shoulder.sore === 'arm' && r.calm.behind < 0.1, `no arm behind its back ${JSON.stringify([r.shoulder, r.calm])}`);
+    assert.ok(!r.landed.rest && r.landed.cold > 0 && r.landed.up && r.landed.sore === 'head', `landing on its head hurts, lying down does not ${JSON.stringify(r.landed)}`);
     assert.ok(Math.max(...r.shoves.map((s) => s.arms)) > 0.45, `staggers with its arms out ${JSON.stringify(r.shoves)}`);
     assert.ok(r.floored.fell > 12 && r.floored.fell < 80, `reaches for the deck before it goes limp ${JSON.stringify(r.floored)}`);
     console.log('[PASS] Hit, that part gives, it holds where it hurts and looks round; hit hard, it steps back or goes down nursing it');

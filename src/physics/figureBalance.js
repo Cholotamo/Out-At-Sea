@@ -7,7 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_PAIN, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
+import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_NURSE, FIGURE_PAIN, FIGURE_RISE, FIGURE_STEADY } from "../config/figure.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
@@ -15,7 +15,7 @@ import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
 import { feelHit, newHits, firmness, startFall, stepFall, stepHits, struck } from "./figureHits.js";
 import { stepMotion, wantedInWorld } from "./figureMotion.js";
-import { hurt, hurting, newPain, numb, nurse, stepCurl, stepJolt, stepPain } from "./figurePain.js";
+import { hurt, hurting, landed, newPain, numb, nurse, stepCurl, stepJolt, stepPain } from "./figurePain.js";
 import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
 import { followOrder } from "./figureWalk.js";
@@ -55,6 +55,7 @@ export function goLimp(figure, daze) {
  */
 export function knockFigure(prop, blow, by, part) {
   var figure = prop.figure, B = FIGURE_BRACE, up = figure.braced || figure.rise;
+  if (!by) landed(figure, prop);
   if (!by && (!figure.braced || prop.limb.kind === "foot")) return;   // lying on the deck is no blow
   var vx = by ? part.preRelVx - prop.preRelVx : 0, vy = by ? part.preRelVy - prop.preRelVy : 0, vz = by ? part.preRelVz - prop.preRelVz : 0;
   var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
@@ -73,6 +74,7 @@ export function knockFigure(prop, blow, by, part) {
     spot && spot[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
   else if (by && !foot) feelHit(figure, spot, Math.max(figure.blow, much), vx, vz, at);
 }
+function speedOf(weight) { return Math.hypot(weight.vx, weight.vy, weight.vz); }
 function flat(x, z) {
   var far = Math.hypot(x, z);
   return far < 0.5 ? { x: 0, z: 0 } : { x: x / far, z: z / far };
@@ -108,7 +110,8 @@ export function stepBalance(figure) {
   figure.daze = Math.max(0, figure.daze - PHYS_DT);
   figure.blow *= 1 - PHYS_DT / B.knockFade;
   if (pelvis.inWater) numb(figure);
-  stepPain(figure, figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0);
+  stepPain(figure, figure.fall ? 2 : figure.braced && figure.stagger > 0 && figure.calm < 0.25 ? 1 : 0,
+    !!figure.fall || !figure.braced && hurting(figure) && !heldAsWhole(pelvis) && speedOf(weightOf(figure, pelvis)) > FIGURE_NURSE.settled);
   if (figure.fall) { stepFall(figure); return; }
   if (!figure.braced && !figure.rise && !figure.wriggle && (hurting(figure) || figure.pain.down)) {
     if (stepCurl(figure, weightOf(figure, pelvis), !heldAsWhole(pelvis) && !pelvis.inWater)) return;

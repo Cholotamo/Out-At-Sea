@@ -240,6 +240,16 @@ export var FIGURE_FALL = {
   longest: 1.3           // s
 };
 
+/* Where its arms never go, from the middle of its chest: m its elbow and hand may be behind it, and once
+ * further behind than `free`, how far out to its own side they must stay. N/m, N per m/s, N at most. */
+export var FIGURE_NATURAL = {
+  elbow: { back: 0.22, free: 0.06, across: 0.17 },
+  hand: { back: 0.3, free: 0.12, across: 0.02 },
+  top: 0.18,             // m up from there; above its shoulders this does not hold
+  over: 0.08,            // m over which either comes in
+  push: 700, drag: 20, most: 60
+};
+
 /* Pain: what a hit brings (N·s) times where it lands and how hard the thing is (`hurts` in world/props.js). */
 export var FIGURE_PAIN = {
   head: 1.8, chest: 1, belly: 1.1, arm: 1, leg: 1.2,
@@ -248,6 +258,7 @@ export var FIGURE_PAIN = {
   same: 0.4,             // s within which it is still the same hit
   shortest: 0.8, lasts: 0.16, longest: 4,   // s it hurts at least, s more for each further one, and at most
   fades: 0.13,           // a spot aches as much as all hits there hurt, less this each second,
+  aching: 0.5,           // what only aches counts for this much of that when its hands are shared out
   acheMost: 45, mild: 7, // at most, and until that is all that is left: up to five minutes
   spots: 4,              // it keeps in mind
   both: 15,              // from which it takes both hands, and
@@ -260,9 +271,21 @@ export var FIGURE_PAIN = {
                          // N·s, more for each further one, at most, part of it for the head (that tips it by itself), and s
   stepBack: 0.2, stepIn: 0.6   // m it steps back, and s it has to begin that
 };
+/* Landing on the floor or against something solid: from how many m/s lost at once each part hurts, and how much for each further one. */
+export var FIGURE_LAND = {
+  head: { from: 3.5, hurts: 5 },
+  chest: { from: 4.5, hurts: 4 },
+  pelvis: { from: 4.5, hurts: 4 },
+  "upper arm": { from: 6, hurts: 2.5 },
+  forearm: { from: 7, hurts: 2 },   // it catches itself with those
+  thigh: { from: 5, hurts: 3 },
+  shin: { from: 5, hurts: 3 },
+  outcold: 9, cold: 7    // m/s of its head, and s
+};
 /* Holding a sore spot. Standing: rad its chest bends and its head bows, m it sinks, part of its pace it loses. */
 export var FIGURE_NURSE = {
   notice: 0.12, reach: 0.22, bend: 0.3, easeOff: 0.4,   // s
+  stay: 1.5, worse: 1.35, farWorse: 2,   // s a hand keeps to a spot, times worse that takes it elsewhere after that, or at once
   aching: 0.45,          // as hard as it does while it hurts, once it only aches,
   again: 8, keeps: 0.4,  // and its hand comes back every so many s, for that part of it and more the worse it aches
   head: { bend: 0.3, nod: 0.5, low: 0.03, slow: 0.35 },
