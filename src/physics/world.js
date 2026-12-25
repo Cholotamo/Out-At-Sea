@@ -57,8 +57,9 @@ import {
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
+import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
-import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { heldAsWhole, holdForProp, holdList, pocketAnimForProp, sameThing } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
 import {
@@ -319,7 +320,7 @@ function setupPhysics() {
     }
     if (prop.tuning.floppy) createPieces(prop, createBody);
     else prop.body = createBody();
-    setPose(prop, prop.spawn, new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2)));
+    setPose(prop, prop.spawn, prop.spawnQuat);
     var body = prop.body;
     var combineRule = (prop.frictionCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule &&
@@ -397,6 +398,7 @@ function setupPhysics() {
       prop.colliderSpecs.forEach(function (spec) {
         var shape = spec.cylinder ?
           globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) :
+          spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) :
           globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
         var desc = shape
           .setTranslation(spec.at.x, spec.at.y, spec.at.z)
@@ -409,6 +411,7 @@ function setupPhysics() {
           .setActiveEvents(contactEventsFlag)
           .setContactForceEventThreshold(4.0);
         if (combineRule != null) desc.setFrictionCombineRule(combineRule);
+        if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
         if (spec.rotY) {
           desc.setRotation({ x: 0,
             y: Math.sin(spec.rotY / 2), z: 0,
@@ -436,7 +439,7 @@ function setupPhysics() {
       prop.colliders.push(boxCol);
       physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop: prop, material: propMatKind });
     }
-    prop.audioMotion = {
+    if (!prop.tuning.noDragSound) prop.audioMotion = {
       contactActive: false,
       onBedding: false,
       slideSpeed: 0,
@@ -497,6 +500,7 @@ function setupPhysics() {
     }
     snapshotProp(item, true);
   });
+  initFigure();
   initMagnets();
   initBoatPhysics();
   setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
@@ -552,7 +556,8 @@ function applyWaterForces(prop) {
   var tLocal = boatWorldToLocalPoint(t);
   var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 &&
     Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
-  var overboard = !insideHullXZ || tLocal.y < -1.2;
+  // Below every floor aboard, it has drifted under the hull.
+  var overboard = !insideHullXZ || tLocal.y < 0.8;
   if (!overboard) {
     prop.inWater = false;
     prop.overboardTimer = 0;
@@ -562,10 +567,10 @@ function applyWaterForces(prop) {
   partsOf(prop).forEach(function (part) {
     applyPartWaterForces(prop, part.body, prop.mass / partsOf(prop).length);
   });
-  if (prop.inWater) {
-    prop.overboardTimer += PHYS_DT;
-    if (prop === worldState.lantern.prop) worldState.lantern.lit = false;   // until it is back on its hook
-  }
+  // Something in several parts does not vanish from a hand that has hold of another one.
+  if (heldAsWhole(prop)) prop.overboardTimer = 0;
+  else if (prop.inWater) prop.overboardTimer += PHYS_DT;
+  if (prop.inWater && prop === worldState.lantern.prop) worldState.lantern.lit = false;   // until it is back on its hook
 }
 function resetForces(prop, wake) {
   partsOf(prop).forEach(function (part) {
@@ -610,7 +615,12 @@ function applyPartWaterForces(prop, body, m) {
   }
 }
 
+/** Back to where it starts, on the moving boat, with all the rest of it. */
 export function respawnProp(prop) {
+  resetFigure(prop);
+  if (prop.whole) prop.whole.forEach(respawnOne); else respawnOne(prop);
+}
+function respawnOne(prop) {
   // A respawn mid-slide cancels the slide outright.
   [-1, 1].forEach(function (side) {
     if (handState.pocketAnims[side] &&
@@ -635,8 +645,7 @@ export function respawnProp(prop) {
   var spawnWorld = new THREE.Vector3(prop.spawn.x,
     prop.spawn.y + (prop.tuning.hangs ? 0 : 0.3), prop.spawn.z)
     .applyQuaternion(bq).add(bp);
-  var spawnQuat = bq.clone().multiply(
-    new THREE.Quaternion(0, Math.sin(prop.spawnYaw / 2), 0, Math.cos(prop.spawnYaw / 2)));
+  var spawnQuat = bq.clone().multiply(prop.spawnQuat);
   var rx = spawnWorld.x - bp.x;
   var ry = spawnWorld.y - bp.y;
   var rz = spawnWorld.z - bp.z;
@@ -929,6 +938,8 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var wantCcd = part.ccdEnabled
             ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
             : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
+          // It would stop one part short while those jointed to it fly on, and pull the joint apart.
+          if (prop.whole) wantCcd = false;
           if (wantCcd !== part.ccdEnabled) {
             part.body.enableCcd(wantCcd);
             part.ccdEnabled = wantCcd;
@@ -941,6 +952,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         item.prevJointAngle = jointAngle(item);
         item.prevJointOmega = jointOmega(item);
       });
+      stepFigure();
       if (physicsState.eventQueue) {
         physicsState.world.step(physicsState.eventQueue);
       } else {
@@ -962,10 +974,13 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var pA = mA.prop;
           if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
           var pB = (mB && mB.kind === "prop") ? mB.prop : null;
-          if (pB === pA) return;   // a floppy object folded onto itself
+          if (pB && sameThing(pA, pB)) return;   // folded onto itself
           if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
 
           var partA = mA.part || pA, partB = pB && (mB.part || pB);
+          var blow = evt.totalForceMagnitude() * PHYS_DT;
+          knockFigure(pA, blow, pB, partB);
+          if (pB) knockFigure(pB, blow, pA, partA);
           var posA = partA.body.translation();
           var lvA = partA.body.linvel();
           var bvA = boatPointVelocityWorld(posA);
@@ -1019,8 +1034,8 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             localX: localHit.x,
             localZ: localHit.z,
             localY: localHit.y,
-            isHeldA: !!holdForProp(hit.propA),
-            isHeldB: !!(hit.propB && holdForProp(hit.propB))
+            isHeldA: heldAsWhole(hit.propA),
+            isHeldB: !!(hit.propB && heldAsWhole(hit.propB))
           });
         }
       }
@@ -1139,6 +1154,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       speed = Math.max(speed, v);
       spin = Math.max(spin, w);
     });
+    if (prop.whole && boatState.seaCalm) return;   // jointed parts doze off together by themselves
     if (holdForProp(prop)) { prop.sleepTimer = 0; return; }
     // A wedged prop under a steady body push is still,
     // but it is being leaned on: don't sleep it out

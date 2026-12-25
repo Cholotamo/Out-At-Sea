@@ -54,7 +54,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pairGrip: tuning.pairGrip || null,
     grip: tuning.grip || null,
     // Optional compound collider spec list
-    // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}}
+    // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}} or {capsule: {r, hy}}
     // in place of half); null keeps the
     // single cuboid from colliderHalf.
     colliderSpecs: tuning.colliders || null,
@@ -64,6 +64,9 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // than the crate, both still dangle from the grab.
     heldAngDamp: tuning.heldAngDamp || 1.1,
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
+    spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
+    whole: null,    // if it is one of several props jointed together: all of them
+    figure: null,   // for a limb: the figure (physics/figure/)
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     rimEnabled: true, ccdEnabled: false,
     // Per-object tuning data: hand/torque/throw
@@ -237,7 +240,7 @@ function buildPillow() {
   }
   var pillow = registerProp("pillow", g, new THREE.Vector3(S.x, S.y, S.z), 0, P.mass, [clothMat], {
     sound: "bedding",
-    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85,
+    handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85, hurts: 0.15,
     gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5,
     boundRadius: 0.38, releaseLinCap: 9, releaseAngCap: 9,
     floppy: { at: [-P.piece, 0, P.piece], stiffness: P.stiffness, damping: P.damping,
@@ -560,6 +563,7 @@ export function buildProps() {
       new THREE.Vector3(-2.22, 2.247, 6.54), 0.7, 0.45,
       [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
       { handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
+        hurts: 2.2,   // hard and narrow (config/figure.js FIGURE_PAIN)
         // Gripped tool: stronger gravity compensation
         // and angular damping than a free prop, so it
         // rides steady in the fist instead of dangling.

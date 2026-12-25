@@ -5,6 +5,7 @@
  * points with no UI and zero effect on normal gameplay.
  */
 
+import { orderFigure } from "./physics/figure/index.js";
 import {
   DEPTH_MAX,
   DEPTH_MIN,
@@ -105,6 +106,7 @@ export function installTestHook() {
     window.__littleTugTest = {
       player: player, props: worldState.props, camera: sceneState.camera,
       constrained: worldState.constrainedInteractables,
+      figure: worldState.figure, orderFigure: orderFigure, respawnProp: respawnProp,
       getHeld: function () { return activeHeld(); },
       getHands: function () {
         return { "-1": handState.hands[-1], "1": handState.hands[1] };

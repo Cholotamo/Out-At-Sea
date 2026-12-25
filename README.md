@@ -30,6 +30,10 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - R + mouse: clutch
 - M: mute / unmute audio
 
+The figure, a ragdoll that stands, walks and holds what hurts, is not part of normal play yet. Append
+`?figure=1` to the URL to have it aboard: grab and throw it like anything else, or tap (click) it with
+empty hands and it comes to you; again, and it stays.
+
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
 collapsible mix tuner panel (hidden in normal play), or `?perf=1` for a speed
 readout: frames per second, longest frame, the game's own work per frame, draw
@@ -53,6 +57,7 @@ npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
+npm run test:figure  # Playwright figure checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, hit reactions & falling, holding where it hurts and aches, no arm behind its back, hard landings, getting up, wriggling loose, coming when tapped, walking as recorded
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
 npm run test:shadows # Playwright merged-shadow checks: nothing leaves its shadow behind, draw counts, speed readout
 npm run test:lantern # Playwright lantern checks: hook, hand, throws, overboard, where the light reaches
@@ -67,3 +72,8 @@ npm run test:recovery # Playwright lost-touch recovery checks (drawing off)
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and state ownership.
+
+## Credits
+
+The figure moves after recordings: the data used in this project was obtained from
+[mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217.

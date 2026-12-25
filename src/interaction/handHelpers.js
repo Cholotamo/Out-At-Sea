@@ -92,6 +92,13 @@ export function holdForProp(prop) {
   if (handState.hands[1] && handState.hands[1].prop === prop) return handState.hands[1];
   return null;
 }
+/** The same prop, or two parts of one whole? */
+export function sameThing(a, b) { return a === b || !!a.whole && a.whole === b.whole; }
+/** Is this prop held, or any other part of the whole it belongs to? */
+export function heldAsWhole(prop) {
+  var left = handState.hands[-1], right = handState.hands[1];
+  return !!(left && sameThing(left.prop, prop) || right && sameThing(right.prop, prop));
+}
 // Every hold on one item: [] , [hold], or a pair.
 export function holdsForProp(prop) {
   var out = [];

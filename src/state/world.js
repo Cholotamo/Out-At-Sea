@@ -13,6 +13,7 @@
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {any} lantern - The lantern: { prop, glassMat, lit }
  * @property {Array<any>} grabOccluders - Boat meshes that block line-of-sight grabs
+ * @property {any} figure - The figure, null unless aboard (physics/figure/state.js)
  * @property {Array<Array<number>>} HULL_STATIONS - Hull cross-section control points
  */
 
@@ -22,6 +23,7 @@ export var worldState = {
   props: [],
   constrainedInteractables: [],
   magnets: [],
+  figure: null,
   lantern: null,
   grabOccluders: [],
   HULL_STATIONS: []

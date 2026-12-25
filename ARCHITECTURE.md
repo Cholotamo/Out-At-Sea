@@ -16,6 +16,8 @@ Three.js r186 and Rapier3D (WASM inlined).
   `file://`, GitHub Pages from `main:/`, and Muse app Space.
 - **Frozen baseline:** `checkpoint/index.html` is the untouched pre-refactor
   single-file game kept for diffs and automated Playwright parity tests.
+- **The figure's recordings:** `tools/figureMotion.mjs`, with `tools/motion.mjs`, turns
+  motion-capture recordings into `src/assets/motion/figure.json` (never edit it by hand).
 - **Search hygiene:** `.ignore` and `.rgignore` exclude `./index.html`,
   `checkpoint/`, `vendor/`, `node_modules/`, and `package-lock.json` so search
   tools stay fast and focused on `src/`.
@@ -42,6 +44,7 @@ src/
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
+    figure.js                 The figure: limbs, joints and their limits, weight, hand strength on it, spawn
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum, hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
@@ -85,6 +88,7 @@ src/
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
+    figure.js                 The figure, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
     props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
@@ -100,6 +104,24 @@ src/
     jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, hooks to hang from, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
+    figure/                   The figure (active ragdoll), unused for now: aboard only with ?figure=1. Files use only those listed above them
+      body.js                 Looking at it: how it is turned, its weight, the floor below and room around
+      motion.js               The recordings its muscles follow: standing, walking and turning blended by pace and turn, kept in time with the foot it stands on; getting up (`RISES`)
+      steps.js                The braced figure's feet: when and where it steps to catch its weight, feet planted or carried along the recorded walk, legs bent to reach
+      walk.js                 Orders (come here, stay) turned into a walk it wants (`go`, `pace`, `spin`, `lookOff`); stops for walls and drops
+      state.js                Everything it remembers (`newFigure()`), and going limp, standing, lying back where it started
+      hits.js                 What a blow does while it is up: the part hit lets go and jerks, it looks round
+      pain.js                 What hurts and where: sore spots, aches, hard landings, recoil
+      hands.js                Which sore spot each hand goes to, as far as a person could reach
+      fall.js                 Past saving: it goes down with its hands out, then limp
+      nurse.js                Holding what hurts: hands laid on it, bent over or curled up
+      wriggle.js              Limp, rocking and kicking its way to a clear, safe bit of deck where it can get up
+      rise.js                 Getting up by itself: when it may, which recording fits how it lies, the hidden push that follows it, and giving up
+      arms.js                 Strength to hold a hand where it is aimed, and never far behind its back
+      joints.js               Its joints: limits that push back softly before the hard stop, a weak pull to a bent resting pose while limp, driven to the recordings while braced
+      blows.js                Taking a blow: shrugged off, felt, knocked over or out cold
+      balance.js              Each step on its feet: when it braces and goes limp, and the limited hidden push that steadies it
+      index.js                The only file the rest of the game imports: `initFigure()`, `stepFigure()`, `knockFigure()`, `resetFigure()`, `orderFigure()`, `newFigure()`
     floppy.js                 Floppy objects (the pillow): rigid pieces on springy hinges under one bent skin; `partsOf(prop)` is what body code loops over
     handPhysics.js            PD hand targets, reel-in depth chase, framed hip drift, carry-yaw stabilization, tighter free-prop grip-break, boat-relative damping & joint servos
 
@@ -110,6 +132,7 @@ src/
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
+    orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
 
   input/
     keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, M audio mute, Enter/Space start
@@ -130,7 +153,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `shadowBody`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
 | `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `bobAmp`, `bobTimer`, `bobY`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
-| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `magnets`, `lantern`, `grabOccluders`, `HULL_STATIONS` |
+| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `magnets`, `lantern`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
@@ -140,7 +163,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
-3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFenders()`
+3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildProps()`, `buildFigure()`, `buildFenders()`
 4. `buildShadowBody()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`), then `mergeShadowCasters()`
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
@@ -185,6 +208,15 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Cabin & companionway: player walks a smooth slope (`standingLevelY()`), props hit real stepped colliders | `src/config/cabin.js`, `src/world/cabin.js`, `src/player/movement.js`, `src/physics/world.js` |
 | Cabin furniture: bunk, counter, funnel casing, table, shelf, drawer unit (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
+| The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared, for any prop in several parts (`prop.whole`): `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk (`tuning.pullLoad`); it stretches further before slipping from a hand (`tuning.breakDist`, `strainDist`, `strainTime`) | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure/joints.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
+| The figure, braced (`worldState.figure.braced`, `brace` 0..1): starts when held up straight with a foot on the floor; ends by a blow, a lean, or losing the floor. Joints aim for the recorded pose, plus a limited hidden push that is firmer the longer nothing upsets it (`sure` 0..1) | `src/config/figure.js` (`FIGURE_BRACE`, `FIGURE_STEADY`), `src/physics/figure/balance.js`, `src/physics/figure/joints.js` |
+| The figure staggering (`figure.step`, `striding`, `stagger`, `steps`): steps when its weight heads past its feet, tidies its feet once steady, goes limp after too many. Walking, it only catches itself when it is off from where the recording has it | `src/config/figure.js` (`FIGURE_STAGGER`), `src/physics/figure/steps.js`, `src/physics/figure/balance.js` |
+| The figure hit (`figure.hits`, `blow`) or falling (`figure.fall`): the part struck goes loose and is jerked, harder hits make it look round for a second, stagger with its arms out (`motion.arms`), or fall reaching for the deck for about half a second before it goes limp; the hardest make it limp at once | `src/config/figure.js` (`FIGURE_HIT`, `FIGURE_FALL`, `FIGURE_BRACE`), `src/physics/figure/hits.js`, `src/physics/figure/blows.js` |
+| The figure in pain (`figure.pain`: `sores` worst first, each with `left` it hurts and `ache` wearing off over minutes, `hands`, `jolt`, `down` lying curled up, `low`, `slow`, `shaken`, `cold`): what a loose object brings, times where it lands and `tuning.hurts`, is how much it hurts; against the floor or a wall, how fast that part was stopped (`landed`). Its hands keep to the worst spots they can reach (`chooseHands`), and no arm goes far behind its back (`keepNatural`). It steps back, holds up to two spots (palm and spot pull at each other), bends or curls, gets up and walks with a hand on what aches | `src/config/figure.js` (`FIGURE_PAIN`, `FIGURE_LAND`, `FIGURE_NURSE`, `FIGURE_NATURAL`), `src/physics/figure/pain.js`, `src/physics/figure/hands.js`, `src/physics/figure/nurse.js`, `src/physics/figure/arms.js`, `src/physics/figure/blows.js` |
+| The figure getting up (`figure.rise`, `lie`, `resting`, `tall`): after lying still a while, unless it still lies where it started untouched (`resting`), hangs over the rail, or has no headroom. It follows the recording (back, front, side, or mirrored) that starts most like it lies, slower when hindered. Only loose objects can knock it down meanwhile | `src/config/figure.js` (`FIGURE_RISE`), `src/physics/figure/rise.js`, `src/physics/figure/motion.js` (`showRise`), `src/assets/motion/figure.json` |
+| The figure wriggling loose (`figure.wriggle`, `rounds`, `tried`, `rolled`, `stuck`, `failed`, `gaveUp`): where it cannot get up, it rolls to the nearest safe clear spot; keeps still when over 40% of it hangs over the sea | `src/config/figure.js` (`FIGURE_WRIGGLE`), `src/physics/figure/wriggle.js`, `src/physics/figure/rise.js` |
+| The figure's recorded motion (`figure.motion`: `walk`, `turn`, `phase`, `legs`, wanted limb turns and foot places; `figure.carry` the foot in the air, `figure.planted` where each foot stands) | `src/assets/motion/figure.json`, `src/config/figure.js` (`FIGURE_MOTION`), `src/physics/figure/motion.js`, `src/physics/figure/joints.js` (`follow`), `src/physics/figure/steps.js`, `tools/figureMotion.mjs` |
+| The figure walking to an order (`figure.order`, `go`, `spin`, `arrived`, `blocked`): a lone tap toggles come / stay; it turns, walks, curving a little to stay on course, stops at arm's length and waits when something is in the way | `src/config/figure.js` (`FIGURE_WALK`), `src/physics/figure/walk.js`, `src/physics/figure/steps.js`, `src/interaction/orders.js`, `src/input/touchGestures.js` (`noteTap`), `src/input/pointerEvents.js` |
 | Lantern: `tuning.grabAt` (held by the handle), `tuning.hangs` (weight carried at the grip), `worldState.lantern.lit`; hangs by a joint from a `hook` magnet | `src/world/props.js`, `src/config/lantern.js`, `src/physics/magnets.js`, `src/physics/handPhysics.js`, `src/render/lampLight.js` |
 | Pillow (floppy: `tuning.floppy`, `prop.pieces`, `prop.hinges`, `prop.skin`; `prop.body` is the piece in the hand, else the middle one; `sound: "bedding"`). Weight, limpness and colour are the colliders' mass (with `prop.mass`), `hinge.configureMotorPosition` and `cueMats[0]`, all changeable while running | `src/physics/floppy.js`, `src/world/props.js`, `src/config/furniture.js`, `src/physics/world.js`, `src/interaction/grab.js`, `src/interaction/throw.js` |
 | Body push vs hatch/door/props, door swing blocking, weight tiers (tiny/light/heavy), passive shin-stop, momentum knockback & heavy slow yielding | `src/physics/bodyPush.js`, `src/physics/jointForces.js`, `src/player/movement.js`, `src/config/interaction.js` |

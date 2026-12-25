@@ -13,6 +13,7 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { activeHeld, holdForProp } from "../interaction/handHelpers.js";
 import { pickProp, releaseGrab, tryGrabAt } from "../interaction/grab.js";
+import { orderAt } from "../interaction/orders.js";
 import {
   abortPocketScrub,
   abortPocketScrubForHold,
@@ -38,6 +39,7 @@ import {
   updateTwoTouchBreakout
 } from "./touchGestures.js";
 
+var CLICK_MS = 220;
 export function endStagePointer(e, cancelled) {
   var wasMultiTouch = e.pointerType === "touch" &&
     nonZoneTouchIds().length > 1;
@@ -75,6 +77,12 @@ export function endStagePointer(e, cancelled) {
       releaseGrab(false, inputState.desktopGrabHold, true);
     }
     inputState.desktopGrabHold = null;
+  }
+  // A quick click, not a hold: the desktop's lone tap (after any hold it made has let go).
+  if (e.pointerType === "mouse" && inputState.clickAt) {
+    // The click that captures the mouse gives no order.
+    if (!cancelled && inputState.locked && performance.now() - inputState.clickAt <= CLICK_MS) orderAt(0, 0);
+    inputState.clickAt = 0;
   }
   if (inputState.twoTouch && (String(e.pointerId) === inputState.twoTouch.a ||
                    String(e.pointerId) === inputState.twoTouch.b)) {
@@ -256,12 +264,14 @@ export function initPointerEvents() {
     // press (either hand busy, the press does nothing),
     // and releasing the button lets both hands go.
     if (e.pointerType === "mouse" && e.button === 0) {
+      inputState.clickAt = performance.now();
       var centrePick = pickProp(0, 0);
       var centreHold = centrePick ?
         holdForProp(centrePick.prop) : null;
       if (centreHold && centreHold.mode === "desktop") {
         releaseGrab(false, centreHold, true);
         inputState.grabPointerIds[e.pointerId] = true;
+        inputState.clickAt = 0;
       } else if (!centreHold &&
           tryGrabAt(0, 0, "desktop", false)) {
         inputState.desktopGrabPointer = e.pointerId;

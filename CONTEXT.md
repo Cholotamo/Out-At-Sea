@@ -32,6 +32,68 @@ _Avoid_: Chimney, boiler, trunk
 The low raised edge on a surface that keeps things from sliding off.
 _Avoid_: Rim, lip, rail
 
+### The figure
+
+**Figure**:
+The human-shaped body aboard, made of jointed parts that move by physics. For now it is separate from the player; it is meant to become the player's own body later.
+_Avoid_: Ragdoll, dummy, body, NPC, crewmate
+
+**Limp**:
+Said of the figure when its muscles are off, so it hangs, folds and lies as gravity has it.
+_Avoid_: Ragdolled, unconscious, dead
+
+**Braced**:
+Said of the figure when its muscles are on and working to hold a pose or keep its balance.
+_Avoid_: Active, stiff, awake
+
+**Stagger**:
+What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or falls.
+_Avoid_: Stumble, trip, walk
+
+**Hit reaction**:
+What the part of the figure that is hit does at that moment: it jerks away, folds or buckles, whether or not a stagger follows.
+_Avoid_: Flinch animation, stagger
+
+**Fall**:
+What the figure does once it cannot save itself: its hands reach for the deck for a moment, then it goes limp.
+_Avoid_: Collapse, ragdoll, die
+
+**Pain**:
+How much a hit or a hard landing hurts the figure, by where, how hard, and with what. Apart from how far the hit pushes it.
+_Avoid_: Damage, health, injury
+
+**Sore spot**:
+The place on the figure that a painful hit left, until it stops hurting and aching. It has a hand for two, the worst first.
+_Avoid_: Wound, hit point
+
+**Ache**:
+What is left at a sore spot once it no longer hurts: all the hits there added up, wearing off over minutes.
+_Avoid_: Damage, bruise, status effect
+
+**Out cold**:
+Lying limp and feeling nothing for a while after a very hard blow to the head; what it did to the head aches afterwards.
+_Avoid_: Dead, asleep, dazed
+
+**Nurse**:
+What the figure does with a sore spot: it holds it with its hands, bent over it standing or curled up lying.
+_Avoid_: Clutch, heal, grab
+
+**Recorded motion**:
+Movement captured from a real person, which the figure's muscles follow as well as physics lets them.
+_Avoid_: Canned animation, clip, mocap
+
+**Get up**:
+What the limp figure does by itself after lying still a while: from its back, front or side to its feet, then braced.
+_Avoid_: Respawn, revive, wake
+
+**Wriggle**:
+What the limp figure does where it cannot get up: it kicks and rolls towards a clear, safe place where it can.
+_Avoid_: Struggle, flail, crawl
+
+**Order**:
+A simple thing the figure is told to do (come here, stay), without knowing who tells it. Later the player's own controls give them.
+_Avoid_: Command, AI, task
+
 ### Handling
 
 **Dragged**:
@@ -91,7 +153,7 @@ The steady, continuous sound of a prop sliding, made from several scrapes of the
 _Avoid_: Drag loop, scrape loop
 
 **Thump**:
-The dull sound of anything landing on bedding, or of bedding landing on anything. It is the same for every prop, only deeper and louder for heavier ones, because bedding swallows the prop's own sound. The mattress and the pillow are both bedding.
+The dull sound of anything landing on something soft, or of something soft landing on anything. It is the same for every prop, only deeper and louder for heavier ones, because softness swallows the prop's own sound. Bedding (the mattress and the pillow) and the figure are soft.
 _Avoid_: Soft impact, mattress sound
 
 **Footfall**:

@@ -203,7 +203,8 @@ export function updateCarryYawState(hold) {
 }
 
 export function applyCarryYawTorque(hold, body) {
-  if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip) return;
+  if (!hold.carryYaw || hold.prop.kind !== "free" || hold.prop.grip ||
+      hold.prop.whole) return;   // held by one part, it faces wherever the rest of it hangs
   if (hold.rotating || hold.rotateSettleUntil) return;
   var errY = hold.carryYaw.err;
   var av = body.angvel();
@@ -493,9 +494,9 @@ export function applyHandForce(hold) {
   // hand slipping drops a two-handed crate/hatch
   // outright (releaseGrab).
   var constrained = prop.kind === "constrained";
-  var breakDist = constrained ? 1.7 : FREE_BREAK_DIST;
-  var strainDist = constrained ? 1.12 : FREE_STRAIN_DIST;
-  var strainTime = constrained ? 0.45 : 0.3;
+  var breakDist = constrained ? 1.7 : prop.tuning.breakDist || FREE_BREAK_DIST;
+  var strainDist = constrained ? 1.12 : prop.tuning.strainDist || FREE_STRAIN_DIST;
+  var strainTime = constrained ? 0.45 : prop.tuning.strainTime || 0.3;
   if (dist > breakDist) { releaseGrab(false, hold); return; }
   if (dist > strainDist) {
     hold.breakTimer += PHYS_DT;
@@ -543,6 +544,7 @@ export function applyHandForce(hold) {
     maxForce *= 0.3 + 0.7 * hold.liftBlend;
   }
   var fl = Math.hypot(fx, fy, fz);
+  if (prop.tuning.pullLoad) hold.pull += (Math.min(1, fl / maxForce) - hold.pull) * 0.12;
   if (fl > maxForce) {
     fx *= maxForce / fl; fy *= maxForce / fl; fz *= maxForce / fl;
   }

@@ -1,0 +1,180 @@
+/**
+ * @module physics/figure/joints
+ * The figure's joints: soft towards their ends and easing to a resting pose while it is limp,
+ * driven to follow the recordings while its muscles are on. Its arms have more to them (arms.js).
+ */
+
+import { THREE } from "../../lib/three.js";
+import { FIGURE_EASE_PULL, FIGURE_JOINTS, FIGURE_JOINT_DRAG, FIGURE_MOTION, FIGURE_NURSE, FIGURE_SOFT_STOP, FIGURE_SOFT_STOP_DRAG, FIGURE_SOFT_STOP_MAX, FIGURE_SOFT_STOP_PULL, FIGURE_SOLVER_ITERATIONS } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { physicsState } from "../../state/physics.js";
+import { heldAsWhole } from "../../interaction/handHelpers.js";
+import { holdArm, keepNatural } from "./arms.js";
+import { handFirm } from "./hands.js";
+import { firmness } from "./hits.js";
+import { wantedTurn } from "./motion.js";
+import { soreness } from "./pain.js";
+
+// Rapier's own number for turning about x; y and z follow. Its enum is not exported.
+var ANG_X = 3;
+var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
+
+/** Joint the limbs together, once their bodies stand in their starting pose. */
+export function joinFigure(figure) {
+  figure.limbs.forEach(function (prop) {
+    prop.body.setAdditionalSolverIterations(FIGURE_SOLVER_ITERATIONS);
+  });
+  FIGURE_JOINTS.forEach(function (spec) {
+    (spec.sides ? [1, -1] : [0]).forEach(function (side) { joinLimbs(figure, spec, side); });
+  });
+  // Hauled up by its arms they can end up wrapped round its own body, where its muscles
+  // cannot get them out. Braced, they pass through it and each other: joints that
+  // hold nothing, only there because a joint can switch off contact between its two.
+  var at = { x: 0, y: 0, z: 0 }, free = globalThis.RAPIER.JointData.generic(at, at, { x: 1, y: 0, z: 0 }, 0);
+  function pass(a, b) {
+    figure.passes.push(physicsState.world.createImpulseJoint(free, figure.byName[a].body, figure.byName[b].body, true));
+  }
+  ["upper arm", "forearm"].forEach(function (left) {
+    ["left ", "right "].forEach(function (side) { pass(side + left, "head"); });
+    ["upper arm", "forearm"].forEach(function (right) { pass("left " + left, "right " + right); });
+  });
+  ["left forearm", "right forearm"].forEach(function (arm) {
+    ["chest", "pelvis", "left thigh", "right thigh"].forEach(function (other) { pass(arm, other); });
+  });
+}
+
+function joinLimbs(figure, spec, side) {
+  var RAPIER = globalThis.RAPIER, prefix = side > 0 ? "right " : "left ";
+  function limb(name) { return figure.byName[name] || figure.byName[prefix + name]; }
+  var a = limb(spec.a), b = limb(spec.b);
+  function anchor(prop) {
+    var c = prop.limb.rest;
+    return new THREE.Vector3(side < 0 ? -spec.at[0] : spec.at[0], spec.at[1], spec.at[2])
+      .sub(c).applyQuaternion(prop.limb.stand.clone().invert());
+  }
+  var data = spec.hinge ?
+    RAPIER.JointData.revolute(anchor(a), anchor(b), { x: 1, y: 0, z: 0 }) :
+    RAPIER.JointData.spherical(anchor(a), anchor(b));
+  var joint = physicsState.world.createImpulseJoint(data, a.body, b.body, true);
+  joint.setContactsEnabled(false);
+  // Ball joints have limits and motors on each axis too, only not in the public
+  // class, so these go straight to the joint set underneath. A hinge is its x.
+  var axes = (spec.hinge ? [spec.hinge] : [spec.x, spec.y, spec.z]).map(function (range, i) {
+    var lo = range[0], hi = range[1], ease = spec.ease[i];
+    if (side < 0 && i > 0) { var t = lo; lo = -hi; hi = -t; ease = -ease; }
+    joint.rawSet.jointSetLimits(joint.handle, ANG_X + i, lo, hi);
+    // How near either stop the joint may come before it starts pushing back;
+    // never so early that the resting pose is inside that part.
+    var soft = Math.min(FIGURE_SOFT_STOP_MAX, (hi - lo) * FIGURE_SOFT_STOP);
+    return { id: ANG_X + i, ease: ease, softLo: Math.min(lo + soft, ease), softHi: Math.max(hi - soft, ease),
+      stand: side < 0 && i > 0 ? -spec.stand[i] : spec.stand[i], aim: 0, lo: lo, hi: hi, eased: false };
+  });
+  axes.forEach(function (axis) { axis.aim = axis.stand; });
+  var made = { joint: joint, a: a, b: b, spec: spec, side: side, axes: axes, want: null, thin: 0, stiff: 1 };
+  if (spec.reach) {
+    var inertia = b.body.principalInertia();
+    made.thin = Math.min(inertia.x, inertia.y, inertia.z);   // about its length
+    made.stand = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(axes[0].stand, axes[1].stand, axes[2].stand, "YXZ"));
+  }
+  axes.forEach(function (axis) { driveAxis(made, axis, axis.ease, 0); });
+  figure.joints.push(made);
+}
+
+/**
+ * Pull one axis towards its resting angle, and harder back from a stop it nears.
+ * `brace` (0..1) hands it over to the muscles, which aim for the standing pose.
+ */
+function driveAxis(made, axis, angle, brace) {
+  var edge = Math.max(axis.softLo, Math.min(axis.softHi, angle)), over = angle - edge;
+  if (!over && !brace && axis.eased) return;   // nothing changed since last time
+  axis.eased = !over && !brace;
+  var loose = 1 - brace, ease = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace * made.stiff, soft = 0;
+  var drag = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold * made.stiff) * brace;   // no overshoot
+  if (over) {
+    var room = over < 0 ? axis.softLo - axis.lo : axis.hi - axis.softHi;
+    soft = FIGURE_SOFT_STOP_PULL * loose;
+    drag += FIGURE_SOFT_STOP_DRAG * loose * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
+  }
+  var pull = Math.max(ease + hold + soft, 1e-6);
+  made.joint.rawSet.jointConfigureMotor(made.joint.handle, axis.id,
+    (ease * axis.ease + hold * axis.aim + soft * edge) / pull, 0, pull, drag);
+}
+
+/** Turn a braced shoulder or neck towards its standing pose by the shortest way, its limits out of the way. */
+function reachPose(figure, made, brace) {
+  if (!brace) return;
+  made.axes.forEach(function (axis) {
+    if (axis.wide) return;
+    axis.wide = true;
+    made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, -4, 4);
+  });
+  var p = made.a.body.rotation(), q = made.b.body.rotation();
+  _turn.set(p.x, p.y, p.z, p.w).multiply(made.want || made.stand).multiply(_child.set(-q.x, -q.y, -q.z, q.w));
+  var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
+  if (sin < 1e-4) return;
+  // Upset, or held by you, its arms are no stronger than they need to be.
+  var firm = made.want && !heldAsWhole(made.b) ? Math.max(figure.sure, figure.motion.arms * FIGURE_MOTION.armsFirm,
+    made.side ? handFirm(figure, made.side) : 0) : 0;
+  var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
+  if (made.side) pull *= 1 - handFirm(figure, made.side);   // holdArm does the rest
+  var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
+  // A limb weighs next to nothing about its own length: pulled as hard that way, it shakes.
+  _along.set(0, 1, 0).applyQuaternion(made.b.limb.hang).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
+  var twist = _turn.x * _along.x + _turn.y * _along.y + _turn.z * _along.z;
+  // Hauled up by them, though, only that strength untwists its arms.
+  twist *= firm * (Math.min(1, FIGURE_MOTION.twist * made.thin / (PHYS_DT * PHYS_DT) / pull) - 1);
+  _turn.x += _along.x * twist; _turn.y += _along.y * twist; _turn.z += _along.z * twist;
+  made.b.body.applyTorqueImpulse({ x: _turn.x * k, y: _turn.y * k, z: _turn.z * k }, true);
+  made.a.body.applyTorqueImpulse({ x: -_turn.x * k, y: -_turn.y * k, z: -_turn.z * k }, true);
+}
+
+/** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (steps.js). */
+function follow(figure, made) {
+  if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall && !figure.pain.down) { made.want = null; return; }
+  wantedTurn(figure, made.a, made.b, _want);
+  if (made.spec.reach) { made.want = (made.want || new THREE.Quaternion()).copy(_want); return; }
+  var kind = made.b.limb.kind, legs = kind === "thigh" || kind === "shin" || kind === "foot";
+  // A foot in the air is aimed at its place instead; its ankle still follows the recording.
+  var part = legs && figure.braced ? figure.motion.legs * (kind === "foot" ? 1 : 1 - figure.carry[made.side > 0 ? 1 : 0]) : 1, flip = _want.w < 0 ? -2 : 2;
+  made.axes.forEach(function (axis, i) {
+    var angle = flip * Math.asin(Math.max(-1, Math.min(1, i === 0 ? _want.x : i === 1 ? _want.y : _want.z)));
+    axis.aim += (Math.max(axis.lo, Math.min(axis.hi, angle)) - axis.aim) * part;
+  });
+}
+
+/** Set what every joint pulls towards. */
+export function stepJoints(figure) {
+  var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall || !!figure.pain.down;
+  if (figure.passing !== active) {
+    figure.passing = active;
+    figure.passes.forEach(function (pass) { pass.setContactsEnabled(!figure.passing); });
+  }
+  figure.joints.forEach(function (made) {
+    follow(figure, made);
+    // Bent over or curled up in pain, its joints carry the weight of more than the limb they turn.
+    var kind = made.b.limb.kind;
+    if (kind === "forearm") made.stiff = 1 + FIGURE_NURSE.elbow * handFirm(figure, made.side);
+    else if (kind === "chest" || figure.pain.down && kind === "thigh") made.stiff = 1 + FIGURE_NURSE.back * soreness(figure);
+    else made.stiff = 1;
+    if (kind === "upper arm") holdArm(figure, made, handFirm(figure, made.side));
+    var brace = figure.brace * firmness(figure, made.b.limb.name);
+    if (made.spec.reach) reachPose(figure, made, brace);
+    if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
+    if (kind === "upper arm") keepNatural(figure, made);
+    var p = made.a.body.rotation(), q = made.b.body.rotation();
+    _turn.set(-p.x, -p.y, -p.z, p.w).multiply(_child.set(q.x, q.y, q.z, q.w));
+    var flip = _turn.w < 0 ? -2 : 2;
+    made.axes.forEach(function (axis, i) {
+      var part = i === 0 ? _turn.x : i === 1 ? _turn.y : _turn.z;
+      var angle = flip * Math.asin(Math.max(-1, Math.min(1, part)));
+      // Limp again: a limit comes back only once the limb is inside it, or it would
+      // wrench the joint apart. Until then the soft stop pushes it there.
+      if (axis.wide && !figure.brace && angle > axis.lo && angle < axis.hi) {
+        axis.wide = false;
+        made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, axis.lo, axis.hi);
+      }
+      driveAxis(made, axis, angle, brace);
+    });
+  });
+}
