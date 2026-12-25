@@ -1,18 +1,17 @@
 /**
- * @module physics/figureWalk
+ * @module physics/figure/walk
  * Orders for the figure, and turning them into a walk it wants: which way to turn
- * and how fast to go. The recordings (figureMotion.js) and its feet (figureSteps.js) do it. It does not know who
+ * and how fast to go. The recordings (motion.js) and its feet (steps.js) do it. It does not know who
  * gives the order. For now a tap does (interaction/orders.js); it walks straight
  * and waits when something is in the way.
  */
 
-import { THREE } from "../lib/three.js";
-import { FIGURE_WALK } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { player } from "../state/player.js";
-import { boatLocalToWorldDir, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { clearance, floorBelow } from "./figureBalance.js";
-import { facingOf } from "./figureMotion.js";
+import { THREE } from "../../lib/three.js";
+import { FIGURE_WALK } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { player } from "../../state/player.js";
+import { boatLocalToWorldDir, boatWorldToLocalPoint } from "../boatPhysics.js";
+import { clearance, facingOf, floorBelow } from "./body.js";
 
 var _v = new THREE.Vector3(), _dir = new THREE.Vector3();
 

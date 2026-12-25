@@ -1,22 +1,23 @@
 /**
- * @module physics/figureRise
+ * @module physics/figure/rise
  * The figure getting up by itself. It picks the recording that starts most like it
  * lies (on its back, front or either side), and its muscles follow it from there,
  * with a limited hidden push that does the heavy part. Hindered it slows down; it
  * gives up when knocked, or when it takes too long. Where it cannot get up at all, it
- * wriggles somewhere better first (figureWriggle.js).
+ * wriggles somewhere better first (wriggle.js).
  */
 
-import { THREE } from "../lib/three.js";
-import { FIGURE_RISE } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { boatState } from "../state/boat.js";
-import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalDir, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { clearance, floorBelow, goLimp, stand, weightOf } from "./figureBalance.js";
-import { heldAsWhole } from "./figure.js";
-import { layHands } from "./figurePain.js";
-import { clearSpot, onTop, startWriggle, stepWriggle } from "./figureWriggle.js";
-import { placeFeet, RISES, showRise, wantedInWorld } from "./figureMotion.js";
+import { THREE } from "../../lib/three.js";
+import { FIGURE_RISE } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { boatState } from "../../state/boat.js";
+import { goLimp, stand } from "./state.js";
+import { heldAsWhole } from "../../interaction/handHelpers.js";
+import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalDir, boatWorldToLocalPoint } from "../boatPhysics.js";
+import { clearance, floorBelow, weightOf } from "./body.js";
+import { RISES, placeFeet, showRise, wantedInWorld } from "./motion.js";
+import { layHands } from "./nurse.js";
+import { clearSpot, onTop, startWriggle, stepWriggle } from "./wriggle.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
 var _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
@@ -55,7 +56,7 @@ function begin(figure) {
   var now = {}, up = {};
   figure.limbs.forEach(function (limb) {
     var r = limb.body.rotation(), name = limb.name.replace("figure ", "");
-    now[name] = new THREE.Quaternion(r.x, r.y, r.z, r.w).multiply(_p.copy(limb.limb.stand).invert());
+    now[name] = new THREE.Quaternion(r.x, r.y, r.z, r.w).multiply(limb.limb.hang);
     up[name] = upIn(now[name], new THREE.Vector3());
   });
   Object.keys(RISES).forEach(function (name) {

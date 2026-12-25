@@ -1,18 +1,19 @@
 /**
- * @module physics/figureWriggle
+ * @module physics/figure/wriggle
  * The limp figure working itself loose: where it cannot get up, it looks round for the
  * nearest clear bit of deck and rocks and kicks until it rolls there. It never goes
  * towards the sea or an open hatch, and keeps still when most of it hangs overboard.
  */
 
-import { THREE } from "../lib/three.js";
-import { DECK_WORLD_Y } from "../config/boat.js";
-import { FIGURE_WRIGGLE } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { boatState } from "../state/boat.js";
-import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { clearance, floorBelow, goLimp } from "./figureBalance.js";
-import { bodyTurn, pointLimb } from "./figureMotion.js";
+import { THREE } from "../../lib/three.js";
+import { DECK_WORLD_Y } from "../../config/boat.js";
+import { FIGURE_WRIGGLE } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { boatState } from "../../state/boat.js";
+import { goLimp } from "./state.js";
+import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../boatPhysics.js";
+import { bodyTurn, clearance, floorBelow } from "./body.js";
+import { pointLimb } from "./motion.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
 var _q = new THREE.Quaternion(), _hips = new THREE.Quaternion(), _twist = new THREE.Quaternion();
@@ -102,7 +103,7 @@ function findSpot(figure, p) {
 }
 function lengthOf(figure, out) {
   var r = figure.byName.pelvis.body.rotation();
-  return out.copy(UP).applyQuaternion(_q.copy(figure.byName.pelvis.limb.stand).invert()).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
+  return out.copy(UP).applyQuaternion(figure.byName.pelvis.limb.hang).applyQuaternion(_q.set(r.x, r.y, r.z, r.w));
 }
 
 /** Start wriggling, if there is somewhere to go and it is safe. */

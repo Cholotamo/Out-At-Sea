@@ -424,7 +424,7 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
 }
 
 function cooldownKey(prop) {
-  return prop && prop.figure && !prop.limb.torso ? prop.figure : prop;
+  return prop && prop.whole && prop.tuning.sharedThump ? prop.whole : prop;
 }
 export function notifyPropImpact(info) {
   if (!info || !info.propA || !audioState.started || !audioState.impactBuffersReady) {
@@ -441,7 +441,7 @@ export function notifyPropImpact(info) {
   if (!force && !(info.impactSpeed >= minSpeed)) return false;
 
   var cooldownMs = anyHeld ? IMPACT_HELD_COOLDOWN_MS : IMPACT_UNHELD_COOLDOWN_MS;
-  // The figure's limbs share one cooldown, or a fall would be a drum roll; its torso keeps its own.
+  // The figure's arms and legs share one cooldown, or a fall would be a drum roll.
   var keyA = cooldownKey(info.propA), keyB = cooldownKey(info.propB);
   if (!force) {
     var untilA = imp.propCooldownUntil.get(keyA) || 0;

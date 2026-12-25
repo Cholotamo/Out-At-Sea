@@ -5,7 +5,7 @@
  * you but never traps you, limbs bend only the right way, it blocks the door,
  * goes down the steps, and comes back whole from overboard; on its feet, it balances, staggers,
  * gets up by itself and comes when tapped; against the built
- * ./index.html?test=1.
+ * ./index.html?test=1&figure=1; without figure=1 it must not be there at all.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -78,7 +78,17 @@ async function run() {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
+    // In normal play it is not there: nothing drawn, simulated or taking taps.
     await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
+    await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady(), null, { timeout: 15000 });
+    const absent = await page.evaluate(() => {
+      const t = window.__littleTugTest; t.startPlay(false);
+      for (let i = 0; i < 60; i++) t.stepPhysics(1 / 60, t.player.x, t.player.z);
+      return !t.figure && !t.props.some((p) => p.figure || p.whole);
+    });
+    assert.ok(absent, 'only aboard with ?figure=1');
+    console.log('[PASS] Not aboard in normal play');
+    await page.goto(`http://127.0.0.1:${port}/index.html?test=1&figure=1`, { waitUntil: 'load', timeout: 30000 });
     await page.waitForFunction(
       () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
       null,
@@ -89,6 +99,7 @@ async function run() {
     const r = await page.evaluate(async () => {
       const t = window.__littleTugTest, dt = 1 / 60, out = {}, l = t.player, F = t.figure;
       const L = (n) => F.byName[n], zero = { x: 0, y: 0, z: 0 };
+      out.shadows = F.limbs.every((p) => p.group.children.length === 2);   // itself and its own shadow shape
       t.startPlay(false);
       t.setSeaCalm(true);
       const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(3).toLowerCase(), bubbles: true }));
@@ -505,6 +516,7 @@ async function run() {
 
     assert.ok(Math.abs(r.mass - 45) < 0.1, `weighs 45 kg ${r.mass}`);
     assert.ok(r.rest.v < 0.02 && r.sea.w < 2.5 && r.sea.slid < 0.6, JSON.stringify([r.rest, r.sea]));
+    assert.ok(r.shadows, 'each limb casts its own shadow');
     console.log('[PASS] Lies still, calm or rolling');
     assert.ok(r.took && r.lift.limb > 0.35 && r.lift.hip < 0.35 && r.lift.gap < 0.35, JSON.stringify(r.lift));
     assert.ok(r.high.held && r.high.hip < 0.45, `one hand cannot lift it ${JSON.stringify(r.high)}`);

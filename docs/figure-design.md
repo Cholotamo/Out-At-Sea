@@ -1,6 +1,9 @@
 # The figure: design notes
 
-Status: **slices 1 to 4 built; slice 4's walk and getting up judged too rough, being redone from recorded motion (see "Recorded motion"). Standing, walking, turning and stopping are done (v0.9.0, approved); getting up is built (v0.10.0), wriggling loose too (v0.11.0, approved), hits and falls (v0.12.0, judged too resistant), and pain (v0.13.0, aching on v0.14.0, calmer hands and hard floors v0.15.0). Next: its phone check (2026-12-25).** Words are defined in
+Status: **paused on 2026-12-25 and unused: it is only aboard with `?figure=1` in the address**, so other
+features can go first. Built and approved: slices 1 to 4, redone from recorded motion, with getting up,
+wriggling loose, hits, falls and pain (v0.15.1). Not built: grunts (the user picks the recordings) and
+slice 5, the player's own body, which needs its own design talk first. Words are defined in
 [CONTEXT.md](../CONTEXT.md).
 
 ## Intent (agreed 2026-12-24)
@@ -63,7 +66,7 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - **Recordings guide the muscles** for standing, starting, walking, turning, stopping
   and getting up. The figure stays a physical body throughout.
 - **It walks like a sailor:** slower, feet wider, weight rolling from side to side. No
-  recording is one, so the user picked the nearest in `compare/walks.html` and how far
+  recording is one, so the user picked the nearest on a page made for it (gone since; in git history as `compare/walks.html`) and how far
   to push it: **walk A (swagger, 104_44) at 40%**.
 - **Getting up** takes about 3 s, from separate recordings for lying on its back,
   front and side.
@@ -266,6 +269,18 @@ pain or fading ache reshuffled both.
 
 What building it taught: a push that starts at full strength at some line makes a hanging arm kick, so it
 comes in over 8 cm; and arms held up overhead must be left out of it.
+
+## How it fits in (agreed 2026-12-25)
+
+- **Unused means absent.** Without `?figure=1` nothing of it is built, drawn or simulated, and the rest of
+  the game moves exactly as it does without this feature. Only its recordings and code (about 0.25 MB) come along.
+- **One way in.** The rest of the game uses only `src/physics/figure/index.js`. Inside, files use only those
+  listed above them there, never in a circle.
+- **What other things could use too is a setting of the prop,** not a special case: `prop.whole` for several
+  props jointed together, and `tuning` for grip, load and sounds.
+- **Tidying must not change how it moves.** The same scripted hits, walks and falls were recorded before
+  and after, with clock and chance fixed, and matched to the last bit.
+- **What it costs aboard:** most of it is Rapier solving thirteen jointed bodies, which stays as it is.
 
 ## Reference
 

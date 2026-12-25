@@ -7,8 +7,6 @@
 
 import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
 import { standingLevelY } from "../config/cabin.js";
-import { FIGURE_WALK_LOAD } from "../config/figure.js";
-import { heldAsWhole } from "../physics/figure.js";
 import { PLAYER_KNOCKBACK_DECAY, PROP_HEAVY_YIELD_MASS } from "../config/interaction.js";
 import {
   FOOTING_DEADZONE_G,
@@ -26,7 +24,7 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { boatState } from "../state/boat.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
-import { holdForProp, holdList } from "../interaction/handHelpers.js";
+import { heldAsWhole, holdList } from "../interaction/handHelpers.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
@@ -173,8 +171,8 @@ export function heldWalkFactor() {
   var total = 0;
   holdList().forEach(function (hold) {
     if (hold.prop.kind !== "free") return;
-    // The figure slows you by how hard you are pulling, not by what you hold.
-    if (hold.prop.figure) { total += FIGURE_WALK_LOAD * hold.pull; return; }
+    // Something that drags along slows you by how hard you are pulling, not by what you hold.
+    if (hold.prop.tuning.pullLoad) { total += hold.prop.tuning.pullLoad * hold.pull; return; }
     var load = (hold.prop.tuning &&
       hold.prop.tuning.walkLoad) || 0;
     total += hold.prop.mass * load;

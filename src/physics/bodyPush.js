@@ -22,7 +22,7 @@ import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { playerFeetY } from "../player/silhouette.js";
-import { holdForProp, holdsForProp } from "../interaction/handHelpers.js";
+import { heldAsWhole, holdForProp, holdsForProp } from "../interaction/handHelpers.js";
 import {
   activeBoatQuat,
   boatLocalToWorldDir,
@@ -31,7 +31,6 @@ import {
   boatWorldToLocalDir,
   boatWorldToLocalPoint
 } from "./boatPhysics.js";
-import { heldAsWhole } from "./figure.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 export function colliderBoxSDF(spec, px, py, pz) {
@@ -455,7 +454,7 @@ export function propFootprint(prop) {
 // prop toward the player; (cx,cz) is the closest
 // footprint point, where the push force is applied.
 export function playerPropContact(prop, px, pz) {
-  if (prop.figure) {   // thirteen limbs: skip the ones that are nowhere near
+  if (prop.whole) {   // many parts: skip the ones that are nowhere near
     var c = boatWorldToLocalPoint(prop.body.translation());
     if (Math.hypot(c.x - px, c.z - pz) > prop.boundRadius + RADIUS + 0.1) return null;
   }

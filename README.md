@@ -19,7 +19,6 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap a held item: cycle rotate / window-wipe / table-wipe
 - Pull close, then push far quickly: throw
-- Tap the figure once with empty hands: it comes to you; tap again: it stays
 
 ## PC controls
 
@@ -29,8 +28,11 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Q / E: switch or select hand
 - T: cycle grab mode
 - R + mouse: clutch
-- Quick click on the figure with empty hands: it comes to you; again: it stays
 - M: mute / unmute audio
+
+The figure, a ragdoll that stands, walks and holds what hurts, is not part of normal play yet. Append
+`?figure=1` to the URL to have it aboard: grab and throw it like anything else, or tap (click) it with
+empty hands and it comes to you; again, and it stays.
 
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
 collapsible mix tuner panel (hidden in normal play), or `?perf=1` for a speed

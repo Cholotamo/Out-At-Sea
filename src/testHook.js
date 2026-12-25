@@ -5,7 +5,7 @@
  * points with no UI and zero effect on normal gameplay.
  */
 
-import { orderFigure } from "./physics/figureWalk.js";
+import { orderFigure } from "./physics/figure/index.js";
 import {
   DEPTH_MAX,
   DEPTH_MIN,

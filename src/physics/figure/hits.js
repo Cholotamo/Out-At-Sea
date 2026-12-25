@@ -1,28 +1,19 @@
 /**
- * @module physics/figureHits
+ * @module physics/figure/hits
  * What a blow does to the figure while it is up: the part that was hit goes loose and
  * jerks the way it was pushed, and it looks towards where that came from. Whether it
- * keeps its feet is up to its weight and its steps (figureSteps.js); past saving, it
- * falls here: legs folding, hands reaching for the deck, then limp.
+ * keeps its feet is up to its weight and its steps (steps.js); past saving, it
+ * falls (fall.js).
  */
 
-import { THREE } from "../lib/three.js";
-import { FIGURE_BRACE, FIGURE_FALL, FIGURE_HIT } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { boatLocalToWorldDir, boatPointVelocityWorld, boatWorldToLocalDir } from "./boatPhysics.js";
-import { floorBelow, goLimp } from "./figureBalance.js";
-import { bodyTurn, facingOf, pointLimb } from "./figureMotion.js";
+import { THREE } from "../../lib/three.js";
+import { FIGURE_HIT } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { boatWorldToLocalDir } from "../boatPhysics.js";
+import { bodyTurn, facingOf } from "./body.js";
 
-var UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-var _q = new THREE.Quaternion(), _body = new THREE.Quaternion(), _back = new THREE.Quaternion();
-var _v = new THREE.Vector3(), _axis = new THREE.Vector3(), _dir = new THREE.Vector3();
-
-export function newHits() {
-  // `loose`: how far each limb's joint has let go, 0..1. `size`: of the blow so far, 0..1, and `where`
-  // it landed. `look`: s left of looking towards `from` (boat-local).
-  return { loose: {}, held: 0, size: 0, done: 0, where: null, push: new THREE.Vector3(), twist: 0,
-    look: 0, from: new THREE.Vector3() };
-}
+var UP = new THREE.Vector3(0, 1, 0);
+var _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _axis = new THREE.Vector3();
 
 /**
  * Where a hit lands: a bucket is as wide as a body and brushes whatever sticks out first, so
@@ -114,49 +105,8 @@ export function stepHits(figure) {
     }
   }
 }
+
 function jerk(prop, axis, speed) {
   var v = prop.body.angvel();
   prop.body.setAngvel({ x: v.x + axis.x * speed, y: v.y + axis.y * speed, z: v.z + axis.z * speed }, true);
-}
-
-/** Past saving: it goes down towards (x, z), and its hands go out to the deck. */
-export function startFall(figure, x, z) {
-  goLimp(figure);
-  figure.fall = { t: 0, down: 0, way: new THREE.Vector3(x, 0, z).normalize() };
-  figure.brace = 1;
-}
-
-export function stepFall(figure) {
-  var F = FIGURE_FALL, fall = figure.fall, chest = figure.byName.chest, pelvis = figure.byName.pelvis;
-  var c = chest.body.translation(), v = chest.body.linvel(), deck = boatPointVelocityWorld(c), turns = figure.motion.turns;
-  fall.t += PHYS_DT;
-  if (floorBelow(c, F.low) < Infinity) fall.down += PHYS_DT;
-  if (pelvis.inWater || fall.t > F.longest || fall.down > F.catching) { goLimp(figure, FIGURE_BRACE.daze); return; }
-  figure.sure = Math.min(1, fall.t / F.notice);
-  _v.set(v.x - deck.x, 0, v.z - deck.z);
-  if (_v.length() > 0.4) fall.way.lerp(_v.normalize(), PHYS_DT / 0.1).normalize();
-
-  bodyTurn(pelvis, turns.pelvis);
-  bodyTurn(chest, _body);
-  _back.copy(_body).invert();
-  // Which way that is for its own body: ahead is -z.
-  _dir.copy(fall.way).applyQuaternion(_back);
-  var ahead = Math.max(-1, Math.min(1, -_dir.z));
-  turns.chest.copy(turns.pelvis).multiply(_q.setFromAxisAngle(X, -0.2 + 0.2 * ahead));
-  turns.head.copy(_body).multiply(_q.setFromAxisAngle(X, 0.45 * ahead));   // face or skull off the deck
-  ["right ", "left "].forEach(function (side) {
-    var s = side === "right " ? 1 : -1;
-    // Out along the fall and down; an arm does not go through its own body or far behind it.
-    _v.copy(fall.way).multiplyScalar(1.1).addScaledVector(UP, -1).applyQuaternion(_back);
-    _v.x = Math.max(-0.25, _v.x * s + 0.35) * s;
-    _v.y = Math.min(_v.y, _v.z > 0 ? -_v.z / 0.8 : 0.3);
-    pointLimb(turns, side + "upper arm", side + "forearm", _v.applyQuaternion(_body), F.elbow, _body);
-    // Forwards it pitches over its toes rather than sitting down.
-    figure.hits.loose[side + "thigh"] = figure.hits.loose[side + "shin"] = F.legs - (F.legs - F.stiff) * Math.max(0, ahead);
-    figure.hits.loose[side + "foot"] = 0.95;
-    turns[side + "thigh"].copy(turns.pelvis).multiply(_q.setFromAxisAngle(X, 0.45 - 0.45 * ahead));
-    turns[side + "shin"].copy(turns[side + "thigh"]).multiply(_q.setFromAxisAngle(X, -0.8 + 0.3 * ahead));
-    turns[side + "foot"].copy(turns[side + "shin"]);
-  });
-  figure.hits.loose.chest = 0.5;
 }

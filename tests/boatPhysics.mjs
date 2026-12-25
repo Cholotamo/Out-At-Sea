@@ -228,11 +228,6 @@ async function run() {
       placeBoatLocalProp(findProp('crate'), 2.4, 1.96, 8.8);
       placeBoatLocalProp(findProp('bucket'), -2.4, 1.91, 8.8);
       placeBoatLocalProp(findProp('wrench'), -2.4, 1.71, 8.0);
-      // The figure lies in the way: over to the fore deck with it.
-      for (const limb of t.figure.limbs) {
-        const c = limb.body.translation();
-        limb.body.setTranslation({ x: c.x, y: c.y + 0.3, z: c.z - 11.6 }, true);
-      }
       // 1.0 deg roll (inside 1.5 deg deadzone)
       t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1.0 * DEG }, null, null, true);
       t.player.x = 0; t.player.z = 7.6; t.player.vx = 0; t.player.vz = 0;

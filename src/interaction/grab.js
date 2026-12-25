@@ -203,7 +203,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     // velocity-servo, plus its smoothed desired speed.
     prevTarget: null,
     targetVel: new THREE.Vector3(),
-    pull: 0,   // how hard the hand pulls the figure, 0..1, smoothed
+    pull: 0,   // how hard the hand pulls, 0..1, smoothed
     servoOmega: 0, servoHold: 0,
     // Gripped-tool state: servo strength ramps in
     // over the first beat so a head grab settles

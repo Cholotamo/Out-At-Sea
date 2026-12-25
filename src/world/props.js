@@ -65,7 +65,8 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     heldAngDamp: tuning.heldAngDamp || 1.1,
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
     spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
-    figure: null,   // the whole this limb belongs to (world/figure.js)
+    whole: null,    // if it is one of several props jointed together: all of them
+    figure: null,   // for a limb: the figure (physics/figure/)
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     rimEnabled: true, ccdEnabled: false,
     // Per-object tuning data: hand/torque/throw

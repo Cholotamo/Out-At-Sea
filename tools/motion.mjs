@@ -174,7 +174,7 @@ export function spotLoop({ frames, dt }, { min, max, turn = 0, blend = 0.25 }) {
   return { frames: loop, dt, speed: 0, spin: turned / (n * dt), error: cost };
 }
 
-/** Wider feet, more weight from side to side and the torso leaning along, as the slider in compare/walks.html does; `s` 0..1. */
+/** Wider feet, more weight from side to side and the torso leaning along, `s` 0..1. */
 export function sailor(loop, s) {
   const roll = (q, by) => q.premultiply(new Q().setFromAxisAngle(AXES.Z, by));
   loop.frames.forEach((f) => {

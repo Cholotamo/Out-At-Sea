@@ -1,41 +1,26 @@
 /**
- * @module physics/figure
- * The figure's joints (soft towards their ends, easing to a resting pose), and what its limbs do as one: being held anywhere counts
- * as holding it, and it comes back aboard whole.
+ * @module physics/figure/joints
+ * The figure's joints: soft towards their ends and easing to a resting pose while it is limp,
+ * driven to follow the recordings while its muscles are on. Its arms have more to them (arms.js).
  */
 
-import { THREE } from "../lib/three.js";
-import {
-  FIGURE_EASE_PULL,
-  FIGURE_JOINT_DRAG,
-  FIGURE_JOINTS,
-  FIGURE_MOTION,
-  FIGURE_NATURAL,
-  FIGURE_NURSE,
-  FIGURE_SOFT_STOP,
-  FIGURE_SOFT_STOP_DRAG,
-  FIGURE_SOFT_STOP_MAX,
-  FIGURE_SOFT_STOP_PULL,
-  FIGURE_SOLVER_ITERATIONS
-} from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { physicsState } from "../state/physics.js";
-import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
-import { stepBalance } from "./figureBalance.js";
-import { firmness } from "./figureHits.js";
-import { handFirm, soreness } from "./figurePain.js";
-import { bodyTurn, wantedTurn } from "./figureMotion.js";
+import { THREE } from "../../lib/three.js";
+import { FIGURE_EASE_PULL, FIGURE_JOINTS, FIGURE_JOINT_DRAG, FIGURE_MOTION, FIGURE_NURSE, FIGURE_SOFT_STOP, FIGURE_SOFT_STOP_DRAG, FIGURE_SOFT_STOP_MAX, FIGURE_SOFT_STOP_PULL, FIGURE_SOLVER_ITERATIONS } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { physicsState } from "../../state/physics.js";
+import { heldAsWhole } from "../../interaction/handHelpers.js";
+import { holdArm, keepNatural } from "./arms.js";
+import { handFirm } from "./hands.js";
+import { firmness } from "./hits.js";
+import { wantedTurn } from "./motion.js";
+import { soreness } from "./pain.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
 var ANG_X = 3;
 var _turn = new THREE.Quaternion(), _child = new THREE.Quaternion(), _want = new THREE.Quaternion(), _along = new THREE.Vector3();
-var _pull = new THREE.Vector3(), _down = new THREE.Vector3(), _v = new THREE.Vector3(), _arm = new THREE.Vector3();
 
 /** Joint the limbs together, once their bodies stand in their starting pose. */
-export function initFigure() {
-  var figure = worldState.figure;
-  if (!figure) return;
+export function joinFigure(figure) {
   figure.limbs.forEach(function (prop) {
     prop.body.setAdditionalSolverIterations(FIGURE_SOLVER_ITERATIONS);
   });
@@ -117,7 +102,7 @@ function driveAxis(made, axis, angle, brace) {
 }
 
 /** Turn a braced shoulder or neck towards its standing pose by the shortest way, its limits out of the way. */
-function reachPose(made, brace) {
+function reachPose(figure, made, brace) {
   if (!brace) return;
   made.axes.forEach(function (axis) {
     if (axis.wide) return;
@@ -129,13 +114,13 @@ function reachPose(made, brace) {
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
   if (sin < 1e-4) return;
   // Upset, or held by you, its arms are no stronger than they need to be.
-  var firm = made.want && !heldAsWhole(made.b) ? Math.max(worldState.figure.sure, worldState.figure.motion.arms * FIGURE_MOTION.armsFirm,
-    made.side ? handFirm(worldState.figure, made.side) : 0) : 0;
+  var firm = made.want && !heldAsWhole(made.b) ? Math.max(figure.sure, figure.motion.arms * FIGURE_MOTION.armsFirm,
+    made.side ? handFirm(figure, made.side) : 0) : 0;
   var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
-  if (made.side) pull *= 1 - handFirm(worldState.figure, made.side);   // holdArm does the rest
+  if (made.side) pull *= 1 - handFirm(figure, made.side);   // holdArm does the rest
   var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
   // A limb weighs next to nothing about its own length: pulled as hard that way, it shakes.
-  _along.set(0, 1, 0).applyQuaternion(_child.copy(made.b.limb.stand).invert()).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
+  _along.set(0, 1, 0).applyQuaternion(made.b.limb.hang).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
   var twist = _turn.x * _along.x + _turn.y * _along.y + _turn.z * _along.z;
   // Hauled up by them, though, only that strength untwists its arms.
   twist *= firm * (Math.min(1, FIGURE_MOTION.twist * made.thin / (PHYS_DT * PHYS_DT) / pull) - 1);
@@ -144,83 +129,7 @@ function reachPose(made, brace) {
   made.a.body.applyTorqueImpulse({ x: -_turn.x * k, y: -_turn.y * k, z: -_turn.z * k }, true);
 }
 
-/**
- * Hold an arm where it is aimed so that the hand gets there: its shoulder carries its weight and
- * swings it, and rolls it by the forearm, which sticks out. By the shortest way both at once it wobbles.
- */
-function holdArm(figure, made, part) {
-  if (!part || !made.want) return;
-  var N = FIGURE_NURSE, arm = made.b, fore = figure.byName[(made.side > 0 ? "right " : "left ") + "forearm"], k = part * figure.brace * PHYS_DT;
-  var p = made.a.body.rotation(), q = arm.body.rotation(), r = fore.body.rotation(), s = made.joint.anchor1(), c = made.a.body.translation();
-  _child.set(q.x, q.y, q.z, q.w);
-  _want.set(p.x, p.y, p.z, p.w);
-  _pull.set(s.x, s.y, s.z).applyQuaternion(_want);
-  var x = 0, z = 0;
-  [arm, fore].forEach(function (limb) {
-    var at = limb.body.translation(), force = limb.mass * 9.81;
-    x += (at.x - c.x - _pull.x) * force; z += (at.z - c.z - _pull.z) * force;
-  });
-  _want.multiply(made.want);
-  _down.set(0, -1, 0).applyQuaternion(_turn.copy(arm.limb.stand).invert());   // along the arm, in its own frame
-  _along.copy(_down).applyQuaternion(_child);
-  _down.applyQuaternion(_want);
-  _turn.setFromUnitVectors(_along, _down);
-  var v = arm.body.angvel(), w = made.a.body.angvel(), swing = 2 * Math.acos(Math.min(1, _turn.w)), sin = Math.sqrt(1 - _turn.w * _turn.w) || 1;
-  _pull.set(_turn.x, _turn.y, _turn.z).multiplyScalar(Math.min(1, swing) * N.arms / sin);
-  _v.set(v.x - w.x, v.y - w.y, v.z - w.z);
-  var spin = _v.dot(_along);
-  _pull.addScaledVector(_v.addScaledVector(_along, -spin), -N.armDrag);
-  _pull.x -= z; _pull.z += x;   // its weight out there, times straight up
-  arm.body.applyTorqueImpulse({ x: _pull.x * k, y: _pull.y * k, z: _pull.z * k }, true);
-  made.a.body.applyTorqueImpulse({ x: -_pull.x * k, y: -_pull.y * k, z: -_pull.z * k }, true);
-  // What is left is roll, about where the arm should point.
-  _child.premultiply(_turn).invert().premultiply(_want);
-  var roll = 2 * Math.atan2(_child.x * _down.x + _child.y * _down.y + _child.z * _down.z, _child.w);
-  roll = Math.atan2(Math.sin(roll), Math.cos(roll));
-  // Only a bent elbow gives it something to turn by.
-  var out = _v.set(0, -1, 0).applyQuaternion(_turn.copy(fore.limb.stand).invert()).applyQuaternion(_turn.set(r.x, r.y, r.z, r.w)).cross(_along).lengthSq();
-  v = fore.body.angvel();
-  spin = (v.x - w.x) * _along.x + (v.y - w.y) * _along.y + (v.z - w.z) * _along.z;
-  var turn = (Math.max(-1, Math.min(1, roll)) * N.twist - spin * N.twistDrag) * out * k;
-  fore.body.applyTorqueImpulse({ x: _along.x * turn, y: _along.y * turn, z: _along.z * turn }, true);
-  made.a.body.applyTorqueImpulse({ x: -_along.x * turn, y: -_along.y * turn, z: -_along.z * turn }, true);
-}
-
-/**
- * Its shoulders turn about three axes, each with its own stops, and all three together would still let
- * an arm go where nobody's does. So elbow and hand are pushed back out from behind it, limp or not.
- */
-function keepNatural(figure, made) {
-  var chest = made.a, side = made.side, fore = figure.byName[(side > 0 ? "right " : "left ") + "forearm"];
-  var c = chest.body.translation(), a = made.b.body.translation(), f = fore.body.translation();
-  bodyTurn(chest, _want);
-  bodyTurn(made.b, _child);
-  pushBack(chest, made.b, _v.set(0, -0.145, 0).applyQuaternion(_child).add(a), c, side, FIGURE_NATURAL.elbow);
-  bodyTurn(fore, _child);
-  pushBack(chest, fore, _v.set(0, -0.16, 0).applyQuaternion(_child).add(f), c, side, FIGURE_NATURAL.hand);
-}
-/** How far behind it that point may be, and how far across there, seen from its chest. */
-function pushBack(chest, limb, at, c, side, L) {
-  var K = FIGURE_NATURAL;
-  _along.copy(at).sub(c).applyQuaternion(_turn.copy(_want).invert());
-  // Up over its head they have more room.
-  var low = Math.max(0, Math.min(1, (K.top - _along.y) / K.over));
-  if (!low) return;
-  var behind = _along.z - L.back, past = (L.across - _along.x * side) * Math.max(0, Math.min(1, (_along.z - L.free) / K.over));
-  if (behind <= 0 && past <= 0) return;
-  _pull.set(past > 0 ? side * past : 0, 0, behind > 0 ? -behind : past > 0 ? -past * 0.5 : 0).applyQuaternion(_want).multiplyScalar(K.push * low);
-  var v = limb.body.linvel(), w = limb.body.angvel(), p = limb.body.translation(), u = chest.body.linvel(), o = chest.body.angvel();
-  _down.set(w.x, w.y, w.z).cross(_along.copy(at).sub(p));
-  _down.x += v.x - u.x; _down.y += v.y - u.y; _down.z += v.z - u.z;
-  _down.sub(_along.set(o.x, o.y, o.z).cross(_arm.copy(at).sub(c)));
-  // It never pulls, and lets go gently.
-  var way = _along.copy(_pull).normalize(), firm = Math.max(0, Math.min(K.most, _pull.length() - _down.dot(way) * K.drag));
-  _pull.copy(way).multiplyScalar(firm * PHYS_DT);
-  limb.body.applyImpulseAtPoint({ x: _pull.x, y: _pull.y, z: _pull.z }, at, true);
-  chest.body.applyImpulseAtPoint({ x: -_pull.x, y: -_pull.y, z: -_pull.z }, at, true);
-}
-
-/** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
+/** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (steps.js). */
 function follow(figure, made) {
   if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall && !figure.pain.down) { made.want = null; return; }
   wantedTurn(figure, made.a, made.b, _want);
@@ -234,11 +143,8 @@ function follow(figure, made) {
   });
 }
 
-/** Before each physics step: balance, and set what every joint pulls towards. */
-export function stepFigure() {
-  var figure = worldState.figure;
-  if (!figure) return;
-  stepBalance(figure);
+/** Set what every joint pulls towards. */
+export function stepJoints(figure) {
   var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall || !!figure.pain.down;
   if (figure.passing !== active) {
     figure.passing = active;
@@ -253,7 +159,7 @@ export function stepFigure() {
     else made.stiff = 1;
     if (kind === "upper arm") holdArm(figure, made, handFirm(figure, made.side));
     var brace = figure.brace * firmness(figure, made.b.limb.name);
-    if (made.spec.reach) reachPose(made, brace);
+    if (made.spec.reach) reachPose(figure, made, brace);
     if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
     if (kind === "upper arm") keepNatural(figure, made);
     var p = made.a.body.rotation(), q = made.b.body.rotation();
@@ -271,14 +177,4 @@ export function stepFigure() {
       driveAxis(made, axis, angle, brace);
     });
   });
-}
-
-/** Is this prop held, or for a limb, any part of its figure? */
-export function heldAsWhole(prop) {
-  return prop.figure ? prop.figure.limbs.some(function (limb) { return !!holdForProp(limb); }) :
-    !!holdForProp(prop);
-}
-/** Two limbs of one figure (or the same prop) touching each other is not a hit. */
-export function sameThing(a, b) {
-  return a === b || !!(a.figure && a.figure === b.figure);
 }

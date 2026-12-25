@@ -57,10 +57,9 @@ import {
 import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
-import { heldAsWhole, initFigure, sameThing, stepFigure } from "./figure.js";
-import { knockFigure, layDown } from "./figureBalance.js";
+import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
-import { holdForProp, holdList, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { heldAsWhole, holdForProp, holdList, pocketAnimForProp, sameThing } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
 import {
@@ -440,8 +439,7 @@ function setupPhysics() {
       prop.colliders.push(boxCol);
       physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop: prop, material: propMatKind });
     }
-    // One drag sound for the whole figure, from its hips.
-    if (!prop.figure || prop.limb.kind === "pelvis") prop.audioMotion = {
+    if (!prop.tuning.noDragSound) prop.audioMotion = {
       contactActive: false,
       onBedding: false,
       slideSpeed: 0,
@@ -569,8 +567,8 @@ function applyWaterForces(prop) {
   partsOf(prop).forEach(function (part) {
     applyPartWaterForces(prop, part.body, prop.mass / partsOf(prop).length);
   });
-  // The figure does not vanish from a hand that has hold of any part of it.
-  if (prop.figure && heldAsWhole(prop)) prop.overboardTimer = 0;
+  // Something in several parts does not vanish from a hand that has hold of another one.
+  if (heldAsWhole(prop)) prop.overboardTimer = 0;
   else if (prop.inWater) prop.overboardTimer += PHYS_DT;
   if (prop.inWater && prop === worldState.lantern.prop) worldState.lantern.lit = false;   // until it is back on its hook
 }
@@ -617,10 +615,10 @@ function applyPartWaterForces(prop, body, m) {
   }
 }
 
-/** Back to where it starts, on the moving boat; the figure comes back whole. */
+/** Back to where it starts, on the moving boat, with all the rest of it. */
 export function respawnProp(prop) {
-  if (prop.figure) { layDown(prop.figure); prop.figure.limbs.forEach(respawnOne); }
-  else respawnOne(prop);
+  resetFigure(prop);
+  if (prop.whole) prop.whole.forEach(respawnOne); else respawnOne(prop);
 }
 function respawnOne(prop) {
   // A respawn mid-slide cancels the slide outright.
@@ -940,8 +938,8 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var wantCcd = part.ccdEnabled
             ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
             : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
-          // It would stop one limb short while its neighbours fly on, and pull the joint apart.
-          if (prop.figure) wantCcd = false;
+          // It would stop one part short while those jointed to it fly on, and pull the joint apart.
+          if (prop.whole) wantCcd = false;
           if (wantCcd !== part.ccdEnabled) {
             part.body.enableCcd(wantCcd);
             part.ccdEnabled = wantCcd;
@@ -976,13 +974,13 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var pA = mA.prop;
           if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
           var pB = (mB && mB.kind === "prop") ? mB.prop : null;
-          if (pB && sameThing(pA, pB)) return;   // a floppy object or the figure folded onto itself
+          if (pB && sameThing(pA, pB)) return;   // folded onto itself
           if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
 
           var partA = mA.part || pA, partB = pB && (mB.part || pB);
           var blow = evt.totalForceMagnitude() * PHYS_DT;
-          if (pA.figure) knockFigure(pA, blow, pB, partB);
-          if (pB && pB.figure) knockFigure(pB, blow, pA, partA);
+          knockFigure(pA, blow, pB, partB);
+          if (pB) knockFigure(pB, blow, pA, partA);
           var posA = partA.body.translation();
           var lvA = partA.body.linvel();
           var bvA = boatPointVelocityWorld(posA);
@@ -1139,8 +1137,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
     var body = prop.body, t = body.translation();
     if (!isFinite(t.x + t.y + t.z) || t.y < -15 ||
         Math.hypot(t.x, t.z) > 45 ||
-        (prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay &&
-          (!prop.figure || prop.limb.torso))) {
+        (prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay)) {
       respawnProp(prop);   // lost overboard: back on moving deck
       return;
     }
@@ -1157,7 +1154,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       speed = Math.max(speed, v);
       spin = Math.max(spin, w);
     });
-    if (prop.figure && boatState.seaCalm) return;   // linked limbs doze off together by themselves
+    if (prop.whole && boatState.seaCalm) return;   // jointed parts doze off together by themselves
     if (holdForProp(prop)) { prop.sleepTimer = 0; return; }
     // A wedged prop under a steady body push is still,
     // but it is being leaned on: don't sleep it out

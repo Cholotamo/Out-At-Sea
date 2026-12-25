@@ -1,16 +1,17 @@
 /**
- * @module physics/figureMotion
+ * @module physics/figure/motion
  * The movement the braced figure's muscles aim for: recordings of a person standing,
  * walking and turning on the spot, blended by how fast it goes and turns, and getting up. It only
  * says how each limb should be turned; joints, balance and floor do the rest.
  * The recordings are baked by tools/figureMotion.mjs.
  */
 
-import { THREE } from "../lib/three.js";
-import LOOPS from "../assets/motion/figure.json";
-import { FIGURE_MOTION, FIGURE_WALK } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { boatLocalToWorldDir, boatWorldToLocalDir } from "./boatPhysics.js";
+import { THREE } from "../../lib/three.js";
+import LOOPS from "../../assets/motion/figure.json";
+import { FIGURE_MOTION, FIGURE_WALK } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { boatLocalToWorldDir } from "../boatPhysics.js";
+import { facingOf } from "./body.js";
 
 // The order of limbs in the recordings; before them, how far the hips are to the side and how high.
 var ORDER = ["pelvis", "chest", "head", "right upper arm", "left upper arm", "right forearm", "left forearm",
@@ -65,12 +66,6 @@ export function showRise(m, name, mirror, clock) {
   return _hips.set((a[0] + (b[0] - a[0]) * u) * s, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
 }
 
-/** Which way it faces over the deck, as a yaw in the boat's own frame. */
-export function facingOf(figure) {
-  var r = figure.byName.pelvis.body.rotation();
-  boatWorldToLocalDir(_v.set(0, 0, -1).applyQuaternion(_q.set(r.x, r.y, r.z, r.w)), _v);
-  return Math.atan2(-_v.x, -_v.z);
-}
 function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
 /** Move on by one step. `busy` when its feet are catching it. */
@@ -167,11 +162,6 @@ export function placeFeet(m) {
   });
 }
 
-/** How a limb is turned from how it hangs standing up, facing -z. */
-export function bodyTurn(prop, out) {
-  var r = prop.body.rotation();
-  return out.set(r.x, r.y, r.z, r.w).multiply(_q.copy(prop.limb.stand).invert());
-}
 /** Point a limb and the one it carries along a world direction, `bend` the joint between them, seen from `body`. */
 export function pointLimb(turns, upper, lower, dir, bend, body) {
   _v.copy(dir).applyQuaternion(_q.copy(body).invert()).normalize();
@@ -182,7 +172,7 @@ export function pointLimb(turns, upper, lower, dir, bend, body) {
 /** How limb `b` should be turned within limb `a`, in their bodies' own frames. */
 export function wantedTurn(figure, a, b, out) {
   var t = figure.motion.turns;
-  out.copy(a.limb.stand).invert().multiply(_q.copy(t[a.limb.name]).invert()).multiply(t[b.limb.name]).multiply(b.limb.stand);
+  out.copy(a.limb.hang).multiply(_q.copy(t[a.limb.name]).invert()).multiply(t[b.limb.name]).multiply(b.limb.stand);
   return out;
 }
 /** How a limb should be turned in the world. */

@@ -1,12 +1,13 @@
 /**
  * @module world/figure
- * Builds the figure, a plain mannequin. Every limb is an ordinary free prop with
- * `prop.figure` pointing at the whole (worldState.figure), so either hand can
- * take any limb; physics/figure.js joints them together.
+ * Builds the figure, a plain mannequin. Every limb is an ordinary free prop, so either hand can
+ * take any of them; `prop.whole` lists them all, and physics/figure/ joints them together.
+ * Unused for now: it is only aboard with `?figure=1` in the address.
  */
 
 import { THREE } from "../lib/three.js";
 import {
+  FIGURE_BREAK_DIST,
   FIGURE_HAND_FORCE,
   FIGURE_HAND_KD_MAX,
   FIGURE_HAND_KP,
@@ -14,13 +15,13 @@ import {
   FIGURE_LIMBS,
   FIGURE_RESPAWN_DELAY,
   FIGURE_SPAWN,
-  FIGURE_STEADY,
-  FIGURE_TORSO_PUSH_FORCE
+  FIGURE_STRAIN_DIST,
+  FIGURE_STRAIN_TIME,
+  FIGURE_TORSO_PUSH_FORCE,
+  FIGURE_WALK_LOAD
 } from "../config/figure.js";
 import { worldState } from "../state/world.js";
-import { newMotion } from "../physics/figureMotion.js";
-import { newHits } from "../physics/figureHits.js";
-import { newPain } from "../physics/figurePain.js";
+import { newFigure } from "../physics/figure/index.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
@@ -58,30 +59,12 @@ var SHAPES = {
 };
 
 export function buildFigure() {
+  if (!/[?&]figure=1/.test(window.location.search)) return;
   var S = FIGURE_SPAWN;
   // From standing to lying on its back, then turned; everything pivots about the pelvis.
   var lie = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, S.yaw, 0, "YXZ"));
   var hub = new THREE.Vector3().fromArray(FIGURE_LIMBS[0].at);
-  var figure = { limbs: [], byName: {}, joints: [], passes: [], passing: false,
-    // Balance (physics/figureBalance.js): `brace` is how far its muscles are on, 0 limp to 1 braced.
-    braced: false, brace: 0, ready: 0, offFeet: 0, daze: 0, blow: 0,
-    // Feet (physics/figureSteps.js): the step under way, steps in this stagger, steps ever.
-    step: null, striding: false, stagger: 0, steps: 0, calm: 0, lastFoot: 0,
-    // Getting up (figureRise.js) and orders (figureWalk.js). `resting`: lies where it started until
-    // handled or called; `order`: told to come; `go`: the walk it wants, m/s; `spin`: the turn, rad/s.
-    resting: true, lie: 0, rise: null, stuck: "", failed: 0, tall: FIGURE_STEADY.height,
-    // Hit reactions and falling (figureHits.js): what was hit and how loose it is; the fall under way.
-    hits: newHits(), fall: null,
-    // What hurts, and holding it (figurePain.js).
-    pain: newPain(),
-    // Wriggling loose (figureWriggle.js): directions tried, and where it last lay deciding.
-    wriggle: null, rounds: 0, tried: [], rolled: false, gaveUp: new THREE.Vector3(),
-    order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, pace: 0, spin: 0, lookOff: 0,
-    // The recordings its muscles follow (figureMotion.js), and how surely, 0 while it staggers to 1.
-    motion: newMotion(), sure: 0,
-    // Where each foot stands, left and right (boat-local, null while it moves).
-    // The feet it brings forward while walking, left and right: how much, and where to (figureSteps.js).
-    planted: [null, null], carry: [0, 0], carryTo: [new THREE.Vector3(), new THREE.Vector3()] };
+  var figure = newFigure();
 
   FIGURE_LIMBS.forEach(function (limb) {
     (limb.sides ? [1, -1] : [0]).forEach(function (side) {
@@ -103,7 +86,9 @@ export function buildFigure() {
       var spawn = rest.clone().sub(hub).applyQuaternion(lie).add(new THREE.Vector3(S.x, S.y, S.z));
       var prop = registerProp("figure " + name, g, spawn, S.yaw, limb.mass, [mat], {
         sound: "bedding",   // lands with a thump and drags with a brush of cloth
-        heldAngDamp: 2.5, torqueMul: 0.6, walkLoad: 0,
+        noDragSound: limb.name !== "pelvis", sharedThump: !limb.torso,   // one body, not thirteen things
+        heldAngDamp: 2.5, torqueMul: 0.6, walkLoad: 0, pullLoad: FIGURE_WALK_LOAD,
+        breakDist: FIGURE_BREAK_DIST, strainDist: FIGURE_STRAIN_DIST, strainTime: FIGURE_STRAIN_TIME,
         minDepth: 0.45, maxDepth: 1.05,
         boundRadius: Math.hypot(half.x, half.y, half.z),
         releaseLinCap: 7, releaseAngCap: 12,
@@ -118,7 +103,7 @@ export function buildFigure() {
         pushMaxForce: limb.torso ? FIGURE_TORSO_PUSH_FORCE : FIGURE_LIMB_SCOOT_FORCE,
         scootForce: FIGURE_LIMB_SCOOT_FORCE,
         payloadGain: 1,   // leans the boat as much as the player does
-        buoyancy: { floats: true, respawnDelay: FIGURE_RESPAWN_DELAY, draftOffset: 0.03,
+        buoyancy: { floats: true, respawnDelay: limb.torso ? FIGURE_RESPAWN_DELAY : Infinity, draftOffset: 0.03,
           eqDraft: 0.13, linDrag: 2.5, angDrag: 0.05 }
       });
       [prop.spawnQuat, prop.prevQuat, prop.currQuat, g.quaternion].forEach(function (q) {
@@ -128,7 +113,9 @@ export function buildFigure() {
       prop.hand = { kp: FIGURE_HAND_KP, kd: Math.min(FIGURE_HAND_KD_MAX, 18 * limb.mass),
         maxForce: FIGURE_HAND_FORCE };
       prop.figure = figure;
-      prop.limb = { name: name, kind: limb.name, side: side, rest: rest, stand: stand, torso: !!limb.torso };
+      prop.whole = figure.limbs;
+      // `hang` undoes `stand`: from how its body is turned to how it hangs from standing, facing -z.
+      prop.limb = { name: name, kind: limb.name, side: side, rest: rest, stand: stand, hang: stand.clone().invert(), torso: !!limb.torso };
       figure.limbs.push(prop);
       figure.byName[name] = prop;
     });

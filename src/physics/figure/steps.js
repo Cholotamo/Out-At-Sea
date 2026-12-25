@@ -1,16 +1,16 @@
 /**
- * @module physics/figureSteps
+ * @module physics/figure/steps
  * The braced figure's feet: when its weight heads past them it steps to catch it,
  * and once steady it puts them back beside each other. A step is one foot swinging to
  * a spot on the deck, with both legs bent to reach where their feet are. Walking or
  * turning, the recording places the feet instead; standing, they stay planted.
  */
 
-import { THREE } from "../lib/three.js";
-import { FIGURE_MOTION, FIGURE_PAIN, FIGURE_STAGGER, FIGURE_STEADY, FIGURE_WALK } from "../config/figure.js";
-import { PHYS_DT } from "../config/interaction.js";
-import { boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { floorBelow, standsAt } from "./figureBalance.js";
+import { THREE } from "../../lib/three.js";
+import { FIGURE_MOTION, FIGURE_PAIN, FIGURE_STAGGER, FIGURE_STEADY, FIGURE_WALK } from "../../config/figure.js";
+import { PHYS_DT } from "../../config/interaction.js";
+import { boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "../boatPhysics.js";
+import { floorBelow, standsAt } from "./body.js";
 
 // From the joints in config/figure.js, in the hips' own frame and in metres.
 var HIP = { x: 0.09, y: -0.08 }, THIGH = 0.42, SHIN = 0.415, ANKLE_UP = 0.043, ANKLE_BACK = 0.05;

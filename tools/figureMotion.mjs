@@ -10,7 +10,7 @@ import { ground, hinged, inStep, passage, readBvh, repoRoot, retarget, sailor, s
 const from = process.argv[2];
 if (!from) { console.error('usage: node tools/figureMotion.mjs <folder with the .bvh files>'); process.exit(1); }
 const take = (clip, fps = 30) => retarget(readBvh(path.join(from, clip + '.bvh')), fps);
-const SAILOR = 0.4;   // the user's choice in compare/walks.html: walk A at 40%
+const SAILOR = 0.4;   // the user's choice of walk
 
 const loops = {
   stand: ground(hinged(spotLoop(take('139_02', 10), { min: 4, max: 7, blend: 0.6 }))),
