@@ -56,7 +56,7 @@ The figure that is someone else: it moves by physics, balances, feels pain and t
 _Avoid_: Crewmate, ragdoll, the figure (when the player's figure could be meant)
 
 **Player's figure**:
-The player's own body, seen only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
+The player's own body. In play it is never seen itself, only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
 _Avoid_: Shadow body, silhouette, avatar
 
 **Limp**:

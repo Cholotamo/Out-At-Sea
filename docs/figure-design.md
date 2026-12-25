@@ -366,3 +366,14 @@ Learned while building:
   Agreed to leave: first person keeps its reach.
 - **In rough waves too (v0.19.0, `?roughwaves=1`):** nine of the edge cases also run there, with the boat well over.
   Nothing needed changing. Standing still, the player drifts about 1.5 m in 90 s, against 0.4 m in the normal swell.
+
+## The player's own look (being agreed, 2026-12-25; nothing built)
+
+A retro low-poly likeness of the user, from a photo they sent. The photo itself stays out of the repository.
+
+- **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
+  shadow and, later, a flat pixel-art sprite in mirrors. No arms or legs in first person, no third person.
+- **The model is looked at in a character customization mode,** opened from the start menu.
+- **The face is a small pixel-art texture** drawn for it, not the photo shrunk.
+- **Textures get the beginnings of a system,** so that one can easily be swapped for another.
+- **The start menu's text is tidied up:** the controls are reviewed and move to a controls menu of their own.
