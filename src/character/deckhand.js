@@ -10,56 +10,73 @@ import { mirrored, sheet, tube } from "./sculpt.js";
 
 var TAU = Math.PI * 2;
 // Places on the textures: left, top, right, bottom, size of the texture.
-var FACE = [0, 0, 64, 56, 64], SKIN = [2, 58, 62, 63, 64], HAIR = [0, 0, 32, 32, 32];
+var FACE = [0, 0, 128, 112, 128], SKIN = [4, 116, 124, 126, 128], HAIR = [0, 0, 64, 64, 64];
 var BODY = [0, 0, 128, 56, 128], SKIRT = [0, 56, 128, 84, 128], SLEEVE = [0, 84, 56, 128, 128], CUFF = [56, 84, 112, 128, 128],
   COLLAR = [113, 85, 127, 105, 128], KNIT = [113, 107, 127, 127, 128];
 var THIGH = [0, 0, 64, 32, 64], SHIN = [0, 32, 64, 64, 64], BOOT = [0, 0, 64, 64, 64];
 
+// The skull, from the top down to the chin: see tube(). Under the hair it is small, so as never to show through.
+var SKULL = [[0.268, 0, 0, 0], [0.245, 0.058, 0.07, 0.03], [0.205, 0.075, 0.096, 0.06],
+  [0.172, 0.076, 0.1, 0.075], [0.148, 0.075, 0.095, 0.08], [0.118, 0.0745, 0.099, 0.08], [0.088, 0.072, 0.099, 0.074],
+  [0.06, 0.066, 0.098, 0.054], [0.036, 0.047, 0.09, 0.03]];
+var FACE_FROM = 0.2, FACE_TO = 0.8;     // share of the way round that the face texture covers
+
+/** Where a point on the front of the face lies on its texture. */
+function onFace(x, y) {
+  var i = 1;
+  while (i < SKULL.length - 1 && y < SKULL[i][0]) i++;
+  var a = SKULL[i - 1], b = SKULL[i], half = a[1] + (b[1] - a[1]) * (a[0] - y) / (a[0] - b[0]);
+  return [0.5 - Math.asin(x / half) / TAU / (FACE_TO - FACE_FROM), (SKULL[0][0] - y) / (SKULL[0][0] - SKULL[SKULL.length - 1][0])];
+}
+
 function head() {
-  var skull = tube("face", FACE, [
-    [0.285, 0, 0, 0], [0.25, 0.066, 0.08, 0.085], [0.2, 0.079, 0.1, 0.1],
-    [0.168, 0.078, 0.102, 0.099], [0.148, 0.076, 0.095, 0.097], [0.118, 0.075, 0.099, 0.088], [0.088, 0.072, 0.1, 0.072],
-    [0.058, 0.063, 0.098, 0.052], [0.034, 0.038, 0.088, 0.03]
-  ], 10, { from: 0.2, to: 0.8 });
-  var nose = sheet("face", [30, 26, 34, 40, 64], [
-    [[0.007, 0.16, -0.097, 0, 0], [0, 0.162, -0.103, 0.5, 0], [-0.007, 0.16, -0.097, 1, 0]],
-    [[0.016, 0.108, -0.096, 0, 0.8], [0, 0.112, -0.122, 0.5, 0.8], [-0.016, 0.108, -0.096, 1, 0.8]],
-    [[0.016, 0.108, -0.096, 0, 0.8], [0, 0.101, -0.1, 0.5, 1], [-0.016, 0.108, -0.096, 1, 0.8]]
-  ]);
-  var ear = tube("face", SKIN, [[0.158, 0, 0, 0, 0.084], [0.15, 0.009, 0.014, 0.018, 0.085], [0.118, 0.007, 0.01, 0.01, 0.08], [0.108, 0, 0, 0, 0.077]], 4);
-  var neck = tube("face", SKIN, [[0.09, 0.046, 0.05, 0.05, 0, 0.012], [-0.03, 0.05, 0.05, 0.052, 0, 0.012]], 6);
+  var skull = tube("face", FACE, SKULL, 10, { from: FACE_FROM, to: FACE_TO });
+  // Broad and round-tipped. Rows: height, half width at the cheek and on the nose, and how far out: cheek, side, ridge.
+  var nose = sheet("face", FACE, [
+    [0.158, 0.013, 0.007, 0.092, 0.096, 0.098], [0.13, 0.017, 0.0095, 0.093, 0.103, 0.107], [0.115, 0.023, 0.013, 0.092, 0.111, 0.117],
+    [0.106, 0.0245, 0.0135, 0.092, 0.107, 0.114], [0.101, 0.015, 0.008, 0.094, 0.097, 0.099]
+  ].map(function (r) {
+    return [[r[1], r[3]], [r[2], r[4]], [0, r[5]], [-r[2], r[4]], [-r[1], r[3]]].map(function (p) {
+      var on = onFace(p[0], r[0]);
+      return [p[0], r[0], -p[1], on[0], on[1]];
+    });
+  }));
+  var ear = tube("face", SKIN, [[0.158, 0, 0, 0, 0.08], [0.15, 0.009, 0.014, 0.018, 0.081], [0.116, 0.007, 0.01, 0.01, 0.077], [0.104, 0, 0, 0, 0.074]], 4);
+  var neck = tube("face", SKIN, [[0.09, 0.048, 0.05, 0.05, 0, 0.012], [-0.03, 0.052, 0.05, 0.052, 0, 0.012]], 6);
   return [skull, nose, ear, mirrored(ear), neck, hair()];
 }
 
-/* Hair: a thick cap that falls from a parting on top, a little to the right, down to its own edge. The
-   edge is high in the middle of the forehead and falls past the temples to the eyes, then rises over the
-   ears. Each: share of the way round from the back, height of the edge, how far the hair stands off there. */
-var EDGE = [[0, 0.05, 0], [0.11, 0.055, 0], [0.17, 0.068, 0], [0.225, 0.135, 0.002], [0.28, 0.152, 0.008], [0.33, 0.138, 0.014],
-  [0.375, 0.17, 0.014], [0.42, 0.205, 0.012], [0.465, 0.238, 0.004], [0.5, 0.248, -0.004]];
-var ROUND = 18, CROWN = 0.318, PARTING = 0.012;
+/* Hair: parted in the middle. From the parting it lifts in a wave to either side, clear of a wide open
+   forehead, falls past the temples over the tops of the ears, and is longest at the neck. The cap runs from
+   the crown down to its own edge. Each: share of the way round from the back, height of the edge, and how
+   far the hair stands off on its way there and at the edge. */
+var EDGE = [[0, 0.012, 0.004, 0.002], [0.1, 0.018, 0.004, 0.002], [0.165, 0.045, 0.004, 0.002], [0.222, 0.118, 0.006, 0.006], [0.278, 0.136, 0.01, 0.012],
+  [0.325, 0.146, 0.02, 0.02], [0.365, 0.178, 0.021, 0.013], [0.41, 0.205, 0.022, 0.005], [0.455, 0.222, 0.02, 0], [0.5, 0.226, 0, 0]];
+var ROUND = 18, CROWN = 0.287;
 function edgeAt(share) {
   var s = Math.min(share, 1 - share), i = 1;
   while (s > EDGE[i][0]) i++;
   var a = EDGE[i - 1], b = EDGE[i], u = (s - a[0]) / (b[0] - a[0]);
-  return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  return [1, 2, 3].map(function (k) { return a[k] + (b[k] - a[k]) * u; });
 }
 function hair() {
-  var rows = [], downs = [0, 0.14, 0.42, 0.74, 1, 1];
+  var rows = [], downs = [0, 0.16, 0.42, 0.72, 1, 1];
   downs.forEach(function (down, i) {
     var row = [], under = i === downs.length - 1;
     for (var j = 0; j <= ROUND; j++) {
-      var share = (j % ROUND) / ROUND, a = share * TAU, front = -Math.cos(a), at = edgeAt(share);
-      // Locks end a little higher and lower in turn.
-      var edge = at[0] + (j % 2 ? 0.006 : -0.004) * (front < 0.95 ? 1 : 0);
+      var share = (j % ROUND) / ROUND, a = share * TAU, front = Math.max(0, -Math.cos(a)), side = Math.abs(Math.sin(a)), at = edgeAt(share);
+      var edge = at[0] + (j % 2 ? 0.005 : -0.004) * (side > 0.3 ? 1 : 0);   // locks end higher and lower in turn
       var y = CROWN - (CROWN - edge) * down;
-      var high = Math.max(0, (y - 0.205) / (CROWN - 0.205)), out = Math.sqrt(Math.max(0, 1 - high * high));
-      if (y < 0.12) out *= 1 - (0.12 - y) * 2.2;   // in towards the nape
-      var off = at[1] * Math.sin(Math.min(1, down * 1.2) * Math.PI * 0.75);
-      // It rises from the parting to either side before it falls.
-      if (front > 0) y += (0.014 * Math.min(1, Math.abs(Math.sin(a)) * 2.2) - 0.012) * front * (i ? 1 - down : 0);
-      if (under) { out *= 0.8; y += 0.008; }
-      row.push([Math.sin(a) * (0.1 * out + off) + PARTING * (1 - down), y,
-        Math.cos(a) * ((front < 0 ? 0.118 : 0.114) * out + off) - 0.05 * (1 - down) * (1 - out), 1 - Math.abs(1 - 2 * share), down]);
+      var high = Math.max(0, (y - 0.19) / (CROWN - 0.19)), out = Math.sqrt(Math.max(0, 1 - high * high));
+      if (i === 1) out *= 1 - 0.16 * Math.max(0, Math.cos(a));   // round at the back
+      if (y < 0.12) out *= 1 - (0.12 - y) * 3;   // in towards the neck
+      var off = at[1] * Math.sin(Math.PI * down) + at[2] * down * down;
+      // The two waves, and the dip of the parting between them.
+      var wave = Math.sin(Math.PI * Math.min(1, down * 1.15 + 0.12));
+      y += front * wave * (0.036 * Math.min(1, side * 3) - 0.008) * (i ? 1 : 0);
+      if (under) { out *= 0.84; off = 0; y += 0.006; }
+      row.push([Math.sin(a) * (0.092 * out + off), y, Math.cos(a) * ((Math.cos(a) < 0 ? 0.106 : 0.112) * out + off) - 0.035 * (1 - down) * (1 - out),
+        1 - Math.abs(1 - 2 * share), down]);
     }
     rows.push(row);
   });
@@ -71,16 +88,16 @@ function chest() {
     [0.4, 0.062, 0.05, 0.062], [0.385, 0.13, 0.074, 0.09], [0.35, 0.218, 0.092, 0.1], [0.25, 0.218, 0.132, 0.128],
     [0.08, 0.202, 0.138, 0.124], [-0.075, 0.194, 0.132, 0.118]
   ], 10, { square: 0.85 });
-  var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 0.008], [0.36, 0.068, 0.066, 0.07, 0, 0.004]], 7);
+  var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 0.008], [0.36, 0.068, 0.066, 0.07, 0, 0.004]], 6);
   // The collar stands up from the neck and folds out; in front it stays open and hangs in two points.
   var inside = [], top = [], outside = [], n = 8;
   for (var j = 0; j <= n; j++) {
     var u = j / n, b = (u - 0.5) * 2 * 2.55, open = Math.max(0, Math.abs(b) - 1.5), s = Math.sin(b), c = Math.cos(b);
     inside.push([s * 0.085, 0.385 - open * 0.035, c * 0.078 - open * 0.012, u, 1]);
     top.push([s * (0.108 + open * 0.02), 0.47 - open * 0.028, c * 0.098 + 0.004 - open * 0.012, u, 0.45]);
-    outside.push([s * (0.14 + open * 0.05), 0.405 - open * 0.062, c * 0.118 + 0.004 - open * 0.02, u, 0]);
+    outside.push([s * (0.14 + open * 0.05), 0.38 - open * 0.037, c * 0.118 + 0.004 - open * 0.02, u, 0]);
   }
-  return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [top, inside], true)];
+  return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [inside, top])];
 }
 
 function pelvis() {

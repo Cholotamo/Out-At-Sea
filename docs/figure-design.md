@@ -375,7 +375,7 @@ Slices, each with its own phone check:
 
 1. **Built (v0.20.0).** The start menu and the Controls screen.
 2. **Built (v0.21.0).** The model, its textures and their slots, the Character screen, and the new shadow in play.
-3. Likeness: compared with the photo by the user, then face, hair and proportions adjusted.
+3. **Built (v0.21.1), being compared by the user.** Likeness: face, hair and jaw redone from a second, closer photo.
 
 - **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
   shadow and, later, a flat pixel-art sprite in mirrors. No arms or legs in first person, no third person.
@@ -404,4 +404,7 @@ Learned while building:
   sleeve ends at the painted pocket. There is no opening.
 - **The skirt of the jacket belongs to the pelvis, the rest to the chest.** They overlap at the waist, so bowing and
   leaning open no gap.
+- **The likeness is mostly proportions:** soft arched brows, a broad round-tipped nose, full lips, a square jaw, a wide
+  open forehead with the hair lifting in a wave either side of the parting. The expression stays stern: mouth closed and
+  level, brows level. The face texture went from 64 to 128 pixels for this; at 64 the eyes were six pixels wide.
 - **Black clothes vanish** on the dark backdrop and in the shade: the jacket, trousers and boots are three charcoals.
