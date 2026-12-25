@@ -19,6 +19,7 @@ import {
 } from "../config/figure.js";
 import { worldState } from "../state/world.js";
 import { newMotion } from "../physics/figureMotion.js";
+import { newHits } from "../physics/figureHits.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
@@ -68,6 +69,8 @@ export function buildFigure() {
     // Getting up (figureRise.js) and orders (figureWalk.js). `resting`: lies where it started until
     // handled or called; `order`: told to come; `go`: the walk it wants, m/s; `spin`: the turn, rad/s.
     resting: true, lie: 0, rise: null, stuck: "", failed: 0, tall: FIGURE_STEADY.height,
+    // Hit reactions and falling (figureHits.js): what was hit and how loose it is; the fall under way.
+    hits: newHits(), fall: null,
     // Wriggling loose (figureWriggle.js): directions tried, and where it last lay deciding.
     wriggle: null, rounds: 0, tried: [], rolled: false, gaveUp: new THREE.Vector3(),
     order: false, arrived: false, blocked: false, go: { x: 0, z: 0 }, pace: 0, spin: 0, lookOff: 0,

@@ -21,6 +21,7 @@ import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { stepBalance } from "./figureBalance.js";
+import { firmness } from "./figureHits.js";
 import { wantedTurn } from "./figureMotion.js";
 
 // Rapier's own number for turning about x; y and z follow. Its enum is not exported.
@@ -124,7 +125,7 @@ function reachPose(made, brace) {
   var half = Math.acos(Math.min(1, Math.abs(_turn.w))), sin = Math.sin(half);
   if (sin < 1e-4) return;
   // Upset, or held by you, its arms are no stronger than they need to be.
-  var firm = made.want && !heldAsWhole(made.b) ? worldState.figure.sure : 0;
+  var firm = made.want && !heldAsWhole(made.b) ? Math.max(worldState.figure.sure, worldState.figure.motion.arms * FIGURE_MOTION.armsFirm) : 0;
   var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
   var k = (_turn.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
   // A limb weighs next to nothing about its own length: pulled as hard that way, it shakes.
@@ -139,7 +140,7 @@ function reachPose(made, brace) {
 
 /** On its feet or getting up, aim a joint where the recording has it. Its legs share that with where its feet stand (figureSteps.js). */
 function follow(figure, made) {
-  if (!figure.braced && !figure.rise && !figure.wriggle) { made.want = null; return; }
+  if (!figure.braced && !figure.rise && !figure.wriggle && !figure.fall) { made.want = null; return; }
   wantedTurn(figure, made.a, made.b, _want);
   if (made.spec.reach) { made.want = (made.want || new THREE.Quaternion()).copy(_want); return; }
   var kind = made.b.limb.kind, legs = kind === "thigh" || kind === "shin" || kind === "foot";
@@ -156,14 +157,15 @@ export function stepFigure() {
   var figure = worldState.figure;
   if (!figure) return;
   stepBalance(figure);
-  var active = figure.braced || !!figure.rise || !!figure.wriggle;
+  var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall;
   if (figure.passing !== active) {
     figure.passing = active;
     figure.passes.forEach(function (pass) { pass.setContactsEnabled(!figure.passing); });
   }
   figure.joints.forEach(function (made) {
     follow(figure, made);
-    if (made.spec.reach) reachPose(made, figure.brace);
+    var brace = figure.brace * firmness(figure, made.b.limb.name);
+    if (made.spec.reach) reachPose(made, brace);
     if (made.a.body.isSleeping() && made.b.body.isSleeping()) return;
     var p = made.a.body.rotation(), q = made.b.body.rotation();
     _turn.set(-p.x, -p.y, -p.z, p.w).multiply(_child.set(q.x, q.y, q.z, q.w));
@@ -177,7 +179,7 @@ export function stepFigure() {
         axis.wide = false;
         made.joint.rawSet.jointSetLimits(made.joint.handle, axis.id, axis.lo, axis.hi);
       }
-      driveAxis(made, axis, angle, figure.brace);
+      driveAxis(made, axis, angle, brace);
     });
   });
 }

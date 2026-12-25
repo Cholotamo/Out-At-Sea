@@ -85,11 +85,11 @@ feel of GTA IV: heavy, with real starts, stops and turns.
 - After a medium or strong hit it **looks towards where it came from** for about a second.
   Off once it is the player's body.
 - **Order of work**, a phone check after each: the comparison page (built); standing and
-  walking (built); getting up (built); hits and falls.
+  walking (built); getting up (built); hits and falls (built).
 - **Built from seven recordings:** standing (139_02), the walk, and turning on the spot each
   way (69_16, 69_18). Setting off and stopping are blends between them with a lean, not
   recordings of their own. Getting up: 140_01 (front), 140_08 (back), 140_03 (side), each
-  about 3 s and mirrored for the other side. Being held back, hit reactions and falls are not redone yet.
+  about 3 s and mirrored for the other side. 
 
 **Source:** the [CMU motion capture database](http://mocap.cs.cmu.edu), as BVH files by
 Bruce Hahne ([copy](https://github.com/una-dinosauria/cmu-mocap)). Free for research and
@@ -139,7 +139,7 @@ belly. Ours looks first, so that it does not kick itself overboard.
 - **Braced arms pass through its own body.** Otherwise about one haul in ten left an
   arm hooked behind its head or across its chest. Limp, they are solid again.
 - One blow is spread over several steps and limbs, so blows add up before they are
-  compared with `FIGURE_BRACE.knock`. A loose object's blow is capped by its own
+  compared with `FIGURE_BRACE.knock` (it falls) and `floor` (limp at once). A loose object's blow is capped by its own
   weight and speed: contact forces overshoot when thin walls dig in, and a tossed
   bucket once counted for five times what it carried.
 - **It steps where its weight is heading**, 0.3 s of its own speed ahead, not where it
@@ -181,9 +181,22 @@ belly. Ours looks first, so that it does not kick itself overboard.
 - **Standing still must be nearly still.** The recorded person shifts about: at 35% of the
   sway, but all of the hips' bobbing, its knees bounced once a second (v0.9.0 to v0.11.0) and
   it looked fidgety. Now 20% of both, 1.6 times slower.
+- **A hit is over before anything can react to it.** By the time the contact is known, stiff
+  joints have spread it over the whole body. So the part hit lets go for a moment and gets a
+  small kick of its own, by where it was hit: head back, belly folded, shoulder turned.
+- **Go by where the thing is, not by the limb it touched.** A bucket is as wide as a body and
+  brushes whatever sticks out first; hits on the belly counted as hits on the chest.
+- **What rolls between its legs is not the floor.** Its hips seemed to be too low, and it went
+  limp at the touch of a bucket. Its height now also counts from the feet it stands on.
+- **Falling forwards needs stiff knees and loose ankles**, or it sits down where it stands.
+  Backwards and sideways loose legs look right.
+- **Film from recorded poses.** Drawing frames in between physics steps changed the outcome.
+- **Hauled up by its arms, it must not throw them out at once.** They are still twisted, and
+  flinging them toppled it. It waits until it has stood steady, and until then may take twice
+  as many steps, as it may while you pull it along.
 - **Known slip:** in about one walk in twelve the foot it stands on rises onto its toes and
   skids for 0.4 s, making one long stride. Pinning that foot cured most of them but made it
-  stumble instead (5 walks in 330, from 1), so it is left for when hits and falls touch the walk.
+  stumble instead (5 walks in 330, from 1), so it is left as it is.
 - **The foot in the air has to be helped.** In the recording it clears the floor by a
   centimetre; the joints alone let it scuff. It is aimed at its recorded place, 3.5cm higher.
 - **Limbs weigh next to nothing about their own length.** Turning an arm as hard that way

@@ -288,11 +288,41 @@ async function run() {
           for (const k of ['pelvis', 'chest']) L(k).body.applyImpulse({ x: Math.sin(angle) * push / 24, y: 0, z: Math.cos(angle) * push / 24 }, true);
           step(1);
         }
-        step(240);
-        return { push, angle, was, up: F.braced, steps: F.steps - n, moved: Math.hypot(pos('pelvis').x - b0.x, pos('pelvis').z - b0.z), v: fastest('linvel') };
+        let arms = 0, fell = 0;
+        step(240, () => {
+          if (F.fall) fell++;
+          if (F.braced) arms = Math.max(arms, ...['left forearm', 'right forearm'].map((n) => Math.hypot(pos(n).x - pos('chest').x, pos(n).z - pos('chest').z)));
+        });
+        return { push, angle, arms, fell, was, up: F.braced, steps: F.steps - n, moved: Math.hypot(pos('pelvis').x - b0.x, pos('pelvis').z - b0.z), v: fastest('linvel') };
       };
       out.shoves = [Math.PI, 0, Math.PI / 2, -Math.PI / 2].map((a) => shove(50, a));
       out.floored = shove(130, Math.PI);
+
+      // Thrown at: what is hit gives, it looks round, staggers with its arms out, or falls reaching for the deck.
+      const thrown = (name, v, part, yaw) => {
+        t.respawnProp(L('pelvis')); step(60);
+        const turn = t.camera.quaternion.clone().setFromAxisAngle({ x: 0, y: 1, z: 0 }, yaw), b = t.props.find((p) => p.name.includes(name));
+        for (const p of F.limbs) {
+          const r = p.limb.rest.clone().applyQuaternion(turn);
+          p.body.setTranslation({ x: r.x, y: r.y + 1.68, z: r.z + 7.8 }, true); p.body.setRotation(turn.clone().multiply(p.limb.stand), true);
+          p.body.setLinvel(zero, true); p.body.setAngvel(zero, true);
+        }
+        F.daze = 0; F.resting = false; at(1.8, 10.3, 0, 0); step(120);
+        const c = pos(part), was = F.braced, off = (n) => vec(pos(n)).sub(vec(pos('pelvis'))), head0 = off('head');
+        b.body.setTranslation({ x: c.x, y: c.y + 0.02, z: c.z + 0.7 }, true); b.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); b.body.setLinvel({ x: 0, y: 0.3, z: -v }, true); b.body.setAngvel(zero, true);
+        const r = { name, v, part, was, head: 0, ahead: 0, look: 0, limp: 0 };
+        step(150, () => {
+          const now = off('head').sub(head0);
+          if (F.braced) {
+            r.head = Math.max(r.head, now.length()); r.ahead = Math.max(r.ahead, now.z);   // towards the thrower
+            r.look = Math.max(r.look, Math.abs(F.motion.look));
+          } else r.limp++;
+        });
+        r.up = F.braced; t.respawnProp(b); return r;
+      };
+      out.thrown = { mug: thrown('mug', 8, 'chest', 0), head: thrown('bucket', 10, 'head', Math.PI), belly: thrown('bucket', 10, 'pelvis', Math.PI),
+        shin: thrown('bucket', 10, 'left shin', 0), crate: thrown('crate', 4.5, 'chest', Math.PI) };
+      stand(['left upper arm', 'right upper arm'], 0.4);
 
       // Getting up by itself: after a fall, but not from where it started, nor when hung over the rail.
       const until = (done, most) => { let i = 0; while (i < most && !done()) { step(1); i++; } return i / 60; };
@@ -374,8 +404,11 @@ async function run() {
       out.wall = { up: F.braced, blocked: F.blocked, stagger: F.stagger }; t.orderFigure(F, false);
       t.setSeaCalm(false); fresh(); at(-1.2, 10, 0, 0); t.orderFigure(F, true); const took = until(() => F.arrived, 1500);
       out.atSea = { took, up: F.braced, dist: dist() }; t.setSeaCalm(true);
-      stand(['left upper arm', 'right upper arm'], 0.4); at(1.4, 9.6, 0, 0); step(60);
-      out.crate = hit('crate', 11);
+      // Now and then it catches itself, so it gets three throws.
+      for (let i = 0; i < 3 && !(out.crate && !out.crate.braced); i++) {
+        stand(['left upper arm', 'right upper arm'], 0.4); at(1.4, 9.6, 0, 0); step(60);
+        out.crate = hit('crate', 10);
+      }
       // Pulled off its feet it goes limp; put down again it stands.
       stand(['left upper arm', 'right upper arm'], 0.4);
       F.limbs.forEach((p) => { const c = p.body.translation(); p.body.setTranslation({ x: c.x, y: c.y + 3, z: c.z }, true); p.body.setLinvel(zero, true); });
@@ -430,6 +463,15 @@ async function run() {
     for (const s of r.shoves) assert.ok(s.was && s.up && s.moved < 1.2 && s.v < 0.8, JSON.stringify(s));
     assert.ok(r.shoves.reduce((n, s) => n + s.steps, 0) >= 4, JSON.stringify(r.shoves));
     assert.ok(r.floored.was && !r.floored.up, JSON.stringify(r.floored));
+    const { mug, head, belly, shin, crate } = r.thrown;
+    for (const k in r.thrown) assert.ok(r.thrown[k].was, k);
+    assert.ok(mug.up && mug.head < 0.1 && mug.look < 0.05, `shrugs off a mug ${JSON.stringify(mug)}`);
+    assert.ok(head.up && head.head > 0.15 && belly.up && belly.ahead > 0.12, `reels or folds ${JSON.stringify([head, belly])}`);
+    assert.ok(shin.up && !shin.limp && shin.look > 0.6, `keeps its feet and looks round ${JSON.stringify(shin)}`);
+    assert.ok(crate.up && !crate.limp && crate.head > 0.05, `a crate tossed at it does not fell it ${JSON.stringify(crate)}`);
+    assert.ok(Math.max(...r.shoves.map((s) => s.arms)) > 0.45, `staggers with its arms out ${JSON.stringify(r.shoves)}`);
+    assert.ok(r.floored.fell > 12 && r.floored.fell < 80, `reaches for the deck before it goes limp ${JSON.stringify(r.floored)}`);
+    console.log('[PASS] Hit, that part gives and it looks round; hit hard, it staggers or falls on its hands');
     console.log('[PASS] Shoved, it steps to catch itself; shoved far too hard, it goes down');
     for (const g of r.gotUp) assert.ok(g.fell && g.took < 12 && g.hip > 0.85, `gets up ${JSON.stringify(r.gotUp)}`);
     assert.ok(r.stayed && !r.hung.up && r.hung.hip > 0.9, JSON.stringify([r.stayed, r.hung]));

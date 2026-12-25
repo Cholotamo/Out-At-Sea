@@ -47,12 +47,16 @@ Said of the figure when its muscles are on and working to hold a pose or keep it
 _Avoid_: Active, stiff, awake
 
 **Stagger**:
-What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or goes limp.
+What the braced figure does when shoved: it takes quick steps to get its feet back under its weight, and either recovers or falls.
 _Avoid_: Stumble, trip, walk
 
 **Hit reaction**:
 What the part of the figure that is hit does at that moment: it jerks away, folds or buckles, whether or not a stagger follows.
 _Avoid_: Flinch animation, stagger
+
+**Fall**:
+What the figure does once it cannot save itself: its hands reach for the deck for a moment, then it goes limp.
+_Avoid_: Collapse, ragdoll, die
 
 **Recorded motion**:
 Movement captured from a real person, which the figure's muscles follow as well as physics lets them.

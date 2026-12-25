@@ -20,6 +20,7 @@ var OTHER = [0, 1, 2, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11];
 /** Getting up, by how it lies. Its frames start with where the hips are from where they end up. */
 export var RISES = { front: LOOPS.front, back: LOOPS.back, side: LOOPS.side };
 var UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
+var DOWN = new THREE.Vector3(0, -1, 0), OUT = new THREE.Vector3(0, 0, 1);
 var _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _v = new THREE.Vector3(), _hips = new THREE.Vector3();
 
 /** A figure's own place in the recordings. `turns` are limb rotations facing -z; `face` is the way it means to face, boat-local. */
@@ -32,7 +33,8 @@ export function newMotion() {
     feet: [new THREE.Vector3(), new THREE.Vector3()], lift: [0, 0], swing: [0, 0],
     // How it was turned when it got up, and how much of that is left (1..0).
     from: ORDER.map(function () { return new THREE.Quaternion(); }), after: 0,
-    stand: 0, phase: 0, walk: 0, turn: 0, legs: 0, lean: 0, look: 0, going: 0 };
+    // `arms`: how far they are thrown out to balance; `free`: s it stood steady since you last held it.
+    stand: 0, phase: 0, walk: 0, turn: 0, legs: 0, lean: 0, look: 0, going: 0, arms: 0, free: 0 };
 }
 
 /** Add a loop at `phase` (0..1) with this much weight; quaternions are summed and normalised at the end. */
@@ -123,6 +125,14 @@ export function stepMotion(figure, busy) {
   m.look += (Math.max(-M.look, Math.min(M.look, figure.lookOff || 0)) - m.look) * PHYS_DT / 0.2;
   _q.setFromAxisAngle(RIGHT, -m.lean);
   ["chest", "head", "right upper arm", "left upper arm", "right forearm", "left forearm"].forEach(function (name) { m.turns[name].premultiply(_q); });
+  // Catching itself, its arms go out; not just after you hauled it up by them, still twisted.
+  var out = busy && m.free > M.untwist;
+  m.arms += ((out ? 1 : 0) - m.arms) * PHYS_DT / (out ? 0.12 : 0.4);
+  if (m.arms > 0.01) [["right ", 1], ["left ", -1]].forEach(function (arm) {
+    _q.setFromAxisAngle(OUT, arm[1] * M.armsOut * m.arms);
+    m.turns[arm[0] + "upper arm"].premultiply(_q);
+    m.turns[arm[0] + "forearm"].premultiply(_q);
+  });
   // The people recorded watched the floor; it keeps its head up.
   m.turns.head.slerp(_q.identity(), M.headUp).premultiply(_q.setFromAxisAngle(UP, m.look));
   m.turns.chest.premultiply(_q.setFromAxisAngle(UP, m.look * 0.3));
@@ -155,6 +165,18 @@ export function placeFeet(m) {
     m.lift[i] = low[i] - floor;
     if (m.turn > m.walk) m.swing[i] = Math.min(1, m.lift[i] / 0.03);
   });
+}
+
+/** How a limb is turned from how it hangs standing up, facing -z. */
+export function bodyTurn(prop, out) {
+  var r = prop.body.rotation();
+  return out.set(r.x, r.y, r.z, r.w).multiply(_q.copy(prop.limb.stand).invert());
+}
+/** Point a limb and the one it carries along a world direction, `bend` the joint between them, seen from `body`. */
+export function pointLimb(turns, upper, lower, dir, bend, body) {
+  _v.copy(dir).applyQuaternion(_q.copy(body).invert()).normalize();
+  turns[upper].copy(body).multiply(_q.setFromUnitVectors(DOWN, _v));
+  turns[lower].copy(turns[upper]).multiply(_q.setFromAxisAngle(RIGHT, bend));
 }
 
 /** How limb `b` should be turned within limb `a`, in their bodies' own frames. */

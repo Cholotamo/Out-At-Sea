@@ -66,7 +66,7 @@ export function stepFeet(figure, feet, weight, height) {
       var s = sideOf(name) * (catching ? G.halfStance : FIGURE_MOTION.stance);
       return Math.hypot(middle[i].x + _right.x * s - at[i].x, middle[i].z + _right.z * s - at[i].z);
     });
-    if (catching && (gone > G.lost || figure.stagger >= G.most)) return false;
+    if (catching && (gone > G.lost || figure.stagger >= G.most * (m.free < FIGURE_MOTION.untwist ? G.led : 1))) return false;
     var twist = SIDES.map(function (name) { return twistOf(figure.byName[name + "foot"]); });
     if (!catching && figure.motion.legs > 0.3) {
       // The recording has its feet.

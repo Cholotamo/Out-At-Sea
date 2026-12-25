@@ -88,7 +88,8 @@ export var FIGURE_BRACE = {
   offFeet: 0.3,          // s with neither foot down before it gives up
   ramp: 0.35,            // s for its muscles to come fully on
   daze: 1.5,             // s limp after going down
-  knock: 28,             // N·s of a blow that takes its legs away
+  knock: 28,             // N·s of a blow it cannot stay up from, and
+  floor: 48,             // of one that puts it out at once
   knockFade: 0.1         // s over which hits count as the same blow
 };
 /* The hidden steadying push, all of it limited. It shares the feet's grip on the
@@ -113,6 +114,7 @@ export var FIGURE_STAGGER = {
   extra: 0.04,           // m beyond, so the step stops it
   halfStance: 0.1,       // m from its middle to each foot
   most: 7,               // steps in one stagger before its legs give way
+  led: 2,                // times as many while you pull it along, and until it is steady again
   recover: 0.8,          // s steady before that count starts again
   lost: 0.8,             // m past its feet, too far for any step
   guide: 1500, guideDrag: 40, guideMax: 90   // N/m, N per m/s, N; helps the swinging foot there
@@ -204,6 +206,36 @@ export var FIGURE_MOTION = {
   ease: 0.05,            // m further it lets its weight wander while nothing has upset it
   clear: 0.035,          // m a foot clears the floor beyond what was recorded
   carry: 1.8,            // times as strongly as when it staggers, it brings a foot forward
+  armsOut: 1.0,          // rad its arms go out while it staggers, with
+  armsFirm: 0.4,         // of their full strength; more rocks its chest; not if
+  untwist: 0.5,          // it has stood steady for less than this many s since you held it
   settle: 0.6,           // s from having got up into standing
   back: 0.8              // s to be sure of itself again after a stagger
+};
+
+/* Hit reactions: the part that is hit lets go for a moment and is jerked the way it was pushed. */
+export var FIGURE_HIT = {
+  felt: 1.5,             // N·s of a blow it reacts to at all
+  full: 12,              // N·s of one that gets the whole reaction
+  loose: 0.95,           // how far the joints there let go
+  hold: 0.12,            // s before they tighten again, and
+  tighten: 0.45,         // s for that
+  snap: 14,              // rad/s a head,
+  rock: 5,               // a chest is thrown back at,
+  fold: 9,               // a chest folds forward at when hit in the belly,
+  spin: 5,               // and it is turned at when hit off its middle
+  high: 0.48, middle: 0.2, low: -0.2,   // m above its hips where head, chest and belly begin
+  aside: 0.15,           // m off its middle for a hit on an arm to be only that
+  look: 5.5,             // N·s from which it looks where that came from,
+  notice: 0.2,           // s later, for
+  lookTime: 1.3          // s in all
+};
+/* Falling: its hands go for the deck and its legs fold, and then it goes limp. */
+export var FIGURE_FALL = {
+  notice: 0.12,          // s for its arms to come on
+  elbow: 0.35,           // rad its elbows stay bent
+  legs: 0.75, stiff: 0.15,  // how far its legs let go, sideways or backwards and forwards
+  low: 0.42,             // m its chest is over the deck when it has landed, and
+  catching: 0.12,        // s it still holds itself off then
+  longest: 1.3           // s
 };

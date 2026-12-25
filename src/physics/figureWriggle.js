@@ -12,11 +12,12 @@ import { PHYS_DT } from "../config/interaction.js";
 import { boatState } from "../state/boat.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { clearance, floorBelow, goLimp } from "./figureBalance.js";
+import { bodyTurn, pointLimb } from "./figureMotion.js";
 
-var UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), X = new THREE.Vector3(1, 0, 0);
+var UP = new THREE.Vector3(0, 1, 0);
 var _q = new THREE.Quaternion(), _hips = new THREE.Quaternion(), _twist = new THREE.Quaternion();
 var _v = new THREE.Vector3(), _to = new THREE.Vector3(), _axis = new THREE.Vector3(), _spine = new THREE.Vector3();
-var _aim = new THREE.Vector3(), _local = new THREE.Vector3();
+var _local = new THREE.Vector3();
 
 /** How high the floor is over the deck there, seen from hip height: Infinity where it would hurt itself or drown. */
 function floorAt(x, y, z, low) {
@@ -124,12 +125,6 @@ function stop(figure) {
   goLimp(figure);
 }
 
-/** Aim a limb and the one it carries along a direction, `bend` the joint between them. */
-function aim(turns, side, upper, lower, dir, bend) {
-  turns[side + upper].copy(_hips).multiply(_q.setFromUnitVectors(DOWN, _aim.copy(dir).applyQuaternion(_q.copy(_hips).invert()).normalize()));
-  turns[side + lower].copy(turns[side + upper]).multiply(_q.setFromAxisAngle(X, bend));
-}
-
 /** One step of it. `free(p)`: it could get up from there. */
 export function stepWriggle(figure, weight, free) {
   var W = FIGURE_WRIGGLE, w = figure.wriggle, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
@@ -165,7 +160,7 @@ export function stepWriggle(figure, weight, free) {
   if (far < 0.05) _to.set(1, 0, 0);
 
   // Which way each limb goes: the far or upper leg and arm draw back, then swing over.
-  var r = pelvis.body.rotation(), body = _hips.set(r.x, r.y, r.z, r.w).multiply(_q.copy(pelvis.limb.stand).invert());
+  var body = bodyTurn(pelvis, _hips);
   _spine.copy(UP).applyQuaternion(body);
   var side = _axis.set(1, 0, 0).applyQuaternion(body), right = side.y - side.dot(_to) > 0;
   var over = right ? "right " : "left ", under = right ? "left " : "right ";
@@ -175,11 +170,11 @@ export function stepWriggle(figure, weight, free) {
   turns.chest.copy(_twist).multiply(body);
   turns.head.copy(turns.chest);
   _v.copy(_spine).multiplyScalar(back ? -1 : -0.7).addScaledVector(UP, back ? 0.2 : 0.7).addScaledVector(_to, back ? -0.7 : 1);
-  aim(turns, over, "thigh", "shin", _v, back ? -1.5 : -0.2);
-  aim(turns, over, "upper arm", "forearm", _v, 0.4);
+  pointLimb(turns, over + "thigh", over + "shin", _v, back ? -1.5 : -0.2, _hips);
+  pointLimb(turns, over + "upper arm", over + "forearm", _v, 0.4, _hips);
   _v.copy(_spine).multiplyScalar(-1).addScaledVector(UP, 0.15);
-  aim(turns, under, "thigh", "shin", _v, -0.4);
-  aim(turns, under, "upper arm", "forearm", _v, 0.3);
+  pointLimb(turns, under + "thigh", under + "shin", _v, -0.4, _hips);
+  pointLimb(turns, under + "upper arm", under + "forearm", _v, 0.3, _hips);
   turns["right foot"].copy(turns["right shin"]);
   turns["left foot"].copy(turns["left shin"]);
   if (!on) return;

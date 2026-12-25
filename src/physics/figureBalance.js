@@ -3,7 +3,7 @@
  * The figure on its feet: when it braces and when it goes limp, and the hidden
  * steadying push that helps its joints keep it up. The push is limited and needs
  * a foot on the floor, so a hard enough shove always wins. Stepping to catch
- * itself is in figureSteps.js.
+ * itself is in figureSteps.js, reacting to hits and falling in figureHits.js.
  */
 
 import { THREE } from "../lib/three.js";
@@ -13,6 +13,7 @@ import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
 import { heldAsWhole } from "./figure.js";
+import { feelHit, newHits, firmness, startFall, stepFall, stepHits } from "./figureHits.js";
 import { stepMotion, wantedInWorld } from "./figureMotion.js";
 import { stepRise } from "./figureRise.js";
 import { stepFeet } from "./figureSteps.js";
@@ -31,7 +32,9 @@ export function goLimp(figure, daze) {
   figure.ready = figure.offFeet = figure.blow = figure.stagger = 0;
   figure.step = null;
   figure.striding = false;
-  figure.rise = figure.wriggle = null;
+  figure.rise = figure.wriggle = figure.fall = null;
+  figure.hits = newHits();
+  figure.motion.arms = 0;
   figure.lie = figure.go.x = figure.go.z = figure.spin = figure.pace = figure.lookOff = figure.sure = 0;
   figure.motion.face = null;
   figure.motion.after = 0;
@@ -54,7 +57,11 @@ export function knockFigure(prop, blow, by, part) {
   var most = by ? by.mass * BOUNCE * Math.hypot(part.preRelVx - prop.preRelVx,
     part.preRelVy - prop.preRelVy, part.preRelVz - prop.preRelVz) : Infinity;
   figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, most));
-  if (figure.blow > (figure.rise ? FIGURE_RISE : FIGURE_BRACE).knock) goLimp(figure, FIGURE_BRACE.daze);
+  var B = FIGURE_BRACE, vx = by ? part.preRelVx - prop.preRelVx : 0, vz = by ? part.preRelVz - prop.preRelVz : 0;
+  if (figure.blow > (figure.rise ? FIGURE_RISE.knock : B.floor)) goLimp(figure, B.daze);
+  else if (figure.rise) return;
+  else if (figure.blow > B.knock) startFall(figure, vx, vz);
+  else if (by) feelHit(figure, prop, figure.blow, vx, vz, part.body.translation());
 }
 
 /** Back where it started: lying there until handled or called. */
@@ -85,6 +92,7 @@ export function stepBalance(figure) {
   var B = FIGURE_BRACE, pelvis = figure.byName.pelvis, chest = figure.byName.chest;
   figure.daze = Math.max(0, figure.daze - PHYS_DT);
   figure.blow *= 1 - PHYS_DT / B.knockFade;
+  if (figure.fall) { stepFall(figure); return; }
   if (!figure.braced && (figure.daze || pelvis.inWater)) return;
   // Mostly by its hips: straightening a chest that flops forward is the muscles' job.
   var lean = (2 * upOf(pelvis, _up).y + upOf(chest, _spine).y) / 3;
@@ -96,6 +104,12 @@ export function stepBalance(figure) {
     return floorBelow(foot.body.translation(), B.footReach) < Infinity;
   });
   var height = floorBelow(pelvis.body.translation(), B.maxHeight + 0.2);
+  // Something rolling between its legs is not the floor it stands on.
+  if (figure.braced && feet.length) {
+    var under = Math.min.apply(null, feet.map(function (foot) { return foot.body.translation().y; }));
+    var tall = pelvis.body.translation().y - under + 0.042;
+    if (tall > height + 0.1) height = tall;
+  }
 
   if (!figure.braced) {
     var p = pelvis.body.translation(), v = pelvis.body.linvel(), deck = boatPointVelocityWorld(p);
@@ -106,18 +120,27 @@ export function stepBalance(figure) {
     stand(figure);
   }
   figure.offFeet = feet.length ? 0 : figure.offFeet + PHYS_DT;
-  if (lean < B.fallen || height < B.dropHeight || pelvis.inWater) { goLimp(figure, B.daze); return; }
+  if (height < B.dropHeight || pelvis.inWater) { goLimp(figure, B.daze); return; }
   if (figure.offFeet > B.offFeet) { goLimp(figure); return; }   // lifted: ready again once set down
   figure.brace = Math.min(1, figure.brace + PHYS_DT / B.ramp);
   var weight = weightOf(figure, pelvis);
+  if (lean < B.fallen) { topple(figure, weight); return; }
   followOrder(figure);
+  stepHits(figure);
   var catching = figure.stagger > 0 && figure.calm < 0.25;
   // Not while it catches itself, or dangles from your hands with its feet barely down.
   figure.sure = catching || !feet.length || height > figure.tall + 0.05 ? 0 : Math.min(1, figure.sure + PHYS_DT / FIGURE_MOTION.back);
+  if (heldAsWhole(pelvis)) figure.motion.free = 0; else if (!catching) figure.motion.free += PHYS_DT;
   stepMotion(figure, catching);
   figure.tall = FIGURE_STEADY.height + (figure.motion.tall - STOOD) * figure.sure;
-  if (!stepFeet(figure, feet, weight, height)) { goLimp(figure, B.daze); return; }
+  if (!stepFeet(figure, feet, weight, height)) { topple(figure, weight); return; }
   if (feet.length) steady(figure, feet, weight, height, pelvis, chest);
+}
+
+/** It cannot save itself: down it goes. In your hands it just goes limp. */
+function topple(figure, weight) {
+  if (heldAsWhole(figure.byName.pelvis)) goLimp(figure, FIGURE_BRACE.daze);
+  else startFall(figure, weight.vx, weight.vz);
 }
 
 /** On its feet, muscles on. */
@@ -186,6 +209,7 @@ function steady(figure, feet, weight, height, pelvis, chest) {
     _turn.x += _q.x * pull - (w.x - b.x) * slow;
     _turn.y += _q.y * pull - (w.y - b.y - figure.spin) * slow;
     _turn.z += _q.z * pull - (w.z - b.z) * slow;
-    limb.body.applyTorqueImpulse(_turn.clampLength(0, mix(S.turnMax, M.turnMax)).multiplyScalar(on / 2), true);
+    var firm = firmness(figure, limb.limb.name);
+    limb.body.applyTorqueImpulse(_turn.clampLength(0, mix(S.turnMax, M.turnMax)).multiplyScalar(on * firm / 2), true);
   });
 }
