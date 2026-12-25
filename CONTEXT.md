@@ -133,6 +133,10 @@ _Avoid_: Pulled, slid, pushed (walking into something shoves it)
 How an object behaves while it is in the hand: free, gripped, two-handed or dragged. It ends when the hand lets go.
 _Avoid_: Special hold, grip type
 
+**Grab mode**:
+What the player's turning or wiping motion does to the held object: rotate it, wipe it upright as on a window, or wipe it flat as on a table. The player chooses it, unlike the hold style, which comes with the object.
+_Avoid_: Clutch, clutch mode, manipulation mode
+
 **Special interaction**:
 Something an object does to another object or place when the two fit together, such as the chair blocking the door. It can go on with nobody holding anything.
 _Avoid_: Special hold, combo

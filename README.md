@@ -13,11 +13,11 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap an object: grab that exact point
 - Double-tap a held item: release that hand
 - Spread / pinch: pull in / push out
-- Two-finger drag: clutch (rotate / window-wipe / table-wipe)
+- Swipe with two fingers together: move the held item in its grab mode (rotate / window-wipe / table-wipe)
 - Pull a small item to your hip and keep spreading: pocket it
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand
-- Two-finger double-tap a held item: cycle rotate / window-wipe / table-wipe
+- Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered
 - Pull close, then push far quickly: throw
 
 ## PC controls
@@ -28,8 +28,8 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
 - Q / E: switch or select hand
-- T: cycle grab mode
-- R + mouse: clutch
+- T: change grab mode (rotate / window-wipe / table-wipe)
+- R + mouse: move the held item in its grab mode
 - M: mute / unmute audio
 
 The NPC, a ragdoll that stands, walks and holds what hurts, is not part of normal play yet. Append

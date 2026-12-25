@@ -45,7 +45,7 @@ src/
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
     figure.js                 Both figures' limbs and joints; the NPC's weight, balance, pain, spawn; `PLAYER_FIGURE`: steps, bowing, turning
-    interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, clutch, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
+    interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, grab modes, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum (`?roughwaves=1` raises it, for testing), hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
     audio.js                  Master lowpass/gain, crossfade loop trim/xfade, ambience gains, spatial water lap/engine bounds, roll-reactive creaks/lap swell, Slice 3 impacts/slams/splashes, Slice 4 continuous drag/roll/hinge tuning, Slice 5 footsteps/rustles/latch, cabin muffling & live audioTuning
 
@@ -147,15 +147,15 @@ src/
     grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, smooth far-grab reel-in, grab/release
     pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the figure's hip), critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
-    clutch.js                 Rotate / window-wipe / table-wipe clutch modes, player-yaw-space tool clutch, free vs constrained soft bounds, torque
+    clutch.js                 Grab modes (rotate / window-wipe / table-wipe; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
     orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
 
   input/
-    keyboard.js               WASD/arrows, R clutch, T mode, Q/E hand switch, M audio mute, Enter/Space start
+    keyboard.js               WASD/arrows, R grab-mode motion, T grab-mode change, Q/E hand switch, M audio mute, Enter/Space start
     mouse.js                  Pointer-lock look, pitch clamp, window pointerup, wheel control
-    touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs parallel-drag clutch with breakout
-    pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, midpoint clutch deltas, breakout hook
+    touchGestures.js          Pair double-tap recogniser, double-tap grab/release, pinch/spread vs two-finger swipe with breakout
+    pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, two-finger swipe deltas, breakout hook
     joystick.js               Floating joystick (#joystickZone bounds both touchdown and leash), delayed reveal, tap pass-through, selection guards
     touchRecovery.js         Releases touches whose lift was lost (checked against TouchEvent.touches; all on blur/hide)
 ```
@@ -216,7 +216,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Grabbing, occlusion, floor reach, oblong assist | `src/interaction/grab.js` |
 | Hip pocketing & retrieval scrub | `src/interaction/pocket.js` |
 | Pull-push throw gesture & boat-velocity launch (doors and hatch: limited push) | `src/interaction/throw.js`, `src/physics/jointThrow.js` |
-| Clutch modes (rotate / window / table), player-yaw tool clutch & bounds | `src/interaction/clutch.js` |
+| Grab modes (rotate / window / table), player-yaw tool turning & bounds | `src/interaction/clutch.js` |
 | Mode cue, grab reticles, reach pulse | `src/interaction/cues.js` |
 | Spring-damper physics hand, carry-yaw stabilization & servos | `src/physics/handPhysics.js`, `src/physics/world.js` |
 | `"dragged"` hold class (the chair): upright floor drag, lift/set-down by hand height, self-righting, step climbing | `src/physics/dragHold.js`, `src/config/interaction.js` (`DRAG_*`), `src/config/cabin.js` (`stepSurfaceY()`) |
@@ -244,7 +244,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | 6-DOF boat buoyancy, mooring, weight-shift heel & coordinate frames | `src/physics/boatPhysics.js`, `src/physics/waves.js`, `src/state/boat.js`, `src/config/sea.js` |
 | Overboard float/sink buoyancy & moving-deck respawn | `src/physics/world.js`, `src/world/props.js` |
 | Player sea-legs footing (~1.5° deadzone), slope bias & 35% partial camera follow | `src/player/movement.js`, `src/player/silhouette.js`, `src/interaction/grab.js`, `src/physics/handPhysics.js`, `src/interaction/throw.js` |
-| Touch gestures, parallel clutch, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
+| Touch gestures, two-finger swipe, breakout & pair double-taps | `src/input/touchGestures.js`, `src/input/pointerEvents.js` |
 | Mobile floating joystick, zone & selection guards | `src/input/joystick.js`, `src/styles.css`, `src/config/interaction.js` |
 | Lost-touch recovery (stuck joystick, ghost look/pinch fingers) | `src/input/touchRecovery.js` |
 | Audio foundation, spatial surroundings, roll-reactive creaks/lap swell, deck knocks, material impacts/slams/splashes, continuous prop drag/bucket roll/hinge creaks, footsteps/pocket rustles/latch clicks, cabin/door muffling & `?audioDebug=1` tuner | `src/audio/engine.js`, `src/audio/surroundings.js`, `src/audio/boatCreaks.js`, `src/audio/impacts.js`, `src/audio/continuous.js`, `src/audio/dragBed.js`, `src/audio/playerSounds.js`, `src/audio/debugPanel.js`, `src/audio/index.js`, `src/config/audio.js`, `src/state/audio.js`, `src/physics/boatPhysics.js`, `src/physics/world.js`, `src/assets/sounds/README.md` |
