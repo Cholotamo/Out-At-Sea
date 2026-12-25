@@ -3,8 +3,8 @@
 Status: **paused on 2026-12-25 and unused: it is only aboard with `?figure=1` in the address**, so other
 features can go first. Built and approved: slices 1 to 4, redone from recorded motion, with getting up,
 wriggling loose, hits, falls and pain (v0.15.1). Not built: grunts (the user picks the recordings) and
-slice 5, the player's own body, which needs its own design talk first. Words are defined in
-[CONTEXT.md](../CONTEXT.md).
+slice 5, the player's figure, whose design talk is under way (last section). Words are defined in
+[CONTEXT.md](../CONTEXT.md). Everything up to that section is about the NPC, called just "the figure" there.
 
 ## Intent (agreed 2026-12-24)
 
@@ -293,3 +293,19 @@ what follows is our reading of the chapter titles.
   not taken from a published table.
 - *Thrown down the stairs*, *Explosions*: a hard fall is the way to judge limpness.
 - *Self-balancing Active Ragdolls*: slice 2, designed on its own from the title alone.
+
+## The player's figure (design talk under way, 2026-12-25)
+
+Settled so far; nothing here is built.
+
+- **Two kinds of figure, one shape.** The NPC keeps today's behaviour, unchanged and only aboard with
+  `?figure=1`. The player's figure replaces the plain column that casts the player's shadow, always on.
+- **It is only seen as a shadow** showing what the player does and holds. The camera is never attached to it.
+- **It is posed, not simulated:** placed each frame from where the player is and what they hold. This
+  replaces the plan above for physical limbs to chase the player.
+- **Held things come within an arm's true reach,** instead of the arm stretching.
+- **The hips turn towards where it walks** while the chest stays with the view; backwards plays the walk in
+  reverse; turning on the spot, the feet stay planted, then step round.
+- **Footsteps take the figure's timing,** the player's own included.
+- **Empty hands swing and hang;** they reach only to grab, hold, pocket and throw.
+- **Everything casts in lamplight too,** the hand and arm holding the lantern included.

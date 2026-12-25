@@ -35,8 +35,16 @@ _Avoid_: Rim, lip, rail
 ### The figure
 
 **Figure**:
-The human-shaped body aboard, made of jointed parts that move by physics. For now it is separate from the player; it is meant to become the player's own body later.
-_Avoid_: Ragdoll, dummy, body, NPC, crewmate
+Any human-shaped body aboard, made of the same jointed parts. There are two kinds: the NPC and the player's figure.
+_Avoid_: Ragdoll, dummy, mannequin, body
+
+**NPC**:
+The figure that is someone else: it moves by physics, balances, feels pain and takes orders. The words from Limp to Order are said of it.
+_Avoid_: Crewmate, ragdoll, the figure (when the player's figure could be meant)
+
+**Player's figure**:
+The player's own body, seen only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
+_Avoid_: Shadow body, silhouette, avatar
 
 **Limp**:
 Said of the figure when its muscles are off, so it hangs, folds and lies as gravity has it.
@@ -91,7 +99,7 @@ What the limp figure does where it cannot get up: it kicks and rolls towards a c
 _Avoid_: Struggle, flail, crawl
 
 **Order**:
-A simple thing the figure is told to do (come here, stay), without knowing who tells it. Later the player's own controls give them.
+A simple thing the NPC is told to do (come here, stay), without knowing who tells it.
 _Avoid_: Command, AI, task
 
 ### Handling
