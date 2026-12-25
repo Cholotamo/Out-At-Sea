@@ -6,7 +6,18 @@
  * (one step per tread in the companionway).
  */
 
-import { BOB_DIP, BOB_GAIT, BOB_HZ, BOB_RISE, BOAT_SCALE, EYE, RADIUS, WALK } from "../config/boat.js";
+import {
+  BOAT_SCALE,
+  BOB_DIP,
+  BOB_GAIT,
+  BOB_HZ,
+  BOB_RISE,
+  RADIUS,
+  STRIDE_ASIDE,
+  STRIDE_SHORTEST,
+  STRIDE_SLOWER,
+  WALK
+} from "../config/boat.js";
 import {
   onStairs,
   stairCount,
@@ -196,6 +207,15 @@ export function heldWalkFactor() {
   });
   return 1 / (1 + total);
 }
+// How far one step goes: a metre at a full walk ahead, less when slower, sideways or backwards.
+function strideNow(yaw) {
+  var pace = Math.hypot(player.vx, player.vz);
+  if (pace < 0.01) return STRIDE_SHORTEST;
+  var ahead = -(player.vx * Math.sin(yaw) + player.vz * Math.cos(yaw)) / pace;   // 1 straight ahead
+  var t = Math.max(0, Math.min(1, (ahead - 0.2) / 0.5));
+  return Math.max(STRIDE_SHORTEST, BOB_GAIT / 2 * Math.pow(Math.min(1, pace / WALK), STRIDE_SLOWER) *
+    (STRIDE_ASIDE + (1 - STRIDE_ASIDE) * t * t * (3 - 2 * t)));
+}
 export function updatePlayer(dt) {
   var ka = keyAxis();
   var ix = ka.x + inputState.joyVec.x;
@@ -264,7 +284,7 @@ export function updatePlayer(dt) {
   // bulwark or cabin, the feet stop too. Footstep sounds follow it as well,
   // so it advances even when reduced motion hides the bob.
   var travelled = Math.hypot(player.x - startX, player.z - startZ);
-  player.stride = BOB_GAIT / 2;
+  player.stride = strideNow(localYaw);
   var steps = travelled / player.stride, stairBob = 0;
   var climbed = player.z - startZ;
   if (travelled > 0 && onStairs(player.x, player.z)) {

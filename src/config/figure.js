@@ -320,15 +320,17 @@ export var FIGURE_NURSE = {
 export var PLAYER_FIGURE = {
   // Feet, walking. A step is as long as the player's stride; shares of one step are given as such.
   ahead: 0.44,           // steps ahead of the body that a foot lands
-  aheadBack: 0.5,        // the same, going backwards
+  aheadBack: 0.48,        // the same, going backwards
   standLong: 1.08,       // steps a foot stays down: hardly any overlap at a brisk pace
   standShort: 1.3,       // and with short steps, on the companionway
   track: 0.07,           // each foot from the middle line
   splay: 0.08,           // toes out
   toeOff: 0.85,          // up on its toes before it leaves the floor
   heelFirst: 0.28, toesFirst: 0.35,
+  heelUp: 0.45,          // extra heel kick early in a full stride's swing
+  aimSpeed: 4,           // m/s at most that a landing place moves when the walk turns off
   liftWalk: 0.06, liftTurn: 0.05,
-  reach: 0.62,           // further from under the hips than this, a planted foot leaves early
+  reach: 0.62,           // further from under the hips than this, a planted foot leaves early (less with short steps)
   behind: 0.08,          // the hips, and with them the feet, are this far behind the eyes
   slowest: 0.12,         // m/s that counts as walking
   landsAt: 0.32,         // share of the recorded walk at which its right foot lands
@@ -337,7 +339,8 @@ export var PLAYER_FIGURE = {
   offFar: 0.1, offRound: 0.6,   // off by either, a foot steps to where it belongs
   footAhead: 0.05, footHalf: 0.125, clear: 0.07,
   // Turning: how far the hips go towards a sideways walk, may be from the view, and draw the chest along.
-  hipsRound: 0.85, twist: 0.95, chestLag: 0.15,
+  hipsRound: 1.1, twist: 1.1, chestLag: 0.3,
+  armSwing: 0.32, foreSwing: 0.42,
   // Looking down it tips its chest a little; near its own feet it bows, stepping back under its head.
   lookDown: 0.1, lookBack: 0.12, bow: 0.4, bowFrom: 0.7, bowOver: 0.75, stepBack: 0.2, neck: 0.95,
   againstRoll: 0.25,

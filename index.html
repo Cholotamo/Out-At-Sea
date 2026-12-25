@@ -264,7 +264,7 @@ body.touch.playing #joystick { display: block; }
         </p>
         <button class="btn" id="startBtn" type="button">Step inside</button>
       </div>
-      <div class="version" id="version">v0.16.0</div>
+      <div class="version" id="version">v0.16.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5058,6 +5058,9 @@ three/build/three.module.js:
   var LAYER_NO_SHADOW = 1;
   var LAYER_SHADOW_ONLY = 2;
   var BOB_GAIT = 2;
+  var STRIDE_SLOWER = 0.6;
+  var STRIDE_SHORTEST = 0.32;
+  var STRIDE_ASIDE = 0.72;
   var BOB_DIP = 0.042;
   var BOB_RISE = 0.01;
   var BOB_HZ = 13;
@@ -9476,7 +9479,7 @@ three/build/three.module.js:
     // Feet, walking. A step is as long as the player's stride; shares of one step are given as such.
     ahead: 0.44,
     // steps ahead of the body that a foot lands
-    aheadBack: 0.5,
+    aheadBack: 0.48,
     // the same, going backwards
     standLong: 1.08,
     // steps a foot stays down: hardly any overlap at a brisk pace
@@ -9489,10 +9492,14 @@ three/build/three.module.js:
     toeOff: 0.85,
     // up on its toes before it leaves the floor
     toesFirst: 0.35,
+    heelUp: 0.45,
+    // extra heel kick early in a full stride's swing
+    aimSpeed: 4,
+    // m/s at most that a landing place moves when the walk turns off
     liftWalk: 0.06,
     liftTurn: 0.05,
     reach: 0.62,
-    // further from under the hips than this, a planted foot leaves early
+    // further from under the hips than this, a planted foot leaves early (less with short steps)
     behind: 0.08,
     // the hips, and with them the feet, are this far behind the eyes
     slowest: 0.12,
@@ -9509,9 +9516,11 @@ three/build/three.module.js:
     footHalf: 0.125,
     clear: 0.07,
     // Turning: how far the hips go towards a sideways walk, may be from the view, and draw the chest along.
-    hipsRound: 0.85,
-    twist: 0.95,
-    chestLag: 0.15,
+    hipsRound: 1.1,
+    twist: 1.1,
+    chestLag: 0.3,
+    armSwing: 0.32,
+    foreSwing: 0.42,
     // Looking down it tips its chest a little; near its own feet it bows, stepping back under its head.
     lookDown: 0.1,
     lookBack: 0.12,
@@ -20286,7 +20295,7 @@ three/build/three.module.js:
   function lift(foot, time) {
     foot.swing = { from: foot.at.clone(), yaw: foot.yaw, pitch: foot.pitch, start: null, t: 0, time };
   }
-  function carry(foot, to, yaw, u, land, high) {
+  function carry(foot, to, yaw, u, land, high, heel) {
     var s = foot.swing, k = smooth(u), rise = to.y - s.from.y;
     var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
     foot.at.set(
@@ -20295,7 +20304,7 @@ three/build/three.module.js:
       s.from.z + (to.z - s.from.z) * k
     );
     foot.yaw = s.yaw + wrap(yaw - s.yaw) * k;
-    foot.pitch = s.pitch + (land - s.pitch) * smooth(u * 1.3);
+    foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
   }
   function plant(foot, to, yaw) {
     foot.at.copy(to);
@@ -20306,10 +20315,10 @@ three/build/three.module.js:
   function walkFoot(foot, yaw) {
     var c = player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0), stride = player.stride;
     c -= 2 * Math.floor(c / 2);
-    var stand2 = stride < 0.6 ? PLAYER_FIGURE.standShort : PLAYER_FIGURE.standLong, land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
+    var stand2 = PLAYER_FIGURE.standLong + (PLAYER_FIGURE.standShort - PLAYER_FIGURE.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
     var under = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
     var far = Math.hypot(foot.at.x - under.x, foot.at.z - under.z);
-    var early = c > 0.6 && (far > PLAYER_FIGURE.reach || foot.swing && foot.swing.start !== null);
+    var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot.swing && foot.swing.start !== null);
     if (c < stand2 && !early) {
       if (foot.swing && foot.swing.start !== null) {
         foot.landed = foot.swing.land;
@@ -20333,9 +20342,10 @@ three/build/three.module.js:
     );
     settle(_to, yaw);
     if (_to.y < s.from.y - 0.05) land = PLAYER_FIGURE.toesFirst;
-    s.to = (s.to || new THREE.Vector3()).copy(_to);
+    if (!s.to || s.to.y !== _to.y) s.to = _to.clone();
+    s.to.add(_to.sub(s.to).clampLength(0, PLAYER_FIGURE.aimSpeed * f.dt));
     s.land = land;
-    carry(foot, _to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk);
+    carry(foot, s.to, yaw, (c - s.start) / (2 - s.start), land, PLAYER_FIGURE.liftWalk, f.back ? 0 : PLAYER_FIGURE.heelUp * stride);
   }
   function stepFoot(foot, yaw, dt) {
     var s = foot.swing;
@@ -20394,7 +20404,7 @@ three/build/three.module.js:
     f.dir.z += (dz / gone - f.dir.z) * k;
     var off = wrap(Math.atan2(-f.dir.x, -f.dir.z) - view);
     f.back = Math.abs(off) > (f.back ? 1.4 : 1.9);
-    var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -0.85, PLAYER_FIGURE.hipsRound);
+    var hips = view + clamp(f.back ? wrap(off + Math.PI) : off, -1.1, PLAYER_FIGURE.hipsRound);
     turnHips(hips, view, dt, 10);
     f.tidy = true;
     f.feet.forEach(function(foot) {
@@ -20403,7 +20413,7 @@ three/build/three.module.js:
   }
   function turnHips(want, view, dt, rate) {
     f.hips += wrap(want - f.hips) * (1 - Math.exp(-dt * rate));
-    f.hips = view + clamp(wrap(f.hips - view), -0.95, PLAYER_FIGURE.twist);
+    f.hips = view + clamp(wrap(f.hips - view), -1.1, PLAYER_FIGURE.twist);
   }
   var V = THREE.Vector3, Q = THREE.Quaternion;
   var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
@@ -20497,7 +20507,7 @@ three/build/three.module.js:
       var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
       need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
     });
-    pose.sink += (Math.min(need, PLAYER_FIGURE.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 22 : 9)) : 1);
+    pose.sink += (Math.min(need, PLAYER_FIGURE.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
     shift.y -= pose.sink;
     [L.pelvis, L.chest, L.head].forEach(function(limb) {
       limb.at.add(shift);
@@ -20509,9 +20519,10 @@ three/build/three.module.js:
       reach(L[side2 + "thigh"], L[side2 + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
       L[side2 + "foot"].at.copy(pose.ankles[i]);
       L[side2 + "foot"].turn.copy(pose.soles[i]);
+      var swing2 = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (steps.back ? -1 : 1);
       var upper = L[side2 + "upper arm"], fore = L[side2 + "forearm"];
-      turned(upper.turn, chest, 0).multiply(rec[side2 + "upper arm"]);
-      turned(fore.turn, chest, 0).multiply(rec[side2 + "forearm"]);
+      turned(upper.turn, chest, -swing2 * PLAYER_FIGURE.armSwing).multiply(rec[side2 + "upper arm"]);
+      turned(fore.turn, chest, -swing2 * PLAYER_FIGURE.foreSwing).multiply(rec[side2 + "forearm"]);
       upper.at.set(SHOULDER[0] * foot.side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
       fore.at.set(0, -0.29, 0).applyQuaternion(upper.turn).add(upper.at);
     });
@@ -20837,6 +20848,13 @@ three/build/three.module.js:
     });
     return 1 / (1 + total);
   }
+  function strideNow(yaw) {
+    var pace = Math.hypot(player.vx, player.vz);
+    if (pace < 0.01) return STRIDE_SHORTEST;
+    var ahead = -(player.vx * Math.sin(yaw) + player.vz * Math.cos(yaw)) / pace;
+    var t = Math.max(0, Math.min(1, (ahead - 0.2) / 0.5));
+    return Math.max(STRIDE_SHORTEST, BOB_GAIT / 2 * Math.pow(Math.min(1, pace / WALK), STRIDE_SLOWER) * (STRIDE_ASIDE + (1 - STRIDE_ASIDE) * t * t * (3 - 2 * t)));
+  }
   function updatePlayer(dt) {
     var ka = keyAxis();
     var ix = ka.x + inputState.joyVec.x;
@@ -20900,7 +20918,7 @@ three/build/three.module.js:
       player.knockVz = 0;
     }
     var travelled = Math.hypot(player.x - startX, player.z - startZ);
-    player.stride = BOB_GAIT / 2;
+    player.stride = strideNow(localYaw);
     var steps = travelled / player.stride, stairBob = 0;
     var climbed = player.z - startZ;
     if (travelled > 0 && onStairs(player.x, player.z)) {
@@ -21381,6 +21399,7 @@ three/build/three.module.js:
   function installTestHook() {
     if (/[?&]test=1/.test(window.location.search)) {
       window.__littleTugTest = {
+        input: inputState,
         player,
         props: worldState.props,
         camera: sceneState.camera,

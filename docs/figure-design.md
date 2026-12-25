@@ -298,7 +298,7 @@ what follows is our reading of the chapter titles.
 
 Built in three slices, each with its own phone check:
 
-1. **Built (v0.16.0).** Standing, walking, turning, the companionway, looking straight down.
+1. **Built (v0.16.1).** Standing, walking, turning, the companionway, looking straight down.
 2. Holding: arms on what is held, one hand or two, dragging the chair, doors, leaning, crouching for
    what is held low, the lantern's light. Until then its arms only swing.
 3. Actions: reaching out to grab, pocketing, throwing with a follow-through.
@@ -320,8 +320,9 @@ Agreed:
   out is the reverse. It follows the fingers, pausing and turning back with them.
 - **The hips turn towards where it walks** while the chest stays with the view; backwards plays the walk in
   reverse; turning on the spot, the feet stay planted, then step round.
-- **The player's head bob and footsteps stay as they are** and the figure's walk is stretched to match: 1 m a step,
-  about two a second, each foot landing on its sound. The small steps of turning on the spot are silent.
+- **At a full walk ahead the head bob and footsteps stay as they are** and the figure's walk is stretched to match:
+  1 m a step, about two a second, each foot landing on its sound. Slower, sideways or backwards the steps get
+  shorter, sound and bob too (v0.16.1): a metre there made it lunge about. Its arms swing wider to match its legs. The small steps of turning on the spot are silent.
 - **Empty hands swing and hang;** they reach only to grab, hold, pocket and throw.
 - **Everything casts in lamplight too,** the hand and arm holding the lantern included.
   Only a part the flame is actually inside is left out, or the room would go black.

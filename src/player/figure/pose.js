@@ -109,7 +109,7 @@ export function poseBody(pose, steps, feet, dt) {
     var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
     need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
   });
-  pose.sink += (Math.min(need, P.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 22 : 9)) : 1);
+  pose.sink += (Math.min(need, P.sinkMost) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
   shift.y -= pose.sink;
   [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
 
@@ -120,9 +120,11 @@ export function poseBody(pose, steps, feet, dt) {
     reach(L[side + "thigh"], L[side + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
     L[side + "foot"].at.copy(pose.ankles[i]);
     L[side + "foot"].turn.copy(pose.soles[i]);
+    // Each arm swings with the other leg, on top of what was recorded.
+    var swing = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (steps.back ? -1 : 1);
     var upper = L[side + "upper arm"], fore = L[side + "forearm"];
-    turned(upper.turn, chest, 0).multiply(rec[side + "upper arm"]);
-    turned(fore.turn, chest, 0).multiply(rec[side + "forearm"]);
+    turned(upper.turn, chest, -swing * P.armSwing).multiply(rec[side + "upper arm"]);
+    turned(fore.turn, chest, -swing * P.foreSwing).multiply(rec[side + "forearm"]);
     upper.at.set(SHOULDER[0] * foot.side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
     fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
   });

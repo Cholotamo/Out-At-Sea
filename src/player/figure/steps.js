@@ -74,14 +74,15 @@ function lift(foot, time) {
   foot.swing = { from: foot.at.clone(), yaw: foot.yaw, pitch: foot.pitch, start: null, t: 0, time: time };
 }
 /** `u` (0..1) of the way through its step to `to`, facing `yaw`, landing with its toes `land` down. */
-function carry(foot, to, yaw, u, land, high) {
+function carry(foot, to, yaw, u, land, high, heel) {
   var s = foot.swing, k = smooth(u), rise = to.y - s.from.y;
   // Up a step it rises early, down one it drops late, so it clears the edge both ways.
   var climb = rise > 0 ? smooth(u * 1.6) : smooth((u - 0.35) / 0.65);
   foot.at.set(s.from.x + (to.x - s.from.x) * k, s.from.y + rise * climb + high * Math.sin(Math.PI * u),
     s.from.z + (to.z - s.from.z) * k);
   foot.yaw = s.yaw + wrap(yaw - s.yaw) * k;
-  foot.pitch = s.pitch + (land - s.pitch) * smooth(u * 1.3);
+  // The heel comes up behind first, then the toes lift to clear the floor and land.
+  foot.pitch = s.pitch + (land - s.pitch) * smooth((u - 0.12) / 0.7) + (heel || 0) * Math.sin(Math.PI * Math.min(1, u / 0.55));
 }
 function plant(foot, to, yaw) {
   foot.at.copy(to); foot.yaw = yaw; foot.pitch = 0; foot.swing = null;
@@ -91,11 +92,11 @@ function walkFoot(foot, yaw) {
   // Steps since it last landed, 0..2.
   var c = player.bobPhase / Math.PI - (foot.side > 0 ? 1 : 0), stride = player.stride;
   c -= 2 * Math.floor(c / 2);
-  var stand = stride < 0.6 ? P.standShort : P.standLong, land = f.back ? P.toesFirst : -P.heelFirst;
+  var stand = P.standLong + (P.standShort - P.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? P.toesFirst : -P.heelFirst;
   // Under the hips, a little behind the eyes.
   var under = { x: player.x + Math.sin(yaw) * P.behind, z: player.z + Math.cos(yaw) * P.behind };
   var far = Math.hypot(foot.at.x - under.x, foot.at.z - under.z);
-  var early = c > 0.6 && (far > P.reach || foot.swing && foot.swing.start !== null);
+  var early = c > 0.6 && (far > P.reach * (0.3 + 0.7 * stride) || foot.swing && foot.swing.start !== null);
   if (c < stand && !early) {
     if (foot.swing && foot.swing.start !== null) {   // its footfall
       foot.landed = foot.swing.land;
@@ -114,9 +115,12 @@ function walkFoot(foot, yaw) {
     under.z + f.dir.z * ahead - Math.sin(yaw) * foot.side * P.track);
   settle(_to, yaw);
   if (_to.y < s.from.y - 0.05) land = P.toesFirst;   // down a step, toes first
-  s.to = (s.to || new THREE.Vector3()).copy(_to);
+  // Turning off sharply moves the landing place, but no faster than a foot can follow.
+  // (On the steps it has to be the right tread.)
+  if (!s.to || s.to.y !== _to.y) s.to = _to.clone();
+  s.to.add(_to.sub(s.to).clampLength(0, P.aimSpeed * f.dt));
   s.land = land;
-  carry(foot, _to, yaw, (c - s.start) / (2 - s.start), land, P.liftWalk);
+  carry(foot, s.to, yaw, (c - s.start) / (2 - s.start), land, P.liftWalk, f.back ? 0 : P.heelUp * stride);
 }
 function stepFoot(foot, yaw, dt) {
   var s = foot.swing;

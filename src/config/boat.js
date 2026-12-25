@@ -40,6 +40,10 @@ export var LAYER_SHADOW_ONLY = 2;
 
 export var BOB_GAIT = 2.0;     // metres per full gait cycle (1.0 m/footfall,
                                // matching the ~10-12 steps/s crunch of brisk walking)
+// Slower, a step is shorter as well as rarer; sideways or backwards shorter still.
+export var STRIDE_SLOWER = 0.6;   // step length goes with speed to this power, 1 m at full walk
+export var STRIDE_SHORTEST = 0.32;
+export var STRIDE_ASIDE = 0.72;   // share of it left going sideways or backwards
 export var BOB_DIP = 0.042;    // eye dips this far below baseline per footfall
 export var BOB_RISE = 0.01;    // ...and rises this far between footfalls
 export var BOB_HZ = 13;        // bob offset update rate (sample-and-hold)

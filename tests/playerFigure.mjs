@@ -63,6 +63,21 @@ try {
     put(-0.93, 5.2, 0); out.down = walk('KeyW', 120);
     put(-0.93, 2, Math.PI); out.up = walk('KeyW', 95);
 
+    // Slower, sideways or backwards, shorter steps: how far it went per footfall.
+    const stride = (x, z, side, ahead) => {
+      put(x, z, 0); let n = 0, step = 0, from = null;
+      t.input.joyVec.x = side; t.input.joyVec.z = ahead;
+      for (let i = 0; i < 400 && n < 4; i++) {
+        frame(); const s = Math.floor(l.bobPhase / Math.PI);
+        if (i > 30 && s > step) { n++; from = from || { x: l.x, z: l.z }; }
+        step = s;
+      }
+      t.input.joyVec.x = t.input.joyVec.z = 0;
+      return Math.hypot(l.x - from.x, l.z - from.z) / 3;
+    };
+    t.props.forEach((p) => { p.body.setTranslation({ x: 0, y: 1.6, z: 0 }, true); });
+    out.strides = { slow: stride(1.6, 9, 0, 0.4), back: stride(1.6, 5, 0, -1), side: stride(-1.6, 8.3, 1, 0) };
+
     // Turning on the spot: a small look moves no foot, a big one brings both round, and no footfall.
     put(0, 7.5, 0);
     const from = feet(), phase = l.bobPhase;
@@ -116,6 +131,8 @@ try {
   for (const way of ['down', 'up']) for (const y of [1.68 - 0.35 / 3, 1.68 - 0.7 / 3]) {
     assert.ok(r[way].landed.some((f) => Math.abs(f[2] - y) < 0.002), `${way}: a foot on the tread at ${y.toFixed(2)}`);
   }
+  const st = r.strides;
+  assert.ok(st.slow > 0.45 && st.slow < 0.7 && st.back > 0.6 && st.back < 0.85 && st.side > 0.6 && st.side < 0.85, `shorter steps: ${JSON.stringify(st)}`);
   assert.ok(r.glance < 0.01, `a glance moves no foot (${r.glance})`);
   assert.ok(r.turned.every((a) => a < 0.4), `both feet come round (${r.turned})`);
   assert.ok(r.quiet, 'turning makes no footfall');

@@ -105,6 +105,7 @@ import {
 export function installTestHook() {
   if (/[?&]test=1/.test(window.location.search)) {
     window.__littleTugTest = {
+      input: inputState,
       player: player, props: worldState.props, camera: sceneState.camera,
       constrained: worldState.constrainedInteractables,
       figure: worldState.figure, orderFigure: orderFigure, respawnProp: respawnProp,
