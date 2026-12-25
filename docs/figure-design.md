@@ -373,7 +373,16 @@ A retro low-poly likeness of the user, from a photo they sent. The photo itself 
 
 - **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
   shadow and, later, a flat pixel-art sprite in mirrors. No arms or legs in first person, no third person.
-- **The model is looked at in a character customization mode,** opened from the start menu.
-- **The face is a small pixel-art texture** drawn for it, not the photo shrunk.
-- **Textures get the beginnings of a system,** so that one can easily be swapped for another.
-- **The start menu's text is tidied up:** the controls are reviewed and move to a controls menu of their own.
+- **It looks like the photo:** late-PS1 detail (about 700 to 1,000 triangles), dark parted
+  hair, a loose black jacket lifted to charcoal with a tall open collar, a navy high-neck, straight black trousers,
+  dark chunky boots. No backpack. Height and joints stay, so posing and its edge cases still hold.
+- **The NPC stays a plain mannequin,** so the two kinds of figure no longer share one shape.
+- **The start menu** is the title and three buttons: Step inside, Character, Controls.
+- **The Character screen only looks, for now:** the figure on a plain dark backdrop, dragged round, zoomed from
+  full body to face. Choosing clothes is not in it. Later it may import other valid character models.
+- **Textures are small PNG files** in `src/assets/`, built into the single file: one slot per part (face, hair,
+  jacket, trousers, boots), each able to list several named ones. Only the player's figure uses this at first.
+- **The face is pixel art** drawn for it, not the photo shrunk.
+- **The Controls screen** pairs each action with its input in short groups, for phone or PC only, whichever is in use,
+  each line tried in the game first. Tips go below. Not reachable during play until there is a pause menu.
+- **Mirrors come later,** with a design round of their own.
