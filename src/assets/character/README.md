@@ -10,8 +10,8 @@ in the middle, and on over the left side. So the front reads the right way round
 
 | File | Size | Where things are |
 |---|---|---|
-| `face.png` | 128 × 128 | 0–112 down: the face, ear to ear, hairline at about 22, eyes at 57, mouth at 91; the nose lies on it where it is painted. Below: plain skin for neck, ears and hands |
-| `hair.png` | 64 × 64 | Crown at the top, ends at the bottom; mirrored left and right, the back of the head at the left edge |
+| `face.png` | 64 × 64 | 0–56 down: the face, ear to ear, hairline at about 9, eyes at 30, mouth at 46. Below it: plain skin for neck, ears and hands |
+| `hair.png` | 32 × 32 | Crown at the top, ends at the bottom; mirrored left and right, the back of the head at the left edge |
 | `jacket.png` | 128 × 128 | 0–56 down: chest and back, zip at 64 across. 56–84: below the waist, pockets, hem. Then left to right: upper sleeve (0–56), lower sleeve (56–112), collar (112–128, 84–106) and high-neck (112–128, 106–128) |
 | `trousers.png` | 64 × 64 | Top half: thigh. Bottom half: shin and hem. Both legs share it, mirrored |
 | `boots.png` | 64 × 64 | Shaft at the top, sole from 53 down. Both boots share it, mirrored |
