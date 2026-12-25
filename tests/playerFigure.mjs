@@ -1,7 +1,7 @@
 /**
  * The player's figure: only a shadow, never seen or felt. Its feet land on the footfalls and stay put
  * in between, on every tread of the companionway; standing, they step round after a turn without a sound;
- * its eyes stay at the camera; and nothing let go of straight below the player jumps or sinks.
+ * its eyes stay at the camera; its hands hold, take, pocket and throw what the player does; and nothing let go of straight below the player jumps or sinks.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -118,6 +118,33 @@ try {
       pair: hold('crate', -0.4, 0.8, [0.275, 0.1, 0]), walk: hold('bucket', -0.3, 0.7, [0.25, 0, 0], true)
     };
 
+    // Actions. The body goes down for something on the floor and is up again soon after; the hand goes into
+    // the pocket with the thing and comes back empty; and a throw is followed through.
+    const wrench = t.props.find((p) => p.name === 'wrench'), right = F.hands.all[0], shoulder = () => F.pose.limbs['right upper arm'].at;
+    const act = (n, each) => { let was = right.at.clone(), fast = 0; for (let i = 0; i < n; i++) { live(); t.updatePocketAnims(performance.now()); fast = Math.max(fast, right.at.distanceTo(was)); was = right.at.clone(); each(i); } return fast; };
+    const take = (y, pitch) => {
+      put(1.4, 8.4, 0); l.pitch = pitch; for (let i = 0; i < 30; i++) live();
+      const e = t.eyePos(), d = t.lookDir(), k = y ? 0.6 : (e.y - S.playerFigure.position.y - 0.05) / -d.y, at = e.clone().addScaledVector(d, k);
+      wrench.body.setTranslation(at, true); wrench.body.setLinvel({ x: 0, y: 0, z: 0 }, true); wrench.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      wrench.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      return t.grabProp({ prop: wrench, point: at, dist: k }, 'touch', 1);
+    };
+    const head = () => F.pose.limbs.head.at.y, A = out.act = {};
+    let h = take(0, -0.65), low = 9, lowAt = 0; const stood = head(); let eye = 0;
+    A.dipFast = act(70, (i) => { if (head() < low) { low = head(); lowAt = i; } eye = Math.max(eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - l.bobY)); });
+    A.dip = stood - low; A.lowAt = lowAt; A.left = head() - low; A.eye = eye; A.caught = right.at.distanceTo(right.grip);
+    h.depth = h.depthTarget = 0.45; l.pitch = -0.3; act(40, () => {});
+    const clock = performance.now(); let now = clock; performance.now = () => now;
+    t.pocketHeld(h); A.gone = 0; A.follow = 0;
+    A.pocketFast = act(80, () => { now += 1000 / 60; if (right.hold) { A.follow = Math.max(A.follow, right.at.distanceTo(right.grip)); if (!wrench.group.visible) A.gone++; } });
+    A.empty = !right.hold && !right.grip && shoulder().y - right.at.y > 0.4;
+    now += 2000; A.took = !!t.retrievePocket(1);
+    act(60, () => { now += 1000 / 60; }); A.back = right.hold && right.at.distanceTo(right.grip) < 0.01;
+    h = t.getHands()[1]; h.depth = h.depthTarget = 0.8; act(20, () => {}); 
+    t.throwHeld({ strength: 0.8 }, h); let ahead = 0, straight = 0;
+    A.throwFast = act(60, (i) => { if (i < 14) { ahead = Math.max(ahead, -right.at.z); straight = Math.max(straight, right.at.distanceTo(shoulder())); } });
+    A.ahead = ahead; A.straight = straight; A.after = !right.thrown && shoulder().y - right.at.y > 0.4;
+
     // Turning on the spot: a small look moves no foot, a big one brings both round, and no footfall.
     put(0, 7.5, 0);
     const from = feet(), phase = l.bobPhase;
@@ -181,6 +208,13 @@ try {
   assert.ok(r.hold.walk.apart > 0.1, `the side of the bucket is held at its rim (${r.hold.walk.apart})`);
   assert.ok(r.hold.near.crouch < 0.05 && r.hold.near.tip < 0.2, 'no stooping for what is close');
   assert.ok(r.hold.low.crouch > 0.15 && r.hold.low.thigh, 'it crouches for what is low, the other hand on its thigh');
+  const A = r.act, said = JSON.stringify(A);
+  assert.ok(A.dip > 0.3 && A.lowAt < 33 && A.left > 0.7 * A.dip && A.caught < 0.01, `down for it and up again ${said}`);
+  assert.ok(A.eye < 1e-6, `first person does not dip ${said}`);
+  assert.ok(A.follow < 0.02 && A.gone <= 1 && A.empty, `into the pocket with it, and back empty ${said}`);
+  assert.ok(A.took && A.back, `out of the pocket again ${said}`);
+  assert.ok(A.ahead > 0.6 && A.straight > 0.55 && A.after, `throws are followed through ${said}`);
+  assert.ok(A.dipFast < 0.3 && A.pocketFast < 0.12 && A.throwFast < 0.16, `no jumps ${said}`);
   const st = r.strides;
   assert.ok(st.slow > 0.45 && st.slow < 0.7 && st.back > 0.6 && st.back < 0.85 && st.side > 0.6 && st.side < 0.85, `shorter steps: ${JSON.stringify(st)}`);
   assert.ok(r.glance < 0.01, `a glance moves no foot (${r.glance})`);

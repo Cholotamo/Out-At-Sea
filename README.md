@@ -60,7 +60,7 @@ npm run test:small   # Playwright mug and can checks: rest, reach, level hold, p
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
 npm run test:figure  # Playwright NPC checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, hit reactions & falling, holding where it hurts and aches, no arm behind its back, hard landings, getting up, wriggling loose, coming when tapped, walking as recorded
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
-npm run test:body    # Playwright checks of the player's own shadow figure: footfalls, treads, turning, looking down
+npm run test:body    # Playwright checks of the player's own shadow figure: footfalls, treads, turning, looking down, holding, grabbing, pocketing, throwing
 npm run test:shadows # Playwright merged-shadow checks: nothing leaves its shadow behind, draw counts, speed readout
 npm run test:lantern # Playwright lantern checks: hook, hand, throws, overboard, where the light reaches
 npm run test:cabin   # Playwright cabin, companionway, furniture, porthole & muffling checks

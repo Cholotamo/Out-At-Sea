@@ -14,7 +14,7 @@ import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { findGrips, leanToGrips, placeHand, restOnThigh } from "./hands.js";
+import { armMost, findGrips, leanToGrips, placeHand, restOnThigh } from "./hands.js";
 import { bow, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
@@ -104,7 +104,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   function shoulder(side, out) {
     return (out || new V()).set(SHOULDER[0] * side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
   }
-  findGrips(hands, feet, dt);
+  findGrips(hands, shoulder, feet, dt);
   leanToGrips(hands, shoulder, dt);
   L.chest.turn.premultiply(_q.setFromAxisAngle(UP, hands.turn));
   var across = new V().crossVectors(UP, hands.dir);
@@ -151,10 +151,9 @@ export function poseBody(pose, steps, hands, feet, dt) {
     restOnThigh(hands, hand, new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
     // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
     var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
-    var at = placeHand(hand, swinging);
+    var at = placeHand(hand, swinging, upper.at);
     if (!at) { hand.pole.copy(elbow).normalize(); return; }
-    // Something still on its way to the hand is met, not followed.
-    at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * P.armMost).add(upper.at);
+    at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
     if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
     hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate));
     reach(upper, fore, upper.at.clone(), at.clone(), UPPER_ARM, FOREARM, hand.pole);

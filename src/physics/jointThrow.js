@@ -93,6 +93,9 @@ function endThrow(item, thrown) {
     item.latchEngaged = false;
     item.latchGraceUntil = performance.now() + 700;
     if (holding) {
+      var along = tangentAt(item, grabPoint(item, push.local));
+      if (along) hold.thrown = { dir: along.multiplyScalar(push.sign), strength: push.force / item.tuning.throwForce };
+      if (hold.pairPartner) hold.pairPartner.thrown = hold.thrown;
       releaseGrab(true, hold, true);
       // The same pinch/scroll motion must not instantly re-grab.
       handState.grabCooldownUntil = performance.now() + 650;

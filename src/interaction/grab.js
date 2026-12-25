@@ -219,7 +219,9 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     // retrieving pinch cannot re-pocket it.
     pocketOvershoot: 0, pocketClampSince: 0,
     pocketLastSpreadT: 0, pocketGuardUntil: 0,
-    pocketDepthGuardUntil: 0
+    pocketDepthGuardUntil: 0,
+    // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
+    thrown: null
   };
 }
 // Link two holds into a pair sharing one carry:

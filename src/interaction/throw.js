@@ -306,6 +306,8 @@ export function throwHeld(gesture, hold) {
   // that takes — no fixed beat, no pop on expiry.
   // A two-handed crate is thrown by, and released
   // from, both hands at once.
+  hold.thrown = { dir: dir, strength: gesture.strength };   // the figure's arm follows it
+  if (hold.pairPartner) hold.pairPartner.thrown = hold.thrown;
   releaseGrab(true, hold, true);
   body.wakeUp();
   setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });

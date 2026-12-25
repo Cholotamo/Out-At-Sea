@@ -296,12 +296,12 @@ what follows is our reading of the chapter titles.
 
 ## The player's figure (agreed 2026-12-25)
 
-Built in three slices, each with its own phone check:
+Built in three slices:
 
 1. **Built (v0.16.1).** Standing, walking, turning, the companionway, looking straight down.
 2. **Built (v0.17.0).** Holding: arms on what is held, one hand or two, dragging the chair, doors, leaning,
-   crouching for what is held low, the lantern's light. It takes and lets go in a moment until slice 3.
-3. Actions: reaching out to grab, pocketing, throwing with a follow-through.
+   crouching for what is held low, the lantern's light.
+3. **Built (v0.18.0).** Actions: reaching out to grab, pocketing, throwing with a follow-through.
 
 Agreed:
 
@@ -351,3 +351,10 @@ Learned while building:
   for something at chest height or above takes the arm further from it.
 - **In lamplight the body casts by its front faces only.** From inside a limb the flame sees none, so just that
   limb lets the light out. This replaced hiding the whole body whenever the lantern was near.
+- **Taking something, the body aims for where it was,** then for where it is held; the hand meets it on the way.
+  An arm grows only to 1.2 of its length for what is still flying in, so it never shoots out across the deck.
+- **The body never wants more than it can do.** Aiming for the full distance, it dropped in four frames and then
+  stayed down, stuck at its limit.
+- **The pocket is where first person has it,** 1.24 m up and just ahead, not down at the hip: the hand goes where
+  the thing really is, and sinks past the hip as it comes back empty.
+- **A thrown door is followed only if it goes away from the player;** flung open towards them, the hand just lets go.
