@@ -384,8 +384,8 @@ Slices, each with its own phone check:
   dark chunky boots. No backpack. Height and joints stay, so posing and its edge cases still hold.
 - **The NPC stays a plain mannequin,** so the two kinds of figure no longer share one shape.
 - **The start menu** is the title and three buttons: Step inside, Character, Controls.
-- **The Character screen only looks, for now:** the figure on a plain dark backdrop, dragged round, zoomed from
-  full body to face. Choosing clothes is not in it. Later it may import other valid character models.
+- **The Character screen only looks, for now:** the figure on a plain dark backdrop, turned any way by dragging
+  (from right above to right below; no rolling), zoomed from full body to face. Choosing clothes is not in it. Later it may import other valid character models.
 - **Textures are small PNG files** in `src/assets/`, built into the single file: one slot per part (face, hair,
   jacket, trousers, boots), each able to list several named ones. Only the player's figure uses this at first.
 - **The face is pixel art** drawn for it, not the photo shrunk.

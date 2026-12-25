@@ -66,7 +66,7 @@ src/
     model.js                  What a character model is, `checkModel()`, and building & posing its one mesh
     deckhand.js               The first model, the player's own look
     idle.js                   How it stands on the Character screen: hands in pockets, swaying
-    screen.js                 The Character screen: its own scene and camera, drawn instead of the boat; turn & zoom
+    screen.js                 The Character screen: its own scene and camera, drawn instead of the boat; turn, tilt turn & zoom zoom
 
   figure/                     Shared by both kinds of figure, the NPC and the player's
     shape.js                  The limbs, once per side, and the NPC's mannequin shapes

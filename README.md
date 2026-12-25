@@ -55,7 +55,7 @@ npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
 npm run test:parity  # Playwright build, offline file://, smoke, version & API check
 npm run test:menu    # Playwright start menu checks: screens by key and touch, every PC control on the Controls screen tried
-npm run test:character # Playwright character checks: the model fits, textures swap, turning & zooming on the Character screen, one shadow draw
+npm run test:character # Playwright character checks: the model fits, textures swap, turning, tilting turning & zooming zooming on the Character screen, one shadow draw
 npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling bucket & overboard checks
 npm run test:push    # Playwright weight-tiered prop push, rolling-bucket resistance & knockback checks
 npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex bucket containment & timing checks

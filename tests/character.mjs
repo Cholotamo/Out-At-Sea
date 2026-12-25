@@ -21,7 +21,7 @@ async function open(options) {
   await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady(), null, { timeout: 15000 });
   return page;
 }
-const view = (page) => page.evaluate(() => { const v = window.__littleTugTest.character.screen(); return v && { turn: v.turn, zoom: v.zoom }; });
+const view = (page) => page.evaluate(() => { const v = window.__littleTugTest.character.screen(); return v && { turn: v.turn, tilt: v.tilt, zoom: v.zoom }; });
 
 async function model() {
   const page = await open({ viewport: { width: 640, height: 480 } });
@@ -84,13 +84,21 @@ async function mouse() {
   await page.mouse.move(500, 300); await page.mouse.down(); await page.mouse.move(600, 300, { steps: 4 }); await page.mouse.up();
   let v = await view(page);
   assert.ok(v.turn > 0.5 && v.zoom === 0, JSON.stringify(v));
+  // Up and down as far as straight above and below, and no further.
+  const pull = async (dy) => { await page.mouse.move(500, 350); await page.mouse.down(); await page.mouse.move(500, 350 + dy, { steps: 4 }); await page.mouse.up(); };
+  await pull(300);
+  assert.ok(Math.abs((await view(page)).tilt - Math.PI / 2) < 1e-6, 'from right above');
+  await pull(-300); await pull(-300);
+  assert.ok(Math.abs((await view(page)).tilt + Math.PI / 2) < 1e-6, 'from right below');
+  v = await view(page);
   await page.mouse.move(700, 300);
   assert.equal((await view(page)).turn, v.turn, 'only while dragging');
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -150);
   await page.waitForFunction(() => window.__littleTugTest.character.screen().zoom === 1);
-  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowLeft');
+  assert.ok((await view(page)).tilt > -1, 'near the face, not from inside the chest');
+  await page.keyboard.press('-'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowDown');
   const w = await view(page);
-  assert.ok(w.zoom < 1 && w.turn < v.turn, 'arrow keys');
+  assert.ok(w.zoom < 1 && w.turn < v.turn && w.tilt > -0.95, 'keys ' + JSON.stringify(w));
   await page.keyboard.press('Escape');
   assert.equal(await view(page), null);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'characterBtn');
