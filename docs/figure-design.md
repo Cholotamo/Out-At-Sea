@@ -303,9 +303,18 @@ Settled so far; nothing here is built.
 - **It is only seen as a shadow** showing what the player does and holds. The camera is never attached to it.
 - **It is posed, not simulated:** placed each frame from where the player is and what they hold. This
   replaces the plan above for physical limbs to chase the player.
-- **Held things come within an arm's true reach,** instead of the arm stretching.
+- **First person changes nothing for it:** every reach, hold and throw stays as it is, and the shadow makes do.
+  Its body leans, turns a shoulder and bends its knees towards what is held or reached for, and the arm
+  stretches for what is left, further for doors and the hatch.
+- **It collides with nothing,** arms included. What stops the player is still only the player's own round footprint.
+- **The hand goes on an object's natural spot** when one is near where it was tapped (mug, bucket, wrench, chair;
+  the lantern's handle), else right where it was tapped. A spot is only a place for the shadow's hand, never a pull.
+- **Pocketing:** the hand takes the thing to the hip, slides it in as it shrinks and comes back empty; taking it
+  out is the reverse. It follows the fingers, pausing and turning back with them.
 - **The hips turn towards where it walks** while the chest stays with the view; backwards plays the walk in
   reverse; turning on the spot, the feet stay planted, then step round.
-- **Footsteps take the figure's timing,** the player's own included.
+- **The player's head bob and footsteps stay as they are** and the figure's walk is stretched to match: 1 m a step,
+  about two a second, each foot landing on its sound. The small steps of turning on the spot are silent.
 - **Empty hands swing and hang;** they reach only to grab, hold, pocket and throw.
 - **Everything casts in lamplight too,** the hand and arm holding the lantern included.
+  Only a part the flame is actually inside is left out, or the room would go black.
