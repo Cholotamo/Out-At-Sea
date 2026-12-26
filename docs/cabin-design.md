@@ -134,7 +134,7 @@ Four slices, a phone check after each:
 1. **Built (v0.23.0), phone verdict good (2026-12-26).** The three working drawers, with the
    notebook inside.
 2. **Built (v0.24.1), phone verdict good (2026-12-26).** The use gesture, lantern oil, and the
-   lighter. It burns low for its last quarter. The minute is `LAMP_BURN_S`; make it 420 once accepted.
+   lighter. It burns low for its last quarter. `LAMP_BURN_S` was a minute while trying it out.
 3. **Built (v0.25.0), awaiting the phone verdict.** The oil bottle and glass sounds.
 4. The compass.
 
@@ -161,7 +161,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
 - **Lantern:** no longer always lit. It starts lit and full. Use puts it out; so do
   running out of oil and the sea. Two levels only, full and low, then out, each
   change a hard step, never a fade (2026-12-26). A full
-  lantern lasts 1 minute for trying it out, 7 once accepted. From the sea it comes
+  lantern lasts 7 minutes (accepted 2026-12-26). From the sea it comes
   back to its hook dark, with the oil it had.
 - **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
   lantern catches after about a second at its fuse, coming up low, then full.
@@ -180,10 +180,10 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   goes back to the hand, and pours again only once a tenth has burned (2026-12-26). The mouth always goes to the one filler, a small brass neck on the
   tank's shoulder, whichever side the bottle comes from (2026-12-26; pouring anywhere round
   the base felt wrong).
-  A thin, slow trickle, full in about 4 s, and
+  A thin, slow trickle, full in about 8 s, and
   very quiet. Filling never
   lights a dark lantern; the oil is like a
-  bar, never shown: each second of pouring adds a quarter of a full lantern's time, up
+  bar, never shown: each second of pouring adds an eighth of a full lantern's time, up
   to full, and it burns bright again once past a quarter (2026-12-26). Nothing comes out anywhere else.
 - **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
   and turns its face to you. A real needle swings lazily and settles on a fixed north

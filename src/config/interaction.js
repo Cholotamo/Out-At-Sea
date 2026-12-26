@@ -99,7 +99,7 @@ export var CONSTRAINED_MANIP_CEIL_H = 2.3;
 export var MANIP_CEIL_MIN_UP = 0.12;      // eff. up allowance when looking up
 export var MANIP_SOFT_KNEE = 0.72;        // resistance starts at this fraction
 export var MANIP_SOFT_MIN = 0.1;          // outward speed factor at the edge
-export var CLUTCH_MODES = ["rotate", "window", "table"];
+export var CLUTCH_MODES = ["window", "table", "rotate"];   // in turn; a new hold starts in the first
 
 // "dragged" hold class (the chair): slides upright on the floor, see physics/dragHold.js.
 export var DRAG_LIFT_HAND_H = 1.72;       // hand this high above the feet lifts it (just over eye level)

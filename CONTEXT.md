@@ -138,7 +138,7 @@ How an object behaves while it is in the hand: free, gripped, two-handed or drag
 _Avoid_: Special hold, grip type
 
 **Grab mode**:
-What the player's turning or wiping motion does to the held object: rotate it, wipe it upright as on a window, or wipe it flat as on a table. The player chooses it, unlike the hold style, which comes with the object.
+What the player's turning or wiping motion does to the held object: wipe it upright as on a window, wipe it flat as on a table, or rotate it. Every new hold starts with the window. The player chooses it, unlike the hold style, which comes with the object.
 _Avoid_: Clutch, clutch mode, manipulation mode
 
 **Use**:

@@ -383,7 +383,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.25.3</div>
+      <div class="version" id="version">v0.25.4</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5537,7 +5537,7 @@ three/build/three.module.js:
   var MANIP_CEIL_MIN_UP = 0.12;
   var MANIP_SOFT_KNEE = 0.72;
   var MANIP_SOFT_MIN = 0.1;
-  var CLUTCH_MODES = ["rotate", "window", "table"];
+  var CLUTCH_MODES = ["window", "table", "rotate"];
   var DRAG_LIFT_HAND_H = 1.72;
   var DRAG_LIFT_RISE = 0.28;
   var DRAG_LIFT_RISE_TIME = 0.4;
@@ -8179,7 +8179,7 @@ three/build/three.module.js:
   var LAMP_BASE_TAN = 0.16;
   var LAMP_FLICKER = 0.045;
   var LAMP_FAR_AWAY = 6;
-  var LAMP_BURN_S = 60;
+  var LAMP_BURN_S = 420;
   var LAMP_LOW_OIL = 0.25;
   var LAMP_LOW = 0.42;
   var LAMP_CATCH_LOW_S = 1.2;
@@ -17342,7 +17342,7 @@ three/build/three.module.js:
     settled: 0.035
     // pours only when it is this near
   };
-  var FILL_S = 4;
+  var FILL_S = 8;
   var REFILL_BELOW = 0.9;
   var OIL_COLOR = 15247674;
   function pourPose(lamp) {
@@ -18505,9 +18505,9 @@ three/build/three.module.js:
         lastPlayerYaw: player.yaw,
         stallTimer: 0
       },
-      // Every new grab starts in rotate with the hand target
+      // Every new grab starts in window-wipe with the hand target
       // back on the centre ray, whatever the last hold did.
-      clutchMode: "rotate",
+      clutchMode: CLUTCH_MODES[0],
       clutchEngaged: false,
       offsetLat: 0,
       offsetVert: 0,

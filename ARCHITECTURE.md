@@ -156,7 +156,7 @@ src/
     grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, smooth far-grab reel-in, grab/release
     pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the figure's hip), critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
-    clutch.js                 Grab modes (rotate / window-wipe / table-wipe; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
+    clutch.js                 Grab modes (window-wipe first / table-wipe / rotate; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, sized to the held object, DOM grab reticles, in-reach pulse highlight
     orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
     use.js                    Use: a lone tap (or F) on a held object that has a function of its own

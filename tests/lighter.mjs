@@ -48,15 +48,16 @@ try {
     const clicks = () => t.getAudioState().impacts.counts.lighter;
     const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 
-    // 1. Starts shut in the top drawer, and the lantern full. Burns low, then out, in a minute.
+    // 1. Starts shut in the top drawer, and the lantern full. Burns for 7 minutes, the last
+    // quarter low, then goes out: watched in three short pieces.
     out.start = { oil: lamp.oil, lit: lamp.lit, open: lt.open };
     step(60);
     const top = t.constrained.find((c) => c.name === 'top drawer'), q0 = at(lt.prop);
     out.inDrawer = { dx: q0.x - top.joint.anchor.x, dy: q0.y - top.joint.anchor.y, dz: q0.z - top.joint.anchor.z, still: Math.hypot(...Object.values(lt.prop.body.linvel())) };
     stand(0.75, 3.2); lookAt({ x: at(top).x - 0.011, y: at(top).y, z: at(top).z }); out.hidden = t.pickProp(0, 0).prop.name;
-    const levels = new Set(); let left = 0; lamp.oil = 1;
-    step(62 * 60, (i) => { if (i % 60 === 30) levels.add(+lamp.glow.toFixed(3)); if (lamp.lit) left = i / 60; });
-    out.burn = { levels: [...levels], left, oil: lamp.oil };
+    const levels = [], burn = (oil, n) => { lamp.oil = oil; step(n); levels.push(+lamp.glow.toFixed(3)); };
+    burn(1, 600); const minutes = 10 / (1 - lamp.oil) / 60; burn(0.255, 60); burn(0.252, 180); burn(0.004, 150);
+    out.burn = { levels, minutes, oil: lamp.oil };
     out.dark = S.lampUniforms.uLampColor.value.x;
 
     // 2. Use: a lone tap on the held lantern, not a double tap, not on a dark one; F the same.
@@ -138,8 +139,8 @@ try {
   const s = JSON.stringify(r); console.log(s);
   assert.ok(r.start.oil === 1 && r.start.lit && !r.start.open, 'starts lit, full, and the lighter shut');
   assert.ok(r.inDrawer.dx > 0 && r.inDrawer.dx < 0.46 && Math.abs(r.inDrawer.dy) < 0.11 && r.inDrawer.still < 0.02 && r.hidden === 'top drawer', `lies in the top drawer ${JSON.stringify(r.inDrawer)}`);
-  assert.ok(r.burn.levels.length === 3 && r.burn.left > 59 && r.burn.left < 61 && r.burn.oil === 0 && r.dark === 0, `full, low, out in a minute ${JSON.stringify(r.burn)}`);
-  console.log('[PASS] Lies in the top drawer; the lantern burns full, low, then out in a minute');
+  assert.ok(r.burn.levels.join() === '1,1,0.42,0' && Math.abs(r.burn.minutes - 7) < 0.05 && r.burn.oil === 0 && r.dark === 0, `full, low, out after 7 minutes ${JSON.stringify(r.burn)}`);
+  console.log('[PASS] Lies in the top drawer; the lantern burns full, low, then out, 7 minutes in all');
   assert.ok(r.use.early && !r.use.tapped && r.use.held && r.use.oil > 0.9 && r.use.glow === 0, `one tap puts it out, keeps hold and oil ${JSON.stringify(r.use)}`);
   assert.ok(!r.use.again && r.use.doubled.lit && !r.use.doubled.held && !r.use.key, `double tap lets go lit; F puts out ${JSON.stringify(r.use)}`);
   console.log('[PASS] Use: one tap or F puts it out; a double tap still lets go');

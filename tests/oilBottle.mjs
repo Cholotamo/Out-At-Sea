@@ -70,7 +70,7 @@ try {
     // 3. Near an empty dark lantern: drawn in, tips, fills, and leaves it dark.
     const run = (side, gap = 0.2) => {
       const o = { shoved: 0 }; inHand(bottle, side); near(bottle, gap); let n = 0;
-      step(420, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; { const v = len(lamp.prop.body.linvel()), k = o.full ? "left" : "shoved"; if (n > 60 && v > (o[k] || 0)) { o[k] = v; o[k + "At"] = n; } } if (n === o.pour + 200) o.mid = pose(); });
+      step(700, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; { const v = len(lamp.prop.body.linvel()), k = o.full ? "left" : "shoved"; if (n > 60 && v > (o[k] || 0)) { o[k] = v; o[k + "At"] = n; } } if (n === o.pour + 200) o.mid = pose(); });
       Object.assign(o, o.mid); delete o.mid; o.after = { up: axis(bottle).y, pouring: ob.pouring }; return o;
     };
     const pose = () => { t.syncBoatVisual(); t.syncPropMeshes(); t.updateOilStream(); const o = {}, m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
@@ -80,7 +80,7 @@ try {
     };
     out.right = run(1); lamp.oil = 0; out.left = run(-1);
     // Full, held there and burning: nothing until a tenth has gone, then one pour, not many.
-    { lamp.oil = 1; lamp.lit = true; lamp.litFor = 9; let on = 0, was = false, first = 0, lowest = 1; step(720, (i) => { if (ob.pouring && !was) { on++; first = first || lamp.oil; } was = ob.pouring; lowest = Math.min(lowest, lamp.oil); }); out.full = { on, first, lowest }; }
+    { lamp.oil = 0.905; lamp.lit = true; lamp.litFor = 9; let on = 0, was = false, first = 0, lowest = 1; step(720, (i) => { if (ob.pouring && !was) { on++; first = first || lamp.oil; } was = ob.pouring; lowest = Math.min(lowest, lamp.oil); }); out.full = { on, first, lowest }; }
     // Looking away parts them soon, and gently.
     { lamp.lit = false; lamp.oil = 0; inHand(bottle); near(bottle, 0.2); step(150, () => { lamp.oil = Math.min(lamp.oil, 0.2); }); const p0 = l.pitch, was = ob.pouring; let loose = 0, fast = 0;
       for (let i = 1; i <= 160; i++) { l.pitch = p0 - i * 0.25 / 57.3; step(1); lamp.oil = 0.2; if (!ob.pouring && !loose) loose = i * 0.25; fast = Math.max(fast, len(bottle.body.linvel())); } out.part = { was, loose, fast }; }
@@ -88,7 +88,7 @@ try {
     l.yaw += 1.6; step(90); out.away = { up: axis(bottle).y, pouring: ob.pouring, stream: ob.stream.visible };
 
     // 4. A lit one burning low comes back to full light.
-    lamp.oil = 0.1; lamp.lit = true; lamp.litFor = 9; step(2); const low = lamp.glow; near(bottle, 0.2); let lit = true; step(420, () => { lit = lit && lamp.lit; });
+    lamp.oil = 0.1; lamp.lit = true; lamp.litFor = 9; step(2); const low = lamp.glow; near(bottle, 0.2); let lit = true; step(650, () => { lit = lit && lamp.lit; });
     out.low = { low, after: lamp.glow, oil: lamp.oil, lit };
     lamp.lit = false; lamp.oil = 0; from = [0.6, 1.75]; out.aft = run(1); from = [0.1, 0.4];
     // Upside down anywhere else gives nothing.
@@ -104,7 +104,7 @@ try {
     lamp.oil = 0; lamp.lit = false; inHand(bottle);
     { const q = at(lamp.prop), e = t.eyePos(); lookAt(q); t.grabProp({ prop: lamp.prop, point: e.clone().set(q.x, q.y, q.z), dist: 0.9 }, 'touch', -1); }
     step(5); l.yaw += 1.4; l.pitch = -0.25; step(100);
-    { const L = t.holdForProp(lamp.prop), K = t.holdForProp(bottle), s = K.handSide; K.depth = K.depthTarget = L.depth = L.depthTarget = 0.7; K.offsetLat = s * 0.12; L.offsetLat = -s * 0.06; K.offsetVert = -0.2; step(400); const a = at(bottle), b = at(lamp.prop); out.both = { gap: [a.x - b.x, a.y - b.y, a.z - b.z],  oil: lamp.oil, held: t.holdList().length }; }
+    { const L = t.holdForProp(lamp.prop), K = t.holdForProp(bottle), s = K.handSide; K.depth = K.depthTarget = L.depth = L.depthTarget = 0.7; K.offsetLat = s * 0.12; L.offsetLat = -s * 0.06; K.offsetVert = -0.2; step(650); const a = at(bottle), b = at(lamp.prop); out.both = { gap: [a.x - b.x, a.y - b.y, a.z - b.z],  oil: lamp.oil, held: t.holdList().length }; }
     drop(); t.respawnProp(bottle); t.respawnProp(lamp.prop); step(60);
     { const a = at(bottle); out.home = Math.hypot(a.x - q0.x, a.y - q0.y); }
 
@@ -132,7 +132,7 @@ try {
   assert.ok(r.hand.up > 0.98 && r.hand.w < 0.4 && !r.hand.pouring && r.hand.oil === 0, `upright and quiet in the hand ${s(r.hand)}`);
   for (const k of ['right', 'left', 'aft']) {
     const o = r[k];
-    assert.ok(o.pour && o.full - o.pour > 200 && o.full - o.pour < 290 && !o.lit && o.on, `${k}: fills in about 4 s, stays dark ${s(o)}`);
+    assert.ok(o.pour && o.full - o.pour > 440 && o.full - o.pour < 530 && !o.lit && o.on, `${k}: fills in about 8 s, stays dark ${s(o)}`);
     assert.ok(o.mouth.r > 0.06 && o.mouth.r < 0.1 && o.mouth.up > 0.015 && o.mouth.up < 0.08 && o.neck < -0.15 && o.w < 0.6 && o.shoved < 0.05 && !(o.left > 0.12), `${k}: mouth over the tank, steady ${s(o)}`);
     assert.ok(Math.abs(o.at - 138) < 5 && o.stream[0] && o.stream[1] > 0.015 && o.stream[1] < 0.08, `${k}: at the filler, with a thread of oil ${s(o)}`);
   }
@@ -145,7 +145,7 @@ try {
   assert.ok(!r.dry.lit && r.dry.burning && r.some.lit && r.some.oil < 0.5, `lighting needs oil and adds none ${s([r.dry, r.some])}`);
   assert.ok(r.both.held === 2 && r.both.oil > 0.9, `works with the lantern in the other hand ${s(r.both)}`);
   assert.ok(r.home < 0.06, `comes back to its drawer ${r.home}`);
-  console.log('[PASS] Tips itself over the lantern, fills it in about 4 s, lights nothing, pours nowhere else');
+  console.log('[PASS] Tips itself over the lantern, fills it in about 8 s, lights nothing, pours nowhere else');
   const c = r.sounds;
   assert.ok(c.bottlePane.glass && !c.bottlePane.window && c.bottleFloor.glass, `the bottle tinks ${s(c)}`);
   assert.ok(c.mugPane.window && c.mugPane.metalSmall && c.cratePane.window && c.cratePane.crate && c.mugDoor.window, `hard things tink on a pane ${s(c)}`);

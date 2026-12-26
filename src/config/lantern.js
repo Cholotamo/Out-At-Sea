@@ -36,7 +36,7 @@ export var LAMP_FLICKER = 0.045;         // share of the brightness that comes a
 export var LAMP_FAR_AWAY = 6;            // m from the eye: shadows then redrawn a side at a time
 
 /* ================= Oil ================= */
-export var LAMP_BURN_S = 60;             // a full lantern; 420 once accepted (docs/cabin-design.md)
+export var LAMP_BURN_S = 420;            // a full lantern
 export var LAMP_LOW_OIL = 0.25;          // share of the oil below which it burns low
 export var LAMP_LOW = 0.42;              // brightness burning low; there is only that and full
 export var LAMP_CATCH_LOW_S = 1.2;       // burns low this long after catching

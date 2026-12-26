@@ -7,6 +7,7 @@
 import { THREE } from "../lib/three.js";
 import { EYE, LAYER_NO_SHADOW } from "../config/boat.js";
 import {
+  CLUTCH_MODES,
   FLOOR_POINT_MAX_H,
   FLOOR_POINT_MIN_H,
   FLOOR_PROP_TOP_MAX_H,
@@ -183,9 +184,9 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
       lastPlayerYaw: player.yaw,
       stallTimer: 0
     },
-    // Every new grab starts in rotate with the hand target
+    // Every new grab starts in window-wipe with the hand target
     // back on the centre ray, whatever the last hold did.
-    clutchMode: "rotate", clutchEngaged: false,
+    clutchMode: CLUTCH_MODES[0], clutchEngaged: false,
     offsetLat: 0, offsetVert: 0,
     // "dragged" class only (physics/dragHold.js): off the floor yet, upright
     // servo ramp, being hoisted over a step, and recent hand heights.

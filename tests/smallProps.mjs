@@ -133,7 +133,7 @@ async function run() {
         step(60, () => { t.player.yaw += 0.03; o.minUp = Math.min(o.minUp, up(p)); });
         step(150); o.after = spin(p);
         const hold = t.getHeld();
-        t.beginClutch(hold);
+        while (hold.clutchMode !== 'rotate') t.cycleClutchMode(hold); t.beginClutch(hold);
         step(40, () => t.applyClutchDrag(0, 6, 'mouse'));
         o.tipped = up(p);
         t.endClutch(hold); step(150); o.settled = spin(p);

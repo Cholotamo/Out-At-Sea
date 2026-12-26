@@ -193,7 +193,7 @@ async function run() {
       fresh();
       let [d, td] = track();
       const h1 = heading();
-      t.beginClutch(); step(40, () => { t.applyClutchDrag(4, 6, 'desktop'); td(); }); t.endClutch(); step(40, td);
+      while (t.getHeld().clutchMode !== 'rotate') t.cycleClutchMode(t.getHeld()); t.beginClutch(); step(40, () => { t.applyClutchDrag(4, 6, 'desktop'); td(); }); t.endClutch(); step(40, td);
       out.rotate = { ...d, d: Math.atan2(Math.sin(heading() - h1), Math.cos(heading() - h1)), held: held() };
 
       // 4. Hand well up lifts it, lowering sets it back, and it cannot be thrown off the floor.
@@ -207,7 +207,7 @@ async function run() {
       step(60, (i) => { t.player.pitch = p0 * (1 - 0.85 * Math.min(1, i / 15)); });
       out.quickRaise = { up: at().y - HALF - FLOOR, held: held() };
       fresh();
-      t.cycleClutchMode(); t.beginClutch(); step(60, () => t.applyClutchDrag(0, -5, 'desktop')); t.endClutch();
+      while (t.getHeld().clutchMode !== 'window') t.cycleClutchMode(t.getHeld()); t.beginClutch(); step(60, () => t.applyClutchDrag(0, -5, 'desktop')); t.endClutch();
       out.wipe = { up: at().y - HALF - FLOOR, held: held() };
       fresh();
       t.player.pitch = 0.12; step(80);

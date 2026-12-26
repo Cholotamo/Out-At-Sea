@@ -334,7 +334,7 @@ async function run() {
       const hold = cf.grabAtWorldOffset(crate, { x: 0, y: 0, z: 0.275 }, 0.85);
       cf.stepFrames(35);
 
-      t.beginClutch(hold);
+      while (hold.clutchMode !== 'rotate') t.cycleClutchMode(hold); t.beginClutch(hold);
       t.applyClutchDrag(233, 0, 'desktop', hold); // ~60° horizontal drag (233 * 0.0045 ≈ 1.05 rad)
       cf.stepFrames(60);
       t.endClutch(hold);
@@ -383,7 +383,7 @@ async function run() {
       if (!hold) throw new Error('T5: failed to grab wrench');
       cf.stepFrames(45);
 
-      t.beginClutch(hold);
+      while (hold.clutchMode !== 'rotate') t.cycleClutchMode(hold); t.beginClutch(hold);
       t.applyClutchDrag(0, 120, 'desktop', hold);
       cf.stepFrames(60);
       t.endClutch(hold);

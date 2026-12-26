@@ -13,7 +13,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap an object: grab that exact point
 - Double-tap a held item: release that hand
 - Spread / pinch: pull in / push out
-- Swipe with two fingers together: move the held item in its grab mode (rotate / window-wipe / table-wipe)
+- Swipe with two fingers together: move the held item in its grab mode (window-wipe at first / table-wipe / rotate)
 - Pull a small item to your hip and keep spreading: pocket it
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand
@@ -28,7 +28,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
 - Q / E: switch or select hand
-- T: change grab mode (rotate / window-wipe / table-wipe)
+- T: change grab mode (window-wipe / table-wipe / rotate)
 - R + mouse: move the held item in its grab mode
 - M: mute / unmute audio
 

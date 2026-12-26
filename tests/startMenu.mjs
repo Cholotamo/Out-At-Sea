@@ -134,6 +134,7 @@ async function run() {
     await page.mouse.move(640, 360);
     await page.mouse.down();
     const got = await until('hold click grabs', (s) => s.held === 'mug');
+    assert.equal(got.mode, 'window', 'a new hold starts in window-wipe');
     await page.mouse.move(700, 360, { steps: 4 });
     await until('mouse looks', (s) => Math.abs(s.yaw - got.yaw) > 0.05);
     await page.mouse.move(640, 360, { steps: 4 });

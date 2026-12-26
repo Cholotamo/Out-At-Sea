@@ -142,7 +142,7 @@ async function run() {
       out.inHand = Math.hypot(target.x - h1.x, target.y - h1.y, target.z - h1.z);
       // Turned by the rotate gesture.
       const q0 = prop.body.rotation(), y0 = Math.atan2(q0.y, q0.w) * 2, held = t.holdForProp(prop);
-      t.beginClutch(held); for (let i = 0; i < 20; i++) { t.applyClutchDrag(12, 0, held); step(1); } step(20);
+      while (held.clutchMode !== 'rotate') t.cycleClutchMode(held); t.beginClutch(held); for (let i = 0; i < 20; i++) { t.applyClutchDrag(12, 0, held); step(1); } step(20);
       const q1 = prop.body.rotation(); out.turned = Math.abs(Math.atan2(Math.sin(Math.atan2(q1.y, q1.w) * 2 - y0), Math.cos(Math.atan2(q1.y, q1.w) * 2 - y0)));
       t.endClutch(held);
       // 3. Brought near, the magnet does the rest, from a hand 25 cm off.

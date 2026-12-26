@@ -23,7 +23,7 @@ export var POUR = {
   letGoS: 1.0,             // back to the hand once full
   settled: 0.035           // pours only when it is this near
 };
-export var FILL_S = 4;     // an empty lantern to full
+export var FILL_S = 8;     // an empty lantern to full
 /** A pour goes on until full, and none starts above this: a burning lantern just filled
     would otherwise call for a drop more at once, over and over. */
 export var REFILL_BELOW = 0.9;

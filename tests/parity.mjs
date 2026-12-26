@@ -239,6 +239,8 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
 
     // --- Scenario 3: clutch mode cycle & drag ---
     const heldW = t.getHeld();
+    // New holds start in another mode than the baseline's; compare from the same one.
+    while (heldW && heldW.clutchMode !== 'rotate') t.cycleClutchMode(heldW);
     const m0 = heldW ? heldW.clutchMode : null;
     t.cycleClutchMode(heldW);
     const m1 = heldW ? heldW.clutchMode : null;

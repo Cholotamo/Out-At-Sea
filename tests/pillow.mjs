@@ -134,7 +134,7 @@ async function run() {
         o.gap = heldSpot().distanceTo(t.computeHandTarget(t.getHeld()));
         step(40, () => { l.yaw += 0.04; }); step(200); o.turned = spin();
         const h = t.getHeld();
-        t.beginClutch(h); step(30, () => t.applyClutchDrag(6, 0, 'mouse')); t.endClutch(h); step(200);
+        while (h.clutchMode !== 'rotate') t.cycleClutchMode(h); t.beginClutch(h); step(30, () => t.applyClutchDrag(6, 0, 'mouse')); t.endClutch(h); step(200);
         o.rotated = spin();
         t.releaseGrab(false);
         o.middleAgain = pillow.body === pillow.pieces[1].body;
