@@ -166,7 +166,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
 - **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
   lantern catches after about a second at its fuse, coming up low, then full.
   An empty lantern never catches. Works wherever the lantern is, the other hand included.
-  The lighter alone is drawn, from about 27 cm, to
+  The lighter alone is drawn to
   one place, the fuse: a pale wick on the tank's shoulder. It leans in there, lid behind the
   flame where it can. Being near, or touching the lantern elsewhere, does not light it
   (2026-12-26; a slighter pull, and any part of the base, were tried first). Only a dark lantern opens it, only in the
@@ -176,8 +176,8 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   - Its flame is a few bright flat shapes with a dotted halo, and tints things within
     about 25 cm in two dotted bands. It casts no shadows. Check with `?perf=1`.
 - **Oil bottle:** glass, no cap, never runs dry. Near the lantern a magnet draws its
-  mouth to the lantern's base and tips it by itself; it pours for as long as it is
-  held there. The mouth always goes to the one filler, a small brass neck on the
+  mouth to the lantern's base and tips it by itself; it pours until the lantern is full, then
+  goes back to the hand, and pours again only once a tenth has burned (2026-12-26). The mouth always goes to the one filler, a small brass neck on the
   tank's shoulder, whichever side the bottle comes from (2026-12-26; pouring anywhere round
   the base felt wrong).
   A thin, slow trickle, full in about 4 s, and

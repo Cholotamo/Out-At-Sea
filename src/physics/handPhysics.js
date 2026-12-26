@@ -473,6 +473,8 @@ export function applyJointServo(hold, prop, grabWorld) {
         z: axisW.z * torque }, true);
   }
 }
+/** A hand's pull on a loose thing: N per metre, per kg. */
+export var HAND_SPRING = 60;
 export function applyHandForce(hold) {
   // A pair released by the other hand's grip-break
   // earlier in this same substep pulls no more.
@@ -545,7 +547,7 @@ export function applyHandForce(hold) {
       prop.tuning.pairForceMul) {
     handMul *= prop.tuning.pairForceMul;
   }
-  var kp = (prop.hand ? prop.hand.kp : m * 60) * handMul;
+  var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul;
   var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul;
   var maxForce = (prop.hand ? prop.hand.maxForce :
     m * 9.81 * 5) * handMul;

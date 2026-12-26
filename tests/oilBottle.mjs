@@ -70,13 +70,21 @@ try {
     // 3. Near an empty dark lantern: drawn in, tips, fills, and leaves it dark.
     const run = (side, gap = 0.2) => {
       const o = { shoved: 0 }; inHand(bottle, side); near(bottle, gap); let n = 0;
-      step(420, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; if (n > 60) o.shoved = Math.max(o.shoved, len(lamp.prop.body.linvel())); });
-      const m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
+      step(420, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; { const v = len(lamp.prop.body.linvel()), k = o.full ? "left" : "shoved"; if (n > 60 && v > (o[k] || 0)) { o[k] = v; o[k + "At"] = n; } } if (n === o.pour + 200) o.mid = pose(); });
+      Object.assign(o, o.mid); delete o.mid; o.after = { up: axis(bottle).y, pouring: ob.pouring }; return o;
+    };
+    const pose = () => { t.syncBoatVisual(); t.syncPropMeshes(); t.updateOilStream(); const o = {}, m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
       o.mouth = { r: Math.hypot(a.x + m.x * k - b.x, a.z + m.z * k - b.z), up: a.y + m.y * k - b.y + 0.065 }; o.neck = m.y; o.w = len(bottle.body.angvel());
       o.at = t.lanternAngle(a);
       o.stream = [ob.stream.visible, ob.stream.scale.y]; o.on = lamp.prop.magnet.connected; o.lit = lamp.lit; return o;
     };
     out.right = run(1); lamp.oil = 0; out.left = run(-1);
+    // Full, held there and burning: nothing until a tenth has gone, then one pour, not many.
+    { lamp.oil = 1; lamp.lit = true; lamp.litFor = 9; let on = 0, was = false, first = 0, lowest = 1; step(720, (i) => { if (ob.pouring && !was) { on++; first = first || lamp.oil; } was = ob.pouring; lowest = Math.min(lowest, lamp.oil); }); out.full = { on, first, lowest }; }
+    // Looking away parts them soon, and gently.
+    { lamp.lit = false; lamp.oil = 0; inHand(bottle); near(bottle, 0.2); step(150, () => { lamp.oil = Math.min(lamp.oil, 0.2); }); const p0 = l.pitch, was = ob.pouring; let loose = 0, fast = 0;
+      for (let i = 1; i <= 160; i++) { l.pitch = p0 - i * 0.25 / 57.3; step(1); lamp.oil = 0.2; if (!ob.pouring && !loose) loose = i * 0.25; fast = Math.max(fast, len(bottle.body.linvel())); } out.part = { was, loose, fast }; }
+    inHand(bottle); near(bottle, 0.2); step(150);
     l.yaw += 1.6; step(90); out.away = { up: axis(bottle).y, pouring: ob.pouring, stream: ob.stream.visible };
 
     // 4. A lit one burning low comes back to full light.
@@ -125,9 +133,12 @@ try {
   for (const k of ['right', 'left', 'aft']) {
     const o = r[k];
     assert.ok(o.pour && o.full - o.pour > 200 && o.full - o.pour < 290 && !o.lit && o.on, `${k}: fills in about 4 s, stays dark ${s(o)}`);
-    assert.ok(o.mouth.r > 0.06 && o.mouth.r < 0.1 && o.mouth.up > 0.015 && o.mouth.up < 0.08 && o.neck < -0.15 && o.w < 0.4 && o.shoved < 0.12, `${k}: mouth over the tank, steady ${s(o)}`);
+    assert.ok(o.mouth.r > 0.06 && o.mouth.r < 0.1 && o.mouth.up > 0.015 && o.mouth.up < 0.08 && o.neck < -0.15 && o.w < 0.6 && o.shoved < 0.05 && !(o.left > 0.12), `${k}: mouth over the tank, steady ${s(o)}`);
     assert.ok(Math.abs(o.at - 138) < 5 && o.stream[0] && o.stream[1] > 0.015 && o.stream[1] < 0.08, `${k}: at the filler, with a thread of oil ${s(o)}`);
   }
+  for (const k of ['right', 'left', 'aft']) assert.ok(r[k].after.up > 0.95 && !r[k].after.pouring, `${k}: full, it stops and rights itself ${s(r[k].after)}`);
+  assert.ok(r.full.on === 1 && r.full.first < 0.901 && r.full.lowest > 0.85, `tops up once, below nine tenths ${s(r.full)}`);
+  assert.ok(r.part.was && r.part.loose < 22 && r.part.fast < 1.1, `looking away parts them soon and gently ${s(r.part)}`);
   assert.ok(r.away.up > 0.95 && !r.away.pouring && !r.away.stream, `rights itself when taken away ${s(r.away)}`);
   assert.ok(r.low.low < 0.5 && r.low.after === 1 && r.low.oil > 0.95 && r.low.lit, `a low one comes back to full light ${s(r.low)}`);
   assert.ok(!r.elsewhere.spilt && r.elsewhere.oil === 0.5, `pours nowhere else ${s(r.elsewhere)}`);

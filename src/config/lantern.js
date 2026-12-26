@@ -17,6 +17,9 @@ export var LANTERN = { mass: 1.2, baseR: 0.085, bodyR: 0.066, bottom: -0.115, ca
     and neither thing used on them hides the other. */
 export var FILLER = { angle: 138 * Math.PI / 180, r: 0.075, tube: 0.011, top: 0.013 };
 export var FUSE = { angle: 228 * Math.PI / 180, r: 0.07, tube: 0.007, top: 0.02 };
+/** Drawing a held lighter or bottle to its fitting, by how far off the hand is, in m: all the
+    lantern's within `full`, all the hand's beyond `gone`. It lets go some 12 degrees off aim. */
+export var DRAW = { full: 0.15, gone: 0.22, deep: 0.5, damp: 8, lean: 0.5 };
 /** Where the handle rests on the roof hook: over the middle of the table. */
 export var LANTERN_HOOK = {
   x: (TABLE.x0 + TABLE.x1) / 2, y: CABIN_CEILING_Y - 0.1, z: (TABLE.z0 + TABLE.z1) / 2

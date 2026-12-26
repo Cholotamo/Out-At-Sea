@@ -19,18 +19,15 @@ export var LIGHTER_AT_FUSE = {
   waitTurn: 0.4,           // rad: until turned to within this it waits,
   waitOut: 0.045, waitUp: 0.015   // this much further out and up
 };
-/** From its middle to that place, m. */
-export var LIGHTER_NEAR = 0.27;          // opens
-export var LIGHTER_FAR = 0.35;           // shuts again
+/** From where the hand has it to that place, m. How it is drawn there: `DRAW`, config/lantern.js. */
+export var LIGHTER_NEAR = 0.20;          // opens
+export var LIGHTER_FAR = 0.26;           // shuts again
 export var LIGHTER_TOUCH = 0.015;        // close enough to be at the fuse: only then does it light.
                                          // Once there the swell may shake it a little further off
 export var LIGHTER_STRIKE_S = 0.3;       // from lid to flame
 export var LIGHTER_CATCH_S = 1.0;        // flame held at the fuse before it catches
 export var LIGHTER_LID_S = 0.07;
 export var LIGHTER_LID_ANGLE = 2.0;
-/** Draws the lighter, never the lantern, to the fuse: N, fading to nothing at `range`,
-    and N per m/s against the speed between them. The hand's own pull is 9 N per metre. */
-export var LIGHTER_PULL = { force: 2.6, range: 0.28, damp: 2 };
 
 /* ================= Flame ================= */
 export var FLAME = { h: 0.04, r: 0.0085, halo: 0.055 };

@@ -377,7 +377,7 @@ function buildOilBottle() {
   bottle.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
   bottle.group.quaternion.copy(bottle.spawnQuat);
   bottle.tip = { neck: new THREE.Vector3(0, 1, 0), amount: 0 };
-  worldState.oilBottle = { prop: bottle, stream: stream, tipping: false, pouring: false, pourFor: 0 };
+  worldState.oilBottle = { prop: bottle, stream: stream, filling: false, drawn: 0, tipping: false, pouring: false, pourFor: 0 };
 }
 
 // An old storm lantern. Its light is in render/lampLight.js, its hook a magnet.

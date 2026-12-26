@@ -10,6 +10,7 @@
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
+  DRAW,
   LAMP_BURN_S,
   LAMP_CATCH_LOW_S,
   LAMP_LOW,
@@ -24,7 +25,6 @@ import {
   LIGHTER_FAR,
   LIGHTER_LID_S,
   LIGHTER_NEAR,
-  LIGHTER_PULL,
   LIGHTER_STRIKE_S,
   LIGHTER_TOUCH
 } from "../config/lighter.js";
@@ -34,6 +34,8 @@ import { worldState } from "../state/world.js";
 import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
+import { lookDir } from "../interaction/grab.js";
+import { computeHandTarget, HAND_SPRING } from "./handPhysics.js";
 
 /** Out, from a hand or the sea. The oil stays as it was. */
 export function putOut(lantern) {
@@ -100,9 +102,10 @@ function stepLighter(lighter, lantern) {
   var inHand = !!hold && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
   var pose = inHand && fusePose(lighter, lamp);
   if (pose) tip.quat.copy(pose.quat);
-  var gap = pose && pose.middle.sub(prop.body.translation()), dist = pose ? gap.length() : Infinity;
+  var dist = pose ? pose.middle.distanceTo(prop.body.translation()) : Infinity;
+  var off = pose ? handOff(prop, lamp, hold, pose.middle) : Infinity, pull = drawAt(off);
   // Open, it stays open beside the lantern it has just lit; a lit one never opens it.
-  var wanted = inHand && !lamp.inWater && (lighter.open ? dist < LIGHTER_FAR : dist < LIGHTER_NEAR && !lantern.lit);
+  var wanted = inHand && !lamp.inWater && off < (lighter.open ? LIGHTER_FAR : lantern.lit ? 0 : LIGHTER_NEAR);
   if (wanted !== lighter.open) {
     lighter.open = wanted;
     lighter.openFor = 0;
@@ -111,7 +114,7 @@ function stepLighter(lighter, lantern) {
   }
   lighter.lid += ((lighter.open ? 1 : 0) - lighter.lid) * (1 - Math.exp(-PHYS_DT / LIGHTER_LID_S));
   var B = LIGHTER_AT_FUSE, drawn = lighter.open && !lantern.lit;
-  lighter.leaning = drawn && dist < LIGHTER_PULL.range;
+  lighter.leaning = drawn && pull > DRAW.lean;
   tip.amount = inHand ? tip.amount + ((lighter.leaning ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / B.leanS)) : 0;
   lighter.touching = drawn && dist < (lighter.touching ? 2.5 : 1) * LIGHTER_TOUCH && tip.quat.angleTo(quatOf(prop.body)) < B.waitTurn;
   if (!lighter.open) return;
@@ -121,7 +124,7 @@ function stepLighter(lighter, lantern) {
     lighter.heat = 0;
     click(lighter, 0.8);
   }
-  if (drawn) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
+  if (drawn) drawTo(prop, lamp, hold, pose.middle, pull);
   if (!lighter.touching) lighter.heat = 0;
   else if (lighter.burning) {
     lighter.heat += PHYS_DT;
@@ -129,16 +132,35 @@ function stepLighter(lighter, lantern) {
   }
 }
 
-/** Draw a held thing across `gap` to its place at the lantern, with a pull `P` (force,
-    range, damp). The lantern feels nothing of it. Held bodies have their forces cleared
-    after each step. */
-export function drawTo(prop, lamp, gap, dist, P) {
-  if (dist >= P.range) return;
-  var v = prop.body.linvel(), w = lamp.body.linvel();
-  var fade = 1 - (dist / P.range) * (dist / P.range);
-  prop.body.addForceAtPoint(gap.multiplyScalar(P.force * Math.min(1, dist / 0.01) / (dist || 1))
-    .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(P.damp))
-    .clampLength(0, P.force).multiplyScalar(fade), prop.body.translation(), true);
+/** How far the hand wants a held thing's middle from the lantern or from `place` beside it,
+    or anywhere between, in m: looking at either will do. Too near or too far counts less
+    than to the side, so that looking away is what parts them. */
+export function handOff(prop, lamp, hold, place) {
+  var look = lookDir(), goal = handGoal(prop, hold), to = new THREE.Vector3().copy(lamp.body.translation());
+  function flat(v) { return v.addScaledVector(look, (DRAW.deep - 1) * v.dot(look)); }
+  var off = flat(goal.sub(place)), across = flat(to.sub(place));
+  var along = Math.max(0, Math.min(1, off.dot(across) / (across.lengthSq() || 1)));
+  return off.addScaledVector(across, -along).length();
+}
+function handGoal(prop, hold) {
+  return computeHandTarget(hold).sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
+}
+
+/** How much of a held thing the lantern has, 0..1, for a hand `off` from its place. It goes
+    by where the hand is, not the thing, so it lets go as readily as it takes hold. */
+export function drawAt(off) {
+  var t = Math.max(0, Math.min(1, (off - DRAW.full) / (DRAW.gone - DRAW.full)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** Move the hand's own spring over to `place` by `amount`, by way of `via`. No pull of
+    its own is added, so nothing snaps. Never pulls the lantern. */
+export function drawTo(prop, lamp, hold, via, amount) {
+  if (amount <= 0) return;
+  var v = prop.body.linvel(), w = lamp.body.linvel(), m = prop.mass * amount;
+  prop.body.addForceAtPoint(via.clone().sub(handGoal(prop, hold)).multiplyScalar(m * HAND_SPRING)
+    .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
+    prop.body.translation(), true);
 }
 
 /** Once per substep, after the hands' forces and before the step. */

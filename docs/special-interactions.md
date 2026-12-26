@@ -73,14 +73,21 @@ runs it. An entry binds a loose prop with compound colliders either to a hinged
 
 - Not a `MAGNETS` entry: they never join, and the lantern can be anywhere, moving or in
   the other hand. `src/physics/fire.js` runs it, with the lantern's oil.
-- The lighter alone is drawn, from about 27 cm, to the fuse, one fixed place on the lantern
+- The pull, for the lighter and the bottle alike (`DRAW`, `drawTo()`), adds no force of its
+  own: it moves the hand's own spring over to the place. How much goes by where the hand is
+  aimed, not where the thing is, so it lets go as readily as it takes hold. Looking 13 to 20
+  degrees away parts them. A force that held the thing itself took 28 to 36, then snapped.
+- Aiming at the lantern or at the fitting both count; too near or far counts half.
+- The lighter alone is drawn to the fuse, one fixed place on the lantern
   (`FUSE` in `src/config/lantern.js`), and leans in there. Only there does it light; near, or
   touching elsewhere, is not enough. The pull ends once the lantern is lit.
 
 ## The oil bottle and the lantern
 
 - Like the lighter, not a `MAGNETS` entry; `src/physics/pour.js` runs it. The bottle alone
-  is drawn, from about 35 cm, and the hand has to go about that far to take it away.
+  is drawn.
+- Full, it stops pouring and goes back to the hand over a second, so it does not knock the
+  lantern. It is not drawn again until a tenth has burned away (`REFILL_BELOW`).
 - The bottle's middle is drawn to its pouring place, a little high at first so the neck
   clears the tank's rim, and only there does it tip. It pours once settled, neck down.
 - It always pours into the filler (`FILLER`), drawn round the lantern and out from under its

@@ -163,6 +163,7 @@ var GROUPS = {
   pour: {
     keys: ["cont_pour"],
     urls: [oilPouringUrl],
+    xfade: 0.6,   // glugs, so its ends need longer to blend
     trims: [1.0]
   },
   hinge: {
@@ -307,18 +308,18 @@ export function startContinuous(ctx) {
       continue;
     }
     for (var j = 0; j < grp.keys.length; j++) {
-      (function (key, url) {
+      (function (key, url, xfade) {
         tasks.push(
           loadBuffer(key, url).then(function (rawBuf) {
             if (!rawBuf) return null;
             var baked = bakeSeamlessLoopBuffer(
-              ctx, rawBuf, CONT_LOOP_TRIM_SEC, CONT_LOOP_XFADE_SEC
+              ctx, rawBuf, CONT_LOOP_TRIM_SEC, xfade || CONT_LOOP_XFADE_SEC
             );
             audioState.buffers[key] = baked;
             return baked;
           })
         );
-      })(grp.keys[j], grp.urls[j]);
+      })(grp.keys[j], grp.urls[j], grp.xfade);
     }
   }
   audioState.continuousDecodePromise = Promise.all(tasks).then(function (results) {
