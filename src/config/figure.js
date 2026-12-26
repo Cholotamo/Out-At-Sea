@@ -340,6 +340,7 @@ export var PLAYER_FIGURE = {
   footAhead: 0.05, footHalf: 0.125, clear: 0.07,
   // Turning: how far the hips go towards a sideways walk, may be from the view, and draw the chest along.
   hipsRound: 1.1, twist: 1.1, chestLag: 0.3,
+  peekTwist: 0.35,       // share of a look aside that the chest goes along with, leaning on the rail
   armSwing: 0.32, foreSwing: 0.42,
   // Looking down it tips its chest a little; near its own feet it bows, stepping back under its head.
   lookDown: 0.1, lookBack: 0.12, bow: 0.4, bowFrom: 0.7, bowOver: 0.75, stepBack: 0.2, neck: 0.95,

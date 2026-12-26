@@ -9,18 +9,19 @@
 import { THREE } from "../../lib/three.js";
 import { EYE } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
+import { PEEK } from "../../config/peek.js";
 import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
 import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { capElbow, peekWorld } from "../peek.js";
+import { capElbow, capUnder, peekWorld } from "../peek.js";
 import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
 var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
-var _q = new Q(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
+var _q = new Q(), _p = new V(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
 
 // Lengths, from the joints in config/figure.js.
 export var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
@@ -67,30 +68,34 @@ function point(limb, a, b, front) {
   limb.at.copy(a);
   limb.turn.setFromRotationMatrix(_m);
 }
-/** Two limbs reaching from `a` to `b`, bending towards `front`, stretched if that is too far. */
-export function reach(upper, lower, a, b, l1, l2, front) {
+/** Two limbs reaching from `a` to `b`, bending towards `front`, stretched if that is too far. Their own fronts face
+ * that way too, as on a leg, unless given: `faces`. */
+export function reach(upper, lower, a, b, l1, l2, front, faces) {
   var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
   l1 *= long; l2 *= long;
   var along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
   var dir = b.clone().sub(a).normalize();
   var side = front.clone().addScaledVector(dir, -front.dot(dir)).normalize();
   var joint = a.clone().addScaledVector(dir, along).addScaledVector(side, out);
-  point(upper, a, joint, front); point(lower, joint, b, front);
+  point(upper, a, joint, faces || front); point(lower, joint, b, faces || front);
   upper.long = lower.long = long;
 }
 
-/** Which way an arm from `a` to `b` bends for its elbow to be at height `y`, or as near as can be, on the side of `out`.
- * `keep.bend` remembers which side that was, so that a hand passing under the shoulder does not flip it. */
-function elbowAt(pole, a, b, y, out, keep) {
-  var dir = new V().copy(b).sub(a), d = Math.max(0.05, dir.length()), l1 = UPPER_ARM, l2 = FOREARM;
-  dir.divideScalar(d);
-  var along = Math.min(l1, (l1 * l1 - l2 * l2 + d * d) / (2 * d)), round = Math.sqrt(Math.max(1e-4, l1 * l1 - along * along));
-  var up = new V().copy(UP).addScaledVector(dir, -dir.y).normalize(), side = new V().crossVectors(dir, up);
-  var to = side.dot(out) * Math.sqrt(1 - dir.y * dir.y) * d;   // how far the hand is to the side that decides it, m
-  if (!keep.bend || to * keep.bend < -0.1) keep.bend = to < 0 ? -1 : 1;
-  side.multiplyScalar(keep.bend);
-  var c = Math.max(-1, Math.min(1, (y - a.y - dir.y * along) / (round * Math.max(0.05, up.y))));
-  return pole.copy(up).multiplyScalar(c).addScaledVector(side, Math.sqrt(1 - c * c));
+/**
+ * The elbow of an arm whose hand is planted. Its angles come first and the bones stretch to fit: it bends
+ * towards `ease`, always over the cap, out of walls and inboard of the hand (`sea`: the way out). Square to
+ * the line from shoulder to hand, as two bones would have it, only as far as that line is long enough to
+ * have a direction; so a hand passing right under the shoulder does not whirl it round. It trails a little.
+ */
+function settleElbow(e, shoulder, hand, ease, sea, dt) {
+  var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth(d / PEEK.elbowFirm);
+  var bend = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
+  var out = Math.sqrt(Math.max(0.004, UPPER_ARM * FOREARM - d * d / 4));
+  var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend, out);
+  e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
+  e.addScaledVector(sea, Math.min(0, _p.copy(hand).sub(e).dot(sea) - PEEK.elbowInside));
+  keepClear(e);
+  e.y = Math.max(e.y, capUnder(e));
 }
 
 /** Out of the wall it may be in (see clearOfWalls), for a point from the feet in world directions. */
@@ -114,7 +119,10 @@ function bringAlong(foot, hip, ankle) {
 export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
   var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
-  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag;
+  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag, peek = player.peek;
+  // Leaning on the rail the chest stays nearly square to it, and the head does the turning.
+  var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + yaw : view;
+  chest += wrap(square + wrap(view - square) * P.peekTwist - chest) * smooth(peek.by * 1.5);
   var bend = -player.pitch * (player.pitch > 0 ? P.lookBack : P.lookDown) + P.bow * bow();
 
   // A little uphill against the roll, like anyone keeping their feet.
@@ -126,7 +134,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
   turned(L.chest.turn, chest, bend).multiply(rec.chest);
   // Bent over the rail, out towards the sea.
-  var peek = player.peek, over = new V(), ahead = 0;
+  var over = new V(), ahead = 0;
   if (peek.tip) {
     boatLocalToWorldDir(peek.rail, over).setY(0).normalize();
     ahead = -(over.x * Math.sin(view) + over.z * Math.cos(view)) * peek.tip;
@@ -202,22 +210,35 @@ export function poseBody(pose, steps, hands, feet, dt) {
     var at = placeHand(hand, swinging, upper.at);
     if (!at) {
       hand.pole.copy(elbow).normalize();
-      var bent = fore.at.clone(), off = keepClear(bent);
-      if (!keepClear(swinging) && !off) return;
+      var bent = fore.at.clone(), walled = keepClear(bent);
+      if (!keepClear(swinging) && !walled) return;
       at = hand.at.copy(swinging);
     } else if (!hand.grip) keepClear(at);
+    var sea = new V(0, 0, -1).applyAxisAngle(UP, square);
+    if (hand.cap) {
+      // Where shoulder and hand pass each other the hand goes round in front of it: no elbow folds up flat.
+      var off = _v.copy(at).sub(upper.at), far = off.dot(sea), beside = off.addScaledVector(sea, -far).length() / PEEK.round;
+      at.addScaledVector(sea, Math.max(0, PEEK.round * Math.exp(-1.7 * beside * beside) - far));
+    }
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
-    if (hand.cap) elbowAt(elbow, upper.at, at, at.y + capElbow(), _w.set(foot.side * 0.6, 0, 0.8).applyAxisAngle(UP, view), hand.cap);
+    if (hand.cap) capElbow(elbow, foot.side).applyAxisAngle(UP, square);
     else if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
-    if (hand.cap && hand.pole.dot(elbow) < 0) hand.pole.addScaledVector(UP, 0.5);   // over the top, not through the arm
     hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate * (hand.cap ? 4 : 1)));
     var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
     // Beside a wall the elbow finds another way to bend.
     for (var n = 0; n < 4; n++) {
-      reach(upper, fore, top, end, UPPER_ARM, FOREARM, pole);
+      reach(upper, fore, top, end, UPPER_ARM, FOREARM, pole, pole.clone().negate());   // the thumb away from the elbow
       var joint = fore.at.clone();
       if (!keepClear(joint)) break;
       pole.copy(joint).sub(top).addScaledVector(_v.copy(end).sub(top).normalize(), -joint.sub(top).dot(_v)).normalize();
     }
+    if (hand.cap) {
+      settleElbow(hand.elbow, top, end, elbow, sea, dt);
+      // Palm down whichever way the arm lies: the thumb towards the other hand, ahead on an arm out to its side.
+      var thumb = new V().crossVectors(UP, _v.copy(end).sub(hand.elbow).normalize()).multiplyScalar(foot.side)
+        .add(_w.set(-0.3 * foot.side, 0, 0).applyAxisAngle(UP, square));
+      point(upper, top, hand.elbow, _p.copy(elbow).negate()); point(fore, hand.elbow, end, thumb);
+      upper.long = hand.elbow.distanceTo(top) / UPPER_ARM; fore.long = hand.elbow.distanceTo(end) / FOREARM;
+    } else hand.elbow.copy(fore.at);
   });
 }

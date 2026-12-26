@@ -128,12 +128,34 @@ try {
       return { far, leg, fast };
     });
   };
+  // Looking from side to side while leaning, on both sides of the boat and at the high rail.
+  const aside = async () => {
+    const page = await open();
+    return page.evaluate(() => {
+      const { t, l, F, step, stand, look, take, V, S } = window.kit, out = {}, L = F.pose.limbs, H = F.hands.all;
+      const thumb = (side) => new V(0, 0, -1).applyQuaternion(L[side + 'forearm'].turn);
+      for (const [name, x, z, yaw] of [['starboard', 3.43, 1, S], ['port', -3.43, 1, -S], ['stern', 0, 10.5, Math.PI]]) {
+        stand(x, z, yaw); look(-1.3); const o = out[name] = { jump: 0, arm: 0, above: -9, thumbs: 9, palm: 9, inboard: -9, fold: 9, along: [] }, was = {};
+        const n = new V(l.peek.rail.x, 0, l.peek.rail.z), right = new V(-n.z, 0, n.x);
+        const see = () => ['left ', 'right '].forEach((side, i) => { const e = L[side + 'forearm'].at, h = H.find((q) => q.side === (i ? 1 : -1));
+          o.jump = Math.max(o.jump, was[side] ? e.distanceTo(was[side]) : 0); was[side] = e.clone(); o.arm = Math.max(o.arm, L[side + 'forearm'].long);
+          { const a = L[side + 'upper arm'].at; o.inboard = Math.max(o.inboard, e.clone().sub(h.at).dot(n)); o.fold = Math.min(o.fold, a.clone().sub(e).angleTo(h.at.clone().sub(e))); }
+          o.above = Math.max(o.above, e.y - l.peek.rail.top); o.palm = Math.min(o.palm, new V(i ? 1 : -1, 0, 0).applyQuaternion(L[side + 'forearm'].turn).y); });
+        const rest = () => { step(40, see); ['left ', 'right '].forEach((side, i) => { if (!at) o.thumbs = Math.min(o.thumbs, thumb(side).dot(right) * (i ? -1 : 1)); });
+          o.along.push(H.map((h) => +h.at.dot(right).toFixed(2))); };
+        let at = 0; for (const to of [0, 0.7, -0.7, 1, 0]) { const from = at; step(30, (i, u) => { l.yaw = yaw + from + (to - from) * u; see(); }); at = to; rest(); }
+      }
+      // Holding something in front of it, the thumb is up, not down.
+      stand(1.5, 7, 0); take('lantern'); out.held = thumb('right ').y;
+      return out;
+    });
+  };
   const gentle = async () => {
     const page = await open({ reducedMotion: 'reduce' });
     return page.evaluate(() => { const { l, k, step, stand, S } = window.kit; stand(3.43, 1, S); l.pitch = -1.35; step(20); const early = k.by; step(100); return { early, by: k.by }; });
   };
-  const [v, h, w, g] = await Promise.all([views(), hands(), swell(), gentle()]);
-  const s = JSON.stringify; console.log(s(v), '\n' + s(h), '\n' + s(w), s(g));
+  const [v, h, w, g, a] = await Promise.all([views(), hands(), swell(), gentle(), aside()]);
+  const s = JSON.stringify; console.log(s(v), '\n' + s(h), '\n' + s(w), s(g), '\n' + s(a));
   assert.ok(v.sea.by === 0 && v.half.by > 0.3 && v.half.by < 0.7 && v.full.by > 0.99 && v.full.y < -0.3, `further down, further out ${s(v)}`);
   assert.ok(v.view.eye > 4.15 && v.cam < 0.02, `the eyes are out beyond the cap and the hull ${s(v.view)}`);
   assert.ok(v.up.by < 0.01 && v.up.jump < 0.08, `up again, smoothly back ${s(v.up)}`);
@@ -159,6 +181,13 @@ try {
   assert.ok(h.deck.by > 0.95 && !h.deck.pick, `no grabbing back through the rail ${s(h.deck)}`);
   assert.ok(w.far < 0.05 && w.leg < 1.2 && w.fast < 0.3, `steady in the swell ${s(w)}`);
   assert.ok(g.by > 0.95 && g.early < 0.75, `gentler with reduced motion ${s(g)}`);
+  for (const name of ['starboard', 'port', 'stern']) {
+    const q = a[name], [ahead, left, right] = q.along;
+    assert.ok(q.jump < 0.12 && q.arm < 1.25 && q.above < 0.18 && q.inboard < 0 && q.fold > 0.35, `${name}: looking aside, arms smooth, elbows low, inboard of the hands and never folded flat ${s(q)}`);
+    assert.ok(q.thumbs > 0.4 && q.palm > 0.5, `${name}: palms down, thumbs towards each other ${s(q)}`);
+    assert.ok(left.every((v, i) => v < ahead[i] - 0.05) && right.every((v, i) => v > ahead[i] + 0.05), `${name}: both hands go along with the look ${s(q.along)}`);
+  }
+  assert.ok(a.held > 0.2, `thumb up holding something ${a.held}`);
   assert.deepEqual(errors, []);
   console.log('Peek checks passed.');
 } finally { await browser.close(); }

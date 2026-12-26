@@ -97,7 +97,11 @@ export function capRest(side, near) {
   var k = player.peek, round = bulwarkRound();
   if (k.by < P.restFrom) return null;
   // Clear of the middle of the body, to that side of the way it faces the sea; wider, further out.
-  var s = k.rail.s + side * (P.restAside + P.restWider * k.by * (1 - k.rail.high));
+  // Both go along towards where it looks, the one behind across in front of the chest: left where it
+  // is, its own shoulder would come down on it and the elbow stick out.
+  var yaw = player.yaw - boatState.yaw, aside = Math.sin(yaw) * k.rail.z - Math.cos(yaw) * k.rail.x;
+  var s = k.rail.s + side * (P.restAside + P.restWider * k.by * (1 - k.rail.high)) + P.restAlong * aside;
+  if (side * aside < 0) s += Math.sign(aside) * P.restAcross * smooth((Math.abs(aside) - 0.12) / 0.1);
   return s + Math.round((near - s) / round) * round;
 }
 /** That place on the cap in the world: the further out the body leans, the nearer its outer edge. */
@@ -105,8 +109,24 @@ export function capPoint(s) {
   var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - P.restEdge) * k.by * (1 - k.rail.high);
   return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03, z: at.z + at.nz * out });
 }
-/** How high its elbow is from the hand: just clear of the cap; at the high rail it hangs. */
-export function capElbow() { return P.elbowUp - P.elbowHang * player.peek.rail.high; }
+/** How high the elbow of a hand on the cap must be, from the feet, for the arm not to cut through its edge. */
+export function capUnder(at) {
+  var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
+  return at.y + railTopNear(p.x, p.z) + P.elbowOver - p.y;
+}
+/** Which way that elbow would rather point, seen facing the rail: inboard, a little outwards, and down onto the cap. */
+export function capElbow(out, side) { return out.set(P.elbow.aside * side, P.elbow.up, P.elbow.back); }
+/** Where the player is along the way the rail runs, m. */
+export function alongRail() { return player.z * player.peek.rail.x - player.x * player.peek.rail.z; }
+/** A hand's place `s` on the cap, brought back towards the body until `far(s)` says it is near enough. */
+export function capWithin(s, far) {
+  if (!far(s)) return s;
+  var round = bulwarkRound(), near = player.peek.rail.s;
+  near += Math.round((s - near) / round) * round;
+  if (far(near)) return s;   // still on its way there
+  for (var n = 0; n < 6; n++) { var mid = (s + near) / 2; if (far(mid)) s = mid; else near = mid; }
+  return near;
+}
 
 /**
  * The bulwark is in the way between a held thing and the hand on its other side: up, then across.
