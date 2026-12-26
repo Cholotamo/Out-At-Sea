@@ -384,7 +384,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.27.1</div>
+      <div class="version" id="version">v0.27.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5200,7 +5200,7 @@ three/build/three.module.js:
     stride: 1,
     bobAmp: 0,
     bobTimer: 0,
-    peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, over: false, rail: null, lastX: NaN, lastZ: NaN },
+    peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, toes: 0, over: false, rail: null, lastX: NaN, lastZ: NaN },
     figure: null,
     bobY: 0,
     // Boat-local Y of the surface under the feet — the standing
@@ -5668,8 +5668,10 @@ three/build/three.module.js:
     // how far the eyes go out
     drop: { low: 0.4, high: -0.1 },
     // and down; at the high rail, up on the toes
-    tip: { low: 1.1, high: 0.3 },
+    tip: { low: 1.1, high: 0.08 },
     // how far the figure's back bends forward
+    toes: 1,
+    // and stands up on its toes, at the high rail
     // How far down the gaze is for the whole of it. It starts this share of the way from level
     // to where the cap would cover what is looked at.
     full: { low: 1.2, high: 0.75 },
@@ -19592,7 +19594,7 @@ three/build/three.module.js:
     var k = player.peek, yaw = player.yaw - boatState.yaw, down = -player.pitch;
     var lx = -Math.sin(yaw), lz = -Math.cos(yaw);
     if (!(Math.hypot(player.x - k.lastX, player.z - k.lastZ) < 0.5)) {
-      k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = 0;
+      k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = k.toes = 0;
       k.over = false;
     }
     k.lastX = player.x;
@@ -19615,6 +19617,7 @@ three/build/three.module.js:
       if (to === 0 && Math.abs(k[axis]) < 1e-4 && Math.abs(k[v]) < 1e-3) k[axis] = k[v] = 0;
     }
     k.by = k.rail ? clamp01((k.x * k.rail.x + k.z * k.rail.z) / mix(PEEK.out, k.rail.high)) : 0;
+    k.toes = k.by && k.rail.high > 0.5 ? k.by * PEEK.toes * smooth(k.rail.high * 2 - 1) : 0;
     k.tip = k.by ? k.by * mix(PEEK.tip, k.rail.high) : 0;
   }
   function peekWalkFactor(x, z) {
@@ -22713,11 +22716,12 @@ three/build/three.module.js:
     });
   }
   function placeFoot(foot2, feet, ankle, sole) {
-    var from = foot2.pitch > 0 ? -0.11 : HEEL, c = Math.cos(foot2.pitch), s = Math.sin(foot2.pitch);
+    var pitch = Math.max(foot2.pitch, player.peek.toes);
+    var from = pitch > 0 ? -0.11 : HEEL, c = Math.cos(pitch), s = Math.sin(pitch);
     var ahead = from * c + ANKLE * s - from, up = ANKLE * c - from * s;
     _v.set(foot2.at.x - Math.sin(foot2.yaw) * ahead, foot2.at.y + up, foot2.at.z - Math.cos(foot2.yaw) * ahead);
     ankle.copy(boatLocalToWorldPoint(_v)).sub(feet);
-    sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP$1, foot2.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -foot2.pitch));
+    sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP$1, foot2.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -pitch));
   }
   function point(limb, a, b, front2) {
     var y = _v.copy(a).sub(b).normalize(), z = _w.copy(front2).addScaledVector(y, -front2.dot(y)).normalize().negate();

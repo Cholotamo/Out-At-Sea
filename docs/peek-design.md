@@ -58,6 +58,8 @@ over something.
   little before the cap would come in the way, and stays smooth; what is needed for a clear view jumps.
 - **Elbows are placed by height,** just over the cap. Given only a direction to point, they stuck up like wings or
   flipped over as a hand passed under its shoulder.
+- **Tiptoes need heels.** Raising only the eyes just stretched the legs. The feet now tip up over the ball, and the back
+  stays nearly straight; stooped, it did not look like reaching up.
 - **When filming the figure, let the player walk to the rail.** Put a little inside it every frame, the push back out counts as
   walking, and the head bobs.
 - **The sway of the boat is left out** of that angle, or a gaze held still would rock the eyes in and out.

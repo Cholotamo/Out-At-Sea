@@ -35,7 +35,7 @@ export var player = {
   knockVx: 0, knockVz: 0,
   walking: false,
   bobPhase: 0, stride: 1, bobAmp: 0, bobTimer: 0,
-  peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, over: false, rail: null, lastX: NaN, lastZ: NaN },
+  peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, toes: 0, over: false, rail: null, lastX: NaN, lastZ: NaN },
   figure: null,
   bobY: 0,
   // Boat-local Y of the surface under the feet — the standing

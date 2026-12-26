@@ -5,7 +5,7 @@
  * A gaze that was already down on the deck when it came to the rail leaves the player upright.
  *
  * `player.peek` holds where the eyes are from where they would be upright (boat-local `x`, `y`, `z`),
- * `by` (0..1) how much of a full peek that is, `tip` how far the figure bends and `rail` which rail.
+ * `by` (0..1) how much of a full peek that is, `tip` how far the figure bends, `toes` how far its feet tip up and `rail` which rail.
  * Everything that starts from the eyes adds `peekWorld()`; the feet and the solid body stay put.
  */
 
@@ -52,7 +52,7 @@ export function updatePeek(dt) {
   var k = player.peek, yaw = player.yaw - boatState.yaw, down = -player.pitch;
   var lx = -Math.sin(yaw), lz = -Math.cos(yaw);
   if (!(Math.hypot(player.x - k.lastX, player.z - k.lastZ) < 0.5)) {   // put somewhere else
-    k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = 0;
+    k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = k.toes = 0;
     k.over = false;
   }
   k.lastX = player.x; k.lastZ = player.z;
@@ -76,6 +76,7 @@ export function updatePeek(dt) {
     if (to === 0 && Math.abs(k[axis]) < 1e-4 && Math.abs(k[v]) < 1e-3) k[axis] = k[v] = 0;
   }
   k.by = k.rail ? clamp01((k.x * k.rail.x + k.z * k.rail.z) / mix(P.out, k.rail.high)) : 0;
+  k.toes = k.by && k.rail.high > 0.5 ? k.by * P.toes * smooth(k.rail.high * 2 - 1) : 0;
   k.tip = k.by ? k.by * mix(P.tip, k.rail.high) : 0;
 }
 

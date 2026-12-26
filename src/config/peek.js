@@ -9,7 +9,8 @@ export var PEEK = {
   railLow: 1.02, railHigh: 1.45,       // heights of the cap those two are for
   out: { low: 0.78, high: 0.34 },      // how far the eyes go out
   drop: { low: 0.4, high: -0.1 },      // and down; at the high rail, up on the toes
-  tip: { low: 1.1, high: 0.3 },        // how far the figure's back bends forward
+  tip: { low: 1.1, high: 0.08 },        // how far the figure's back bends forward
+  toes: 1.0,                           // and stands up on its toes, at the high rail
   // How far down the gaze is for the whole of it. It starts this share of the way from level
   // to where the cap would cover what is looked at.
   full: { low: 1.2, high: 0.75 },

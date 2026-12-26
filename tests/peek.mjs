@@ -73,7 +73,7 @@ try {
       stand(3.3, 1, 0, -1.2); step(30, (i, u) => { l.yaw = S * u; }); step(40); out.turnedTo = now();
       stand(2.4, 5.5, S); look(-1.3); out.far = now();
       // High rails; nothing at the stern.
-      stand(2.2, -9, S + 0.3); look(-1.3); out.bow = { ...now(), top: k.rail.top };
+      stand(2.2, -9, S + 0.3); look(-1.3); { const L = F.pose.limbs, legs = ['left ', 'right ']; out.bow = { ...now(), top: k.rail.top, long: Math.max(...legs.map((s) => L[s + 'shin'].long)), ankle: Math.min(...legs.map((s) => L[s + 'foot'].at.y)), sole: k.toes }; }
       stand(0, 9.67, Math.PI); look(-1.3); out.stern = now();
       // Along the rail at half speed, still out; away from it, up and off as usual.
       const pace = () => { const x = l.x, z = l.z; step(30); return Math.hypot(l.x - x, l.z - z) * 2; };
@@ -139,6 +139,7 @@ try {
   assert.ok(v.walkedUp.x > 3.2 && v.walkedUp.by === 0 && v.turnedTo.by === 0, `a gaze already on the deck stays there ${s([v.walkedUp, v.turnedTo])}`);
   assert.ok(v.again.by > 0.99 && v.far.by === 0, `up and down again goes over; from afar nothing ${s([v.again, v.far])}`);
   assert.ok(v.bow.out > 0.25 && v.bow.out < 0.4 && v.bow.y > 0.05 && v.bow.top > 1.4 && v.stern.by === 0, `on its toes at the bow, nothing at the stern ${s([v.bow, v.stern])}`);
+  assert.ok(v.bow.sole > 0.8 && v.bow.ankle > 0.12 && v.bow.long < 1.06, `its heels up, legs not stretched ${s(v.bow)}`);
   assert.ok(v.along.by > 0.95 && v.along.pace > 0.8 && v.along.pace < 1.2 && v.away.by < 0.05 && v.away.x < 2.7, `half speed along, free to leave ${s([v.along, v.away])}`);
   assert.ok(v.pose.legs < 1.2 && v.pose.head > 0.5 && v.pose.hips < 0.3, `the figure bends at the hips ${s(v.pose)}`);
   assert.ok(v.pose.hands.every((q) => q.rests && q.x > 0.5 && q.x < 0.65 && Math.abs(q.y - 1.03) < 0.06), `both empty hands on the cap ${s(v.pose.hands)}`);

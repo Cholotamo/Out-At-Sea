@@ -50,13 +50,14 @@ function recorded(pose, steps, dt) {
   ORDER.forEach(function (name) { rec.turns[name].normalize(); });
 }
 
-/** Ankle and sole of a foot rolled `pitch` over its ball (or, toes up, its heel). */
+/** Ankle and sole of a foot rolled `pitch` over its ball (or, toes up, its heel). Up on its toes in a peek, at least that far. */
 function placeFoot(foot, feet, ankle, sole) {
-  var from = foot.pitch > 0 ? -BALL : HEEL, c = Math.cos(foot.pitch), s = Math.sin(foot.pitch);
+  var pitch = Math.max(foot.pitch, player.peek.toes);
+  var from = pitch > 0 ? -BALL : HEEL, c = Math.cos(pitch), s = Math.sin(pitch);
   var ahead = from * c + ANKLE * s - from, up = ANKLE * c - from * s;
   _v.set(foot.at.x - Math.sin(foot.yaw) * ahead, foot.at.y + up, foot.at.z - Math.cos(foot.yaw) * ahead);
   ankle.copy(boatLocalToWorldPoint(_v)).sub(feet);
-  sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP, foot.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -foot.pitch));
+  sole.copy(activeBoatQuat()).multiply(_q.setFromAxisAngle(UP, foot.yaw)).multiply(_q.setFromAxisAngle(RIGHT, -pitch));
 }
 
 /** Turn a hanging limb so it points from `a` to `b`, its front towards `front`. */
