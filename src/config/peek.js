@@ -19,6 +19,7 @@ export var PEEK = {
   facing: 0.45, aside: 0.1,            // cosine between the gaze and straight outboard: the same
   spring: 11, springGentle: 6,         // 1/s, critically damped: about 0.4 s; with reduced motion
   walk: 0.5,                           // share of the walking speed left, unless walking away
+  stem: { z: -9.9, none: 0.15, all: 0.4 },   // forward of `z`, none right over the stem, all of it this far beside it
   // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
   // that much wider leaning right out), and this far from the cap's outer edge then.
   restFrom: 0.3, restAside: 0.31, restWider: 0.18, restEdge: 0.07,

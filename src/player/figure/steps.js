@@ -7,7 +7,6 @@
  */
 
 import { THREE } from "../../lib/three.js";
-import { BOAT_SCALE } from "../../config/boat.js";
 import {
   CABIN_Z_AFT,
   DOORWAY_X_MAX,
@@ -20,7 +19,7 @@ import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { worldState } from "../../state/world.js";
-import { deckHalfWidthWorld } from "../../world/hull.js";
+import { insideBulwark, WALL_HALF } from "../../world/hull.js";
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 export function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -53,7 +52,7 @@ function settle(at, yaw) {
   return at;
 }
 function blocked(x, z) {
-  if (Math.abs(x) > deckHalfWidthWorld(z) - 0.175 * BOAT_SCALE - P.clear) return true;
+  if (insideBulwark(x, z) < WALL_HALF + P.clear) return true;
   return worldState.colliders.some(function (c) {
     return x > c.minX - P.clear && x < c.maxX + P.clear && z > c.minZ - P.clear && z < c.maxZ + P.clear;
   });
@@ -62,7 +61,7 @@ function blocked(x, z) {
 /** Is there a wall, or the bulwark, this far from the player? Furniture and the hatch can be leaned over. */
 export function leanBlocked(dx, dz) {
   var x = player.x + dx, z = player.z + dz;
-  return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function (c) {
+  return insideBulwark(x, z) < -WALL_HALF || worldState.colliders.some(function (c) {
     return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
   });
 }

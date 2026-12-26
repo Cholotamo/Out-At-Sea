@@ -104,7 +104,7 @@ src/
 
   world/
     buildHelpers.js           Geometry & collider helpers (box, cyl, tubeBetween, holed wall slabs with thin shadow casters, mergeGeos, addCollider)
-    hull.js                   Animated wave water plane, lofted hull shell, deck (shader hatch cutout, real opening over the cabin), bulwarks
+    hull.js                   Animated wave water plane, lofted hull shell, deck (shader hatch cutout, real opening over the cabin), bulwarks and their outline all round (`keepInside()`, `insideBulwark()`, `bulwarkAt()`), which keeps the player aboard and is what is leaned over
     cabin.js                  Deckhouse walls with real portholes (merged round brass fittings, shadow-only sun masks), cabin lining/floor/ceiling, companionway steps & side boards, player wall blockers
     furniture.js              Draws the furniture list plus panels/pulls/bands, merged to one mesh per material; player blockers
     drawers.js                The three drawers: open boxes on sliding joints, each its own group (and shadow)

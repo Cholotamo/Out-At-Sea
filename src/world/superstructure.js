@@ -196,6 +196,7 @@ export function buildAftMast() {
   // Chainplate on the aft face of the stem post, leaning with it.
   var stemPlate = box(0.16, 0.44, 0.05, std(0xa8b0b2), 0, 1.98, -6.76);
   stemPlate.rotation.x = 0.11;
+  addCollider(0, -6.78, 0.16, 0.1);   // it stands out where the two sides meet
   [1.86, 2.08].forEach(function (by) {   // bolt heads
     part(sceneState.boat, flatGeo(new THREE.SphereGeometry(0.026, 8, 6)),
       sceneState.materials.blackMat, 0, by, -6.72 + (by - 1.98) * 0.11);
@@ -292,18 +293,18 @@ export function buildDeckGear() {
 
 export function buildFenders() {
   var bowFender = part(sceneState.boat, flatGeo(new THREE.SphereGeometry(0.62, 12, 10)),
-    sceneState.materials.strawMat, 0, 1.18, -7.12);
+    sceneState.materials.strawMat, 0, 1.18, -7.35);
   bowFender.scale.set(0.82, 1.35, 0.62);
   [0.72, 1.18, 1.64].forEach(function (y) {
     var wrap = part(sceneState.boat, flatGeo(new THREE.TorusGeometry(0.46, 0.045, 6, 16)),
-      sceneState.materials.ropeMat, 0, y, -7.14);
+      sceneState.materials.ropeMat, 0, y, -7.37);
     wrap.scale.set(1, 0.55, 1);
   });
   // Fender lashings run in from the cap rails either side, kept
   // well clear of the forestay's stemhead eye on the centreline.
   [-1, 1].forEach(function (sign) {
     tubeBetween(new THREE.Vector3(sign * 0.72, 2.08, -6.65),
-                new THREE.Vector3(sign * 0.34, 1.72, -7.08), 0.03, sceneState.materials.ropeMat);
+                new THREE.Vector3(sign * 0.34, 1.72, -7.31), 0.03, sceneState.materials.ropeMat);
   });
   function tyre(x, y, z, rotY) {
     var t = part(sceneState.boat, flatGeo(new THREE.TorusGeometry(0.34, 0.135, 8, 16)), sceneState.materials.tyreMat, x, y, z);

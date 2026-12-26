@@ -164,7 +164,7 @@ belly. Ours looks first, so that it does not kick itself overboard.
   not better (11 falls in 144 instead of 6). Those 6, mostly by the hatch, still trip over its
   edge just after rising, and get up again.
 - **Dropping it in random poses near walls tests nothing:** limbs start inside them and stay stuck.
-- The deck stops 17 cm short of the stern wall, so "is there floor around it" also counts a
+- The deck stopped 17 cm short of the stern wall (until v0.28.0), so "is there floor around it" also counts a
   bulwark in between as safe. Before, it never got up from there at sea.
 - **Its own weight on the deck looks like a blow** while it lies there, so getting up
   only counts blows from loose objects.

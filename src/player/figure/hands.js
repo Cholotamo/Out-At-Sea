@@ -166,28 +166,28 @@ export function restOnThigh(hands, hand, thigh, walk) {
 /** Peeking, an empty hand rests on the rail's cap; a full one never does. Along the rail the hands
  * go one after the other, each staying where it is in between. */
 export function restOnCap(hands, hand, feet, dt) {
-  var want = hand.hold ? null : capRest(hand.side), cap = hand.cap;
+  var want = hand.hold ? null : capRest(hand.side, hand.cap ? hand.cap.s : 0), cap = hand.cap;
   if (want === null) {
     if (cap) { if (!hand.hold) changed(hand); hand.cap = null; }
     return;
   }
-  if (!cap) { changed(hand); cap = hand.cap = { z: want, want: want, speed: 0, from: 0, t: -1 }; }
+  if (!cap) { changed(hand); cap = hand.cap = { s: want, want: want, speed: 0, from: 0, t: -1 }; }
   if (dt > 0) cap.speed += ((want - cap.want) / dt - cap.speed) * (1 - Math.exp(-dt * 12));
   cap.want = want;
   var up = 0;
   if (cap.t < 0) {
-    var off = Math.abs(want - cap.z), other = hands.all[hand.side > 0 ? 1 : 0].cap;
+    var off = Math.abs(want - cap.s), other = hands.all[hand.side > 0 ? 1 : 0].cap;
     // The one further off goes first.
-    if (off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.z) > off + 0.02))) { cap.t = 0; cap.from = cap.z; }
+    if (off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) { cap.t = 0; cap.from = cap.s; }
   }
   if (cap.t >= 0) {
     cap.t += dt / C.handTime;
     var ahead = Math.max(-C.handOff, Math.min(C.handOff, cap.speed * C.handTime * 0.6)), u = Math.min(1, cap.t);
-    cap.z = cap.from + (want + ahead - cap.from) * smooth(u);
+    cap.s = cap.from + (want + ahead - cap.from) * smooth(u);
     up = C.handLift * Math.sin(Math.PI * u);
     if (u >= 1) cap.t = -1;
   }
-  hand.grip = (hand.grip || new V()).copy(capPoint(cap.z)).sub(feet);
+  hand.grip = (hand.grip || new V()).copy(capPoint(cap.s)).sub(feet);
   hand.grip.y += up;
 }
 

@@ -1,7 +1,8 @@
 /**
  * @module world/hull
  * Flat water plane, lofted tugboat hull shell, deck with fore-hatch and cabin openings,
- * bulwarks, cap rail, rub rail, and deck half-width query helpers.
+ * bulwarks, cap rail, rub rail, deck half-width query helpers, and the bulwark's outline all round
+ * (what keeps the player aboard, and what is leaned over).
  */
 
 import { THREE } from "../lib/three.js";
@@ -28,13 +29,82 @@ export function deckHalfWidth(z) {
   return 2.6;
 }
 
-/** The bulwark's cap from the deck edge (deckHalfWidthWorld), m: `inner` and `middle` inboard, `outer` outboard. */
-export var capEdges = { inner: 0.22 * BOAT_SCALE, middle: 0.09 * BOAT_SCALE, outer: 0.04 * BOAT_SCALE };
-/** Height of the top of the cap at this point along the boat. */
-export function railTopWorld(zWorld) {
-  var s = worldState.HULL_STATIONS, z = zWorld / BOAT_SCALE, i = 0;
-  while (i < s.length - 2 && z > s[i + 1].z) i++;
-  return ((s[i].deck + s[i + 1].deck) / 2 + 0.69) * BOAT_SCALE;
+/** The stern bulwark's centreline, port to starboard, and its height without the cap; the sides end just short of it. */
+export var STERN_WALL = [[-1.0, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1.0, 7.1]];
+export var STERN_TOP = 2.05;
+/** Half the thickness of the bulwark, and half the width of its cap, m. */
+export var WALL_HALF = 0.085 * BOAT_SCALE, CAP_HALF = 0.13 * BOAT_SCALE;
+
+/* ================= The bulwark all the way round =================
+   Its centreline in boat-local metres: from the stem down the starboard side, round the stern
+   and up the port side. A place on it is `s`, metres from the stem, to the right for whoever
+   looks out over it. It bulges outward everywhere, which the functions below rely on. */
+var outline = [], around = 0;
+function buildOutline() {
+  var side = [], stations = worldState.HULL_STATIONS;
+  stations.forEach(function (st, i) {
+    var next = stations[i + 1] || st;
+    side.push({ x: st.w - 0.09, z: st.z, top: (st.deck + next.deck) / 2 + 0.69 });
+  });
+  side.pop();   // the stern's own corner instead
+  side[side.length - 1].top = STERN_TOP + 0.07;
+  STERN_WALL.slice(2).reverse().forEach(function (p) { side.push({ x: p[0], z: p[1] + (p[0] === 1 ? 0.03 : 0), top: STERN_TOP + 0.07 }); });
+  var port = side.slice(0, -1).reverse().map(function (p, i) {
+    return { x: -p.x, z: p.z, top: i + 1 < side.length - 1 ? side[side.length - 3 - i].top : side[0].top };
+  });
+  var points = side.concat(port);
+  outline = []; around = 0;
+  points.forEach(function (a, i) {
+    var b = points[(i + 1) % points.length], dx = (b.x - a.x) * BOAT_SCALE, dz = (b.z - a.z) * BOAT_SCALE, long = Math.hypot(dx, dz);
+    outline.push({ x: a.x * BOAT_SCALE, z: a.z * BOAT_SCALE, dx: dx / long, dz: dz / long, nx: dz / long, nz: -dx / long,
+      s: around, long: long, top: a.top * BOAT_SCALE });
+    around += long;
+  });
+}
+/** How far a point is inside one stretch of the bulwark's centreline. */
+function inside(w, x, z) { return (w.x - x) * w.nx + (w.z - z) * w.nz; }
+function nearestWall(x, z) {
+  return outline.reduce(function (best, w) { return inside(w, x, z) < inside(best, x, z) ? w : best; });
+}
+/** How far inside the centreline of the bulwark a point is, m; negative outboard. */
+export function insideBulwark(x, z) { return inside(nearestWall(x, z), x, z); }
+/** Height of the top of the cap nearest this point. */
+export function railTopNear(x, z) { return nearestWall(x, z).top; }
+/** Move `at` (x, z) inboard until it is `clear` from the bulwark's centreline all round. */
+export function keepInside(at, clear) {
+  for (var pass = 0; pass < 4; pass++) {
+    outline.forEach(function (w) {
+      var short = clear - inside(w, at.x, at.z);
+      if (short > 0) { at.x -= w.nx * short; at.z -= w.nz * short; }
+    });
+  }
+}
+/** The place `s` where a level line from a point aboard, along dx, dz, meets the bulwark. */
+export function bulwarkAlong(x, z, dx, dz) {
+  var best = Infinity, s = 0;
+  outline.forEach(function (w) {
+    var rate = dx * w.nx + dz * w.nz;
+    if (rate <= 1e-6) return;
+    var t = inside(w, x, z) / rate;
+    if (t < best) { best = t; s = w.s + (x + dx * t - w.x) * w.dx + (z + dz * t - w.z) * w.dz; }
+  });
+  return s;
+}
+/** Once round the bulwark, m: `s` and `s + bulwarkRound()` are the same place. */
+export function bulwarkRound() { return around; }
+function centreAt(s) {
+  s = ((s % around) + around) % around;
+  var i = outline.length - 1;
+  while (i > 0 && outline[i].s > s) i--;
+  var w = outline[i], t = s - w.s;
+  return { x: w.x + w.dx * t, z: w.z + w.dz * t, top: w.top };
+}
+/** The bulwark at `s`: its centreline (`x`, `z`), the way out (`nx`, `nz`) over a metre, so that corners do not
+ * jerk, and the height of the cap (`top`). */
+export function bulwarkAt(s) {
+  var at = centreAt(s), a = centreAt(s - 0.5), b = centreAt(s + 0.5), long = Math.hypot(b.x - a.x, b.z - a.z);
+  at.nx = (b.z - a.z) / long; at.nz = (a.x - b.x) / long;
+  return at;
 }
 
 export function buildWaterAndHull() {
@@ -62,6 +132,7 @@ export function buildWaterAndHull() {
     { z: 6.8,   w: 1.66, deck: 1.39, keel: 0.46 },
     { z: 7.15,  w: 1.06, deck: 1.43, keel: 0.84 }
   ];
+  buildOutline();
 
   (function buildHull() {
     // Cross-section: port deck edge, down around the keel, up to starboard.
@@ -108,6 +179,8 @@ export function buildWaterAndHull() {
     var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = (CABIN_Z_AFT + 0.005) / BOAT_SCALE;   // just inside the lining
     var rows = worldState.HULL_STATIONS.map(function (st) { return { z: st.z, w: st.w }; });
     [cutFore, cutAft].forEach(function (z) { rows.push({ z: z, w: deckHalfWidth(z) }); });
+    // On under the stern bulwark, which bulges out past the last station.
+    rows.push({ z: 7.27, w: 0.59 }, { z: 7.33, w: 0.06 });
     rows.sort(function (a, b) { return a.z - b.z; });
     rows.forEach(function (st) {
       for (var j = 0; j < cols; j++) {
@@ -164,9 +237,9 @@ export function buildWaterAndHull() {
     }
   });
   (function sternBulwark() {
-    var pts = [[-1.0, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1.0, 7.1]];
+    var pts = STERN_WALL;
     for (var i = 0; i < pts.length - 1; i++) {
-      var top = 2.05, h = top - (DECK_Y - 0.05);
+      var top = STERN_TOP, h = top - (DECK_Y - 0.05);
       segmentBox(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1],
         DECK_Y - 0.05 + h / 2, h, 0.17, sceneState.materials.bulwarkMat);
       segmentBox(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1],

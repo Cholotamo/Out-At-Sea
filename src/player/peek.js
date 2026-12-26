@@ -14,7 +14,7 @@ import { PEEK as P } from "../config/peek.js";
 import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
-import { capEdges, deckHalfWidthWorld, railTopWorld } from "../world/hull.js";
+import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
@@ -23,14 +23,14 @@ function clamp01(t) { return Math.max(0, Math.min(1, t)); }
 function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 function mix(pair, high) { return pair.low + (pair.high - pair.low) * high; }
 
-/** The rail on one side (-1 port, 1 starboard) beside the player: which way is out, how far and how high it is. */
-function railBeside(side) {
-  // Over a metre, so that its corners do not turn the player.
-  var slope = deckHalfWidthWorld(player.z + 0.5) - deckHalfWidthWorld(player.z - 0.5);
-  var long = Math.hypot(1, slope), off = (deckHalfWidthWorld(player.z) - side * player.x) / long;
-  return { x: side / long, y: 0, z: -slope / long,
-    inner: off - capEdges.inner, outer: off + capEdges.outer,
-    top: railTopWorld(player.z) - player.feetY };
+/** The rail where the gaze meets it: which way is out, how far and how high it is, and where along it the player is. */
+function railAhead(lx, lz) {
+  var at = bulwarkAt(bulwarkAlong(player.x, player.z, lx, lz));
+  var off = (at.x - player.x) * at.nx + (at.z - player.z) * at.nz;
+  return { x: at.nx, y: 0, z: at.nz, s: bulwarkAlong(player.x, player.z, at.nx, at.nz),
+    inner: off - CAP_HALF, outer: off + CAP_HALF, top: at.top - player.feetY,
+    // Right over the stem the forestay is in the way of the face.
+    free: at.z > P.stem.z ? 1 : smooth((Math.abs(at.x) - P.stem.none) / (P.stem.all - P.stem.none)) };
 }
 
 /** Holding a door, hatch or drawer, or dragging the chair, the hands need the body where it is. */
@@ -40,7 +40,7 @@ function handsForbid() {
 
 function wanted(rail, down, lx, lz) {
   var facing = lx * rail.x + lz * rail.z;
-  rail.gate = smooth((P.far - rail.inner) / (P.far - P.near)) * smooth((facing - P.aside) / (P.facing - P.aside));
+  rail.gate = smooth((P.far - rail.inner) / (P.far - P.near)) * smooth((facing - P.aside) / (P.facing - P.aside)) * rail.free;
   rail.high = clamp01((rail.top - P.railLow) / (P.railHigh - P.railLow));
   rail.from = P.startShare * Math.atan2(Math.max(0, EYE - rail.top) * Math.max(P.facing, facing), rail.outer);
   rail.by = rail.gate * smooth((down - rail.from) / (mix(P.full, rail.high) - rail.from));
@@ -56,8 +56,7 @@ export function updatePeek(dt) {
     k.over = false;
   }
   k.lastX = player.x; k.lastZ = player.z;
-  var port = wanted(railBeside(-1), down, lx, lz), starboard = wanted(railBeside(1), down, lx, lz);
-  var rail = port.gate > starboard.gate ? port : starboard;
+  var rail = wanted(railAhead(lx, lz), down, lx, lz);
   if (rail.gate <= 0 || handsForbid()) k.over = false;
   else if (down <= rail.from) k.over = true;      // out at sea, above the cap: from here it may go over
   var by = k.over ? rail.by : 0;
@@ -92,18 +91,19 @@ export function peekWorld() {
   return boatLocalToWorldDir(player.peek);
 }
 
-/** How far along the boat (z) an empty hand of the figure belongs on the cap, or null when it does not rest. */
-export function capRest(side) {
-  var k = player.peek;
+/** Where along the rail (its `s`) an empty hand of the figure belongs on the cap, or null when it does not rest.
+ * Of the same place counted once more round, the one nearest `near`. */
+export function capRest(side, near) {
+  var k = player.peek, round = bulwarkRound();
   if (k.by < P.restFrom) return null;
   // Clear of the middle of the body, to that side of the way it faces the sea; wider, further out.
-  return player.z + k.rail.z * (k.rail.inner + k.rail.outer) / 2 + k.rail.x * side * (P.restAside + P.restWider * k.by * (1 - k.rail.high));
+  var s = k.rail.s + side * (P.restAside + P.restWider * k.by * (1 - k.rail.high));
+  return s + Math.round((near - s) / round) * round;
 }
 /** That place on the cap in the world: the further out the body leans, the nearer its outer edge. */
-export function capPoint(z) {
-  var k = player.peek, by = k.by * (1 - k.rail.high);
-  var inboard = capEdges.middle - (capEdges.middle + capEdges.outer - P.restEdge) * by;
-  return boatLocalToWorldPoint({ x: Math.sign(k.rail.x) * (deckHalfWidthWorld(z) - inboard), y: railTopWorld(z) + 0.03, z: z });
+export function capPoint(s) {
+  var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - P.restEdge) * k.by * (1 - k.rail.high);
+  return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03, z: at.z + at.nz * out });
 }
 /** How high its elbow is from the hand: just clear of the cap; at the high rail it hangs. */
 export function capElbow() { return P.elbowUp - P.elbowHang * player.peek.rail.high; }
@@ -116,13 +116,12 @@ export function overTheRail(hold, target, at) {
   var k = player.peek;
   if (!k.by && !hold.outboard || !k.rail) return;
   var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
-  function beyond(p) { return Math.abs(p.x) - (deckHalfWidthWorld(p.z) - capEdges.middle); }
-  var was = beyond(from), will = beyond(to);
-  hold.outboard = was > 0;
-  if (was > 0 === will > 0) return;
+  var was = insideBulwark(from.x, from.z) < 0;
+  hold.outboard = was;
+  if (was === insideBulwark(to.x, to.z) < 0) return;
   var prop = hold.prop, half = prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
   var below = Math.max(0, at.y - prop.body.translation().y + half.y);
-  var clear = railTopWorld(from.z) + below + P.overClear;
+  var clear = railTopNear(from.x, from.z) + below + P.overClear;
   if (to.y >= clear) return;
   // Straight up beside it first, and over by as much as it is up.
   var up = clamp01(1 - (clear - from.y) / 0.12);

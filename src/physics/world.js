@@ -61,7 +61,7 @@ import {
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
-import { deckHalfWidth, deckHalfWidthWorld } from "../world/hull.js";
+import { deckHalfWidth, deckHalfWidthWorld, STERN_TOP, STERN_WALL } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
@@ -225,7 +225,8 @@ function setupPhysics() {
     [ 6.75,   8.10, false],
     [ 8.10,   9.20, false],
     [ 9.20,  10.05, false],
-    [10.05,  10.70, false]
+    [10.05,  10.70, false],
+    [10.70,  10.86, false]
   ];
   deckBands.forEach(function (band) {
     var z0 = band[0], z1 = band[1], splitHatch = band[2], splitCabin = band[3];
@@ -260,8 +261,8 @@ function setupPhysics() {
     }
   });
   (function sternWall() {
-    var pts = [[-1.0, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1.0, 7.1]];
-    var top = 2.12 * BOAT_SCALE, bottom = (DECK_Y - 0.05) * BOAT_SCALE;
+    var pts = STERN_WALL;
+    var top = (STERN_TOP + 0.07) * BOAT_SCALE, bottom = (DECK_Y - 0.05) * BOAT_SCALE;
     for (var i = 0; i < pts.length - 1; i++) {
       var ax = pts[i][0] * BOAT_SCALE, az = pts[i][1] * BOAT_SCALE;
       var bx = pts[i + 1][0] * BOAT_SCALE, bz = pts[i + 1][1] * BOAT_SCALE;

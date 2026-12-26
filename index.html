@@ -384,7 +384,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.27.2</div>
+      <div class="version" id="version">v0.28.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5687,6 +5687,8 @@ three/build/three.module.js:
     // 1/s, critically damped: about 0.4 s; with reduced motion
     walk: 0.5,
     // share of the walking speed left, unless walking away
+    stem: { z: -9.9, none: 0.15, all: 0.4 },
+    // forward of `z`, none right over the stem, all of it this far beside it
     // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
     // that much wider leaning right out), and this far from the cap's outer edge then.
     restFrom: 0.3,
@@ -5899,11 +5901,96 @@ three/build/three.module.js:
     }
     return 2.6;
   }
-  var capEdges = { inner: 0.22 * BOAT_SCALE, middle: 0.09 * BOAT_SCALE, outer: 0.04 * BOAT_SCALE };
-  function railTopWorld(zWorld) {
-    var s = worldState.HULL_STATIONS, z = zWorld / BOAT_SCALE, i = 0;
-    while (i < s.length - 2 && z > s[i + 1].z) i++;
-    return ((s[i].deck + s[i + 1].deck) / 2 + 0.69) * BOAT_SCALE;
+  var STERN_WALL = [[-1, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1, 7.1]];
+  var STERN_TOP = 2.05;
+  var WALL_HALF = 0.085 * BOAT_SCALE, CAP_HALF = 0.13 * BOAT_SCALE;
+  var outline = [], around = 0;
+  function buildOutline() {
+    var side2 = [], stations = worldState.HULL_STATIONS;
+    stations.forEach(function(st, i) {
+      var next = stations[i + 1] || st;
+      side2.push({ x: st.w - 0.09, z: st.z, top: (st.deck + next.deck) / 2 + 0.69 });
+    });
+    side2.pop();
+    side2[side2.length - 1].top = STERN_TOP + 0.07;
+    STERN_WALL.slice(2).reverse().forEach(function(p) {
+      side2.push({ x: p[0], z: p[1] + (p[0] === 1 ? 0.03 : 0), top: STERN_TOP + 0.07 });
+    });
+    var port = side2.slice(0, -1).reverse().map(function(p, i) {
+      return { x: -p.x, z: p.z, top: i + 1 < side2.length - 1 ? side2[side2.length - 3 - i].top : side2[0].top };
+    });
+    var points = side2.concat(port);
+    outline = [];
+    around = 0;
+    points.forEach(function(a, i) {
+      var b = points[(i + 1) % points.length], dx = (b.x - a.x) * BOAT_SCALE, dz = (b.z - a.z) * BOAT_SCALE, long = Math.hypot(dx, dz);
+      outline.push({
+        x: a.x * BOAT_SCALE,
+        z: a.z * BOAT_SCALE,
+        dx: dx / long,
+        dz: dz / long,
+        nx: dz / long,
+        nz: -dx / long,
+        s: around,
+        long,
+        top: a.top * BOAT_SCALE
+      });
+      around += long;
+    });
+  }
+  function inside(w, x, z) {
+    return (w.x - x) * w.nx + (w.z - z) * w.nz;
+  }
+  function nearestWall(x, z) {
+    return outline.reduce(function(best, w) {
+      return inside(w, x, z) < inside(best, x, z) ? w : best;
+    });
+  }
+  function insideBulwark(x, z) {
+    return inside(nearestWall(x, z), x, z);
+  }
+  function railTopNear(x, z) {
+    return nearestWall(x, z).top;
+  }
+  function keepInside(at, clear) {
+    for (var pass = 0; pass < 4; pass++) {
+      outline.forEach(function(w) {
+        var short = clear - inside(w, at.x, at.z);
+        if (short > 0) {
+          at.x -= w.nx * short;
+          at.z -= w.nz * short;
+        }
+      });
+    }
+  }
+  function bulwarkAlong(x, z, dx, dz) {
+    var best = Infinity, s = 0;
+    outline.forEach(function(w) {
+      var rate = dx * w.nx + dz * w.nz;
+      if (rate <= 1e-6) return;
+      var t = inside(w, x, z) / rate;
+      if (t < best) {
+        best = t;
+        s = w.s + (x + dx * t - w.x) * w.dx + (z + dz * t - w.z) * w.dz;
+      }
+    });
+    return s;
+  }
+  function bulwarkRound() {
+    return around;
+  }
+  function centreAt(s) {
+    s = (s % around + around) % around;
+    var i = outline.length - 1;
+    while (i > 0 && outline[i].s > s) i--;
+    var w = outline[i], t = s - w.s;
+    return { x: w.x + w.dx * t, z: w.z + w.dz * t, top: w.top };
+  }
+  function bulwarkAt(s) {
+    var at = centreAt(s), a = centreAt(s - 0.5), b = centreAt(s + 0.5), long = Math.hypot(b.x - a.x, b.z - a.z);
+    at.nx = (b.z - a.z) / long;
+    at.nz = (a.x - b.x) / long;
+    return at;
   }
   function buildWaterAndHull() {
     sceneState.waterMat = psxMaterial({ map: sceneState.textures.waterTex, waves: true });
@@ -5927,6 +6014,7 @@ three/build/three.module.js:
       { z: 6.8, w: 1.66, deck: 1.39, keel: 0.46 },
       { z: 7.15, w: 1.06, deck: 1.43, keel: 0.84 }
     ];
+    buildOutline();
     (function buildHull() {
       var section = [
         { x: -1, t: 0, v: 0 },
@@ -5971,6 +6059,7 @@ three/build/three.module.js:
       [cutFore, cutAft].forEach(function(z) {
         rows.push({ z, w: deckHalfWidth(z) });
       });
+      rows.push({ z: 7.27, w: 0.59 }, { z: 7.33, w: 0.06 });
       rows.sort(function(a2, b2) {
         return a2.z - b2.z;
       });
@@ -6050,9 +6139,9 @@ three/build/three.module.js:
       }
     });
     (function sternBulwark() {
-      var pts = [[-1, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1, 7.1]];
+      var pts = STERN_WALL;
       for (var i = 0; i < pts.length - 1; i++) {
-        var top = 2.05, h = top - (DECK_Y - 0.05);
+        var top = STERN_TOP, h = top - (DECK_Y - 0.05);
         segmentBox(
           pts[i][0],
           pts[i][1],
@@ -8677,6 +8766,7 @@ three/build/three.module.js:
     tubeBetween(foreMasthead, foreEye, 0.015, rigMat);
     var stemPlate = box$1(0.16, 0.44, 0.05, std(11055282), 0, 1.98, -6.76);
     stemPlate.rotation.x = 0.11;
+    addCollider(0, -6.78, 0.16, 0.1);
     [1.86, 2.08].forEach(function(by2) {
       part(
         sceneState.boat,
@@ -8804,7 +8894,7 @@ three/build/three.module.js:
       sceneState.materials.strawMat,
       0,
       1.18,
-      -7.12
+      -7.35
     );
     bowFender.scale.set(0.82, 1.35, 0.62);
     [0.72, 1.18, 1.64].forEach(function(y) {
@@ -8814,14 +8904,14 @@ three/build/three.module.js:
         sceneState.materials.ropeMat,
         0,
         y,
-        -7.14
+        -7.37
       );
       wrap2.scale.set(1, 0.55, 1);
     });
     [-1, 1].forEach(function(sign) {
       tubeBetween(
         new THREE.Vector3(sign * 0.72, 2.08, -6.65),
-        new THREE.Vector3(sign * 0.34, 1.72, -7.08),
+        new THREE.Vector3(sign * 0.34, 1.72, -7.31),
         0.03,
         sceneState.materials.ropeMat
       );
@@ -10777,13 +10867,13 @@ three/build/three.module.js:
       _v$7.copy(_pole).applyAxisAngle(_dir$2, i * 0.4);
       _y.copy(_dir$2).multiplyScalar(Math.cos(a)).addScaledVector(_v$7, Math.sin(a)).normalize();
       _z.copy(_dir$2).multiplyScalar(far).addScaledVector(_y, -UPPER).normalize();
-      var angle = Math.acos(Math.max(-1, Math.min(1, _z.dot(_y)))), inside = Math.max(0, 0.05 - _y.x * side2) + Math.max(0, _y.z - 0.6);
+      var angle = Math.acos(Math.max(-1, Math.min(1, _z.dot(_y)))), inside2 = Math.max(0, 0.05 - _y.x * side2) + Math.max(0, _y.z - 0.6);
       _z.addScaledVector(_y, -_z.dot(_y)).normalize().negate();
       _p$4.setFromUnitVectors(DOWN, _y);
       _y.negate();
       _x.crossVectors(_y, _z);
       _q$5.setFromRotationMatrix(_m$2.makeBasis(_x, _y, _z));
-      var cost = _q$5.angleTo(_p$4) + 4 * inside + 0.1 * Math.abs(i);
+      var cost = _q$5.angleTo(_p$4) + 4 * inside2 + 0.1 * Math.abs(i);
       if (cost < best) {
         best = cost;
         bend = angle;
@@ -12022,14 +12112,14 @@ three/build/three.module.js:
     return at;
   }
   function blocked(x, z) {
-    if (Math.abs(x) > deckHalfWidthWorld(z) - 0.175 * BOAT_SCALE - PLAYER_FIGURE.clear) return true;
+    if (insideBulwark(x, z) < WALL_HALF + PLAYER_FIGURE.clear) return true;
     return worldState.colliders.some(function(c) {
       return x > c.minX - PLAYER_FIGURE.clear && x < c.maxX + PLAYER_FIGURE.clear && z > c.minZ - PLAYER_FIGURE.clear && z < c.maxZ + PLAYER_FIGURE.clear;
     });
   }
   function leanBlocked(dx, dz) {
     var x = player.x + dx, z = player.z + dz;
-    return Math.abs(x) > deckHalfWidthWorld(z) || worldState.colliders.some(function(c) {
+    return insideBulwark(x, z) < -WALL_HALF || worldState.colliders.some(function(c) {
       return !c.low && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ;
     });
   }
@@ -16901,13 +16991,13 @@ three/build/three.module.js:
     }
     var fp = propFootprint(prop);
     if (!fp) return null;
-    var hull = fp.hull, inside = true;
+    var hull = fp.hull, inside2 = true;
     var best = null;
     for (var i = 0; i < hull.length; i++) {
       var a = hull[i], b = hull[(i + 1) % hull.length];
       var ex = b.x - a.x, ez = b.z - a.z;
       var len2 = ex * ex + ez * ez || 1;
-      if (ex * (pz - a.z) - ez * (px - a.x) < 0) inside = false;
+      if (ex * (pz - a.z) - ez * (px - a.x) < 0) inside2 = false;
       var u = Math.max(0, Math.min(
         1,
         ((px - a.x) * ex + (pz - a.z) * ez) / len2
@@ -16929,7 +17019,7 @@ three/build/three.module.js:
         };
       }
     }
-    if (inside) {
+    if (inside2) {
       return {
         dist: -best.d,
         nx: best.enx,
@@ -17314,7 +17404,8 @@ three/build/three.module.js:
       [6.75, 8.1, false],
       [8.1, 9.2, false],
       [9.2, 10.05, false],
-      [10.05, 10.7, false]
+      [10.05, 10.7, false],
+      [10.7, 10.86, false]
     ];
     deckBands.forEach(function(band) {
       var z0 = band[0], z1 = band[1], splitHatch = band[2], splitCabin = band[3];
@@ -17379,8 +17470,8 @@ three/build/three.module.js:
       }
     });
     (function sternWall() {
-      var pts = [[-1, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1, 7.1]];
-      var top = 2.12 * BOAT_SCALE, bottom = (DECK_Y - 0.05) * BOAT_SCALE;
+      var pts = STERN_WALL;
+      var top = (STERN_TOP + 0.07) * BOAT_SCALE, bottom = (DECK_Y - 0.05) * BOAT_SCALE;
       for (var i = 0; i < pts.length - 1; i++) {
         var ax = pts[i][0] * BOAT_SCALE, az = pts[i][1] * BOAT_SCALE;
         var bx = pts[i + 1][0] * BOAT_SCALE, bz = pts[i + 1][1] * BOAT_SCALE;
@@ -19565,16 +19656,19 @@ three/build/three.module.js:
   function mix(pair, high) {
     return pair.low + (pair.high - pair.low) * high;
   }
-  function railBeside(side2) {
-    var slope = deckHalfWidthWorld(player.z + 0.5) - deckHalfWidthWorld(player.z - 0.5);
-    var long = Math.hypot(1, slope), off = (deckHalfWidthWorld(player.z) - side2 * player.x) / long;
+  function railAhead(lx, lz) {
+    var at = bulwarkAt(bulwarkAlong(player.x, player.z, lx, lz));
+    var off = (at.x - player.x) * at.nx + (at.z - player.z) * at.nz;
     return {
-      x: side2 / long,
+      x: at.nx,
       y: 0,
-      z: -slope / long,
-      inner: off - capEdges.inner,
-      outer: off + capEdges.outer,
-      top: railTopWorld(player.z) - player.feetY
+      z: at.nz,
+      s: bulwarkAlong(player.x, player.z, at.nx, at.nz),
+      inner: off - CAP_HALF,
+      outer: off + CAP_HALF,
+      top: at.top - player.feetY,
+      // Right over the stem the forestay is in the way of the face.
+      free: at.z > PEEK.stem.z ? 1 : smooth((Math.abs(at.x) - PEEK.stem.none) / (PEEK.stem.all - PEEK.stem.none))
     };
   }
   function handsForbid() {
@@ -19584,7 +19678,7 @@ three/build/three.module.js:
   }
   function wanted(rail, down, lx, lz) {
     var facing = lx * rail.x + lz * rail.z;
-    rail.gate = smooth((PEEK.far - rail.inner) / (PEEK.far - PEEK.near)) * smooth((facing - PEEK.aside) / (PEEK.facing - PEEK.aside));
+    rail.gate = smooth((PEEK.far - rail.inner) / (PEEK.far - PEEK.near)) * smooth((facing - PEEK.aside) / (PEEK.facing - PEEK.aside)) * rail.free;
     rail.high = clamp01((rail.top - PEEK.railLow) / (PEEK.railHigh - PEEK.railLow));
     rail.from = PEEK.startShare * Math.atan2(Math.max(0, EYE - rail.top) * Math.max(PEEK.facing, facing), rail.outer);
     rail.by = rail.gate * smooth((down - rail.from) / (mix(PEEK.full, rail.high) - rail.from));
@@ -19599,8 +19693,7 @@ three/build/three.module.js:
     }
     k.lastX = player.x;
     k.lastZ = player.z;
-    var port = wanted(railBeside(-1), down, lx, lz), starboard = wanted(railBeside(1), down, lx, lz);
-    var rail = port.gate > starboard.gate ? port : starboard;
+    var rail = wanted(railAhead(lx, lz), down, lx, lz);
     if (rail.gate <= 0 || handsForbid()) k.over = false;
     else if (down <= rail.from) k.over = true;
     var by = k.over ? rail.by : 0;
@@ -19628,15 +19721,15 @@ three/build/three.module.js:
   function peekWorld() {
     return boatLocalToWorldDir(player.peek);
   }
-  function capRest(side2) {
-    var k = player.peek;
+  function capRest(side2, near) {
+    var k = player.peek, round = bulwarkRound();
     if (k.by < PEEK.restFrom) return null;
-    return player.z + k.rail.z * (k.rail.inner + k.rail.outer) / 2 + k.rail.x * side2 * (PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high));
+    var s = k.rail.s + side2 * (PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high));
+    return s + Math.round((near - s) / round) * round;
   }
-  function capPoint(z) {
-    var k = player.peek, by = k.by * (1 - k.rail.high);
-    var inboard = capEdges.middle - (capEdges.middle + capEdges.outer - PEEK.restEdge) * by;
-    return boatLocalToWorldPoint({ x: Math.sign(k.rail.x) * (deckHalfWidthWorld(z) - inboard), y: railTopWorld(z) + 0.03, z });
+  function capPoint(s) {
+    var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - PEEK.restEdge) * k.by * (1 - k.rail.high);
+    return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03, z: at.z + at.nz * out });
   }
   function capElbow() {
     return PEEK.elbowUp - PEEK.elbowHang * player.peek.rail.high;
@@ -19645,15 +19738,12 @@ three/build/three.module.js:
     var k = player.peek;
     if (!k.by && !hold.outboard || !k.rail) return;
     var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
-    function beyond(p) {
-      return Math.abs(p.x) - (deckHalfWidthWorld(p.z) - capEdges.middle);
-    }
-    var was = beyond(from), will = beyond(to);
-    hold.outboard = was > 0;
-    if (was > 0 === will > 0) return;
+    var was = insideBulwark(from.x, from.z) < 0;
+    hold.outboard = was;
+    if (was === insideBulwark(to.x, to.z) < 0) return;
     var prop = hold.prop, half = prop.pushHalf || { y: 0.1 };
     var below = Math.max(0, at.y - prop.body.translation().y + half.y);
-    var clear = railTopWorld(from.z) + below + PEEK.overClear;
+    var clear = railTopNear(from.x, from.z) + below + PEEK.overClear;
     if (to.y >= clear) return;
     var up = clamp01(1 - (clear - from.y) / 0.12);
     to.x = from.x + (to.x - from.x) * up;
@@ -22256,14 +22346,14 @@ three/build/three.module.js:
       [-0.075, 0.194, 0.132, 0.118]
     ], 10, { square: 0.85 });
     var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 8e-3], [0.36, 0.068, 0.066, 0.07, 0, 4e-3]], 7);
-    var inside = [], top = [], outside = [], n = 8;
+    var inside2 = [], top = [], outside = [], n = 8;
     for (var j = 0; j <= n; j++) {
       var u = j / n, b = (u - 0.5) * 2 * 2.55, open = Math.max(0, Math.abs(b) - 1.5), s = Math.sin(b), c = Math.cos(b);
-      inside.push([s * 0.085, 0.385 - open * 0.035, c * 0.078 - open * 0.012, u, 1]);
+      inside2.push([s * 0.085, 0.385 - open * 0.035, c * 0.078 - open * 0.012, u, 1]);
       top.push([s * (0.108 + open * 0.02), 0.47 - open * 0.028, c * 0.098 + 4e-3 - open * 0.012, u, 0.45]);
       outside.push([s * (0.14 + open * 0.05), 0.405 - open * 0.062, c * 0.118 + 4e-3 - open * 0.02, u, 0]);
     }
-    return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [top, inside], true)];
+    return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [top, inside2], true)];
   }
   function pelvis() {
     return [
@@ -22615,7 +22705,7 @@ three/build/three.module.js:
     if (on) hand.grip = (hand.grip || new V$2()).copy(thigh2);
   }
   function restOnCap(hands, hand, feet, dt) {
-    var want = hand.hold ? null : capRest(hand.side), cap = hand.cap;
+    var want = hand.hold ? null : capRest(hand.side, hand.cap ? hand.cap.s : 0), cap = hand.cap;
     if (want === null) {
       if (cap) {
         if (!hand.hold) changed(hand);
@@ -22625,26 +22715,26 @@ three/build/three.module.js:
     }
     if (!cap) {
       changed(hand);
-      cap = hand.cap = { z: want, want, speed: 0, from: 0, t: -1 };
+      cap = hand.cap = { s: want, want, speed: 0, from: 0, t: -1 };
     }
     if (dt > 0) cap.speed += ((want - cap.want) / dt - cap.speed) * (1 - Math.exp(-dt * 12));
     cap.want = want;
     var up = 0;
     if (cap.t < 0) {
-      var off = Math.abs(want - cap.z), other = hands.all[hand.side > 0 ? 1 : 0].cap;
-      if (off > PEEK.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.z) > off + 0.02))) {
+      var off = Math.abs(want - cap.s), other = hands.all[hand.side > 0 ? 1 : 0].cap;
+      if (off > PEEK.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
         cap.t = 0;
-        cap.from = cap.z;
+        cap.from = cap.s;
       }
     }
     if (cap.t >= 0) {
       cap.t += dt / PEEK.handTime;
       var ahead = Math.max(-0.15, Math.min(PEEK.handOff, cap.speed * PEEK.handTime * 0.6)), u = Math.min(1, cap.t);
-      cap.z = cap.from + (want + ahead - cap.from) * smooth$1(u);
+      cap.s = cap.from + (want + ahead - cap.from) * smooth$1(u);
       up = PEEK.handLift * Math.sin(Math.PI * u);
       if (u >= 1) cap.t = -1;
     }
-    hand.grip = (hand.grip || new V$2()).copy(capPoint(cap.z)).sub(feet);
+    hand.grip = (hand.grip || new V$2()).copy(capPoint(cap.s)).sub(feet);
     hand.grip.y += up;
   }
   function placeHand(hand, swinging, shoulder) {
@@ -23238,16 +23328,7 @@ three/build/three.module.js:
     return { x, z };
   }
   function clampToBulwarks() {
-    var bulwarkMargin = 0.175 * BOAT_SCALE + RADIUS$1;
-    player.z = Math.max(
-      -6.15 * BOAT_SCALE,
-      Math.min(6.45 * BOAT_SCALE, player.z)
-    );
-    var limX = Math.max(
-      0.2,
-      deckHalfWidthWorld(player.z) - bulwarkMargin
-    );
-    player.x = Math.max(-limX, Math.min(limX, player.x));
+    keepInside(player, WALL_HALF + RADIUS$1);
   }
   function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
     stepX = stepX || 0;

@@ -1,6 +1,6 @@
 /**
  * Peeking over the rail: the gaze alone brings it on and ends it, a gaze already down on the deck
- * does not, the hull comes into view, high rails give less, the stern nothing; walking along, held
+ * does not, the hull comes into view, high rails give less, at the bow and the stern, right over the stem nothing; walking right up to both ends; walking along, held
  * things out and back, resting hands, the figure's pose, and grabbing; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -72,9 +72,11 @@ try {
       look(0); look(-1.3); out.again = now();
       stand(3.3, 1, 0, -1.2); step(30, (i, u) => { l.yaw = S * u; }); step(40); out.turnedTo = now();
       stand(2.4, 5.5, S); look(-1.3); out.far = now();
-      // High rails; nothing at the stern.
+      // Up to the wall at both ends, and along it. High rails; right over the stem nothing.
       stand(2.2, -9, S + 0.3); look(-1.3); { const L = F.pose.limbs, legs = ['left ', 'right ']; out.bow = { ...now(), top: k.rail.top, long: Math.max(...legs.map((s) => L[s + 'shin'].long)), ankle: Math.min(...legs.map((s) => L[s + 'foot'].at.y)), sole: k.toes }; }
-      stand(0, 9.67, Math.PI); look(-1.3); out.stern = now();
+      const walk = (x, z, yaw, n = 150) => { stand(x, z, yaw); joy(0, 1); step(n); joy(0, 0); step(20); return { x: l.x, z: l.z }; };
+      out.ends = { stern: walk(0, 8.6, Math.PI), quarter: walk(0.5, 8.8, Math.PI + 0.9), bow: walk(0.8, -8.9, 0.35) };
+      stand(0, 10.5, Math.PI); look(-1.3); out.stern = { ...now(), z: k.z }; stand(0, -9.7, 0); look(-1.3); out.stem = now();
       // Along the rail at half speed, still out; away from it, up and off as usual.
       const pace = () => { const x = l.x, z = l.z; step(30); return Math.hypot(l.x - x, l.z - z) * 2; };
       stand(3.43, 2, S); look(-1.3); joy(-1, 0); step(30);
@@ -138,7 +140,8 @@ try {
   assert.ok(v.port.by > 0.99 && v.port.x < -0.7 && v.turned.by < 0.01, `to port; back when turned away ${s([v.port, v.turned])}`);
   assert.ok(v.walkedUp.x > 3.2 && v.walkedUp.by === 0 && v.turnedTo.by === 0, `a gaze already on the deck stays there ${s([v.walkedUp, v.turnedTo])}`);
   assert.ok(v.again.by > 0.99 && v.far.by === 0, `up and down again goes over; from afar nothing ${s([v.again, v.far])}`);
-  assert.ok(v.bow.out > 0.25 && v.bow.out < 0.4 && v.bow.y > 0.05 && v.bow.top > 1.4 && v.stern.by === 0, `on its toes at the bow, nothing at the stern ${s([v.bow, v.stern])}`);
+  assert.ok(v.bow.out > 0.25 && v.bow.out < 0.4 && v.bow.y > 0.05 && v.bow.top > 1.4 && v.stern.by > 0.95 && v.stern.z > 0.25 && v.stem.by === 0, `on its toes at the bow and the stern, not over the stem ${s([v.bow, v.stern, v.stem])}`);
+  assert.ok(v.ends.stern.z > 10.5 && v.ends.stern.z < 10.6 && v.ends.quarter.z > 9.8 && v.ends.quarter.x > 1.3 && v.ends.bow.z < -9.6, `right up to the wall at both ends ${s(v.ends)}`);
   assert.ok(v.bow.sole > 0.8 && v.bow.ankle > 0.12 && v.bow.long < 1.06, `its heels up, legs not stretched ${s(v.bow)}`);
   assert.ok(v.along.by > 0.95 && v.along.pace > 0.8 && v.along.pace < 1.2 && v.away.by < 0.05 && v.away.x < 2.7, `half speed along, free to leave ${s([v.along, v.away])}`);
   assert.ok(v.pose.legs < 1.2 && v.pose.head > 0.5 && v.pose.hips < 0.3, `the figure bends at the hips ${s(v.pose)}`);

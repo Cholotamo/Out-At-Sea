@@ -7,7 +7,6 @@
  */
 
 import {
-  BOAT_SCALE,
   BOB_DIP,
   BOB_GAIT,
   BOB_HZ,
@@ -43,7 +42,7 @@ import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { boatState } from "../state/boat.js";
-import { deckHalfWidthWorld } from "../world/hull.js";
+import { keepInside, WALL_HALF } from "../world/hull.js";
 import { heldAsWhole, holdList } from "../interaction/handHelpers.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { drawerFootprint } from "../physics/drawers.js";
@@ -54,15 +53,9 @@ import { peekWalkFactor, updatePeek } from "./peek.js";
 import { syncCameraAndShadow } from "./silhouette.js";
 
 export function clampToBulwarks() {
-  // Stay inside the hull outline at this point along
-  // the boat, so the deck edge slides you along instead
-  // of letting you step into the water.
-  var bulwarkMargin = 0.175 * BOAT_SCALE + RADIUS;
-  player.z = Math.max(-6.15 * BOAT_SCALE,
-    Math.min(6.45 * BOAT_SCALE, player.z));
-  var limX = Math.max(0.2,
-    deckHalfWidthWorld(player.z) - bulwarkMargin);
-  player.x = Math.max(-limX, Math.min(limX, player.x));
+  // A radius clear of the wall all the way round, so it
+  // slides you along instead of letting you into the water.
+  keepInside(player, WALL_HALF + RADIUS);
 }
 export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
   stepX = stepX || 0;

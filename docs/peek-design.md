@@ -21,8 +21,8 @@ over something.
 
 - **Amidships** (rail 1.0 m high) until you can look straight down the hull. You can never fall in.
 - **The bow** (1.5 m): up on your toes, chin over the rail; a bit more of the near water. In between, in between.
-- **No peek at the stern,** where you cannot get within a metre of the rail. Walking right up to it would be a
-  separate change.
+- **The stern** as at the bow, its rail being as high. Until v0.28.0 you could not get within a metre of it.
+- **Not right over the stem,** where the forestay would be in your face. A step to either side it works.
 - **In a drawer (slice 2)** two things hide what is in it. Look at the near part and you lean over the front; look
   at the back and you bend low to see in under the case.
 
