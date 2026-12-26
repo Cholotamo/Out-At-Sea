@@ -164,11 +164,14 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   lantern catches after about a second, coming up low, then full. An empty lantern
   never catches. Works wherever the lantern is, the other hand included, with a very
   slight magnet pull felt by the lighter only.
+  - Its only sound is its click. The lantern catching or going out is silent.
+    Knocked, it clinks like the compass, a small metal clank pitched up.
   - Its flame is a few bright flat shapes with a dotted halo, and tints things within
     about 25 cm in two dotted bands. It casts no shadows. Check with `?perf=1`.
 - **Oil bottle:** glass, no cap, never runs dry. Near the lantern a magnet draws its
   mouth to the lantern's base and tips it by itself; it pours for as long as it is
-  held there. Full in about 2 s, with a thin stream. Filling never
+  held there. A thin, slow trickle, full in about 4 s, and
+  very quiet. Filling never
   lights a dark lantern; filling a low one brings it back to full light and starts its
   time again. Nothing comes out anywhere else.
 - **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
@@ -185,8 +188,9 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   | --- | --- |
   | 545567 shot glasses | about 20 clean bright tinks, 0.1 s each (loud: 0.74, 5.22, 14.62 s; light: 1.58, 7.36, 8.95 s) |
   | 272216 pouring | pouring 0.4 to 3.3 s; deeper tinks at 9.06, 10.79 and 13.22 s, which suit the bottle best |
-  | 789462 bottle rolling | uneven and quiet, so blended into a steady bed like the drag sounds |
-  | 235247 metal bottle set down | four dull knocks at 0.79, 3.96, 6.50, 8.97 s; perhaps the lighter |
+  | 789462 bottle rolling | uneven and quiet. Keep only its low body (220 to 1500 Hz) and never level it up: that brings up hiss that sounds like dragging |
+  | 235247 metal bottle set down | four dull knocks; not used |
+  | 850369 lighter | six clean clicks at 0.51, 2.85, 4.69, 5.17, 8.03, 10.89 s, 0.1 s each |
 
 ### Later: wet cloth (design only, agreed 2026-12-24)
 - For any prop marked as cloth; the pillow is the only one so far.
