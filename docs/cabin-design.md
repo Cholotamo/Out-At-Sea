@@ -136,7 +136,7 @@ Four slices, a phone check after each:
 2. **Built (v0.24.1), phone verdict good (2026-12-26).** The use gesture, lantern oil, and the
    lighter. It burns low for its last quarter. `LAMP_BURN_S` was a minute while trying it out.
 3. **Built (v0.25.0), awaiting the phone verdict.** The oil bottle and glass sounds.
-4. The compass.
+4. The compass. **Built (v0.26.0).**
 
 Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
 
@@ -185,10 +185,23 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   lights a dark lantern; the oil is like a
   bar, never shown: each second of pouring adds an eighth of a full lantern's time, up
   to full, and it burns bright again once past a quarter (2026-12-26). Nothing comes out anywhere else.
-- **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
-  and turns its face to you. A real needle swings lazily and settles on a fixed north
-  that agrees with the sun. Pocketing starts from the same closest point, so settle how
-  the two fit together before building.
+- **Compass (agreed 2026-12-26, built in v0.26.0; waiting for a phone check):** a brass case
+  8 cm across, in the top drawer. Carried, it is level and shut.
+  - Pulled right in, it is **held up**: it rises and turns with the fingers, to 20 cm from the
+    eye and just below the middle of the view. Pulled on past that it goes in the pocket,
+    like everything else.
+  - Facing you is a suggestion, part of being pulled in. Turned with the rotate mode it stays as
+    turned, until it is lowered and pulled in again.
+  - The lid works by itself: open within 28 cm of the eye and 35 degrees of facing it, shut
+    beyond 33 cm or 50 degrees, and when let go or pocketed. Its hinge is at the N. It opens
+    105 degrees; at 120, as first agreed, its near edge loomed as large as the dial.
+  - The needle is read as if the compass lay flat: the top of the dial is the way you look.
+    It swings lazily, overshoots, and a turning case drags it a little.
+  - North is 30 degrees to port of the bow, so that it tells you something the boat does not,
+    and the sun is then at late morning.
+  - Its lid is the lighter's click pitched lower; knocked, it is a small metal clank.
+  - Held up it is carried with the head (`applyHandForce()`): on the hand's spring alone it
+    came to 10 cm from the eye whenever you set off or stopped.
 - **Notebook:** a closed book for now. Opening it and turning pages is a later slice.
 - **Glass sound:** glass never breaks. Rolling is a low body with soft tinks. A tink for the oil bottle on anything, and for
   anything hard on a porthole or the door window; soft things thump; the lantern keeps

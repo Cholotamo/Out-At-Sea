@@ -31,6 +31,7 @@ import { GROUPS_PROP_HELD } from "../state/physics.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { snapshotProp } from "../physics/world.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
+import { faceTheEye } from "./heldUp.js";
 import {
   anyHeld,
   gripPitch,
@@ -705,6 +706,7 @@ export function gripPoseQuat(hold) {
     new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis));
   target.premultiply(new THREE.Quaternion().setFromAxisAngle(
     headDir, hold.handBlend * grip.roll));
+  faceTheEye(hold, target);
   if (hold.gripClutchQuat) {
     var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
       new THREE.Vector3(0, 1, 0), player.yaw);

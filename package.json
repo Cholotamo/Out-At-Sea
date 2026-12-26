@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.25.4",
+  "version": "0.26.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "test:body": "node tests/playerFigure.mjs",
     "test:edge": "node tests/figureEdge.mjs",
     "test:small": "node tests/smallProps.mjs",
+    "test:compass": "node tests/compass.mjs",
     "test:oil": "node tests/oilBottle.mjs",
     "test:lighter": "node tests/lighter.mjs",
     "test:drawers": "node tests/drawers.mjs",

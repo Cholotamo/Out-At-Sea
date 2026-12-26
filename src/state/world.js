@@ -14,6 +14,7 @@
  * @property {any} lantern - { prop, glassMat, lit, oil (0..1), litFor (s), glow (brightness shown, 0..1) }
  * @property {any} oilBottle - { prop (with `tip`: { neck, amount 0..1 }), stream, filling (until full), drawn (0..1, eases off once full), tipping, pouring, pourFor (s) }
  * @property {any} lighter - { prop (with `tip`: { quat, amount 0..1 }), lidPart, flame, open, openFor (s), burning, leaning, touching (the lantern's fuse), flip (which way round it leans in), heat (s of that), lid (0..1) }
+ * @property {any} compass - { prop, lidPart, needle, open, lid (0..1), heading (of the dial's N, clockwise from north), points (where the needle points, likewise), speed (rad/s) }
  * @property {Array<any>} grabOccluders - Boat meshes that block line-of-sight grabs
  * @property {any} figure - The figure, null unless aboard (physics/figure/state.js)
  * @property {Array<Array<number>>} HULL_STATIONS - Hull cross-section control points
@@ -29,6 +30,7 @@ export var worldState = {
   lantern: null,
   lighter: null,
   oilBottle: null,
+  compass: null,
   grabOccluders: [],
   HULL_STATIONS: []
 };

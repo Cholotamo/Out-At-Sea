@@ -45,6 +45,7 @@ import {
   syncPairFrom
 } from "../interaction/handHelpers.js";
 import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
+import { easeTurning, faceTheEye, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
 import { cameraTiltQuat } from "../player/silhouette.js";
 import {
@@ -60,6 +61,7 @@ export function applyGripServo(hold, body, r) {
   var grip = hold.prop.grip;
   if (!grip) return;
   hold.gripBlend = Math.min(1, hold.gripBlend + PHYS_DT / 0.35);
+  easeTurning(hold);
   if (hold.rotating) return;   // the wrist owns it now
   var yaw = player.yaw
     - hold.handBlend * grip.outward
@@ -78,6 +80,7 @@ export function applyGripServo(hold, body, r) {
   // Slight roll toward the holding hand's side.
   target.premultiply(new THREE.Quaternion().setFromAxisAngle(
     headDir, hold.handBlend * grip.roll));
+  faceTheEye(hold, target);
   // Player's clutch reorientation lives in the player-yaw
   // frame so manual turns follow camera yaw cleanly.
   var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
@@ -111,7 +114,7 @@ export function applyGripServo(hold, body, r) {
   var m = hold.prop.mass;
   // Half strength during the rotate settle tail, so
   // servo and wrist never double up on the same turn.
-  var strength = hold.gripBlend *
+  var strength = hold.gripBlend * (1 + heldUpBy(hold)) *
     (hold.rotateSettleUntil ? 0.5 : 1);
   var kp = grip.servoKp * m * strength;
   var kd = grip.servoKd * m * strength;
@@ -303,6 +306,8 @@ export function updateHandDepth(dt, hold) {
 export function handDrift(hold) {
   hold = hold || activeHeld();
   if (!hold) return { lat: 0, vert: 0 };
+  // Up before the eyes, not down at the hip.
+  if (hold.prop.tuning && hold.prop.tuning.heldUp) return { lat: 0, vert: -hold.prop.tuning.heldUp.below * heldUpBy(hold) };
   // Two hands carry centred: no hip drift for a
   // pair, however close it is pulled in.
   if (hold.pairPartner) return { lat: 0, vert: 0 };
@@ -410,6 +415,7 @@ export function updateHeldTargetVelocity(dt, hold) {
       vx *= 4 / speed; vy *= 4 / speed; vz *= 4 / speed;
     }
     var k = 1 - Math.exp(-dt / 0.045);
+    k += (1 - k) * heldUpBy(hold);   // at once for what goes along with the head
     hold.targetVel.x += (vx - hold.targetVel.x) * k;
     hold.targetVel.y += (vy - hold.targetVel.y) * k;
     hold.targetVel.z += (vz - hold.targetVel.z) * k;
@@ -528,6 +534,15 @@ export function applyHandForce(hold) {
   var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
   // Velocity of the grab point itself, spin included, damped relative to boat motion.
   var vBoat = boatPointVelocityWorld(grabWorld);
+  // Held up it goes along with the head, firmly: that near, any lag would show. It
+  // sets off and stops with the head too, rather than trailing on the spring.
+  var up = heldUpBy(hold), went = hold.wentAlong || hold.targetVel;
+  if (up > 0) body.applyImpulse({ x: (hold.targetVel.x - went.x) * prop.mass * up,
+    y: (hold.targetVel.y - went.y) * prop.mass * up, z: (hold.targetVel.z - went.z) * prop.mass * up }, true);
+  hold.wentAlong = { x: hold.targetVel.x, y: hold.targetVel.y, z: hold.targetVel.z };
+  if (up > 0) lv = body.linvel();
+  if (up > 0) vBoat = { x: vBoat.x + (hold.targetVel.x - vBoat.x) * up,
+    y: vBoat.y + (hold.targetVel.y - vBoat.y) * up, z: vBoat.z + (hold.targetVel.z - vBoat.z) * up };
   var vpx = lv.x + av.y * rz - av.z * ry - vBoat.x;
   var vpy = lv.y + av.z * rx - av.x * rz - vBoat.y;
   var vpz = lv.z + av.x * ry - av.y * rx - vBoat.z;
@@ -547,8 +562,8 @@ export function applyHandForce(hold) {
       prop.tuning.pairForceMul) {
     handMul *= prop.tuning.pairForceMul;
   }
-  var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul;
-  var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul;
+  var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul * (1 + 3 * up);
+  var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul * (1 + up);
   var maxForce = (prop.hand ? prop.hand.maxForce :
     m * 9.81 * 5) * handMul;
   var fx = kp * (target.x - grabWorld.x) - kd * vpx;

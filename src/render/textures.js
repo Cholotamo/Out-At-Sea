@@ -37,6 +37,21 @@ function plankTexture(base, dark, light, vertical) {
 }
 
 
+/** A compass's dial, N at the top: a ring, a mark every 30 degrees, longer at the quarters. */
+export function dialTexture() {
+  return canvasTexture(64, 64, function (g, w) {
+    var c = w / 2;
+    g.fillStyle = "#efe6c8"; g.fillRect(0, 0, w, w);
+    g.fillStyle = g.strokeStyle = "#2c2a26";
+    for (var i = 1; i < 12; i++) {
+      g.save(); g.translate(c, c); g.rotate(i * Math.PI / 6);
+      if (i % 3) g.fillRect(-1, -29, 2, 4); else g.fillRect(-1.5, -29, 3, 8);
+      g.restore();
+    }
+    g.lineWidth = 3;   // drawn, not a font, so that it stays crisp
+    g.beginPath(); g.moveTo(26, 18); g.lineTo(26, 4); g.lineTo(38, 18); g.lineTo(38, 4); g.stroke();
+  });
+}
 function nameTexture(text, sub) {
   return canvasTexture(256, 56, function (g, w, h) {
     g.fillStyle = "#20282a"; g.fillRect(0, 0, w, h);

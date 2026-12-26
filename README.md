@@ -15,6 +15,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Spread / pinch: pull in / push out
 - Swipe with two fingers together: move the held item in its grab mode (window-wipe at first / table-wipe / rotate)
 - Pull a small item to your hip and keep spreading: pocket it
+- Pull the compass right in: it comes up before your eyes and opens; keep spreading to pocket it
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered
@@ -62,6 +63,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
+npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea
 npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds

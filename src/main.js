@@ -32,6 +32,7 @@ import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
 import { updateOilStream } from "./render/oilStream.js";
+import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { mergeShadowCasters } from "./render/shadowCasters.js";
@@ -84,6 +85,7 @@ function animate() {
     updateLampLight();
     updateLighterFlame();
     updateOilStream();
+    poseCompass();
     if (characterScreen()) {
       drawCharacterScreen(dt);
     } else {

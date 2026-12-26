@@ -86,6 +86,7 @@ import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
 import { stepPour } from "./pour.js";
+import { stepCompass } from "./compass.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
@@ -995,6 +996,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       applyMagnets();
       stepPour();
       stepFire();
+      stepCompass();
       settleDrawers();
       worldState.constrainedInteractables.forEach(function (item) {
         if (!item.body) return;

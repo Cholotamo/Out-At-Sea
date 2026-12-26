@@ -1,6 +1,6 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern, notebook, lighter, oil bottle, compass) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
@@ -13,6 +13,8 @@ import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAW
 import { FILLER, FUSE, LANTERN, LANTERN_HOOK } from "../config/lantern.js";
 import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
 import { BOTTLE, BOTTLE_SPAWN, OIL_COLOR } from "../config/oilBottle.js";
+import { COMPASS, COMPASS_SPAWN, NEEDLE } from "../config/compass.js";
+import { dialTexture } from "../render/textures.js";
 import { buildStream } from "../render/oilStream.js";
 import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
@@ -336,6 +338,55 @@ function buildLighter() {
   lighter.tip = { quat: new THREE.Quaternion(), amount: 0 };
   worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
     open: false, openFor: 0, burning: false, leaning: false, touching: false, flip: false, heat: 0, lid: 0 };
+}
+
+// A brass pocket compass. Pulled right in it is held up and opens: physics/compass.js.
+function buildCompass() {
+  var C = COMPASS, half = C.h / 2, segs = 16, rim = half - C.lid;
+  var brassMat = psxMaterial({ color: 0xc79a45 });
+  var lidMat = psxMaterial({ color: 0xd6ab55 });
+  var dialMat = psxMaterial({ map: dialTexture(), emissive: 0x2a2820 });
+  var g = new THREE.Group(), lid = new THREE.Group(), needle = new THREE.Group();
+  function turned(points) {
+    return flatGeo(new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs));
+  }
+  // A shallow dish with a rim standing round the dial.
+  part(g, turned([[0, -half], [C.r - 0.003, -half], [C.r, -half + 0.003], [C.r, rim],
+    [C.r - 0.004, rim], [C.r - 0.004, rim - 0.005]]), brassMat, 0, 0, 0);
+  // The texture's top is N, towards +x.
+  part(g, flatGeo(new THREE.CircleGeometry(C.r - 0.0035, segs)).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), dialMat, 0, rim - 0.005, 0);
+  function point(length) {   // one half of the needle, lying flat, to be seen from above
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, -0.0042, 0, 0, 0.0042, length, 0, 0], 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  part(needle, point(NEEDLE.length), psxMaterial({ color: 0xc8261c, emissive: 0x4a0a06, side: THREE.DoubleSide }), 0, 0, 0);
+  part(needle, point(-NEEDLE.length * 0.9), psxMaterial({ color: 0x34383c, side: THREE.DoubleSide }), 0, 0, 0);
+  needle.position.y = rim - 0.003;
+  needle.userData.moves = true;
+  g.add(needle);
+  // Hinged at the N; its shadow moves with it.
+  lid.position.set(C.r, rim, 0);
+  lid.userData.moves = true;
+  part(lid, turned([[0, 0.0004], [C.r - 0.002, 0.0004], [C.r, 0.0006], [C.r, 0.002], [C.r - 0.006, C.lid], [0, C.lid]]), lidMat, -C.r, 0, 0);
+  g.add(lid);
+  var S = COMPASS_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
+  var compass = registerProp("compass", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
+    at.y + DRAWER_FLOOR + half + 0.001, at.z + S.z), S.yaw, C.mass, [brassMat, lidMat],
+    smallTinTuning(C, {
+      // Taken by the middle and kept level, whatever was tapped, and up before the eyes close in.
+      holdClass: "gripped-tool", gravityComp: 1, startsIn: S.drawer, pitch: 1.35, loudness: 0.7,
+      minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.04 },
+      handSpots: [new THREE.Vector3(-C.r * 0.8, 0, 0)],
+      torqueMul: 0.02, heldAngDamp: 6, boundRadius: 0.05, rollRadius: 0,
+      grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.12, servoKd: 0.012, servoCap: 0.6,
+        level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
+      colliders: [{ cylinder: { r: C.r, hy: half }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
+    }));
+  compass.cueRadius = C.r * 1.15 + 0.012;   // the mode shape goes round the case, not the open lid
+  worldState.compass = { prop: compass, lidPart: lid, needle: needle,
+    open: false, lid: 0, heading: null, points: 0, speed: 0 };
 }
 
 // Lamp oil in brown glass, with a paper label. It tips and pours by itself: physics/pour.js.
@@ -814,5 +865,6 @@ export function buildProps() {
   buildPillow();
   buildLantern();
   buildLighter();
+  buildCompass();
   buildOilBottle();
 }

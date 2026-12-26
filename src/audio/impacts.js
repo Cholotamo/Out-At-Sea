@@ -118,6 +118,7 @@ import {
   SPLASH_SPEED_MIN,
   audioTuning
 } from "../config/audio.js";
+import { COMPASS_LID } from "../config/compass.js";
 import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
@@ -581,6 +582,13 @@ export function notifyMagnetRattle(prop, shake, localX, localZ) {
 export function notifyLighterClick(strength, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "lighter" });
+}
+
+/** The compass's lid: the lighter's click, pitched below it. */
+export function notifyCompassLid(strength, localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
+    { rate: COMPASS_LID.pitch, label: "compassLid" });
 }
 
 /** One soft tink of a bottle rolling. */

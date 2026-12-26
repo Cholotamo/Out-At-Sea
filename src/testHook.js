@@ -40,6 +40,7 @@ import { TEXTURES, wear, wearing } from "./character/textures.js";
 import { updatePlayerFigure } from "./player/figure/index.js";
 import { renderShadowMap } from "./render/ps1Material.js";
 import { updateOilStream } from "./render/oilStream.js";
+import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
 import { updateLampLight } from "./render/lampLight.js";
 import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js";
@@ -47,7 +48,7 @@ import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.j
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { applyPropBodyPush, playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
-import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
+import { computeHandTarget, handDrift, updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
@@ -207,6 +208,9 @@ export function installTestHook() {
       lighter: worldState.lighter,
       oilBottle: worldState.oilBottle,
       updateOilStream: updateOilStream,
+      compass: worldState.compass,
+      poseCompass: poseCompass,
+      updateHeldTargetVelocity: updateHeldTargetVelocity,
       updateLighterFlame: updateLighterFlame,
       colliders: worldState.colliders,
       sceneState: sceneState,
