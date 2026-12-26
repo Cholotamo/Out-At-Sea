@@ -368,7 +368,7 @@ export var BODY_VIEW = {
   whole: 2.3, close: 0.55,       // how much of the body is in the picture, zoomed out and in
   turn: 0.6, tilt: -0.25,        // starts behind it, a little to one side, looking a little down
   steepest: 1.45,
-  clear: 0.12, nearest: 0.2,     // kept this far off walls, but never closer to the body than that
+  crown: 0.3, clear: 0.25,                   // what is nearer to the camera than this before the body is cut away
   above: 0.08,
   ease: 12, scroll: 0.0011,
   tapTime: 300, tapMove: 8   // ms, px: a shorter, stiller press is a tap

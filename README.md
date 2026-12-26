@@ -65,7 +65,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
-npm run test:bodyview # Playwright body view checks: drawn where it should be, swipe, pinch, tap, captured mouse, out of walls, absent in normal play
+npm run test:bodyview # Playwright body view checks: drawn where it should be, swipe, pinch, tap, captured mouse, nothing in front of the body from any side, absent in normal play
 npm run test:peek    # Playwright peek checks: over the rail by gaze, from the deck not, high rails, walking along, held things out and back, resting hands
 npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds

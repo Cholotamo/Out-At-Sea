@@ -1,7 +1,7 @@
 /**
  * The body view (?body=1): absent without it; the picture on the canvas at the bottom right; swiped,
  * pinched, tapped small and back without touching the normal view; its camera keeps its direction over
- * the boat, stays out of walls; by captured mouse with V; against the built ./index.html?test=1.
+ * the boat, sees the body from every side, whatever is in between; by captured mouse with V; against the built ./index.html?test=1.
  * `SHOTS=<folder>` also saves pictures there.
  */
 import assert from 'node:assert/strict';
@@ -79,17 +79,24 @@ async function byTouch() {
     return { inside: inside / (b.width * b.height * k * k), outside: outside / (W * H) };
   });
   await shot(page, 'deck');
-  // In the cabin and by walls nothing solid is between it and the body.
+  // From every side, by walls, in the cabin and leaning over the rail: the camera stays as far off as it was, and its
+  // near plane lies between it and the whole body, close to the body: that is what leaves walls in between out.
   out.walls = await page.evaluate(() => {
-    const { t, step, stand, v } = window.kit; let blocked = 0, near = 9, n = 0; const T = window.THREE, ray = new T.Raycaster();
-    for (const [x, z] of [[0, 1.2], [-1, 0.4], [3.2, 1], [0, 10.4], [0.6, 3]]) {
-      stand(x, z, 0);
-      for (let a = 0; a < 12; a++) { v().turn = a * Math.PI / 6; v().tilt = [-0.25, 0.3, -1][a % 3]; step(8); n++; near = Math.min(near, v().away);
-        const from = v().aim.clone().add(t.playerFeetWorld()), dir = v().camera.position.clone().sub(from), d = dir.length(); ray.set(from, dir.normalize()); ray.far = d;
-        if (ray.intersectObject(t.sceneState.deckMesh, false).length) blocked++; }
+    const { t, l, step, stand, v } = window.kit, L = l.figure.pose.limbs, o = { moved: 0, cut: 9, left: 0, n: 0, front: 0 };
+    for (const [x, z, yaw, down] of [[0, 1.2, 0, 0], [3.2, 1, 0, 0], [0.6, 3, 0, 0], [3.43, 1, -Math.PI / 2, 1.3], [0, 10.5, Math.PI, 1.3]]) {
+      stand(x, z, yaw); for (let i = 0; i < 40; i++) { l.pitch = -down * i / 39; step(); } step(60);
+      for (let a = 0; a < 12; a++) { v().turn = a * Math.PI / 6; v().tilt = [-0.25, 0.5, -1.2][a % 3]; const far = v().away; step(2); o.n++; o.moved = Math.max(o.moved, Math.abs(v().away - far));
+        const c = v().camera, back = c.position.clone().set(0, 0, -1).applyQuaternion(c.quaternion), feet = t.playerFeetWorld();
+        const deep = Object.values(L).map((q) => q.at).concat(l.figure.hands.all.map((h) => h.at), L.head.at.clone().add(c.position.clone().set(0, 0.3, 0).applyQuaternion(L.head.turn))).map((p) => p.clone().add(feet).sub(c.position).dot(back));
+        o.cut = Math.min(o.cut, Math.min(...deep) - c.near); o.left = Math.max(o.left, Math.min(...deep) - c.near); }
     }
-    return { blocked, near, n };
-  }).catch((e) => ({ error: String(e) }));
+    // Leaning over the rail, seen from the sea: how much of the picture the body fills.
+    stand(3.43, 1, -Math.PI / 2); for (let i = 0; i < 40; i++) { l.pitch = -1.3 * i / 39; step(); } v().turn = Math.PI / 2; v().tilt = 0; step(60);
+    const R = t.sceneState.renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, grab = () => { step(); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    const a = grab(); l.figure.seen.visible = false; const c = grab(); l.figure.seen.visible = true; const b = v().box, k = W / innerWidth;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > 60) o.front++;
+    o.front /= b.width * b.height * k * k; return o;
+  });
   if (S) for (const [name, at, turn, tilt] of [['cabin', [0, 1.2, 0], 0.6, -0.25], ['rail', [3.43, 1, -Math.PI / 2], -0.9, -0.2]]) {
     await page.evaluate(([at, turn, tilt, rail]) => { const { step, stand, v, l } = window.kit; stand(...at); v().turn = at[2] + turn; v().tilt = tilt; if (rail) for (let i = 0; i < 40; i++) { l.pitch = -1.2 * i / 39; step(); } step(60); }, [at, turn, tilt, name === 'rail']);
     await shot(page, name);
@@ -125,7 +132,7 @@ try {
   assert.ok(p.close.part === 'left foot' && p.close.away < 1 && p.close.far > 2 && p.close.off < 0.4 && p.close.fingers === 0 && p.out > 2, `pinched in on a foot and out ${s([p.close, p.out])}`);
   assert.ok(p.small.on && p.small.w < 60 && !p.small.camera && p.back, `tapped to a tab and back ${s([p.small, p.back])}`);
   assert.ok(p.drawn.inside > 0.03 && p.drawn.outside < 1e-3, `the body is drawn in the picture alone ${s(p.drawn)}`);
-  assert.ok(p.walls.blocked === 0 && p.walls.near >= 0.2, `out of walls and floors ${s(p.walls)}`);
+  assert.ok(p.walls.moved < 0.01 && p.walls.cut > 0.2 && p.walls.left < 0.3 && p.walls.front > 0.012, `walls never move it nor hide the body, also from the sea ${s(p.walls)}`);
   assert.ok(m.look[0] && !m.look[1] && !m.steer[0] && m.steer[1] && m.after[0] && !m.after[1], `V lends the mouse to it ${s(m)}`);
   assert.ok(m.zoom > 0.1 && m.next && !m.held && m.small && m.back, `wheel, click and a tap on V ${s(m)}`);
   assert.ok(!n.view && !n.el && !n.seen && !n.cam, `absent in normal play ${s(n)}`);

@@ -2,7 +2,8 @@
  * @module player/bodyView
  * The body view (`?body=1` only, for testing): a small picture of the player's own body where it really
  * stands, over the normal view at the bottom right. Its camera follows the body but keeps its direction
- * over the boat until it is swiped round; it comes closer when a wall is in the way.
+ * over the boat until it is swiped round. Nothing gets in its way: walls, the hull and roofs between it and
+ * the body are left out of the picture, so the body can be seen from every side.
  *
  * Touch, or a free mouse: drag turns, pinch or wheel zooms towards the part of the body there, a tap
  * shrinks the picture to a tab and back. With the mouse captured: hold V and move it, wheel, or click
@@ -14,7 +15,6 @@ import { LAYER_BODY_VIEW, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BODY_VIEW as B } from "../config/figure.js";
 import { boatState } from "../state/boat.js";
 import { inputState } from "../state/input.js";
-import { physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -23,8 +23,8 @@ import { playerFeetWorld } from "./silhouette.js";
 
 var V = THREE.Vector3;
 var PARTS = ["head", "left hand", "right hand", "left foot", "right foot"];
-var view = null, _ray = null;
-var _p = new V(), _from = new V(), _side = new V(), _up = new V(), _back = new V(), _size = new THREE.Vector2();
+var view = null;
+var _p = new V(), _from = new V(), _back = new V(), _size = new THREE.Vector2();
 
 export function bodyView() { return view; }
 
@@ -53,7 +53,8 @@ export function initBodyView() {
 function partAt(name, out) {
   var figure = player.figure, limbs = figure.pose.limbs;
   if (name === "middle") {   // between the head and the feet, wherever it leans
-    return out.copy(limbs["left foot"].at).add(limbs["right foot"].at).multiplyScalar(0.5).add(limbs.head.at).multiplyScalar(0.5).setY(limbs.head.at.y * 0.53);
+    return out.copy(limbs["left foot"].at).add(limbs["right foot"].at).multiplyScalar(0.5).add(limbs.head.at).multiplyScalar(0.5)
+      .setY(limbs.head.at.y * 0.53).lerp(limbs.chest.at, player.peek.by * 0.7);   // over the rail, it is the upper half that matters
   }
   if (name === "left hand" || name === "right hand") {
     var side = name === "left hand" ? -1 : 1;
@@ -64,24 +65,14 @@ function partAt(name, out) {
 function smooth(t) { return t * t * (3 - 2 * t); }
 function between(a, b, t) { return a * Math.pow(b / a, t); }
 
-/** How far the camera can stand back from a point before something solid of the boat is in the way. */
-function room(from, back, far) {
-  if (!physicsState.ready) return far;
-  _ray = _ray || new globalThis.RAPIER.Ray(from, back);
-  _side.setFromMatrixColumn(view.camera.matrix, 0); _up.setFromMatrixColumn(view.camera.matrix, 1);
-  var free = far;
-  // The corners of what it sees as well as its middle.
-  [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (c) {
-    _p.copy(back).multiplyScalar(far).addScaledVector(_side, c[0] * B.clear).addScaledVector(_up, c[1] * B.clear).normalize();
-    _ray.origin = from; _ray.dir = { x: _p.x, y: _p.y, z: _p.z };
-    var hit = physicsState.world.castRay(_ray, far + B.clear, true, undefined, undefined, undefined, undefined, isBoat);
-    if (hit) free = Math.min(free, hit.timeOfImpact - B.clear);
-  });
-  return Math.max(B.nearest, free);
-}
-function isBoat(collider) {
-  var meta = physicsState.colliderMeta.get(collider.handle);
-  return !!meta && (meta.kind === "static" || meta.kind === "constrained");
+/** How far the body comes towards the camera from where that looks (`aim`), m. */
+function towardsCamera() {
+  var limbs = player.figure.pose.limbs, most = 0;
+  // Limbs are where their joints are; the crown of the head is far from its own.
+  most = Math.max(most, _p.set(0, B.crown, 0).applyQuaternion(limbs.head.turn).add(limbs.head.at).sub(view.aim).dot(_back));
+  Object.keys(limbs).forEach(function (name) { most = Math.max(most, _p.copy(limbs[name].at).sub(view.aim).dot(_back)); });
+  player.figure.hands.all.forEach(function (hand) { most = Math.max(most, _p.copy(hand.at).sub(view.aim).dot(_back)); });
+  return most;
 }
 
 /** Once a frame, after the figure is posed and before the shadows are drawn. */
@@ -102,18 +93,18 @@ export function aimBodyView(dt) {
   _from.copy(playerFeetWorld()).add(view.aim);
   _from.y += B.above * close;              // off the floor or the cap a foot or hand is on
   var far = between(B.whole, B.close, view.zoomNow) / 2 / Math.tan(B.fov * Math.PI / 360);
-  var free = room(_from, _back, far);
-  // In at once, so no wall is ever in between; out again gently.
-  view.away = free < view.away ? free : view.away + (free - view.away) * k;
+  // Walls never move it. What stands between it and the body is cut away instead, a little before the body.
+  view.away = far;
+  camera.near = Math.max(0.05, far - towardsCamera() - B.clear);
   camera.position.copy(_from).addScaledVector(_back, view.away);
 
   var box = view.el.getBoundingClientRect();
   view.box = box;
   if (box.height && camera.aspect !== box.width / box.height) {
     camera.aspect = box.width / box.height;
-    camera.updateProjectionMatrix();
     view.rt.setSize(Math.round(B.lines * camera.aspect), B.lines);
   }
+  camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }
 

@@ -341,7 +341,8 @@ Agreed:
 - **`?body=1`, the body view** (agreed 2026-12-26), for testing only: a small picture at the bottom right shows the body
   where it really stands, with what it holds. It replaced a copy standing a few steps ahead, which held and leaned on nothing.
   - Its camera follows you but keeps its direction over the boat when you turn, or the angle just chosen would be lost.
-  - It comes closer when a wall is in the way, rather than leaving the wall out.
+  - Walls never move it; what is between it and the body is left out of the picture instead (v0.29.4). It used to come
+    closer, but then it jumped about, and leaning over the rail could not be seen from the sea, facing the hull.
   - Touches that start in it never reach the game. Pinching goes to the part of the body between the fingers.
   - It draws everything twice, so the game is slower with it, and shadow quality may step down.
 
