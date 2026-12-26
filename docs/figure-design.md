@@ -375,7 +375,7 @@ Slices, each with its own phone check:
 
 1. **Built (v0.20.0).** The start menu and the Controls screen.
 2. **Built (v0.21.0).** The model, its textures and their slots, the Character screen, and the new shadow in play.
-3. **Built (v0.21.2), being compared by the user.** Likeness: features redrawn from a second, closer photo.
+3. **Built (v0.21.2), accepted (2026-12-26).** Likeness: features redrawn from a second, closer photo.
 
 - **In play the player never sees their own body.** A choice of style, not a limit: the only signs of it are its
   shadow and, later, a flat pixel-art sprite in mirrors. No arms or legs in first person, no third person.

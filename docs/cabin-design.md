@@ -97,7 +97,7 @@ Two commits: mug and can first, then the pillow by itself.
   limpness and colour must be changeable while running.
 
 ### Lantern (slice 3c, agreed 2026-12-24)
-Built, phone check pending.
+Built, phone verdict good (2026-12-26).
 - An old storm lantern in worn brass: round base, glass, wire cage, hoop handle.
   About 30 cm tall and 1.2 kg.
 - Lit from the start. Overboard it goes out, sinks, and returns to its hook. Oil and
@@ -135,8 +135,8 @@ Four slices, a phone check after each:
    notebook inside.
 2. **Built (v0.24.1), phone verdict good (2026-12-26).** The use gesture, lantern oil, and the
    lighter. It burns low for its last quarter. `LAMP_BURN_S` was a minute while trying it out.
-3. **Built (v0.25.0), awaiting the phone verdict.** The oil bottle and glass sounds.
-4. The compass. **Built (v0.26.0).**
+3. **Built (v0.25.0), phone verdict good (2026-12-26).** The oil bottle and glass sounds.
+4. **Built (v0.26.0), phone verdict good (2026-12-26).** The compass.
 
 Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
 
@@ -185,7 +185,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   lights a dark lantern; the oil is like a
   bar, never shown: each second of pouring adds an eighth of a full lantern's time, up
   to full, and it burns bright again once past a quarter (2026-12-26). Nothing comes out anywhere else.
-- **Compass (agreed 2026-12-26, built in v0.26.0; waiting for a phone check):** a brass case
+- **Compass (agreed 2026-12-26, built in v0.26.0, phone verdict good):** a brass case
   8 cm across, in the top drawer. Carried, it is level and shut.
   - Pulled right in, it is **held up**: it rises and turns with the fingers, to 20 cm from the
     eye and just below the middle of the view. Pulled on past that it goes in the pocket,
