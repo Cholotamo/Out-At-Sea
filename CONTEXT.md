@@ -145,6 +145,14 @@ _Avoid_: Inspect, zoom, examine mode
 What the player's turning or wiping motion does to the held object: wipe it upright as on a window, wipe it flat as on a table, or rotate it. Every new hold starts with the window. The player chooses it, unlike the hold style, which comes with the object.
 _Avoid_: Clutch, clutch mode, manipulation mode
 
+**Peek**:
+Leaning the eyes over a low edge, or in under one, to see what it hides, as when looking over the rail at the sea below. The gaze alone brings it on and ends it. The hands and the player's figure go along; the feet stay.
+_Avoid_: Lean (which the figure also does to reach things), look mode, peak
+
+**Rest hand**:
+A hand that holds nothing and is laid on the edge during a peek. A hand that holds something never rests.
+_Avoid_: Support hand, brace
+
 **Use**:
 Setting off a held object's own special function, such as putting the lantern out. It concerns that object alone, unlike a special interaction, which takes two.
 _Avoid_: Activate, trigger, interact
