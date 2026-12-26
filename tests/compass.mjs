@@ -88,6 +88,18 @@ try {
     step(120, (i) => { l.yaw += 0.035 * Math.sin(i / 12); l.pitch += 0.015 * Math.cos(i / 12); watch(); });
     out.steady = far; t.setSeaCalm(true); step(120);
 
+    // Swiped about by an uneven finger, it moves across the view as it does out in front.
+    out.swipe = [0.6, 0.2].flatMap((d) => [[1, 0], [0, 1]].map(([dx, dy]) => {
+      stand(0.1, 0.4); h = take(); depth(h, d); step(30); const px = [9, 0, 14, 7, 0, 0, 22, 6, 11, 0, 8, 13];
+      let was = seen(), v0 = 0, fast = 0, jerk = 0, spin = 0, shut = 0; t.beginClutch(h);
+      step(140, (i) => {
+        const k = i < 96 ? px[i % 12] * ([0, 3].includes(Math.floor(i / 12) % 4) ? 1 : -1) : 0; if (k) t.applyClutchDrag(k * dx, k * dy, 'touch', h);
+        const e = seen(), v = Math.hypot(e.right - was.right, e.up - was.up) * 60, w = p.body.angvel(); was = e;
+        fast = Math.max(fast, v); jerk = Math.max(jerk, Math.abs(v - v0)); v0 = v; spin = Math.max(spin, Math.hypot(w.x, w.y, w.z) * deg); if (d < 0.3 && c.lid < 1) shut++;
+      });
+      t.endClutch(h); return { fast, jerk, spin, shut };
+    }));
+
     // 5. Turned away it shuts and stays so; turned back it opens. Lowered and pulled in, it faces you again.
     stand(0.1, 0.4); h = take(); depth(h, 0.2);
     while (h.clutchMode !== 'rotate') t.cycleClutchMode(h);
@@ -115,6 +127,8 @@ try {
   console.log('[PASS] The needle swings and settles on north, whichever way you look, and the sun agrees');
   assert.ok(r.walked > 1 && r.steady.dist < 0.05 && r.steady.near > 0.15 && r.steady.right < 12 && r.steady.up < 12 && r.steady.off < 25 && r.steady.shut === 0, `steady while moving ${s([r.walked, r.steady])}`);
   console.log('[PASS] Walking and looking about, it stays before the eyes');
+  assert.ok([2, 3].every((i) => r.swipe[i].fast < r.swipe[i - 2].fast * 1.3 && r.swipe[i].jerk < r.swipe[i - 2].jerk * 1.5 && r.swipe[i].spin < 110 && !r.swipe[i].shut), `swiped, no wilder than out in front ${s(r.swipe)}`);
+  console.log('[PASS] Swiped about held up, it moves as calmly as out in front');
   assert.ok(r.away.lid === 0 && r.away.off > 50 && r.stays.lid === 0 && Math.abs(r.stays.off - r.away.off) < 5, `turned away it shuts and stays ${s([r.away, r.stays])}`);
   assert.ok(r.back.lid === 1 && r.back.off < 12 && r.little.lid === 1 && r.little.off > 5, `turned back it opens ${s([r.back, r.little])}`);
   assert.ok(r.dropped === 0 && r.pocketed && r.inPocket.side === 1 && r.inPocket.lid === 0 && r.home < 0.05, `shuts when let go or pocketed ${s([r.dropped, r.inPocket, r.home])}`);

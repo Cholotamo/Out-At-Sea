@@ -383,7 +383,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.26.0</div>
+      <div class="version" id="version">v0.26.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14274,8 +14274,10 @@ three/build/three.module.js:
   function faceTheEye(hold, quat) {
     var by = heldUpBy(hold);
     if (by <= 0) return quat;
-    var y = eyePos().sub(computeHandTarget(hold)).normalize();
-    var x = new THREE.Vector3(0, 1, 0).applyQuaternion(sceneState.camera.quaternion);
+    var x = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraOrientationQuat());
+    var y = eyePos().sub(computeHandTarget(hold)).addScaledVector(x, hold.offsetLat / 2);
+    x.set(0, 1, 0).applyQuaternion(cameraOrientationQuat());
+    y.addScaledVector(x, hold.offsetVert / 2).normalize();
     x.addScaledVector(y, -x.dot(y)).normalize();
     return quat.slerp(new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))
@@ -14287,6 +14289,17 @@ three/build/three.module.js:
     if (by < 0.5) hold.turnedUp = false;
     else if (hold.rotating) hold.turnedUp = true;
     if (by > was && !hold.turnedUp) hold.gripClutchQuat.slerp(new THREE.Quaternion(), (by - was) / (1 - was));
+  }
+  function followHead(hold, target, dt) {
+    var eye = eyePos(), turn2 = cameraOrientationQuat();
+    if (hold.fromEye && hold.prevTarget && dt > 1e-4 && heldUpBy(hold) > 0) {
+      hold.headVel = hold.fromEye.applyQuaternion(turn2).add(eye).sub(hold.prevTarget).divideScalar(dt).clampLength(0, 4);
+    } else hold.headVel = null;
+    hold.fromEye = target.clone().sub(eye).applyQuaternion(turn2.clone().invert());
+  }
+  function wipeScale(hold) {
+    var up = hold.prop.tuning && hold.prop.tuning.heldUp;
+    return !up ? 1 : 1 + (hold.depth / up.as - 1) * heldUpBy(hold);
   }
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -16667,7 +16680,7 @@ three/build/three.module.js:
       );
       return;
     }
-    var sens = input === "desktop" ? MOVE_SENS_DESKTOP : MOVE_SENS_TOUCH;
+    var sens = (input === "desktop" ? MOVE_SENS_DESKTOP : MOVE_SENS_TOUCH) * wipeScale(hold);
     var lim = manipulationLimits(hold);
     hold.offsetLat = softManipMove(
       hold.offsetLat + lim.drift.lat,
@@ -18963,7 +18976,7 @@ three/build/three.module.js:
     }
     var av = body.angvel();
     var m = hold.prop.mass;
-    var strength = hold.gripBlend * (1 + heldUpBy(hold)) * (hold.rotateSettleUntil ? 0.5 : 1);
+    var strength = hold.gripBlend * (hold.rotateSettleUntil ? 0.5 : 1);
     var kp = grip2.servoKp * m * strength;
     var kd = grip2.servoKd * m * strength;
     var cap = grip2.servoCap * m * strength;
@@ -19198,6 +19211,7 @@ three/build/three.module.js:
       return;
     }
     var target = computeHandTarget(hold);
+    followHead(hold, target, dt);
     if (hold.prevTarget && dt > 1e-4) {
       var vx = (target.x - hold.prevTarget.x) / dt;
       var vy = (target.y - hold.prevTarget.y) / dt;
@@ -19209,7 +19223,6 @@ three/build/three.module.js:
         vz *= 4 / speed;
       }
       var k = 1 - Math.exp(-dt / 0.045);
-      k += (1 - k) * heldUpBy(hold);
       hold.targetVel.x += (vx - hold.targetVel.x) * k;
       hold.targetVel.y += (vy - hold.targetVel.y) * k;
       hold.targetVel.z += (vz - hold.targetVel.z) * k;
@@ -19319,19 +19332,22 @@ three/build/three.module.js:
     var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
     var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
     var vBoat = boatPointVelocityWorld(grabWorld);
-    var up = heldUpBy(hold), went = hold.wentAlong || hold.targetVel;
-    if (up > 0) body.applyImpulse({
-      x: (hold.targetVel.x - went.x) * prop.mass * up,
-      y: (hold.targetVel.y - went.y) * prop.mass * up,
-      z: (hold.targetVel.z - went.z) * prop.mass * up
-    }, true);
-    hold.wentAlong = { x: hold.targetVel.x, y: hold.targetVel.y, z: hold.targetVel.z };
-    if (up > 0) lv = body.linvel();
-    if (up > 0) vBoat = {
-      x: vBoat.x + (hold.targetVel.x - vBoat.x) * up,
-      y: vBoat.y + (hold.targetVel.y - vBoat.y) * up,
-      z: vBoat.z + (hold.targetVel.z - vBoat.z) * up
-    };
+    var up = heldUpBy(hold), head2 = hold.headVel;
+    if (up > 0 && head2) {
+      var went = hold.wentAlong || head2;
+      body.applyImpulse({
+        x: (head2.x - went.x) * prop.mass * up,
+        y: (head2.y - went.y) * prop.mass * up,
+        z: (head2.z - went.z) * prop.mass * up
+      }, true);
+      hold.wentAlong = head2;
+      lv = body.linvel();
+      vBoat = {
+        x: vBoat.x + (head2.x - vBoat.x) * up,
+        y: vBoat.y + (head2.y - vBoat.y) * up,
+        z: vBoat.z + (head2.z - vBoat.z) * up
+      };
+    } else hold.wentAlong = null;
     var vpx = lv.x + av.y * rz - av.z * ry - vBoat.x;
     var vpy = lv.y + av.z * rx - av.x * rz - vBoat.y;
     var vpz = lv.z + av.x * ry - av.y * rx - vBoat.z;
@@ -19340,8 +19356,8 @@ three/build/three.module.js:
     if (hold.pairPartner && prop.tuning && prop.tuning.pairForceMul) {
       handMul *= prop.tuning.pairForceMul;
     }
-    var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul * (1 + 3 * up);
-    var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul * (1 + up);
+    var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul;
+    var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul;
     var maxForce = (prop.hand ? prop.hand.maxForce : m * 9.81 * 5) * handMul;
     var fx = kp * (target.x - grabWorld.x) - kd * vpx;
     var fy = kp * (target.y - grabWorld.y) - kd * vpy;
@@ -21036,7 +21052,7 @@ three/build/three.module.js:
         pitch: 1.35,
         loudness: 0.7,
         minDepth: 0.2,
-        heldUp: { from: 0.45, slack: 0.02, below: 0.04 },
+        heldUp: { from: 0.45, slack: 0.02, below: 0.04, as: 0.6 },
         handSpots: [new THREE.Vector3(-C.r * 0.8, 0, 0)],
         torqueMul: 0.02,
         heldAngDamp: 6,

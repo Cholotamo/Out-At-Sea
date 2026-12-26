@@ -377,7 +377,7 @@ function buildCompass() {
     smallTinTuning(C, {
       // Taken by the middle and kept level, whatever was tapped, and up before the eyes close in.
       holdClass: "gripped-tool", gravityComp: 1, startsIn: S.drawer, pitch: 1.35, loudness: 0.7,
-      minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.04 },
+      minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.04, as: 0.6 },
       handSpots: [new THREE.Vector3(-C.r * 0.8, 0, 0)],
       torqueMul: 0.02, heldAngDamp: 6, boundRadius: 0.05, rollRadius: 0,
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.12, servoKd: 0.012, servoCap: 0.6,

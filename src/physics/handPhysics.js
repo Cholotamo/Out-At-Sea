@@ -45,7 +45,7 @@ import {
   syncPairFrom
 } from "../interaction/handHelpers.js";
 import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
-import { easeTurning, faceTheEye, heldUpBy } from "../interaction/heldUp.js";
+import { easeTurning, faceTheEye, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
 import { cameraTiltQuat } from "../player/silhouette.js";
 import {
@@ -114,7 +114,7 @@ export function applyGripServo(hold, body, r) {
   var m = hold.prop.mass;
   // Half strength during the rotate settle tail, so
   // servo and wrist never double up on the same turn.
-  var strength = hold.gripBlend * (1 + heldUpBy(hold)) *
+  var strength = hold.gripBlend *
     (hold.rotateSettleUntil ? 0.5 : 1);
   var kp = grip.servoKp * m * strength;
   var kd = grip.servoKd * m * strength;
@@ -406,6 +406,7 @@ export function updateHeldTargetVelocity(dt, hold) {
     return;
   }
   var target = computeHandTarget(hold);
+  followHead(hold, target, dt);
   if (hold.prevTarget && dt > 0.0001) {
     var vx = (target.x - hold.prevTarget.x) / dt;
     var vy = (target.y - hold.prevTarget.y) / dt;
@@ -415,7 +416,6 @@ export function updateHeldTargetVelocity(dt, hold) {
       vx *= 4 / speed; vy *= 4 / speed; vz *= 4 / speed;
     }
     var k = 1 - Math.exp(-dt / 0.045);
-    k += (1 - k) * heldUpBy(hold);   // at once for what goes along with the head
     hold.targetVel.x += (vx - hold.targetVel.x) * k;
     hold.targetVel.y += (vy - hold.targetVel.y) * k;
     hold.targetVel.z += (vz - hold.targetVel.z) * k;
@@ -534,15 +534,18 @@ export function applyHandForce(hold) {
   var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
   // Velocity of the grab point itself, spin included, damped relative to boat motion.
   var vBoat = boatPointVelocityWorld(grabWorld);
-  // Held up it goes along with the head, firmly: that near, any lag would show. It
-  // sets off and stops with the head too, rather than trailing on the spring.
-  var up = heldUpBy(hold), went = hold.wentAlong || hold.targetVel;
-  if (up > 0) body.applyImpulse({ x: (hold.targetVel.x - went.x) * prop.mass * up,
-    y: (hold.targetVel.y - went.y) * prop.mass * up, z: (hold.targetVel.z - went.z) * prop.mass * up }, true);
-  hold.wentAlong = { x: hold.targetVel.x, y: hold.targetVel.y, z: hold.targetVel.z };
-  if (up > 0) lv = body.linvel();
-  if (up > 0) vBoat = { x: vBoat.x + (hold.targetVel.x - vBoat.x) * up,
-    y: vBoat.y + (hold.targetVel.y - vBoat.y) * up, z: vBoat.z + (hold.targetVel.z - vBoat.z) * up };
+  // Held up it goes along with the head, at once and exactly: that near, trailing on the
+  // spring would show. What the fingers do is left to the spring, as for anything held.
+  var up = heldUpBy(hold), head = hold.headVel;
+  if (up > 0 && head) {
+    var went = hold.wentAlong || head;
+    body.applyImpulse({ x: (head.x - went.x) * prop.mass * up, y: (head.y - went.y) * prop.mass * up,
+      z: (head.z - went.z) * prop.mass * up }, true);
+    hold.wentAlong = head;
+    lv = body.linvel();
+    vBoat = { x: vBoat.x + (head.x - vBoat.x) * up, y: vBoat.y + (head.y - vBoat.y) * up,
+      z: vBoat.z + (head.z - vBoat.z) * up };
+  } else hold.wentAlong = null;
   var vpx = lv.x + av.y * rz - av.z * ry - vBoat.x;
   var vpy = lv.y + av.z * rx - av.x * rz - vBoat.y;
   var vpz = lv.z + av.x * ry - av.y * rx - vBoat.z;
@@ -562,8 +565,8 @@ export function applyHandForce(hold) {
       prop.tuning.pairForceMul) {
     handMul *= prop.tuning.pairForceMul;
   }
-  var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul * (1 + 3 * up);
-  var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul * (1 + up);
+  var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul;
+  var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul;
   var maxForce = (prop.hand ? prop.hand.maxForce :
     m * 9.81 * 5) * handMul;
   var fx = kp * (target.x - grabWorld.x) - kd * vpx;

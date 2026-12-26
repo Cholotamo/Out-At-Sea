@@ -49,6 +49,7 @@ import {
 import { isDragged } from "../physics/dragHold.js";
 import { handDrift } from "../physics/handPhysics.js";
 import { eyePos, lookDir } from "./grab.js";
+import { wipeScale } from "./heldUp.js";
 import { handoffPocketInNow, isPocketInAbortSettle } from "./pocket.js";
 
 export function beginRotate(hold) {
@@ -276,7 +277,7 @@ export function applyClutchDrag(dxPx, dyPx, input, hold) {
       hold);
     return;
   }
-  var sens = input === "desktop" ? MOVE_SENS_DESKTOP : MOVE_SENS_TOUCH;
+  var sens = (input === "desktop" ? MOVE_SENS_DESKTOP : MOVE_SENS_TOUCH) * wipeScale(hold);
   // Wipe inside the allowed area: the effective target
   // (offset + hip drift) stiffens near its edge and
   // the stored offset is the clamped result, so a

@@ -9,8 +9,8 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { sceneState } from "../state/scene.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
+import { cameraOrientationQuat } from "../player/silhouette.js";
 import { holdMinDepth } from "./handHelpers.js";
 import { eyePos } from "./grab.js";
 
@@ -27,8 +27,11 @@ export function heldUpBy(hold) {
 export function faceTheEye(hold, quat) {
   var by = heldUpBy(hold);
   if (by <= 0) return quat;
-  var y = eyePos().sub(computeHandTarget(hold)).normalize();
-  var x = new THREE.Vector3(0, 1, 0).applyQuaternion(sceneState.camera.quaternion);
+  // Wiped aside it turns after the eye by only half, so that it does not swing about.
+  var x = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraOrientationQuat());
+  var y = eyePos().sub(computeHandTarget(hold)).addScaledVector(x, hold.offsetLat / 2);
+  x.set(0, 1, 0).applyQuaternion(cameraOrientationQuat());
+  y.addScaledVector(x, hold.offsetVert / 2).normalize();
   x.addScaledVector(y, -x.dot(y)).normalize();
   return quat.slerp(new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))), by);
@@ -41,4 +44,20 @@ export function easeTurning(hold) {
   if (by < 0.5) hold.turnedUp = false;
   else if (hold.rotating) hold.turnedUp = true;
   if (by > was && !hold.turnedUp) hold.gripClutchQuat.slerp(new THREE.Quaternion(), (by - was) / (1 - was));
+}
+
+/** Once per frame: how fast the head alone carries it, leaving out what the fingers do. */
+export function followHead(hold, target, dt) {
+  var eye = eyePos(), turn = cameraOrientationQuat();
+  if (hold.fromEye && hold.prevTarget && dt > 0.0001 && heldUpBy(hold) > 0) {
+    hold.headVel = hold.fromEye.applyQuaternion(turn).add(eye).sub(hold.prevTarget)
+      .divideScalar(dt).clampLength(0, 4);
+  } else hold.headVel = null;
+  hold.fromEye = target.clone().sub(eye).applyQuaternion(turn.clone().invert());
+}
+
+/** Wiping covers as much of the view held up as it does out in front, not more. */
+export function wipeScale(hold) {
+  var up = hold.prop.tuning && hold.prop.tuning.heldUp;
+  return !up ? 1 : 1 + (hold.depth / up.as - 1) * heldUpBy(hold);
 }
