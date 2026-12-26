@@ -15,7 +15,7 @@ import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { capElbow, capUnder, peekWorld } from "../peek.js";
+import { capElbow, capOutside, capUnder, peekWorld } from "../peek.js";
 import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
@@ -82,18 +82,18 @@ export function reach(upper, lower, a, b, l1, l2, front, faces) {
 }
 
 /**
- * The elbow of an arm whose hand is planted. Its angles come first and the bones stretch to fit: it bends
- * towards `ease`, always over the cap, out of walls and inboard of the hand (`sea`: the way out). Square to
- * the line from shoulder to hand, as two bones would have it, only as far as that line is long enough to
- * have a direction; so a hand passing right under the shoulder does not whirl it round. It trails a little.
+ * The elbow of an arm whose hand is planted. Its angles come first and the bones stretch to fit. Leaning out,
+ * it hangs over the outer edge of the cap, against the side of the ship, between shoulder and hand (`sea`: the
+ * way out). Until then, and at the high rail, it bends towards `ease`, over the cap and inboard of the hand.
  */
 function settleElbow(e, shoulder, hand, ease, sea, dt) {
   var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth(d / PEEK.elbowFirm);
   var bend = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
-  var out = Math.sqrt(Math.max(0.004, UPPER_ARM * FOREARM - d * d / 4));
-  var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend, out);
-  e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
-  e.addScaledVector(sea, Math.min(0, _p.copy(hand).sub(e).dot(sea) - PEEK.elbowInside));
+  var half = shoulder.clone().addScaledVector(line, 0.5);
+  var to = half.clone().addScaledVector(bend, Math.sqrt(Math.max(0.004, UPPER_ARM * FOREARM - d * d / 4)));
+  to.addScaledVector(sea, Math.min(0, _p.copy(hand).sub(to).dot(sea) - PEEK.elbowInside));
+  half.addScaledVector(sea, player.peek.rail.outer + PEEK.elbowPast - half.dot(sea)).y = hand.y - PEEK.elbowHang;
+  e.lerp(to.lerp(half, capOutside(shoulder.dot(sea))), 1 - Math.exp(-dt * PEEK.elbowEase));
   keepClear(e);
   e.y = Math.max(e.y, capUnder(e));
 }
@@ -215,11 +215,6 @@ export function poseBody(pose, steps, hands, feet, dt) {
       at = hand.at.copy(swinging);
     } else if (!hand.grip) keepClear(at);
     var sea = new V(0, 0, -1).applyAxisAngle(UP, square);
-    if (hand.cap) {
-      // Where shoulder and hand pass each other the hand goes round in front of it: no elbow folds up flat.
-      var off = _v.copy(at).sub(upper.at), far = off.dot(sea), beside = off.addScaledVector(sea, -far).length() / PEEK.round;
-      at.addScaledVector(sea, Math.max(0, PEEK.round * Math.exp(-1.7 * beside * beside) - far));
-    }
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
     if (hand.cap) capElbow(elbow, foot.side).applyAxisAngle(UP, square);
     else if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);

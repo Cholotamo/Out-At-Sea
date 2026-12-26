@@ -56,13 +56,13 @@ over something.
 
 - **Lean by the angle of the gaze between two fixed angles,** not by what it takes to see past the rail. It starts a
   little before the cap would come in the way, and stays smooth; what is needed for a clear view jumps.
-- **An arm on the rail: angles first, lengths after** (v0.29.1). Limbs may stretch, unnatural angles may not. The elbow
-  bends inboard, a little outwards and down, and is kept just over the cap, out of walls and inboard of its hand; the
-  bones fit themselves to that. Placed by height, or solved as two bones of fixed length, it flipped over or stuck out
-  over the sea as a hand passed under its shoulder. There the hand now also goes round in front, or the arm would fold flat.
-- **Looking aside, the head turns and the chest stays nearly square to the rail.** Both hands step along towards the
-  look, the one behind right across in front of the chest; left where it was, its shoulder came down on it.
-- **Palms are flat on the cap,** so the thumbs point at each other, and ahead on an arm stretched out to its side.
+- **An arm on the rail: angles first, lengths after** (v0.29.2). Limbs may stretch, unnatural angles may not. Leaning
+  out, the arms drape over the rail: elbows hang over the outer edge against the side of the ship, hands hold the cap
+  wide apart. Tucked in over the deck, the elbows went under the chest. At the high rail the shoulders do not get
+  past the cap, so there the elbows lie on it, towards the deck.
+- **Looking aside, the head turns and the chest stays nearly square to the rail.** The hand on that side reaches along
+  towards the look and the other stays put; drawn across in front of the chest, that arm clipped through the body.
+- **Palms are flat on the cap,** so where the thumbs point follows from the way the forearm lies.
 - **Tiptoes need heels.** Raising only the eyes just stretched the legs. The feet now tip up over the ball, and the back
   stays nearly straight; stooped, it did not look like reaching up.
 - **When filming the figure, let the player walk to the rail.** Put a little inside it every frame, the push back out counts as

@@ -135,13 +135,13 @@ try {
       const { t, l, F, step, stand, look, take, V, S } = window.kit, out = {}, L = F.pose.limbs, H = F.hands.all;
       const thumb = (side) => new V(0, 0, -1).applyQuaternion(L[side + 'forearm'].turn);
       for (const [name, x, z, yaw] of [['starboard', 3.43, 1, S], ['port', -3.43, 1, -S], ['stern', 0, 10.5, Math.PI]]) {
-        stand(x, z, yaw); look(-1.3); const o = out[name] = { jump: 0, arm: 0, above: -9, thumbs: 9, palm: 9, inboard: -9, fold: 9, along: [] }, was = {};
+        stand(x, z, yaw); look(-1.3); const o = out[name] = { jump: 0, arm: 0, above: -9, thumbs: 9, palm: 9, past: 9, below: -9, body: 9, fold: 9, along: [] }, was = {};
         const n = new V(l.peek.rail.x, 0, l.peek.rail.z), right = new V(-n.z, 0, n.x);
         const see = () => ['left ', 'right '].forEach((side, i) => { const e = L[side + 'forearm'].at, h = H.find((q) => q.side === (i ? 1 : -1));
           o.jump = Math.max(o.jump, was[side] ? e.distanceTo(was[side]) : 0); was[side] = e.clone(); o.arm = Math.max(o.arm, L[side + 'forearm'].long);
-          { const a = L[side + 'upper arm'].at; o.inboard = Math.max(o.inboard, e.clone().sub(h.at).dot(n)); o.fold = Math.min(o.fold, a.clone().sub(e).angleTo(h.at.clone().sub(e))); }
+          { const a = L[side + 'upper arm'].at; { const c = e.clone().sub(L.chest.at).applyQuaternion(L.chest.turn.clone().invert()); if (c.y > -0.05 && c.y < 0.42) o.body = Math.min(o.body, Math.max(Math.abs(c.x) - 0.17, Math.abs(c.z) - 0.11)); } o.fold = Math.min(o.fold, a.clone().sub(e).angleTo(h.at.clone().sub(e))); }
           o.above = Math.max(o.above, e.y - l.peek.rail.top); o.palm = Math.min(o.palm, new V(i ? 1 : -1, 0, 0).applyQuaternion(L[side + 'forearm'].turn).y); });
-        const rest = () => { step(40, see); ['left ', 'right '].forEach((side, i) => { if (!at) o.thumbs = Math.min(o.thumbs, thumb(side).dot(right) * (i ? -1 : 1)); });
+        const rest = () => { step(40, see); ['left ', 'right '].forEach((side, i) => { const e = L[side + 'forearm'].at; o.past = Math.min(o.past, e.dot(n) - l.peek.rail.outer); o.below = Math.max(o.below, e.y - l.peek.rail.top); if (!at) o.thumbs = Math.min(o.thumbs, thumb(side).dot(right) * (i ? -1 : 1)); });
           o.along.push(H.map((h) => +h.at.dot(right).toFixed(2))); };
         let at = 0; for (const to of [0, 0.7, -0.7, 1, 0]) { const from = at; step(30, (i, u) => { l.yaw = yaw + from + (to - from) * u; see(); }); at = to; rest(); }
       }
@@ -168,7 +168,7 @@ try {
   assert.ok(v.along.by > 0.95 && v.along.pace > 0.8 && v.along.pace < 1.2 && v.away.by < 0.05 && v.away.x < 2.7, `half speed along, free to leave ${s([v.along, v.away])}`);
   assert.ok(v.pose.legs < 1.2 && v.pose.head > 0.5 && v.pose.hips < 0.3, `the figure bends at the hips ${s(v.pose)}`);
   assert.ok(v.pose.hands.every((q) => q.rests && q.x > 0.5 && q.x < 0.65 && Math.abs(q.y - 1.03) < 0.06), `both empty hands on the cap ${s(v.pose.hands)}`);
-  assert.ok(v.crawl.both === 0 && v.crawl.moves.every((n) => n >= 2) && v.crawl.still.every((n) => n > 25) && v.crawl.arm < 1.1 && v.crawl.elbow < 0.18 && v.crawl.jump < 0.12,
+  assert.ok(v.crawl.both === 0 && v.crawl.moves.every((n) => n >= 2) && v.crawl.still.every((n) => n > 25) && v.crawl.arm < 1.3 && v.crawl.elbow < 0.18 && v.crawl.jump < 0.12,
     `hands go one after the other, elbows low over the cap, nothing jumps ${s(v.crawl)}`);
   for (const [name, q] of Object.entries(h).filter(([n]) => / /.test(n))) {
     assert.ok(q.out.held && q.by > 0.95, `${name}: peeks holding it ${s(q)}`);
@@ -183,9 +183,10 @@ try {
   assert.ok(g.by > 0.95 && g.early < 0.75, `gentler with reduced motion ${s(g)}`);
   for (const name of ['starboard', 'port', 'stern']) {
     const q = a[name], [ahead, left, right] = q.along;
-    assert.ok(q.jump < 0.12 && q.arm < 1.25 && q.above < 0.18 && q.inboard < 0 && q.fold > 0.35, `${name}: looking aside, arms smooth, elbows low, inboard of the hands and never folded flat ${s(q)}`);
-    assert.ok(q.thumbs > 0.4 && q.palm > 0.5, `${name}: palms down, thumbs towards each other ${s(q)}`);
-    assert.ok(left.every((v, i) => v < ahead[i] - 0.05) && right.every((v, i) => v > ahead[i] + 0.05), `${name}: both hands go along with the look ${s(q.along)}`);
+    assert.ok(q.jump < 0.12 && q.arm < 1.3 && q.fold > 0.35 && q.palm > 0.5 && q.body > 0.02, `${name}: looking aside, arms smooth, never folded flat, clear of the body, palms down ${s(q)}`);
+    if (name === 'stern') assert.ok(q.above < 0.1 && q.thumbs > 0.4, `${name}: elbows on the high rail ${s(q)}`);
+    else assert.ok(q.past > 0.05 && q.below < -0.03, `${name}: elbows hang over the side ${s(q)}`);
+    assert.ok(left[1] < ahead[1] - 0.05 && right[0] > ahead[0] + 0.05, `${name}: the hand on that side reaches along with the look ${s(q.along)}`);
   }
   assert.ok(a.held > 0.2, `thumb up holding something ${a.held}`);
   assert.deepEqual(errors, []);

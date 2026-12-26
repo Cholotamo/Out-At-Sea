@@ -22,8 +22,8 @@ export var PEEK = {
   stem: { z: -9.9, none: 0.15, all: 0.4 },   // forward of `z`, none right over the stem, all of it this far beside it
   // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
   // that much wider leaning right out), and this far from the cap's outer edge then.
-  restFrom: 0.3, restAside: 0.31, restWider: 0.18, restEdge: 0.07,
-  restAlong: 0.2, restAcross: 0.28,    // both go this far along towards where it looks, the one behind more
+  restFrom: 0.3, restAside: 0.31, restWider: 0.24, restEdge: 0.07,
+  restAlong: 0.35,                     // looking aside, the hand on that side reaches this much further
   elbow: { aside: 0.5, back: 0.8, up: -0.6 },   // the way its elbow points: outwards, inboard, up
   // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
   // lifted, to land as far ahead. One hand at a time.
@@ -32,7 +32,7 @@ export var PEEK = {
   elbowOver: 0.05, elbowEase: 18,      // its elbow: this high over the cap; 1/s, trailing into place
   elbowFirm: 0.16,                     // hand at least this far from the shoulder: it bends square to the line between them
   elbowInside: 0.08,                   // and at least this far inboard of the hand
-  round: 0.19,                         // passing its shoulder, a hand swings round in front this far off
-  restReach: 0.56,                     // from the shoulder at most
+  elbowPast: 0.13, elbowHang: 0.09,    // leaning out: this far past the cap's outer edge, and below the hand
+  restReach: 0.66,                     // from the shoulder at most
   overClear: 0.08                      // a held thing passes this far above the cap
 };

@@ -97,11 +97,9 @@ export function capRest(side, near) {
   var k = player.peek, round = bulwarkRound();
   if (k.by < P.restFrom) return null;
   // Clear of the middle of the body, to that side of the way it faces the sea; wider, further out.
-  // Both go along towards where it looks, the one behind across in front of the chest: left where it
-  // is, its own shoulder would come down on it and the elbow stick out.
+  // Looking aside, the one on that side reaches along; the other stays and holds on.
   var yaw = player.yaw - boatState.yaw, aside = Math.sin(yaw) * k.rail.z - Math.cos(yaw) * k.rail.x;
-  var s = k.rail.s + side * (P.restAside + P.restWider * k.by * (1 - k.rail.high)) + P.restAlong * aside;
-  if (side * aside < 0) s += Math.sign(aside) * P.restAcross * smooth((Math.abs(aside) - 0.12) / 0.1);
+  var s = k.rail.s + side * (P.restAside + P.restWider * k.by * (1 - k.rail.high) + P.restAlong * Math.max(0, side * aside));
   return s + Math.round((near - s) / round) * round;
 }
 /** That place on the cap in the world: the further out the body leans, the nearer its outer edge. */
@@ -109,10 +107,16 @@ export function capPoint(s) {
   var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - P.restEdge) * k.by * (1 - k.rail.high);
   return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03, z: at.z + at.nz * out });
 }
-/** How high the elbow of a hand on the cap must be, from the feet, for the arm not to cut through its edge. */
+/** How high the elbow of a hand on the cap must be, from the feet: over the cap, and past its outer edge ever lower. */
 export function capUnder(at) {
   var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
-  return at.y + railTopNear(p.x, p.z) + P.elbowOver - p.y;
+  var past = -CAP_HALF - insideBulwark(p.x, p.z);
+  return at.y + railTopNear(p.x, p.z) + P.elbowOver - p.y - 2 * Math.max(0, past);
+}
+/** How far that elbow hangs outside, 0..1: once its shoulder (this far out) is over the cap, not at the high rail. */
+export function capOutside(out) {
+  var k = player.peek.rail;
+  return smooth((out - k.outer + 0.3) / 0.2) * (1 - k.high);
 }
 /** Which way that elbow would rather point, seen facing the rail: inboard, a little outwards, and down onto the cap. */
 export function capElbow(out, side) { return out.set(P.elbow.aside * side, P.elbow.up, P.elbow.back); }
