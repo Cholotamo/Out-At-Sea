@@ -18,7 +18,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
   (buildFunnelAndRoofGear in src/world/superstructure.js).
 - Table: centre, shifted starboard to keep walkway clear, one big chair (was two stools).
 - Shelf: port aft, by the door.
-- Drawer unit: starboard aft (static now, opening drawer is a later slice).
+- Drawer unit: starboard aft, three working drawers.
 - Lantern: hangs from a roof hook over the table (slice 3c).
 - Portholes: existing ones both sides stay; interior must line up with them.
 
@@ -129,9 +129,10 @@ Built, phone check pending.
   It can stand on the table or floor. Sounds are the small metal clanks, pitched a
   little lower than the mug's.
 
-### Drawers and what is in them (agreed 2026-12-26; not built)
+### Drawers and what is in them (agreed 2026-12-26)
 Four slices, a phone check after each:
-1. The three working drawers, with the notebook inside.
+1. **Built (v0.23.0), awaiting the phone verdict.** The three working drawers, with the
+   notebook inside.
 2. The use gesture, lantern oil, and the lighter. Until slice 3, lighting the
    lantern also refills it.
 3. The oil bottle and glass sounds.
@@ -147,7 +148,8 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
     cannot be taken out.
   - Contents are real loose objects; anything that fits can be put in, and they
     soon come to rest in a shut drawer. Whatever sticks out stops it closing.
-  - The throw gesture flings it open or slams it shut, tumbling the contents.
+  - The throw gesture pushes away from you, so it slams the drawer shut; a quick pull
+    flings it open. Either tumbles the contents.
   - Walking against its front pushes it shut; from the side it blocks you.
   - Sounds from what we have: the wood drag bed made lighter, the latch click, and
     a crate knock pitched up for the slam, until a real recording turns up.

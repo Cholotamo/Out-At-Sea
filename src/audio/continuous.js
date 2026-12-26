@@ -47,6 +47,11 @@ import {
   CONT_MAX_PAN,
   CONT_RATE_TAU,
   CONT_STOP_HOLD_SEC,
+  DRAG_DRAWER_HIGHPASS_HZ,
+  DRAG_DRAWER_MAX_SPEED,
+  DRAG_DRAWER_MIN_SPEED,
+  DRAG_DRAWER_MUL,
+  DRAG_DRAWER_RATE_MUL,
   DRAG_FABRIC_BED_RMS,
   DRAG_FABRIC_GAIN,
   DRAG_FABRIC_RATE_MAX,
@@ -199,6 +204,7 @@ function getOrCreateVoiceRecord(voiceId) {
       src: null,
       gain: null,
       filter: null,
+      highpass: null,
       panner: null,
       active: false,
       silentFor: 0,
@@ -229,6 +235,10 @@ function releaseVoiceNodes(v) {
   if (v.filter) {
     try { v.filter.disconnect(); } catch (err) {}
     v.filter = null;
+  }
+  if (v.highpass) {
+    try { v.highpass.disconnect(); } catch (err) {}
+    v.highpass = null;
   }
   if (v.panner) {
     try { v.panner.disconnect(); } catch (err) {}
@@ -307,7 +317,7 @@ export function startContinuous(ctx) {
   return audioState.continuousDecodePromise;
 }
 
-function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
+function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, highpassHz) {
   var v = getOrCreateVoiceRecord(voiceId);
   var ctx = audioState.ctx;
   var bus = audioState.buses.worldContinuousBus;
@@ -347,6 +357,15 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
               tail = filter;
             }
 
+            var highpass = null;
+            if (highpassHz && typeof ctx.createBiquadFilter === "function") {
+              highpass = ctx.createBiquadFilter();
+              highpass.type = "highpass";
+              highpass.frequency.value = highpassHz;
+              tail.connect(highpass);
+              tail = highpass;
+            }
+
             var panner = createPannerIfSupported(ctx);
             if (panner) {
               panner.pan.value = Math.max(-1, Math.min(1, spatial.pan));
@@ -363,6 +382,7 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt) {
             v.src = src;
             v.gain = g;
             v.filter = filter;
+            v.highpass = highpass;
             v.panner = panner;
             v.variantIdx = idx;
             v.startOffset = startOffset;
@@ -453,7 +473,7 @@ export function updateContinuous(dt) {
       if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
         activeLabels.push(chair ? "chair" : "crate");
       }
-    } else if (prop.name === "wrench" || prop.tuning.sound === "tin") {
+    } else if (prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "book") {
       var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
       var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
@@ -481,7 +501,7 @@ export function updateContinuous(dt) {
     }
   }
 
-  // 2. Constrained fixtures: cabin door & fore hatch hinge creaks.
+  // 2. Constrained fixtures: drawers sliding, cabin door & fore hatch hinge creaks.
   var items = worldState.constrainedInteractables;
   for (var j = 0; j < items.length; j++) {
     var item = items[j];
@@ -489,6 +509,14 @@ export function updateContinuous(dt) {
     var omegaAbs = jm ? jm.omegaAbs : 0;
     var jx = jm ? jm.localX : item.joint.anchor.x;
     var jz = jm ? jm.localZ : item.joint.anchor.z;
+    if (item.preset === "drawer") {
+      var dt01 = clamp01((omegaAbs - DRAG_DRAWER_MIN_SPEED) / (DRAG_DRAWER_MAX_SPEED - DRAG_DRAWER_MIN_SPEED));
+      var dg = omegaAbs >= DRAG_DRAWER_MIN_SPEED ? DRAG_WOOD_GAIN * DRAG_DRAWER_MUL * (0.16 + 0.84 * Math.pow(dt01, 0.78)) : 0;
+      var dr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, dt01) * DRAG_DRAWER_RATE_MUL;
+      if (driveVoice("drag:" + item.name, "dragWood", dg, dr, computeContinuousSpatial(jx, jz, false, item.joint.anchor.y),
+        dt, DRAG_DRAWER_HIGHPASS_HZ)) activeLabels.push("drawer");
+      continue;
+    }
     var isDoor = item.name === "cabin door";
     var isHatch = item.name === "fore hatch";
     var maxW = isHatch ? HINGE_HATCH_MAX_OMEGA : HINGE_DOOR_MAX_OMEGA;

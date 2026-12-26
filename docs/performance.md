@@ -20,6 +20,7 @@ Agreed 2026-12-24. Runs well on an iPhone 18 Pro Max at v0.4.0, before this work
 
 - A part that moves by itself must not share a merged shadow, or its shadow stays
   behind. How to keep it out is at the top of `src/render/shadowCasters.js`;
-  `npm run test:shadows` fails if one is missed. The planned drawers will need this.
+  `npm run test:shadows` fails if one is missed. Each drawer is an
+  interactable of its own for this reason; only the case round them is fixed boat.
 - Merged shadows have nothing to do with sounds or collisions, which use the
   physics shapes and their material labels.

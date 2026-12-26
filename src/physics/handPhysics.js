@@ -54,7 +54,7 @@ import {
 } from "./boatPhysics.js";
 import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
 import { hookCarries, magnetReach } from "./magnets.js";
-import { jointAngle, jointOmega } from "./jointForces.js";
+import { jointAngle, jointOmega, slides } from "./jointForces.js";
 
 export function applyGripServo(hold, body, r) {
   var grip = hold.prop.grip;
@@ -299,6 +299,8 @@ export function handDrift(hold) {
   // Two hands carry centred: no hip drift for a
   // pair, however close it is pulled in.
   if (hold.pairPartner) return { lat: 0, vert: 0 };
+  // A drawer goes nowhere near the hip.
+  if (hold.prop.kind === "constrained" && slides(hold.prop)) return { lat: 0, vert: 0 };
   if (hold.prop.kind === "constrained") {
     var ct = (1.15 - hold.depth) / (1.15 - CONSTRAINED_DEPTH_MIN);
     ct = Math.max(0, Math.min(1, ct));
@@ -339,7 +341,14 @@ export function computeHandTarget(hold) {
   var camRight = new THREE.Vector3(
     Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
   var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
-  var target = eyePos().addScaledVector(lookDir(), hold.depth)
+  var reach = hold.depth, level = 0;
+  if (hold.prop.kind === "constrained" && slides(hold.prop)) {
+    // Pulled level. Along the look, down at a low drawer, the hand would mostly rise.
+    reach = hold.reach;
+    level = hold.depth - hold.tookDepth;
+  }
+  var target = eyePos().addScaledVector(lookDir(), reach)
+    .addScaledVector(new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), level)
     .addScaledVector(camRight, effLat)
     .addScaledVector(camUp, effVert);
   // A pair's centre rides that target (centred, in
@@ -575,7 +584,7 @@ export function applyHandForce(hold) {
   // The wrist: rotate-clutch torque rides alongside the
   // hand force, so grip point, collisions and grip-break
   // all keep their say while the prop turns.
-  applyRotateTorque(hold, body, r);
+  if (!constrained || !slides(prop)) applyRotateTorque(hold, body, r);
   // Carry-yaw stabilization for free/two-handed props
   // (after applyRotateTorque so an expired settle tail hands off cleanly).
   applyCarryYawTorque(hold, body);

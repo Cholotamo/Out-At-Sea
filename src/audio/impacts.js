@@ -53,6 +53,10 @@ import {
   IMPACT_PITCH_JITTER,
   IMPACT_SOFT_SURFACE_LP_HZ,
   IMPACT_SOFT_SURFACE_MUL,
+  IMPACT_BOOK_KNOCK_MUL,
+  IMPACT_BOOK_KNOCK_RATE,
+  IMPACT_BOOK_MUL,
+  IMPACT_BOOK_RATE,
   IMPACT_CHAIR_MUL,
   IMPACT_CHAIR_RATE,
   IMPACT_TIN_MUL,
@@ -75,6 +79,12 @@ import {
   SLAM_DOOR_CLOSE_MAX_OMEGA,
   SLAM_DOOR_CLOSE_MIN_OMEGA,
   SLAM_DOOR_GAIN,
+  SLAM_DRAWER_GAIN_MUL,
+  SLAM_DRAWER_MAX_SPEED,
+  SLAM_DRAWER_MIN_SPEED,
+  SLAM_DRAWER_OPEN_GAIN_MUL,
+  SLAM_DRAWER_OPEN_RATE,
+  SLAM_DRAWER_RATE,
   SLAM_HATCH_CLOSE_MAX_OMEGA,
   SLAM_HATCH_CLOSE_MIN_OMEGA,
   SLAM_HATCH_CREAK_MIN_STRENGTH,
@@ -194,6 +204,7 @@ function propMaterialKind(prop) {
   if (prop.name === "bucket") return "metal_big";
   if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
   if (prop.tuning.sound === "bedding") return "bedding";
+  if (prop.tuning.sound === "book") return "soft";
   return "wood";
 }
 
@@ -413,6 +424,15 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
 
+  if (prop && prop.tuning.sound === "book") {
+    playImpactGroup("crate", strength, spatial, {
+      rate: IMPACT_BOOK_KNOCK_RATE, softMul: softMul, layerMul: layerMul * IMPACT_BOOK_KNOCK_MUL, label: "bookKnock"
+    });
+    return playImpactGroup("thump", strength, spatial, {
+      rate: IMPACT_BOOK_RATE, softMul: softMul, layerMul: layerMul * IMPACT_BOOK_MUL, label: "book"
+    });
+  }
+
   var isChair = !!prop && prop.tuning.sound === "chair";
   return playImpactGroup("crate", strength, spatial, {
     rate: isChair ? IMPACT_CHAIR_RATE : 1.0,
@@ -519,11 +539,12 @@ export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) 
 
   var isDoor = item.name === "cabin door";
   var isHatch = item.name === "fore hatch";
+  var isDrawer = item.preset === "drawer";
   var isOpen = stopKind === "open";
-  var minW = isOpen
+  var minW = isDrawer ? SLAM_DRAWER_MIN_SPEED : isOpen
     ? SLAM_OPEN_MIN_OMEGA
     : (isHatch ? SLAM_HATCH_CLOSE_MIN_OMEGA : SLAM_DOOR_CLOSE_MIN_OMEGA);
-  var maxW = isOpen
+  var maxW = isDrawer ? SLAM_DRAWER_MAX_SPEED : isOpen
     ? SLAM_OPEN_MAX_OMEGA
     : (isHatch ? SLAM_HATCH_CLOSE_MAX_OMEGA : SLAM_DOOR_CLOSE_MAX_OMEGA);
 
@@ -538,10 +559,16 @@ export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) 
   var rate = (isHatch ? SLAM_HATCH_RATE : 1.0) * (isOpen ? SLAM_OPEN_RATE_MUL : 1.0);
   var layerMul = isOpen ? SLAM_OPEN_GAIN_MUL : 1.0;
 
+  if (isDrawer) {
+    grpName = "crate";
+    rate = isOpen ? SLAM_DRAWER_OPEN_RATE : SLAM_DRAWER_RATE;
+    layerMul = isOpen ? SLAM_DRAWER_OPEN_GAIN_MUL : SLAM_DRAWER_GAIN_MUL;
+  }
+
   var played = playImpactGroup(grpName, strength, spatial, {
     rate: rate,
     layerMul: layerMul,
-    label: (isHatch ? "hatch" : "door") + (isOpen ? "Open" : "Slam")
+    label: (isDrawer ? "drawer" : isHatch ? "hatch" : "door") + (isOpen ? "Open" : "Slam")
   });
 
   if (played) {
@@ -579,7 +606,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
     isDoorThreshold: false
   });
 
-  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "bedding";
+  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "bedding" || prop.tuning.sound === "book";
   var isBucket = prop.name === "bucket";
   var grpName = isSmall ? "splashSmall" : "splashBig";
   var played = playImpactGroup(grpName, strength, spatial, {

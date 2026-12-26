@@ -40,13 +40,13 @@ export function pocketAnimForProp(prop) {
   return null;
 }
 export function holdMinDepth(prop) {
-  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MIN;
   if (prop && prop.tuning && prop.tuning.minDepth != null) return prop.tuning.minDepth;
+  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MIN;
   return DEPTH_MIN;
 }
 export function holdMaxDepth(prop) {
-  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MAX;
   if (prop && prop.tuning && prop.tuning.maxDepth != null) return prop.tuning.maxDepth;
+  if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MAX;
   return DEPTH_MAX;
 }
 export function clampDepth(d, prop) {

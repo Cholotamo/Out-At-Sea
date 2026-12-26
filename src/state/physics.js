@@ -37,6 +37,9 @@ export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
 export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
 export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+/* A drawer keeps to its slide by the joint alone: rubbing on the case round it
+   would jam it. What is in it still meets both. */
+export var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP);
 
 /**
  * @typedef {Object} PhysicsState

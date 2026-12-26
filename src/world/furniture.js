@@ -1,10 +1,10 @@
 /**
  * @module world/furniture
  * Draws the fixed cabin furniture (bunk, galley counter, funnel casing, table,
- * shelf, drawer unit) and adds its walking blockers. Solid boxes come from
+ * shelf, the drawer unit's case) and adds its walking blockers. Solid boxes come from
  * `config/furniture.js`; `physics/world.js` builds prop colliders from the same
  * list. Everything sharing a material is merged into one mesh. The chair
- * is a loose prop (`world/props.js`).
+ * is a loose prop (`world/props.js`); the drawers are `world/drawers.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -15,8 +15,6 @@ import {
   CASING,
   COUNTER,
   COUNTER_TOP_Y,
-  DRAWERS,
-  DRAWERS_TOP_Y,
   FURNITURE_FOOTPRINTS,
   FURNITURE_SOLIDS
 } from "../config/furniture.js";
@@ -56,8 +54,6 @@ export function buildFurniture() {
   fronts(BUNK.x0, -1, BUNK.z0, BUNK.z1, 3, toe, BUNK_BASE_Y, 1, "cabinTrimMat", true);
   fronts(COUNTER.x1 - 0.03, 1, COUNTER.z0, COUNTER.z1 - 0.03, 3, toe, COUNTER_TOP_Y - 0.045, 1,
     "cupboardFrontMat", true);
-  fronts(DRAWERS.x0 + 0.02, -1, DRAWERS.z0 + 0.02, DRAWERS.z1, 1, toe, DRAWERS_TOP_Y - 0.035, 3,
-    "cabinTrimMat", false);
 
   // Riveted bands round the casing, and an inspection plate facing the room.
   [0.05, 1.12, 2.24].forEach(function (h) {

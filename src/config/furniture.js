@@ -32,6 +32,10 @@ export var COUNTER_TOP_Y = F + 0.85;
 export var TABLE_TOP_Y = F + 0.75;
 export var SHELF_LEVELS_Y = [F + 0.12, F + 0.62, F + 1.15];   // clear of the porthole above
 export var DRAWERS_TOP_Y = F + 0.90;
+export var DRAWER_ROWS = 3;
+export var DRAWER_BASE_Y = F + 0.07;
+export var DRAWER_RAIL = 0.035;          // thickness of the case round and between them
+export var DRAWER_PITCH = (DRAWERS_TOP_Y - DRAWER_RAIL - DRAWER_BASE_Y - DRAWER_RAIL) / DRAWER_ROWS;
 
 /* ================= Fiddles =================
    Low lips that keep things on a surface when the boat rolls. */
@@ -117,7 +121,17 @@ solid(CASING.x0, CASING.x1, F, CABIN_CEILING_Y + 0.01, CASING.z0, CASING.z1, "ca
   });
 })();
 
-// Drawer unit: shut for now, with a usable top.
-solid(DRAWERS.x0 + 0.02, DRAWERS.x1, F, DRAWERS_TOP_Y - 0.03, DRAWERS.z0 + 0.02, DRAWERS.z1, "furnitureMat");
+// Drawer unit: a hollow case for the drawers (config/drawers.js), with a usable top.
+(function () {
+  var x0 = DRAWERS.x0 + 0.02, z0 = DRAWERS.z0 + 0.02, z1 = DRAWERS.z1, r = DRAWER_RAIL;
+  solid(x0, DRAWERS.x1, F, DRAWER_BASE_Y + 0.001, z0, z1, "furnitureMat");                    // toe
+  solid(x0, DRAWERS.x1, DRAWER_BASE_Y, DRAWERS_TOP_Y - 0.03, z0, z0 + r, "furnitureMat");     // sides
+  solid(x0, DRAWERS.x1, DRAWER_BASE_Y, DRAWERS_TOP_Y - 0.03, z1 - r, z1, "furnitureMat");
+  solid(DRAWERS.x1 - 0.015, DRAWERS.x1, DRAWER_BASE_Y, DRAWERS_TOP_Y - 0.03, z0 + r, z1 - r, "furnitureMat");
+  for (var i = 0; i <= DRAWER_ROWS; i++) {   // a board under each drawer, and one over the last
+    solid(x0, DRAWERS.x1, DRAWER_BASE_Y + i * DRAWER_PITCH, DRAWER_BASE_Y + i * DRAWER_PITCH + r,
+      z0 + r, z1 - r, "furnitureMat");
+  }
+})();
 solid(DRAWERS.x0, DRAWERS.x1, DRAWERS_TOP_Y - 0.035, DRAWERS_TOP_Y, DRAWERS.z0, DRAWERS.z1, "tableTopMat");
 fiddles(DRAWERS, DRAWERS_TOP_Y, ["x0", "z0"]);

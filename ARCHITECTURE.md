@@ -44,6 +44,7 @@ src/
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
+    drawers.js                The drawer unit's three drawers: size, slide, latch, friction, hand depth, body push; notebook size & start
     figure.js                 Both figures' limbs and joints; the NPC's weight, balance, pain, spawn; `PLAYER_FIGURE`: steps, bowing, turning
     interaction.js            Physics step, reach/depth (free vs constrained), pocketing, throw, grab modes, carry-yaw, gesture, joy, prop weight tiers, knockback & CCD gates
     sea.js                    Sheltered-water swell spectrum (`?roughwaves=1` raises it, for testing), hydrostatic/mooring/weight-shift, 35% camera follow, sea-legs & deck friction
@@ -97,11 +98,12 @@ src/
     hull.js                   Animated wave water plane, lofted hull shell, deck (shader hatch cutout, real opening over the cabin), bulwarks
     cabin.js                  Deckhouse walls with real portholes (merged round brass fittings, shadow-only sun masks), cabin lining/floor/ceiling, companionway steps & side boards, player wall blockers
     furniture.js              Draws the furniture list plus panels/pulls/bands, merged to one mesh per material; player blockers
+    drawers.js                The three drawers: open boxes on sliding joints, each its own group (and shadow)
     lightShafts.js            Light shafts and dust from the sunny portholes: one mesh, one point cloud, live in the shaders from the sun and shadow map
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
     figure.js                 The NPC, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, notebook, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
@@ -118,7 +120,8 @@ src/
     boatPhysics.js            6-DOF buoyancy, wave forcing, hydrodynamic damping, mooring, payload heel, pose interp & frame transforms
     jointForces.js            Boat-relative jointAngle()/jointOmega(), latch transitions, sticky limits
     bodyPush.js               Boat-relative soft torso-vs-lid push, intent-based cabin door push + swing blocking, mass/momentum-tiered prop push & knockback
-    jointThrow.js             Throwing a door or hatch: short limited push that must really move it, else the hand keeps hold
+    jointThrow.js             Throwing a door, hatch or drawer: short limited push that must really move it, else the hand keeps hold
+    drawers.js                What only a drawer does: walked shut, in your way while open, settling what is in it, carrying where the notebook starts
     magnets.js                Special interactions: limited pull between a prop's spot and a fixture's, hooks to hang from, plus what grips or stops while connected
     dragHold.js               "dragged" hold class (the chair): upright floor drag, self-righting, step climbing, lift & set-down
     figure/                   The NPC (active ragdoll), unused for now: aboard only with ?figure=1. Files use only those listed above them
@@ -223,8 +226,9 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Special interactions (magnets): the chair wedged under the cabin door handle | `src/config/magnets.js`, `src/physics/magnets.js`, `src/audio/impacts.js` (`notifyMagnet*`), [design notes](docs/special-interactions.md) |
 | Fore hatch & cabin door geometry/joints | `src/world/interactables.js`, `src/physics/jointForces.js` |
 | Cabin & companionway: player walks a smooth slope (`standingLevelY()`), props hit real stepped colliders | `src/config/cabin.js`, `src/world/cabin.js`, `src/player/movement.js`, `src/physics/world.js` |
-| Cabin furniture: bunk, counter, funnel casing, table, shelf, drawer unit (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
+| Cabin furniture: bunk, counter, funnel casing, table, shelf, the drawer unit's case (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
+| Drawers (`preset: "drawer"`, prismatic: `slides()`, so angle and speed are metres and m/s; `colliderSpecs` for the box; dry friction holds them in the swell; meet loose things only, never the case) and the notebook (`sound: "book"`, `startsIn` puts it back in its drawer) | `src/config/drawers.js`, `src/world/drawers.js`, `src/physics/drawers.js`, `src/physics/jointForces.js`, `src/physics/handPhysics.js` (hand pulls level), `src/player/movement.js`, `src/audio/continuous.js`, `src/audio/impacts.js`, `src/audio/playerSounds.js` |
 | The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared, for any prop in several parts (`prop.whole`): `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk (`tuning.pullLoad`); it stretches further before slipping from a hand (`tuning.breakDist`, `strainDist`, `strainTime`) | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure/joints.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
 | The figure, braced (`worldState.figure.braced`, `brace` 0..1): starts when held up straight with a foot on the floor; ends by a blow, a lean, or losing the floor. Joints aim for the recorded pose, plus a limited hidden push that is firmer the longer nothing upsets it (`sure` 0..1) | `src/config/figure.js` (`FIGURE_BRACE`, `FIGURE_STEADY`), `src/physics/figure/balance.js`, `src/physics/figure/joints.js` |
 | The figure staggering (`figure.step`, `striding`, `stagger`, `steps`): steps when its weight heads past its feet, tidies its feet once steady, goes limp after too many. Walking, it only catches itself when it is off from where the recording has it | `src/config/figure.js` (`FIGURE_STAGGER`), `src/physics/figure/steps.js`, `src/physics/figure/balance.js` |

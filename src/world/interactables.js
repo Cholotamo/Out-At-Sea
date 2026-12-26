@@ -1,6 +1,7 @@
 /**
  * @module world/interactables
- * Constrained jointed interactables (fore hatch lid, aft cabin door),
+ * Constrained jointed interactables (fore hatch lid, aft cabin door; the drawers
+ * are in world/drawers.js),
  * registry preset helper, foredeck fairleads, hawsepipe, and anchor chain.
  */
 
@@ -51,6 +52,8 @@ export function defineConstrained(name, presetName, group, cfg) {
     jointFriction: cfg.jointFriction || 0,
     jointDamping: cfg.jointDamping || 0,
     hand: cfg.hand, colliderSpec: cfg.colliderSpec,
+    // Several boxes in place of the one: { half, at, massFrac } (the drawers).
+    colliderSpecs: cfg.colliderSpecs || null,
     // Per-object tuning (slice 3): hand force, wrist
     // torque and throw multipliers, plus release caps.
     // Data, not code paths — every interactable carries

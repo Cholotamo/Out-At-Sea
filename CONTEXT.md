@@ -206,7 +206,7 @@ The cloth sound of anything going into or coming out of a pocket. Nothing else r
 _Avoid_: Clothing movement, cloth noise
 
 **Latch click**:
-The sound of a door or hatch latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
+The sound of a door, hatch or drawer latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
 _Avoid_: Door click, lock sound
 
 ### Touch controls

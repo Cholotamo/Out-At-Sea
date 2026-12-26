@@ -122,6 +122,8 @@ try {
     // the pocket with the thing and comes back empty; and a throw is followed through.
     const wrench = t.props.find((p) => p.name === 'wrench'), right = F.hands.all[0], shoulder = () => F.pose.limbs['right upper arm'].at;
     const act = (n, each) => { let was = right.at.clone(), fast = 0; for (let i = 0; i < n; i++) { live(); t.updatePocketAnims(performance.now()); fast = Math.max(fast, right.at.distanceTo(was)); was = right.at.clone(); each(i); } return fast; };
+    // The crate dropped just before is moved off, or it can lie on the wrench.
+    t.props.find((p) => p.name === 'crate').body.setTranslation({ x: 0, y: 1.6, z: 0 }, true);
     const take = (y, pitch) => {
       put(1.4, 8.4, 0); l.pitch = pitch; for (let i = 0; i < 30; i++) live();
       const e = t.eyePos(), d = t.lookDir(), k = y ? 0.6 : (e.y - S.playerFigure.position.y - 0.05) / -d.y, at = e.clone().addScaledVector(d, k);

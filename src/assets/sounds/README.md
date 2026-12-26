@@ -34,7 +34,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
 | `door_hinge_creak.mp3` | Cabin door / fore hatch swinging | loop while swinging, ~1.96 s | **Slice 4**: mean `-29.5 dB`. Rate/gain follow swing speed; hatch pitched heavier (~`0.66–1.08x`); door stays crisp at threshold. |
-| `door_latch_click.mp3` | Door latch engaging | two one-shots in one ~1.9 s file | **Slice 5**: very hot (peaks clip). `0.29–0.74 s` plays as the unlatch (grab, or pushed open), `0.80–1.30 s` as the latch catching (a hard slam replaces it). Hatch pitched `0.86x`. |
+| `door_latch_click.mp3` | Door latch engaging | two one-shots in one ~1.9 s file | **Slice 5**: very hot (peaks clip). `0.29–0.74 s` plays as the unlatch (grab, or pushed open), `0.80–1.30 s` as the latch catching (a hard slam replaces it). Hatch pitched `0.86x`, drawers `1.3x`. |
 | `door_slam.mp3` | Cabin door slamming | one-shot, ~0.5 s | **Slice 3**: mean `-13.9 dB`, peak `0.0 dB`. Scales close thud → slam; softer open-stop bang; unmuffled threshold. |
 | `hatch_slam.mp3` | Fore hatch slamming | one-shot, ~0.5 s | **Slice 3**: mean `-25.3 dB`, peak `-9.1 dB`. Pitched `0.90x`; layers subtle hull knock on hard closes. |
 
@@ -55,15 +55,15 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | **Slice 3**: scaled by impact strength; softened on rope coil; metal accent on hard metal hits. |
+| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | **Slice 3**: scaled by impact strength; softened on rope coil; metal accent on hard metal hits. Pitched up for a drawer slamming (`1.4x`) and meeting its open stop (`1.7x`, soft), and under the notebook's thump (`2x`, soft). |
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | **Slice 3**: medium/hard bucket impacts; paired with wrench/crate on prop hits. |
 | `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | **Slice 3**: light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
 | `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | **Slice 3**: wood/deck drops (softened on rope coil). |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | **Slice 4**: bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
-| `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | **Slice 4**: crate drag; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
-| `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench & future small props on all surfaces; blended into a drag bed like the others. |
+| `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | **Slice 4**: crate drag, and drawers sliding (`1.25x`, lows cut); blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
+| `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | **Slice 4** (renamed from `dragging_soft_*`): wrench, tins and the notebook on all surfaces; blended into a drag bed like the others. |
 | `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the only sliding sound of the pillow and the figure. |
-| `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. |
+| `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. The notebook landing on anything (`1.35x`). |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## water/

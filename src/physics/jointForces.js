@@ -6,10 +6,24 @@
 
 import { THREE } from "../lib/three.js";
 import { boatState } from "../state/boat.js";
-import { activeBoatQuat, boatLocalToWorldDir } from "./boatPhysics.js";
+import { PHYS_DT } from "../config/interaction.js";
+import {
+  activeBoatQuat,
+  boatLocalToWorldDir,
+  boatLocalToWorldPoint,
+  boatPointVelocityWorld
+} from "./boatPhysics.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 
+/** On a slide (a drawer), not a hinge. */
+export function slides(item) { return item.joint.type === "prismatic"; }
+
+/** How far open: radians on a hinge, metres on a slide. */
 export function jointAngle(item) {
+  if (slides(item)) {
+    var at = item.body.translation(), shut = boatLocalToWorldPoint(item.joint.anchor);
+    return new THREE.Vector3(at.x, at.y, at.z).sub(shut).dot(boatLocalToWorldDir(item.joint.axis));
+  }
   var q = item.body.rotation(), axis = item.joint.axis;
   var qRel = activeBoatQuat().clone().invert()
     .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
@@ -17,12 +31,34 @@ export function jointAngle(item) {
   return 2 * Math.atan2(
     qRel.x * axis.x + qRel.y * axis.y + qRel.z * axis.z, qRel.w);
 }
+/** How fast it opens: rad/s on a hinge, m/s on a slide. */
 export function jointOmega(item) {
+  if (slides(item)) {
+    var lv = item.body.linvel(), bv = boatPointVelocityWorld(item.body.translation());
+    var out = boatLocalToWorldDir(item.joint.axis);
+    return (lv.x - bv.x) * out.x + (lv.y - bv.y) * out.y + (lv.z - bv.z) * out.z;
+  }
   var av = item.body.angvel(), bav = boatState.angVel;
   var axisW = boatLocalToWorldDir(item.joint.axis);
   return (av.x - bav.x) * axisW.x +
     (av.y - bav.y) * axisW.y +
     (av.z - bav.z) * axisW.z;
+}
+/** Push along the way it opens: a torque on a hinge, a force on a slide. */
+export function addJointEffort(item, effort) {
+  var out = boatLocalToWorldDir(item.joint.axis).multiplyScalar(effort);
+  if (slides(item)) item.body.addForce(out, true);
+  else item.body.addTorque(out, true);
+}
+/** How near its open stop counts as fully open. */
+export function openBand(item) { return slides(item) ? 0.02 : 0.16; }
+/* Dry friction, which holds a slide quite still until something beats it. (A
+   hinge's below only slows it: it would creep.) */
+function slideFriction(item, omega, effort) {
+  var m = item.body.mass();
+  var pull = -9.81 * m * boatLocalToWorldDir(item.joint.axis).y;
+  var stop = -(m * omega / PHYS_DT + pull + effort);
+  return Math.max(-item.jointFriction, Math.min(item.jointFriction, stop));
 }
 export function applyJointForces(item) {
   var body = item.body;
@@ -33,15 +69,14 @@ export function applyJointForces(item) {
     body.resetForces(true);
     body.resetTorques(true);
   }
-  var axisW = boatLocalToWorldDir(item.joint.axis);
   var theta = jointAngle(item);
   var omega = jointOmega(item);
   var torque = -item.jointDamping * omega;
-  if (Math.abs(omega) > 0.02) {
+  if (!slides(item) && Math.abs(omega) > 0.02) {
     torque -= item.jointFriction * Math.sign(omega);
   }
   if (item.latch) {
-    var openAngle = item.joint.limits[1] - 0.16;
+    var openAngle = item.joint.limits[1] - openBand(item);
     if (isHeld) {
       item.latchEngaged = false;
       item.openDetent = false;
@@ -82,7 +117,7 @@ export function applyJointForces(item) {
       item.detentTorque += openT;
     }
   }
-  body.addTorque({ x: axisW.x * torque, y: axisW.y * torque,
-                   z: axisW.z * torque }, true);
+  if (slides(item)) torque += slideFriction(item, omega, torque);
+  addJointEffort(item, torque);
 }
 

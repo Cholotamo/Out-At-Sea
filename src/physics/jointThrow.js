@@ -1,6 +1,6 @@
 /**
  * @module physics/jointThrow
- * Throwing something on a hinge (door, hatch): a short, limited push at the
+ * Throwing something on a hinge (door, hatch) or a slide (drawer): a short, limited push at the
  * grabbed point instead of an instant launch. Part way through, the free edge
  * must really have moved, or it is not a throw and the hand keeps its hold. It
  * thuds only if blocked, that is, if a loose object is what held it. See interaction/throw.js for the gesture.
@@ -14,14 +14,15 @@ import {
   JOINT_THROW_STOP_TRAVEL,
   PHYS_DT
 } from "../config/interaction.js";
+import { DRAWER_DEPTH } from "../config/drawers.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { handState } from "../state/hands.js";
 import { clampDepth, syncPairFrom } from "../interaction/handHelpers.js";
 import { eyePos, releaseGrab } from "../interaction/grab.js";
 import { notifyJointSlam } from "../audio/index.js";
-import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { jointAngle, jointOmega } from "./jointForces.js";
+import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { jointAngle, jointOmega, slides } from "./jointForces.js";
 
 function grabPoint(item, local) {
   var t = item.body.translation(), r = item.body.rotation();
@@ -30,6 +31,7 @@ function grabPoint(item, local) {
 }
 /** Way the grabbed point moves as the joint opens (unit), or null on the hinge line. */
 function tangentAt(item, point) {
+  if (slides(item)) return boatLocalToWorldDir(item.joint.axis);
   var tangent = boatLocalToWorldDir(item.joint.axis)
     .cross(point.clone().sub(boatLocalToWorldPoint(item.joint.anchor)));
   return tangent.length() > 0.001 ? tangent.normalize() : null;
@@ -51,6 +53,10 @@ export function startJointThrow(hold, dir, impulse) {
 
 /** Would this push have moved the item far enough with nothing in the way? */
 function pushWouldMove(item, push) {
+  if (slides(item)) {
+    return 0.5 * (push.force - item.jointFriction) / item.body.mass() *
+      JOINT_THROW_CHECK_S * JOINT_THROW_CHECK_S >= JOINT_THROW_MIN_TRAVEL;
+  }
   var axis = boatLocalToWorldDir(item.joint.axis);
   var anchor = boatLocalToWorldPoint(item.joint.anchor);
   var com = item.body.worldCom();
@@ -61,6 +67,7 @@ function pushWouldMove(item, push) {
   return 0.5 * torque / item.servo.inertia * JOINT_THROW_CHECK_S * JOINT_THROW_CHECK_S *
     item.tuning.throwEdge >= JOINT_THROW_MIN_TRAVEL;
 }
+function stopBand(item) { return slides(item) ? 0.003 : 0.01; }
 function touchedByProp(item) {
   var world = physicsState.world, touched = false;
   function check(own) {
@@ -80,8 +87,8 @@ function touchedByProp(item) {
  * or too weakly to move it, is only a failed throw.
  */
 function isBlocked(item, push) {
-  var angle = jointAngle(item), limits = item.joint.limits;
-  var atStop = push.sign > 0 ? angle > limits[1] - 0.01 : angle < limits[0] + 0.01;
+  var angle = jointAngle(item), limits = item.joint.limits, near = stopBand(item);
+  var atStop = push.sign > 0 ? angle > limits[1] - near : angle < limits[0] + near;
   return !atStop && pushWouldMove(item, push) && touchedByProp(item);
 }
 
@@ -110,9 +117,11 @@ function endThrow(item, thrown) {
   // The hand stops with it, so repeated tries do not walk the item along.
   var bav = boatState.angVel;
   item.body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
+  if (slides(item)) item.body.setLinvel(boatPointVelocityWorld(item.body.translation()), true);
   // The hand comes back to the handle, or the outflung reach would strain the
   // grip loose a moment later.
-  hold.depthTarget = clampDepth(eyePos().distanceTo(point), item);
+  hold.depthTarget = clampDepth(slides(item) ?
+    DRAWER_DEPTH.shut - jointAngle(item) : eyePos().distanceTo(point), item);
   hold.depthSamples.length = 0;
   hold.depthSamples.push({ t: performance.now(), d: hold.depthTarget, src: "grab" });
   syncPairFrom(hold);
@@ -124,7 +133,8 @@ export function applyJointThrow(item) {
   if (!push) return;
   var angle = jointAngle(item), limits = item.joint.limits;
   var travel = (angle - push.from) * push.sign * item.tuning.throwEdge;
-  var atStop = push.sign > 0 ? angle > limits[1] - 0.01 : angle < limits[0] + 0.01;
+  var near = stopBand(item);
+  var atStop = push.sign > 0 ? angle > limits[1] - near : angle < limits[0] + near;
   if (atStop && travel > JOINT_THROW_STOP_TRAVEL) { endThrow(item, true); return; }
   if (push.time >= JOINT_THROW_CHECK_S && travel < JOINT_THROW_MIN_TRAVEL) {
     endThrow(item, false);

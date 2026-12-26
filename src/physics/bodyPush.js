@@ -31,7 +31,8 @@ import {
   boatWorldToLocalDir,
   boatWorldToLocalPoint
 } from "./boatPhysics.js";
-import { jointAngle, jointOmega } from "./jointForces.js";
+import { applyDrawerBodyPush } from "./drawers.js";
+import { jointAngle, jointOmega, slides } from "./jointForces.js";
 
 export function colliderBoxSDF(spec, px, py, pz) {
   var dx = Math.abs(px - spec.offset.x) - spec.hx;
@@ -188,6 +189,7 @@ function applyDoorBodyPush(item, px, pz) {
                    z: axisW.z * st.torque }, true);
 }
 export function applyBodyPush(item, px, pz, pvx, pvz) {
+  if (slides(item) && item.body) { applyDrawerBodyPush(item, px, pz); return; }
   var cfg = item.bodyPush, body = item.body;
   if (!cfg || !body) return;
   if (cfg.mode === "doorIntent") {

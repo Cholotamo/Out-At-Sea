@@ -47,6 +47,7 @@ import { handState } from "../state/hands.js";
 import { boatState } from "../state/boat.js";
 import {
   GROUPS_CONSTRAINED,
+  GROUPS_DRAWER,
   GROUPS_PLAYER,
   GROUPS_PROP,
   GROUPS_PROP_HELD,
@@ -73,8 +74,9 @@ import {
   updateBoatRenderPose
 } from "./boatPhysics.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
-import { applyJointForces, jointAngle, jointOmega } from "./jointForces.js";
+import { applyJointForces, jointAngle, jointOmega, slides } from "./jointForces.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
+import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
@@ -83,6 +85,7 @@ import {
   BUCKET_TIP_UP_LOW,
   IMPACT_SETTLE_GRACE_MS,
   SLAM_DOOR_CLOSE_MIN_OMEGA,
+  SLAM_DRAWER_MIN_SPEED,
   SLAM_HATCH_CLOSE_MIN_OMEGA,
   SLAM_OPEN_MIN_OMEGA
 } from "../config/audio.js";
@@ -328,7 +331,7 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     var propMatKind = prop.name === "bucket" ? "metal_big"
       : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small"
-      : prop.tuning.sound === "bedding" ? "bedding" : "wood";
+      : prop.tuning.sound === "bedding" ? "bedding" : prop.tuning.sound === "book" ? "soft" : "wood";
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -474,18 +477,21 @@ function setupPhysics() {
       localZ: anchor.z + (item.centerOffset ? item.centerOffset.z : 0)
     };
     var spec = item.colliderSpec;
-    var itemCol = physicsState.world.createCollider(
-      globalThis.RAPIER.ColliderDesc.cuboid(spec.hx, spec.hy, spec.hz)
-        .setTranslation(spec.offset.x, spec.offset.y, spec.offset.z)
-        .setMass(item.mass)
-        .setFriction(0.8).setRestitution(0.05)
-        .setCollisionGroups(GROUPS_CONSTRAINED), body);
-    item.colliders.push(itemCol);
-    physicsState.colliderMeta.set(itemCol.handle, {
-      kind: "constrained",
-      item: item,
-      material: item.name === "fore hatch" ? "metal" : "wood"
-    });
+    (item.colliderSpecs || [{ half: { x: spec.hx, y: spec.hy, z: spec.hz }, at: spec.offset, massFrac: 1 }])
+      .forEach(function (s) {
+        var itemCol = physicsState.world.createCollider(
+          globalThis.RAPIER.ColliderDesc.cuboid(s.half.x, s.half.y, s.half.z)
+            .setTranslation(s.at.x, s.at.y, s.at.z)
+            .setMass(item.mass * s.massFrac)
+            .setFriction(0.8).setRestitution(0.05)
+            .setCollisionGroups(slides(item) ? GROUPS_DRAWER : GROUPS_CONSTRAINED), body);
+        item.colliders.push(itemCol);
+        physicsState.colliderMeta.set(itemCol.handle, {
+          kind: "constrained",
+          item: item,
+          material: item.name === "fore hatch" ? "metal" : "wood"
+        });
+      });
     var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
     var axisObj = { x: axis.x, y: axis.y, z: axis.z };
     var zero = { x: 0, y: 0, z: 0 };
@@ -643,7 +649,8 @@ function respawnOne(prop) {
   var bp = boatState.pos;
   var bq = boatState.quat;
   var spawnWorld = new THREE.Vector3(prop.spawn.x,
-    prop.spawn.y + (prop.tuning.hangs ? 0 : 0.3), prop.spawn.z)
+    prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn ? 0.02 : 0.3), prop.spawn.z)
+    .add(startShift(prop))
     .applyQuaternion(bq).add(bp);
   var spawnQuat = bq.clone().multiply(prop.spawnQuat);
   var rx = spawnWorld.x - bp.x;
@@ -765,9 +772,12 @@ function updateAudioMotion() {
           var rvx = baseRvx;
           var rvy = baseRvy;
           var rvz = baseRvz;
-          if (otherMeta && otherMeta.kind === "prop" && otherMeta.prop && otherMeta.prop.body) {
-            var oPos = otherMeta.prop.body.translation();
-            var oLv = otherMeta.prop.body.linvel();
+          // A drawer carries what is in it; a hinge turns too, so its speed here is not one number.
+          var under = !otherMeta ? null : otherMeta.kind === "prop" ? otherMeta.prop :
+            otherMeta.kind === "constrained" && slides(otherMeta.item) ? otherMeta.item : null;
+          if (under && under.body) {
+            var oPos = under.body.translation();
+            var oLv = under.body.linvel();
             var oBv = boatPointVelocityWorld(oPos);
             rvx -= (oLv.x - oBv.x);
             rvy -= (oLv.y - oBv.y);
@@ -838,7 +848,8 @@ function updateAudioMotion() {
     var theta = jointAngle(item);
     var omega = jointOmega(item);
     jm.theta = theta;
-    if ((theta <= 0.01 && omega <= 0) || (theta >= item.joint.limits[1] - 0.01 && omega >= 0)) {
+    var edge = slides(item) ? 0.004 : 0.01;
+    if ((theta <= edge && omega <= 0) || (theta >= item.joint.limits[1] - edge && omega >= 0)) {
       jm.omegaAbs = 0;
     } else {
       jm.omegaAbs = Math.abs(omega);
@@ -947,6 +958,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         });
       });
       applyMagnets();
+      settleDrawers();
       worldState.constrainedInteractables.forEach(function (item) {
         if (!item.body) return;
         item.prevJointAngle = jointAngle(item);
@@ -1044,14 +1056,15 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         var theta = jointAngle(item);
         var omega = jointOmega(item);
         var preOmega = item.prevJointOmega || 0;
-        var minClose = item.name === "fore hatch"
+        var drawer = slides(item);
+        var minClose = drawer ? SLAM_DRAWER_MIN_SPEED : item.name === "fore hatch"
           ? SLAM_HATCH_CLOSE_MIN_OMEGA
           : SLAM_DOOR_CLOSE_MIN_OMEGA;
-        if (theta <= 0.045 && preOmega < -minClose && omega > preOmega * 0.45) {
+        if (theta <= (drawer ? 0.01 : 0.045) && preOmega < -minClose && omega > preOmega * 0.45) {
           var closeLocal = boatWorldToLocalPoint(item.body.translation());
           notifyJointSlam(item, "close", Math.abs(preOmega), closeLocal.x, closeLocal.z);
-        } else if (theta >= item.joint.limits[1] - 0.05 &&
-                   preOmega > SLAM_OPEN_MIN_OMEGA && omega < preOmega * 0.45) {
+        } else if (theta >= item.joint.limits[1] - (drawer ? 0.01 : 0.05) &&
+                   preOmega > (drawer ? SLAM_DRAWER_MIN_SPEED : SLAM_OPEN_MIN_OMEGA) && omega < preOmega * 0.45) {
           var openLocal = boatWorldToLocalPoint(item.body.translation());
           notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
         }

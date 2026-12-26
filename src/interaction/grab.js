@@ -27,7 +27,8 @@ import { cameraOrientationQuat, playerFeetWorld } from "../player/silhouette.js"
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
-import { jointAngle } from "../physics/jointForces.js";
+import { DRAWER_DEPTH } from "../config/drawers.js";
+import { jointAngle, openBand, slides } from "../physics/jointForces.js";
 import {
   activeHeld,
   anyHeld,
@@ -70,7 +71,8 @@ export function lookDir() {
 // constants by GRAB_REACH). Heights are measured from
 // the standing level under the player's feet in world space.
 export function floorReachAllowed(prop, point, horizOverride) {
-  if (!prop || prop.kind !== "free") return false;
+  var drawer = !!prop && prop.kind === "constrained" && slides(prop);   // the bottom one is low down
+  if (!prop || (prop.kind !== "free" && !drawer)) return false;
   var feet = playerFeetWorld();
   var pointH = point.y - feet.y;
   if (pointH > FLOOR_POINT_MAX_H ||
@@ -78,7 +80,7 @@ export function floorReachAllowed(prop, point, horizOverride) {
   var centre = interactableCenter(prop);
   var topH = centre.y - feet.y +
     (prop.pushHalf ? prop.pushHalf.y : 0.3);
-  if (topH > FLOOR_PROP_TOP_MAX_H) return false;
+  if (topH > FLOOR_PROP_TOP_MAX_H && !drawer) return false;
   var horiz = horizOverride != null ? horizOverride :
     Math.hypot(point.x - feet.x, point.z - feet.z);
   return horiz <= FLOOR_REACH_HORIZ;
@@ -158,6 +160,8 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
   return {
     prop: prop, local: local, mode: mode, breakTimer: 0,
     depth: depth, depthTarget: targetD,
+    // Drawers: how far away and at what depth it was taken hold of (computeHandTarget).
+    reach: depth, tookDepth: targetD,
     depthSamples: [{ t: now, d: targetD, src: "grab" }],
     // Rotate clutch state. targetQuat starts at the prop's
     // current orientation and is re-synced every time a
@@ -304,11 +308,14 @@ export function grabProp(pick, mode, preferredSide) {
   // start at their real grab distance and glide smoothly inward
   // to depthTarget (<= maxDepth), while throw samples anchor at
   // depthTarget so reel-in never counts as a pull-in windup.
-  // Constrained fixtures clamp both straight to [0.55, 1.50].
-  var targetDepth = clampDepth(pick.dist, prop);
+  // Hinged fixtures clamp both straight to [0.55, 1.50].
+  // A drawer's says how far out it is, not how far away (see config/drawers.js).
+  var targetDepth = clampDepth(prop.kind === "constrained" && slides(prop) ?
+    DRAWER_DEPTH.shut - jointAngle(prop) : pick.dist, prop);
   var initDepth = (prop.kind === "free" && isFinite(pick.dist)) ?
     Math.max(holdMinDepth(prop), pick.dist) : targetDepth;
   var hold = makeHold(prop, local, mode, side, initDepth, quat, targetDepth);
+  hold.reach = pick.dist;
   handState.hands[side] = hold;
   handState.activeHand = side;   // the hand that just grabbed is active
   prop.sleepTimer = 0;
@@ -437,7 +444,7 @@ export function releaseGrab(throwing, hold, releasePair) {
       // it arrives. No auto-close from wide open.
       var theta = jointAngle(prop);
       if (theta < prop.latch.autoAngle) prop.latchEngaged = true;
-      if (theta > prop.joint.limits[1] - 0.16) {
+      if (theta > prop.joint.limits[1] - openBand(prop)) {
         prop.openDetent = true;
       }
     }

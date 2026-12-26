@@ -46,6 +46,8 @@ import { boatState } from "../state/boat.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import { heldAsWhole, holdList } from "../interaction/handHelpers.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
+import { drawerFootprint } from "../physics/drawers.js";
+import { slides } from "../physics/jointForces.js";
 import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
 import { syncCameraAndShadow } from "./silhouette.js";
@@ -138,30 +140,35 @@ export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
         player.z += contact.nz * push;
       }
     });
-    for (var i = 0; i < worldState.colliders.length; i++) {
-      var c = worldState.colliders[i];
-      var closestX = Math.max(c.minX, Math.min(c.maxX, player.x));
-      var closestZ = Math.max(c.minZ, Math.min(c.maxZ, player.z));
-      var dx = player.x - closestX, dz = player.z - closestZ;
-      var d2 = dx * dx + dz * dz;
-      if (d2 >= RADIUS * RADIUS) continue;
-      if (d2 > 1e-12) {
-        var d = Math.sqrt(d2), push = (RADIUS - d) / d;
-        player.x += dx * push;
-        player.z += dz * push;
-      } else {
-        // Centre inside the box (unreachable by walking
-        // now, but never leave it there): leave by the
-        // nearest face, a full radius clear of it.
-        var left = player.x - c.minX, right = c.maxX - player.x;
-        var fore = player.z - c.minZ, aft = c.maxZ - player.z;
-        var m = Math.min(left, right, fore, aft);
-        if (m === left) player.x = c.minX - RADIUS;
-        else if (m === right) player.x = c.maxX + RADIUS;
-        else if (m === fore) player.z = c.minZ - RADIUS;
-        else player.z = c.maxZ + RADIUS;
-      }
-    }
+    worldState.constrainedInteractables.forEach(function (item) {
+      var open = slides(item) && drawerFootprint(item);
+      if (open) pushOutOf(open);
+    });
+    worldState.colliders.forEach(pushOutOf);
+  }
+}
+/** Keep the player's circle clear of a standing box, sliding along it. */
+function pushOutOf(c) {
+  var closestX = Math.max(c.minX, Math.min(c.maxX, player.x));
+  var closestZ = Math.max(c.minZ, Math.min(c.maxZ, player.z));
+  var dx = player.x - closestX, dz = player.z - closestZ;
+  var d2 = dx * dx + dz * dz;
+  if (d2 >= RADIUS * RADIUS) return;
+  if (d2 > 1e-12) {
+    var d = Math.sqrt(d2), push = (RADIUS - d) / d;
+    player.x += dx * push;
+    player.z += dz * push;
+  } else {
+    // Centre inside the box (unreachable by walking
+    // now, but never leave it there): leave by the
+    // nearest face, a full radius clear of it.
+    var left = player.x - c.minX, right = c.maxX - player.x;
+    var fore = player.z - c.minZ, aft = c.maxZ - player.z;
+    var m = Math.min(left, right, fore, aft);
+    if (m === left) player.x = c.minX - RADIUS;
+    else if (m === right) player.x = c.maxX + RADIUS;
+    else if (m === fore) player.z = c.minZ - RADIUS;
+    else player.z = c.maxZ + RADIUS;
   }
 }
 export function movePlayerBy(dx, dz) {

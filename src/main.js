@@ -21,6 +21,7 @@ import {
   buildSuperstructure
 } from "./world/superstructure.js";
 import { updateLightShafts } from "./world/lightShafts.js";
+import { buildDrawers } from "./world/drawers.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
 import { buildFigure } from "./world/figure.js";
@@ -109,6 +110,7 @@ function boot() {
   buildAftMast();
   buildDeckGear();
   buildInteractables();
+  buildDrawers();
   buildProps();
   buildFigure();
   buildFenders();

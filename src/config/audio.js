@@ -176,6 +176,10 @@ export var IMPACT_CHAIR_MUL = 0.9;           // crate knock, a touch drier
 export var IMPACT_CHAIR_RATE = 1.1;
 export var IMPACT_TIN_MUL = 0.8;             // mug and can: small clank, lighter and higher
 export var IMPACT_TIN_RATE = 1.2;
+export var IMPACT_BOOK_RATE = 1.35;          // notebook: a small thump with a little wood knock in it
+export var IMPACT_BOOK_MUL = 0.75;
+export var IMPACT_BOOK_KNOCK_RATE = 2.0;
+export var IMPACT_BOOK_KNOCK_MUL = 0.3;
 export var MAGNET_KNOCK_MUL = 0.7;          // chair rail meeting or rattling the door handle
 export var MAGNET_CLICK_MUL = 0.45;
 export var IMPACT_PAIR_SECOND_MUL = 0.72;
@@ -203,6 +207,13 @@ export var SLAM_OPEN_RATE_MUL = 0.92;
 export var SLAM_DOOR_GAIN = 0.46;
 export var SLAM_HATCH_GAIN = 0.95;
 export var SLAM_HATCH_RATE = 0.90;
+// Drawers run in m/s. A crate knock pitched up shuts it; a softer one is the open stop.
+export var SLAM_DRAWER_MIN_SPEED = 0.42;
+export var SLAM_DRAWER_MAX_SPEED = 2.4;
+export var SLAM_DRAWER_GAIN_MUL = 0.8;
+export var SLAM_DRAWER_RATE = 1.4;
+export var SLAM_DRAWER_OPEN_GAIN_MUL = 0.45;
+export var SLAM_DRAWER_OPEN_RATE = 1.7;
 export var SLAM_HATCH_CREAK_MIN_STRENGTH = 0.45;
 
 export var SPLASH_COOLDOWN_MS = 350;
@@ -271,6 +282,13 @@ export var DRAG_SMALL_RATE_MAX = 1.15;
 export var DRAG_CHAIR_MUL = 0.85;            // crate drag bed, a little lighter
 export var DRAG_CHAIR_RATE_MUL = 1.04;
 
+// A drawer on its slide: the same bed, higher and with the low rumble taken out.
+export var DRAG_DRAWER_MUL = 0.7;
+export var DRAG_DRAWER_RATE_MUL = 1.25;
+export var DRAG_DRAWER_HIGHPASS_HZ = 180;
+export var DRAG_DRAWER_MIN_SPEED = 0.04;
+export var DRAG_DRAWER_MAX_SPEED = 1.6;
+
 // Anything sliding on bedding: dragging_fabric_01..03.mp3 (about -23 dB mean, -8 dB peak).
 export var DRAG_FABRIC_GAIN = 0.50;
 export var DRAG_FABRIC_BED_RMS = 0.024;
@@ -320,6 +338,9 @@ export var LATCH_RMS = 0.060;
 export var LATCH_HATCH_RATE = 0.86;
 export var LATCH_SEATED_RAD = 0.02;
 export var LATCH_UNSEATED_RAD = 0.06;
+export var LATCH_DRAWER_RATE = 1.3;
+export var LATCH_DRAWER_SEATED_M = 0.004;
+export var LATCH_DRAWER_UNSEATED_M = 0.015;
 export var LATCH_COOLDOWN_SEC = 0.2;
 export var LATCH_SEAT_SEC = 0.06;        // must stay shut this long to latch
 // A hard slam replaces the click. The latch spring alone shuts the door at up

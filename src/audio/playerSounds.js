@@ -29,6 +29,9 @@ import {
   LATCH_COOLDOWN_SEC,
   LATCH_HARD_DOOR_OMEGA,
   LATCH_HARD_HATCH_OMEGA,
+  LATCH_DRAWER_RATE,
+  LATCH_DRAWER_SEATED_M,
+  LATCH_DRAWER_UNSEATED_M,
   LATCH_HATCH_RATE,
   LATCH_REGIONS,
   LATCH_RMS,
@@ -194,10 +197,11 @@ function updateLatches(ready) {
     var item = items[i];
     var jm = item.audioMotion;
     if (!item.latch || !jm || jm.theta == null) continue;
-    var wasShut = ps.latched[item.name];
+    var wasShut = ps.latched[item.name], drawer = item.preset === "drawer";
     // Seats when it reaches the stop, lets go on a grab or once pushed clear.
     var isShut = item.latchEngaged &&
-      jm.theta < (wasShut ? LATCH_UNSEATED_RAD : LATCH_SEATED_RAD);
+      jm.theta < (drawer ? (wasShut ? LATCH_DRAWER_UNSEATED_M : LATCH_DRAWER_SEATED_M)
+        : wasShut ? LATCH_UNSEATED_RAD : LATCH_SEATED_RAD);
     if (wasShut == null || !ready) {
       ps.latched[item.name] = isShut;
       continue;
@@ -217,12 +221,13 @@ function updateLatches(ready) {
     var isDoor = item.name === "cabin door";
     var slam = audioState.impacts.lastCloseSlam[item.name];
     var hardOmega = isDoor ? LATCH_HARD_DOOR_OMEGA : LATCH_HARD_HATCH_OMEGA;
-    if (isShut && slam && slam.omega >= hardOmega &&
+    // A drawer's knock is short and light: the click is heard with it.
+    if (isShut && !drawer && slam && slam.omega >= hardOmega &&
         ps.clock - slam.clock < LATCH_SLAM_MASK_SEC) continue;
     var spatial = computeImpactSpatial(jm.localX, jm.localZ, { isDoorThreshold: isDoor });
     var kind = isShut ? "latch" : "unlatch";
     if (playClip("door_latch", kind, LATCH_RMS * spatial.distMul * spatial.muffleGain, {
-      rate: isDoor ? 1 : LATCH_HATCH_RATE,
+      rate: isDoor ? 1 : drawer ? LATCH_DRAWER_RATE : LATCH_HATCH_RATE,
       pan: spatial.pan,
       lowpassHz: spatial.cutoffHz
     })) {
