@@ -73,9 +73,11 @@ runs it. An entry binds a loose prop with compound colliders either to a hinged
 
 - Not a `MAGNETS` entry: they never join, and the lantern can be anywhere, moving or in
   the other hand. `src/physics/fire.js` runs it, with the lantern's oil.
-- The lighter alone is drawn, from about 17 cm, until it rests against the lantern's base
-  (its side, or its underside from below). Only touching it there lights it; near is not
-  enough. The pull ends once the lantern is lit.
+- The lighter alone is drawn, from about 23 cm, to the burner at the foot of the glass, and
+  leans in there. Only there does it light; near, or touching elsewhere, is not enough. The
+  pull ends once the lantern is lit.
+- Like the bottle it comes round to the holding hand's side (`besideLantern()`), with its
+  open lid on the far side of the flame.
 
 ## The oil bottle and the lantern
 

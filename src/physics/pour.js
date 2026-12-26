@@ -9,22 +9,14 @@ import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { LANTERN } from "../config/lantern.js";
 import { BOTTLE, FILL_S, POUR } from "../config/oilBottle.js";
-import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
-import { drawTo, quatOf } from "./fire.js";
+import { besideLantern, drawTo, quatOf } from "./fire.js";
 
 /** Where the bottle's middle goes and where its neck points, for a hand on this side. */
 function pourPose(prop, lamp, side) {
   var lampQuat = quatOf(lamp.body), at = new THREE.Vector3().copy(lamp.body.translation());
-  // Level in the lantern's own space, whichever way the lantern is turned.
-  var out = new THREE.Vector3().copy(prop.body.translation()).sub(at)
-    .applyQuaternion(lampQuat.clone().invert()).setY(0);
-  if (out.lengthSq() < 1e-6) out.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-  out.normalize();
-  var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw))
-    .applyQuaternion(lampQuat.clone().invert()).setY(0).normalize();
-  out.addScaledVector(right, side * POUR.aside).normalize();
+  var out = besideLantern(prop, lamp, side, POUR.aside);
   var neck = out.clone().multiplyScalar(-Math.cos(POUR.down)).setY(-Math.sin(POUR.down));
   var middle = out.multiplyScalar(POUR.mouthR)
     .setY(LANTERN.bottom + LANTERN.tankH + POUR.mouthUp).addScaledVector(neck, -BOTTLE.h / 2);

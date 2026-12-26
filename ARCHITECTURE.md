@@ -42,7 +42,7 @@ src/
     cabin.js                  Cabin/companionway/porthole dimensions, isInsideCabin(), standingLevelY() (deck, steps slope, cabin floor)
     lightShafts.js            Light shaft strength, fades and dust amounts
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
-    lighter.js                Lighter size, spawn, distances & times for opening, striking and touching, its pull to the lantern's base, flame & tint
+    lighter.js                Lighter size, spawn, distances & times for opening, striking and touching, its place at the lantern's burner & pull, flame & tint
     oilBottle.js              Oil bottle size & spawn, its pouring place, pull and tipping, filling time
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     fire.js                   Lantern oil & flame (full, low, out), putting out, and the lighter that lights it

@@ -2,8 +2,8 @@
  * @module physics/fire
  * The lantern's oil and flame, and the lighter that lights it. Once per physics
  * step: a lit lantern burns its oil, full, then low, then out; a lighter held near an
- * unlit one opens, strikes and is drawn against its base, and only touching it sets
- * it alight. Filling it is `physics/pour.js`. Drawn by `render/lampLight.js` and
+ * unlit one opens, strikes, is drawn to its burner and leans in, and only there
+ * sets it alight. Filling it is `physics/pour.js`. Drawn by `render/lampLight.js` and
  * `render/lighterFlame.js`.
  */
 
@@ -18,6 +18,7 @@ import {
 } from "../config/lantern.js";
 import {
   LIGHTER,
+  LIGHTER_AT_BURNER,
   LIGHTER_CATCH_S,
   LIGHTER_FAR,
   LIGHTER_LID_S,
@@ -26,6 +27,7 @@ import {
   LIGHTER_STRIKE_S,
   LIGHTER_TOUCH
 } from "../config/lighter.js";
+import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { worldState } from "../state/world.js";
 import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
@@ -63,31 +65,40 @@ export function quatOf(body) {
   var r = body.rotation();
   return new THREE.Quaternion(r.x, r.y, r.z, r.w);
 }
-/** From where the wick is to where it is when the lighter just touches the
-    lantern's base, at the nearest point of it: the side, or the underside from below. */
-function toBase(prop, lamp) {
-  var quat = quatOf(prop.body), lampQuat = quatOf(lamp.body);
-  var p = new THREE.Vector3(0, LIGHTER.wick, 0).applyQuaternion(quat)
-    .add(prop.body.translation()).sub(lamp.body.translation()).applyQuaternion(lampQuat.clone().invert());
-  var r = Math.hypot(p.x, p.z) || 1e-6;
-  var reach = p.y < LANTERN.bottom ? Math.min(r, LANTERN.baseR) : LANTERN.baseR;
-  var at = new THREE.Vector3(p.x / r * reach,
-    Math.max(LANTERN.bottom, Math.min(LANTERN.bottom + LANTERN.baseH, p.y)), p.z / r * reach);
-  var inside = r < LANTERN.baseR && p.y >= LANTERN.bottom;
-  var out = inside ? new THREE.Vector3(p.x / r, 0, p.z / r) : p.clone().sub(at);
-  if (out.lengthSq() < 1e-8) out.set(p.x, 0, p.z);
-  out.normalize();
-  // As far off as the lighter is thick that way, so it rests against the base, not in it.
-  var own = out.clone().applyQuaternion(lampQuat).applyQuaternion(quat.clone().invert());
-  var off = Math.abs(own.x) * LIGHTER.t / 2 + Math.abs(own.z) * LIGHTER.w / 2 +
-    Math.max(0, -own.y) * LIGHTER.chimney + 0.001;
-  return at.addScaledVector(out, off).sub(p).applyQuaternion(lampQuat);
+/** The way out from the lantern, level in its own space, to a thing held near it. It
+    comes round to the holding hand's side (`aside`), or it would hide what it does. */
+export function besideLantern(prop, lamp, side, aside) {
+  var back = quatOf(lamp.body).invert();
+  var out = new THREE.Vector3().copy(prop.body.translation()).sub(lamp.body.translation()).applyQuaternion(back).setY(0);
+  if (out.lengthSq() < 1e-6) out.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+  var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(back).setY(0).normalize();
+  return out.normalize().addScaledVector(right, side * aside).normalize();
+}
+/** The lighter leaning in at the burner, its thin side to the lantern: where its middle
+    goes and how it is turned. */
+function burnerPose(prop, lamp, side) {
+  var B = LIGHTER_AT_BURNER, lampQuat = quatOf(lamp.body), out = besideLantern(prop, lamp, side, B.aside);
+  var y = out.clone().multiplyScalar(-Math.sin(B.lean)).setY(Math.cos(B.lean));
+  var x = out.clone().multiplyScalar(Math.cos(B.lean)).setY(Math.sin(B.lean));
+  // Either thin side will do: the one that leaves the open lid behind the flame.
+  var toYou = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).applyQuaternion(lampQuat.clone().invert());
+  if (new THREE.Vector3().crossVectors(x, y).dot(toYou) < 0) x.negate();
+  var turn = new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+  var quat = lampQuat.clone().multiply(turn);
+  // Not yet turned, it waits a little way out, clear of the rim and the cage.
+  var off = Math.min(1, quat.angleTo(quatOf(prop.body)) / B.waitTurn);
+  var middle = out.multiplyScalar(B.wickR + B.waitOut * off).setY(LANTERN.bottom + LANTERN.tankH + B.wickUp + B.waitUp * off).addScaledVector(y, -LIGHTER.wick);
+  return { middle: middle.applyQuaternion(lampQuat).add(lamp.body.translation()), quat: quat };
 }
 
 function stepLighter(lighter, lantern) {
   var prop = lighter.prop, lamp = lantern.prop;
-  var inHand = !!holdForProp(prop) && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
-  var gap = toBase(prop, lamp), dist = gap.length();
+  var hold = holdForProp(prop), tip = prop.tip;
+  var inHand = !!hold && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
+  var pose = inHand && burnerPose(prop, lamp, hold.handSide);
+  if (pose) tip.quat.copy(pose.quat);
+  var gap = pose && pose.middle.sub(prop.body.translation()), dist = pose ? gap.length() : Infinity;
   // Open, it stays open beside the lantern it has just lit; a lit one never opens it.
   var wanted = inHand && !lamp.inWater && (lighter.open ? dist < LIGHTER_FAR : dist < LIGHTER_NEAR && !lantern.lit);
   if (wanted !== lighter.open) {
@@ -97,7 +108,10 @@ function stepLighter(lighter, lantern) {
     click(lighter, wanted ? 0.55 : 0.4);
   }
   lighter.lid += ((lighter.open ? 1 : 0) - lighter.lid) * (1 - Math.exp(-PHYS_DT / LIGHTER_LID_S));
-  lighter.touching = lighter.open && !lantern.lit && dist < LIGHTER_TOUCH;
+  var B = LIGHTER_AT_BURNER, drawn = lighter.open && !lantern.lit;
+  lighter.leaning = drawn && dist < LIGHTER_PULL.range;
+  tip.amount = inHand ? tip.amount + ((lighter.leaning ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / B.leanS)) : 0;
+  lighter.touching = drawn && dist < (lighter.touching ? 2.5 : 1) * LIGHTER_TOUCH && tip.quat.angleTo(quatOf(prop.body)) < B.waitTurn;
   if (!lighter.open) return;
   lighter.openFor += PHYS_DT;
   if (!lighter.burning && lighter.openFor >= LIGHTER_STRIKE_S) {
@@ -105,7 +119,7 @@ function stepLighter(lighter, lantern) {
     lighter.heat = 0;
     click(lighter, 0.8);
   }
-  if (!lantern.lit) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
+  if (drawn) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
   if (!lighter.touching) lighter.heat = 0;
   else if (lighter.burning) {
     lighter.heat += PHYS_DT;

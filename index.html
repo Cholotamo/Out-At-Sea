@@ -383,7 +383,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.25.0</div>
+      <div class="version" id="version">v0.25.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5260,13 +5260,30 @@ three/build/three.module.js:
     chimney: 0.014
   };
   var LIGHTER_SPAWN = { drawer: "top drawer", x: -0.08, z: -0.13, yaw: 0.5 };
-  var LIGHTER_NEAR = 0.17;
-  var LIGHTER_FAR = 0.25;
+  var LIGHTER_AT_BURNER = {
+    wickR: 0.077,
+    // wick from the lantern's middle, just outside the cage
+    wickUp: 0.032,
+    // and above the tank's shoulder
+    lean: 0.85,
+    // rad towards the lantern
+    aside: 0.9,
+    // drawn round to the hand's own side, so that you see it
+    leanS: 0.12,
+    // how gently it turns to it
+    waitTurn: 0.4,
+    // rad: until turned to within this it waits,
+    waitOut: 0.045,
+    waitUp: 0.015
+    // this much further out and up
+  };
+  var LIGHTER_NEAR = 0.23;
+  var LIGHTER_FAR = 0.31;
   var LIGHTER_TOUCH = 0.015;
   var LIGHTER_STRIKE_S = 0.3;
   var LIGHTER_CATCH_S = 1;
   var LIGHTER_LID_S = 0.07;
-  var LIGHTER_PULL = { force: 1, range: 0.18, damp: 2 };
+  var LIGHTER_PULL = { force: 2.2, range: 0.24, damp: 2 };
   var FLAME = { h: 0.04, r: 85e-4, halo: 0.055 };
   var FLAME_TINT = [0.62, 0.36, 0.12];
   var FLAME_TINT_RANGE = 0.25;
@@ -14474,28 +14491,34 @@ three/build/three.module.js:
     var r = body.rotation();
     return new THREE.Quaternion(r.x, r.y, r.z, r.w);
   }
-  function toBase(prop, lamp) {
-    var quat = quatOf(prop.body), lampQuat = quatOf(lamp.body);
-    var p = new THREE.Vector3(0, LIGHTER.wick, 0).applyQuaternion(quat).add(prop.body.translation()).sub(lamp.body.translation()).applyQuaternion(lampQuat.clone().invert());
-    var r = Math.hypot(p.x, p.z) || 1e-6;
-    var reach2 = p.y < LANTERN.bottom ? Math.min(r, LANTERN.baseR) : LANTERN.baseR;
-    var at = new THREE.Vector3(
-      p.x / r * reach2,
-      Math.max(LANTERN.bottom, Math.min(LANTERN.bottom + LANTERN.baseH, p.y)),
-      p.z / r * reach2
+  function besideLantern(prop, lamp, side2, aside) {
+    var back2 = quatOf(lamp.body).invert();
+    var out = new THREE.Vector3().copy(prop.body.translation()).sub(lamp.body.translation()).applyQuaternion(back2).setY(0);
+    if (out.lengthSq() < 1e-6) out.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+    var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(back2).setY(0).normalize();
+    return out.normalize().addScaledVector(right, side2 * aside).normalize();
+  }
+  function burnerPose(prop, lamp, side2) {
+    var B = LIGHTER_AT_BURNER, lampQuat = quatOf(lamp.body), out = besideLantern(prop, lamp, side2, B.aside);
+    var y = out.clone().multiplyScalar(-Math.sin(B.lean)).setY(Math.cos(B.lean));
+    var x = out.clone().multiplyScalar(Math.cos(B.lean)).setY(Math.sin(B.lean));
+    var toYou = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)).applyQuaternion(lampQuat.clone().invert());
+    if (new THREE.Vector3().crossVectors(x, y).dot(toYou) < 0) x.negate();
+    var turn2 = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))
     );
-    var inside = r < LANTERN.baseR && p.y >= LANTERN.bottom;
-    var out = inside ? new THREE.Vector3(p.x / r, 0, p.z / r) : p.clone().sub(at);
-    if (out.lengthSq() < 1e-8) out.set(p.x, 0, p.z);
-    out.normalize();
-    var own = out.clone().applyQuaternion(lampQuat).applyQuaternion(quat.clone().invert());
-    var off = Math.abs(own.x) * LIGHTER.t / 2 + Math.abs(own.z) * LIGHTER.w / 2 + Math.max(0, -own.y) * LIGHTER.chimney + 1e-3;
-    return at.addScaledVector(out, off).sub(p).applyQuaternion(lampQuat);
+    var quat = lampQuat.clone().multiply(turn2);
+    var off = Math.min(1, quat.angleTo(quatOf(prop.body)) / B.waitTurn);
+    var middle = out.multiplyScalar(B.wickR + B.waitOut * off).setY(LANTERN.bottom + LANTERN.tankH + B.wickUp + B.waitUp * off).addScaledVector(y, -0.022);
+    return { middle: middle.applyQuaternion(lampQuat).add(lamp.body.translation()), quat };
   }
   function stepLighter(lighter2, lantern) {
     var prop = lighter2.prop, lamp = lantern.prop;
-    var inHand = !!holdForProp(prop) && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
-    var gap = toBase(prop, lamp), dist = gap.length();
+    var hold = holdForProp(prop), tip = prop.tip;
+    var inHand = !!hold && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
+    var pose = inHand && burnerPose(prop, lamp, hold.handSide);
+    if (pose) tip.quat.copy(pose.quat);
+    var gap = pose && pose.middle.sub(prop.body.translation()), dist = pose ? gap.length() : Infinity;
     var wanted = inHand && !lamp.inWater && (lighter2.open ? dist < LIGHTER_FAR : dist < LIGHTER_NEAR && !lantern.lit);
     if (wanted !== lighter2.open) {
       lighter2.open = wanted;
@@ -14504,7 +14527,10 @@ three/build/three.module.js:
       click(lighter2, wanted ? 0.55 : 0.4);
     }
     lighter2.lid += ((lighter2.open ? 1 : 0) - lighter2.lid) * (1 - Math.exp(-PHYS_DT / LIGHTER_LID_S));
-    lighter2.touching = lighter2.open && !lantern.lit && dist < LIGHTER_TOUCH;
+    var B = LIGHTER_AT_BURNER, drawn = lighter2.open && !lantern.lit;
+    lighter2.leaning = drawn && dist < LIGHTER_PULL.range;
+    tip.amount = inHand ? tip.amount + ((lighter2.leaning ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / B.leanS)) : 0;
+    lighter2.touching = drawn && dist < (lighter2.touching ? 2.5 : 1) * LIGHTER_TOUCH && tip.quat.angleTo(quatOf(prop.body)) < B.waitTurn;
     if (!lighter2.open) return;
     lighter2.openFor += PHYS_DT;
     if (!lighter2.burning && lighter2.openFor >= LIGHTER_STRIKE_S) {
@@ -14512,7 +14538,7 @@ three/build/three.module.js:
       lighter2.heat = 0;
       click(lighter2, 0.8);
     }
-    if (!lantern.lit) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
+    if (drawn) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
     if (!lighter2.touching) lighter2.heat = 0;
     else if (lighter2.burning) {
       lighter2.heat += PHYS_DT;
@@ -17295,11 +17321,7 @@ three/build/three.module.js:
   var OIL_COLOR = 15247674;
   function pourPose(prop, lamp, side2) {
     var lampQuat = quatOf(lamp.body), at = new THREE.Vector3().copy(lamp.body.translation());
-    var out = new THREE.Vector3().copy(prop.body.translation()).sub(at).applyQuaternion(lampQuat.clone().invert()).setY(0);
-    if (out.lengthSq() < 1e-6) out.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-    out.normalize();
-    var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(lampQuat.clone().invert()).setY(0).normalize();
-    out.addScaledVector(right, side2 * POUR.aside).normalize();
+    var out = besideLantern(prop, lamp, side2, POUR.aside);
     var neck = out.clone().multiplyScalar(-Math.cos(POUR.down)).setY(-Math.sin(POUR.down));
     var middle = out.multiplyScalar(POUR.mouthR).setY(LANTERN.bottom + LANTERN.tankH + POUR.mouthUp).addScaledVector(neck, -0.18 / 2);
     return { middle: middle.applyQuaternion(lampQuat).add(at), neck: neck.applyQuaternion(lampQuat) };
@@ -18776,7 +18798,8 @@ three/build/three.module.js:
     var worldClutch = qPlayerYaw.clone().multiply(hold.gripClutchQuat).multiply(qPlayerYaw.clone().invert());
     target.premultiply(worldClutch);
     var tip = hold.prop.tip;
-    if (tip && tip.amount > 1e-3) {
+    if (tip && tip.quat) target.slerp(tip.quat, tip.amount);
+    else if (tip && tip.amount > 1e-3) {
       var up = new THREE.Vector3(0, 1, 0).applyQuaternion(target);
       target.premultiply(new THREE.Quaternion().slerp(
         new THREE.Quaternion().setFromUnitVectors(up, tip.neck),
@@ -20764,6 +20787,7 @@ three/build/three.module.js:
     );
     lighter2.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
     lighter2.group.quaternion.copy(lighter2.spawnQuat);
+    lighter2.tip = { quat: new THREE.Quaternion(), amount: 0 };
     worldState.lighter = {
       prop: lighter2,
       lidPart: lid,
@@ -20771,6 +20795,7 @@ three/build/three.module.js:
       open: false,
       openFor: 0,
       burning: false,
+      leaning: false,
       touching: false,
       heat: 0,
       lid: 0

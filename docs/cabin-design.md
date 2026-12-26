@@ -164,10 +164,12 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   lantern lasts 1 minute for trying it out, 7 once accepted. From the sea it comes
   back to its hook dark, with the oil it had.
 - **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
-  lantern catches after about a second of touching its base, coming up low, then full.
+  lantern catches after about a second at its burner, coming up low, then full.
   An empty lantern never catches. Works wherever the lantern is, the other hand included.
-  The lighter alone is drawn against the base from about 17 cm; just being near does not
-  light it (2026-12-26; the first, slighter pull was not felt). Only a dark lantern opens it, only in the
+  The lighter alone is drawn, from about 23 cm, to one place: the burner at the foot of the
+  glass, by the bottle's pouring place. It leans in from the holding hand's side, lid behind
+  the flame. Just being near, or touching the lantern elsewhere, does not light it
+  (2026-12-26; a slighter pull, and one to any part of the base, were tried first). Only a dark lantern opens it, only in the
   hand; it stays open beside the one it lit until taken away or let go.
   - Its only sound is its click. The lantern catching or going out is silent.
     Knocked, it clinks like the compass, a small metal clank pitched up.

@@ -87,7 +87,8 @@ export function applyGripServo(hold, body, r) {
     .multiply(qPlayerYaw.clone().invert());
   target.premultiply(worldClutch);
   var tip = hold.prop.tip;
-  if (tip && tip.amount > 0.001) {   // the oil bottle, tipped over the lantern (physics/pour.js)
+  if (tip && tip.quat) target.slerp(tip.quat, tip.amount);   // the lighter, leaning in to the burner (physics/fire.js)
+  else if (tip && tip.amount > 0.001) {   // the oil bottle, tipped over the lantern (physics/pour.js)
     var up = new THREE.Vector3(0, 1, 0).applyQuaternion(target);
     target.premultiply(new THREE.Quaternion().slerp(
       new THREE.Quaternion().setFromUnitVectors(up, tip.neck), tip.amount));

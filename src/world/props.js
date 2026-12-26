@@ -333,8 +333,9 @@ function buildLighter() {
     }));
   lighter.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
   lighter.group.quaternion.copy(lighter.spawnQuat);
+  lighter.tip = { quat: new THREE.Quaternion(), amount: 0 };
   worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
-    open: false, openFor: 0, burning: false, touching: false, heat: 0, lid: 0 };
+    open: false, openFor: 0, burning: false, leaning: false, touching: false, heat: 0, lid: 0 };
 }
 
 // Lamp oil in brown glass, with a paper label. It tips and pours by itself: physics/pour.js.
