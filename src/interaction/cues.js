@@ -35,45 +35,63 @@ export function initModeCue() {
     color: 0xffffff, transparent: true, opacity: 0,
     depthWrite: false
   });
-  (function buildModeCue() {
-    function addPart(mode, mesh) {
-      mesh.renderOrder = 10;
-      mesh.frustumCulled = false;
-      sceneState.modeCueParts[mode].add(mesh);
-    }
-    // Rotate: white circle.
-    sceneState.modeCueParts.rotate = new THREE.Group();
-    addPart("rotate", new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.018, 6, 28), sceneState.modeCueMat));
-    // Window: white rectangular frame.
-    sceneState.modeCueParts.window = new THREE.Group();
-    var winMat = sceneState.modeCueMat, half = 0.42, bar = 0.035;
-    [[0, half, half * 2 + bar, bar], [0, -half, half * 2 + bar, bar],
-     [half, 0, bar, half * 2 + bar], [-half, 0, bar, half * 2 + bar]
-    ].forEach(function (r) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], 0.02), winMat);
-      m.position.set(r[0], r[1], 0);
-      addPart("window", m);
+  CLUTCH_MODES.forEach(function (mode) {
+    var g = sceneState.modeCueParts[mode] = new THREE.Group();
+    g.visible = false;
+    sceneState.modeCue.add(g);
+  });
+  drawModeCue(CUE_R);
+}
+
+var CUE_R = 0.42;       // m: round a door or drawer's grab point
+var CUE_MAX_R = 0.62;   // more would run off the screen
+var cueDrawnR = 0;
+/** Circle, square and diamond with this much room inside them. Smaller ones
+    have thinner lines, but not in proportion, or they would vanish. */
+function drawModeCue(radius) {
+  if (radius === cueDrawnR) return;
+  cueDrawnR = radius;
+  var line = Math.sqrt(radius / CUE_R), bar = 0.035 * line, thick = 0.02 * line;
+  function fill(mode, shapes) {
+    var g = sceneState.modeCueParts[mode];
+    g.children.slice().forEach(function (m) { m.geometry.dispose(); g.remove(m); });
+    shapes.forEach(function (s) {
+      var m = new THREE.Mesh(s.geo, sceneState.modeCueMat);
+      m.position.set(s.x || 0, s.y || 0, 0);
+      m.rotation.z = s.turn || 0;
+      m.renderOrder = 10;
+      m.frustumCulled = false;
+      g.add(m);
     });
-    // Table: white diamond frame (built in XY, laid flat
-    // when shown).
-    sceneState.modeCueParts.table = new THREE.Group();
-    var tabMat = sceneState.modeCueMat, diag = 0.5;
-    var edgeLen = Math.hypot(diag, diag);
-    [[diag / 2, diag / 2, -Math.PI / 4], [diag / 2, -diag / 2, Math.PI / 4],
-     [-diag / 2, -diag / 2, -Math.PI / 4], [-diag / 2, diag / 2, Math.PI / 4]
-    ].forEach(function (r) {
-      var m = new THREE.Mesh(
-        new THREE.BoxGeometry(edgeLen, 0.035, 0.02), tabMat);
-      m.position.set(r[0], r[1], 0);
-      m.rotation.z = r[2];
-      addPart("table", m);
+  }
+  function box(w, h) { return new THREE.BoxGeometry(w, h, thick); }
+  fill("rotate", [{ geo: new THREE.TorusGeometry(radius, 0.018 * line, 6, 28) }]);
+  var side = radius * 2 + bar;
+  fill("window", [{ geo: box(side, bar), y: radius }, { geo: box(side, bar), y: -radius },
+    { geo: box(bar, side), x: radius }, { geo: box(bar, side), x: -radius }]);
+  // Built upright, laid flat when shown.
+  var diag = radius * 0.5 / 0.42, q = diag / 2, edge = Math.hypot(diag, diag), turn = Math.PI / 4;
+  fill("table", [{ geo: box(edge, bar), x: q, y: q, turn: -turn }, { geo: box(edge, bar), x: q, y: -q, turn: turn },
+    { geo: box(edge, bar), x: -q, y: -q, turn: -turn }, { geo: box(edge, bar), x: -q, y: q, turn: turn }]);
+}
+
+/** Just clear of the object whichever way it is turned. Measured once from its shape. */
+function cueRadius(prop) {
+  if (prop.kind === "constrained") return CUE_R;
+  if (!prop.cueRadius) {
+    var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
+    prop.group.updateWorldMatrix(true, true);
+    toProp.copy(prop.group.matrixWorld).invert();
+    prop.group.traverseVisible(function (m) {
+      var pos = m.isMesh && m.geometry.attributes.position;
+      if (!pos) return;
+      for (var i = 0; i < pos.count; i++) {
+        far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
+      }
     });
-    CLUTCH_MODES.forEach(function (mode) {
-      sceneState.modeCueParts[mode].visible = false;
-      sceneState.modeCue.add(sceneState.modeCueParts[mode]);
-    });
-  })();
+    prop.cueRadius = Math.min(CUE_MAX_R, far * 1.15 + 0.012);
+  }
+  return prop.cueRadius;
 }
 
 export function updateModeCue() {
@@ -103,6 +121,7 @@ export function updateModeCue() {
   // constrained lid (its group origin is the hinge line).
   sceneState.modeCue.position.copy(cueHold.prop.kind === "constrained" ?
     heldGrabWorld(cueHold) : cueHold.prop.group.position);
+  drawModeCue(cueRadius(cueHold.prop));
   CLUTCH_MODES.forEach(function (mode) {
     sceneState.modeCueParts[mode].visible = mode === cueHold.clutchMode;
   });

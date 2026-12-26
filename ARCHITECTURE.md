@@ -42,7 +42,7 @@ src/
     cabin.js                  Cabin/companionway/porthole dimensions, isInsideCabin(), standingLevelY() (deck, steps slope, cabin floor)
     lightShafts.js            Light shaft strength, fades and dust amounts
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
-    lighter.js                Lighter size, spawn, distances & times for opening, striking and catching, its slight pull, flame & tint
+    lighter.js                Lighter size, spawn, distances & times for opening, striking and touching, its pull to the lantern's base, flame & tint
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     fire.js                   Lantern oil & flame (full, low, out), putting out, and the lighter that lights it
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
@@ -154,7 +154,7 @@ src/
     pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the figure's hip), critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Grab modes (rotate / window-wipe / table-wipe; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
-    cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
+    cues.js                   3D mode cue shape, sized to the held object, DOM grab reticles, in-reach pulse highlight
     orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
     use.js                    Use: a lone tap (or F) on a held object that has a function of its own
 

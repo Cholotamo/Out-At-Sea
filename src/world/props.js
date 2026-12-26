@@ -306,7 +306,7 @@ function buildLighter() {
   part(g, mergeGeos([slab(K.t, K.h - K.lid, K.w, 0, -K.lid / 2, 0)]), steelMat, 0, 0, 0);
   // Chimney round the wick, and the wheel beside it.
   part(g, mergeGeos([
-    slab(K.t * 0.6, 0.014, K.w * 0.45, 0, seam + 0.007, 0),
+    slab(K.t * 0.6, K.chimney, K.w * 0.45, 0, seam + K.chimney / 2, 0),
     slab(K.t * 0.4, 0.01, 0.008, 0, seam + 0.006, K.w * 0.33)
   ]), insideMat, 0, 0, 0);
   // Hinged at the left as it is held; its shadow moves with it.
@@ -332,7 +332,7 @@ function buildLighter() {
   lighter.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
   lighter.group.quaternion.copy(lighter.spawnQuat);
   worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
-    open: false, openFor: 0, burning: false, heat: 0, lid: 0 };
+    open: false, openFor: 0, burning: false, touching: false, heat: 0, lid: 0 };
 }
 
 // An old storm lantern. Its light is in render/lampLight.js, its hook a magnet.
@@ -368,7 +368,7 @@ function buildLantern() {
   });
   part(g, mergeGeos(wires), wireMat, 0, 0, 0);
   var yaw = MAGNETS.find(function (m) { return m.prop === "lantern"; }).yaw;
-  var baseHy = 0.03, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
+  var baseHy = L.baseH / 2, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
   var lantern = registerProp("lantern", g, new THREE.Vector3(H.x, H.y - L.handleTop, H.z), yaw, L.mass,
     [brassMat, wireMat], {
       sound: "tin", pitch: 0.85, hangs: true,

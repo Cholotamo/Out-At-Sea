@@ -160,13 +160,15 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   about 0.3 s for a second tap, which lets go instead, and only on objects that
   have a use. On desktop, F uses the object in the active hand.
 - **Lantern:** no longer always lit. It starts lit and full. Use puts it out; so do
-  running out of oil and the sea. Two levels only, full and low, then out. A full
+  running out of oil and the sea. Two levels only, full and low, then out, each
+  change a hard step, never a fade (2026-12-26). A full
   lantern lasts 1 minute for trying it out, 7 once accepted. From the sea it comes
   back to its hook dark, with the oil it had.
 - **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
-  lantern catches after about a second, coming up low, then full. An empty lantern
-  never catches. Works wherever the lantern is, the other hand included, with a very
-  slight magnet pull felt by the lighter only. Only a dark lantern opens it, only in the
+  lantern catches after about a second of touching its base, coming up low, then full.
+  An empty lantern never catches. Works wherever the lantern is, the other hand included.
+  The lighter alone is drawn against the base from about 17 cm; just being near does not
+  light it (2026-12-26; the first, slighter pull was not felt). Only a dark lantern opens it, only in the
   hand; it stays open beside the one it lit until taken away or let go.
   - Its only sound is its click. The lantern catching or going out is silent.
     Knocked, it clinks like the compass, a small metal clank pitched up.

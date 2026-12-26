@@ -10,7 +10,7 @@ import { TABLE } from "./furniture.js";
 /* ================= Object =================
    Its middle is the middle of the flame. */
 export var LANTERN = { mass: 1.2, baseR: 0.085, bodyR: 0.066, bottom: -0.115, capTop: 0.105,
-  handleTop: 0.18 };     // underside of the hoop's top, where hook and hand hold it
+  baseH: 0.06, handleTop: 0.18 };     // underside of the hoop's top, where hook and hand hold it
 /** Where the handle rests on the roof hook: over the middle of the table. */
 export var LANTERN_HOOK = {
   x: (TABLE.x0 + TABLE.x1) / 2, y: CABIN_CEILING_Y - 0.1, z: (TABLE.z0 + TABLE.z1) / 2
@@ -30,7 +30,6 @@ export var LAMP_FAR_AWAY = 6;            // m from the eye: shadows then redrawn
 export var LAMP_BURN_S = 60;             // a full lantern; 420 once accepted (docs/cabin-design.md)
 export var LAMP_LOW_OIL = 0.25;          // share of the oil below which it burns low
 export var LAMP_LOW = 0.42;              // brightness burning low; there is only that and full
-export var LAMP_EASE_S = 0.12;           // between one brightness and another
 export var LAMP_CATCH_LOW_S = 1.2;       // burns low this long after catching
 export var LIGHTING_FILLS = true;        // until there is an oil bottle, lighting it also fills it
 

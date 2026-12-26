@@ -383,7 +383,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.24.0</div>
+      <div class="version" id="version">v0.24.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5256,15 +5256,17 @@ three/build/three.module.js:
     w: 0.046,
     lid: 0.027,
     mass: 0.15,
-    wick: 0.022
+    wick: 0.022,
+    chimney: 0.014
   };
   var LIGHTER_SPAWN = { drawer: "top drawer", x: -0.08, z: -0.13, yaw: 0.5 };
-  var LIGHTER_NEAR = 0.27;
-  var LIGHTER_FAR = 0.36;
+  var LIGHTER_NEAR = 0.17;
+  var LIGHTER_FAR = 0.25;
+  var LIGHTER_TOUCH = 0.015;
   var LIGHTER_STRIKE_S = 0.3;
   var LIGHTER_CATCH_S = 1;
   var LIGHTER_LID_S = 0.07;
-  var LIGHTER_PULL = { force: 0.45, range: 0.34, rest: 0.13 };
+  var LIGHTER_PULL = { force: 1, range: 0.18, damp: 2 };
   var FLAME = { h: 0.04, r: 85e-4, halo: 0.055 };
   var FLAME_TINT = [0.62, 0.36, 0.12];
   var FLAME_TINT_RANGE = 0.25;
@@ -8126,6 +8128,7 @@ three/build/three.module.js:
     bodyR: 0.066,
     bottom: -0.115,
     capTop: 0.105,
+    baseH: 0.06,
     handleTop: 0.18
   };
   var LANTERN_HOOK = {
@@ -8143,7 +8146,6 @@ three/build/three.module.js:
   var LAMP_BURN_S = 60;
   var LAMP_LOW_OIL = 0.25;
   var LAMP_LOW = 0.42;
-  var LAMP_EASE_S = 0.12;
   var LAMP_CATCH_LOW_S = 1.2;
   var SHADOW_EDGE = 0.05;
   var SHADOW_QUALITY = [
@@ -13805,7 +13807,7 @@ three/build/three.module.js:
       }
     };
   }
-  function quatOf(body) {
+  function quatOf$1(body) {
     var r = body.rotation();
     return new THREE.Quaternion(r.x, r.y, r.z, r.w);
   }
@@ -13871,7 +13873,7 @@ three/build/three.module.js:
     m.reach = 0;
     if (!held) m.parted = false;
     if (!m.connected && (!held || jointAngle(m.fixture) > cfg.fixtureMaxAngle)) return;
-    var quat = quatOf(body), fixQuat = quatOf(m.fixture.body);
+    var quat = quatOf$1(body), fixQuat = quatOf$1(m.fixture.body);
     var spot = pointOf(body, quat, cfg.spot);
     var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
     var dist = gap.length(), pull2 = m.connected ? cfg.hold : cfg.draw;
@@ -13942,7 +13944,7 @@ three/build/three.module.js:
     if (m.joint) {
       if (hold) return;
       body.setAngularDamping(HOOK_SWING_DAMP);
-      var av = body.angvel(), rel = quatOf(physicsState.boatBody).invert().multiply(quatOf(body));
+      var av = body.angvel(), rel = quatOf$1(physicsState.boatBody).invert().multiply(quatOf$1(body));
       var yaw = 2 * Math.atan2(rel.y, rel.w) - cfg.yaw;
       yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
       if (Math.abs(yaw) > 0.01 || Math.abs(av.y) > 0.01) {
@@ -13951,7 +13953,7 @@ three/build/three.module.js:
       return;
     }
     if (!hold) return;
-    var spot = pointOf(body, quatOf(body), cfg.spot);
+    var spot = pointOf(body, quatOf$1(body), cfg.spot);
     var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
     if (dist >= cfg.draw.range) {
       m.parted = false;
@@ -14343,6 +14345,7 @@ three/build/three.module.js:
   }
   function putOut(lantern) {
     lantern.lit = false;
+    lantern.glow = 0;
   }
   function setAlight(lantern) {
     lantern.oil = 1;
@@ -14357,20 +14360,38 @@ three/build/three.module.js:
       if (lantern.oil <= 0) putOut(lantern);
     }
     var low = lantern.oil < LAMP_LOW_OIL || lantern.litFor < LAMP_CATCH_LOW_S;
-    var want = !lantern.lit ? 0 : low ? LAMP_LOW : 1;
-    lantern.glow += (want - lantern.glow) * (1 - Math.exp(-PHYS_DT / LAMP_EASE_S));
-    if (Math.abs(want - lantern.glow) < 0.01) lantern.glow = want;
+    lantern.glow = !lantern.lit ? 0 : low ? LAMP_LOW : 1;
   }
   function click(lighter2, strength) {
     var at = boatWorldToLocalPoint(lighter2.prop.body.translation());
     notifyLighterClick(strength, at.x, at.z, at.y);
   }
+  function quatOf(body) {
+    var r = body.rotation();
+    return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  }
+  function toBase(prop, lamp) {
+    var quat = quatOf(prop.body), lampQuat = quatOf(lamp.body);
+    var p = new THREE.Vector3(0, LIGHTER.wick, 0).applyQuaternion(quat).add(prop.body.translation()).sub(lamp.body.translation()).applyQuaternion(lampQuat.clone().invert());
+    var r = Math.hypot(p.x, p.z) || 1e-6;
+    var reach2 = p.y < LANTERN.bottom ? Math.min(r, LANTERN.baseR) : LANTERN.baseR;
+    var at = new THREE.Vector3(
+      p.x / r * reach2,
+      Math.max(LANTERN.bottom, Math.min(LANTERN.bottom + LANTERN.baseH, p.y)),
+      p.z / r * reach2
+    );
+    var inside = r < LANTERN.baseR && p.y >= LANTERN.bottom;
+    var out = inside ? new THREE.Vector3(p.x / r, 0, p.z / r) : p.clone().sub(at);
+    if (out.lengthSq() < 1e-8) out.set(p.x, 0, p.z);
+    out.normalize();
+    var own = out.clone().applyQuaternion(lampQuat).applyQuaternion(quat.clone().invert());
+    var off = Math.abs(own.x) * LIGHTER.t / 2 + Math.abs(own.z) * LIGHTER.w / 2 + Math.max(0, -own.y) * LIGHTER.chimney + 1e-3;
+    return at.addScaledVector(out, off).sub(p).applyQuaternion(lampQuat);
+  }
   function stepLighter(lighter2, lantern) {
-    var prop = lighter2.prop, body = prop.body, lamp = lantern.prop;
+    var prop = lighter2.prop, lamp = lantern.prop;
     var inHand = !!holdForProp(prop) && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
-    var r = body.rotation(), at = body.translation();
-    var wick = new THREE.Vector3(0, LIGHTER.wick, 0).applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)).add(new THREE.Vector3(at.x, at.y, at.z));
-    var gap = new THREE.Vector3().copy(lamp.body.translation()).sub(wick), dist = gap.length();
+    var gap = toBase(prop, lamp), dist = gap.length();
     var wanted = inHand && !lamp.inWater && (lighter2.open ? dist < LIGHTER_FAR : dist < LIGHTER_NEAR && !lantern.lit);
     if (wanted !== lighter2.open) {
       lighter2.open = wanted;
@@ -14379,6 +14400,7 @@ three/build/three.module.js:
       click(lighter2, wanted ? 0.55 : 0.4);
     }
     lighter2.lid += ((lighter2.open ? 1 : 0) - lighter2.lid) * (1 - Math.exp(-PHYS_DT / LIGHTER_LID_S));
+    lighter2.touching = lighter2.open && !lantern.lit && dist < LIGHTER_TOUCH;
     if (!lighter2.open) return;
     lighter2.openFor += PHYS_DT;
     if (!lighter2.burning && lighter2.openFor >= LIGHTER_STRIKE_S) {
@@ -14386,8 +14408,9 @@ three/build/three.module.js:
       lighter2.heat = 0;
       click(lighter2, 0.8);
     }
-    if (lantern.lit) lighter2.heat = 0;
-    else if (lighter2.burning && dist < LIGHTER_NEAR) {
+    if (!lantern.lit) pull(prop, lamp, gap, dist);
+    if (!lighter2.touching) lighter2.heat = 0;
+    else if (lighter2.burning) {
       lighter2.heat += PHYS_DT;
       if (lighter2.heat >= LIGHTER_CATCH_S) {
         lighter2.heat = 0;
@@ -14395,20 +14418,16 @@ three/build/three.module.js:
       }
     }
   }
-  function pull(lighter2, lantern) {
-    var prop = lighter2.prop, P = LIGHTER_PULL;
-    if (lantern.lit || !holdForProp(prop) || pocketAnimForProp(prop) || lantern.prop.inWater) return;
-    var gap = new THREE.Vector3().copy(lantern.prop.body.translation()).sub(prop.body.translation());
-    var dist = gap.length();
-    if (dist <= P.rest || dist >= P.range) return;
-    var fade = Math.min(1, (dist - P.rest) / 0.04) * (1 - dist / P.range * (dist / P.range));
-    prop.body.addForce(gap.multiplyScalar(P.force * fade / dist), true);
+  function pull(prop, lamp, gap, dist) {
+    var P = LIGHTER_PULL;
+    if (dist >= P.range) return;
+    var v = prop.body.linvel(), w = lamp.body.linvel();
+    var fade = 1 - dist / P.range * (dist / P.range);
+    prop.body.addForce(gap.multiplyScalar(P.force * Math.min(1, dist / 0.01) / (dist || 1)).add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(P.damp)).clampLength(0, P.force).multiplyScalar(fade), true);
   }
   function stepFire() {
-    var lantern = worldState.lantern, lighter2 = worldState.lighter;
-    stepLantern(lantern);
-    pull(lighter2, lantern);
-    stepLighter(lighter2, lantern);
+    stepLantern(worldState.lantern);
+    stepLighter(worldState.lighter, worldState.lantern);
   }
   var USES = {
     lantern: {
@@ -19157,51 +19176,70 @@ three/build/three.module.js:
       opacity: 0,
       depthWrite: false
     });
-    (function buildModeCue() {
-      function addPart(mode, mesh) {
-        mesh.renderOrder = 10;
-        mesh.frustumCulled = false;
-        sceneState.modeCueParts[mode].add(mesh);
-      }
-      sceneState.modeCueParts.rotate = new THREE.Group();
-      addPart("rotate", new THREE.Mesh(
-        new THREE.TorusGeometry(0.42, 0.018, 6, 28),
-        sceneState.modeCueMat
-      ));
-      sceneState.modeCueParts.window = new THREE.Group();
-      var winMat = sceneState.modeCueMat, half = 0.42, bar = 0.035;
-      [
-        [0, half, half * 2 + bar, bar],
-        [0, -half, half * 2 + bar, bar],
-        [half, 0, bar, half * 2 + bar],
-        [-half, 0, bar, half * 2 + bar]
-      ].forEach(function(r) {
-        var m = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], 0.02), winMat);
-        m.position.set(r[0], r[1], 0);
-        addPart("window", m);
+    CLUTCH_MODES.forEach(function(mode) {
+      var g = sceneState.modeCueParts[mode] = new THREE.Group();
+      g.visible = false;
+      sceneState.modeCue.add(g);
+    });
+    drawModeCue(CUE_R);
+  }
+  var CUE_R = 0.42;
+  var CUE_MAX_R = 0.62;
+  var cueDrawnR = 0;
+  function drawModeCue(radius) {
+    if (radius === cueDrawnR) return;
+    cueDrawnR = radius;
+    var line = Math.sqrt(radius / CUE_R), bar = 0.035 * line, thick = 0.02 * line;
+    function fill(mode, shapes) {
+      var g = sceneState.modeCueParts[mode];
+      g.children.slice().forEach(function(m) {
+        m.geometry.dispose();
+        g.remove(m);
       });
-      sceneState.modeCueParts.table = new THREE.Group();
-      var tabMat = sceneState.modeCueMat, diag = 0.5;
-      var edgeLen = Math.hypot(diag, diag);
-      [
-        [diag / 2, diag / 2, -Math.PI / 4],
-        [diag / 2, -diag / 2, Math.PI / 4],
-        [-diag / 2, -diag / 2, -Math.PI / 4],
-        [-diag / 2, diag / 2, Math.PI / 4]
-      ].forEach(function(r) {
-        var m = new THREE.Mesh(
-          new THREE.BoxGeometry(edgeLen, 0.035, 0.02),
-          tabMat
-        );
-        m.position.set(r[0], r[1], 0);
-        m.rotation.z = r[2];
-        addPart("table", m);
+      shapes.forEach(function(s) {
+        var m = new THREE.Mesh(s.geo, sceneState.modeCueMat);
+        m.position.set(s.x || 0, s.y || 0, 0);
+        m.rotation.z = s.turn || 0;
+        m.renderOrder = 10;
+        m.frustumCulled = false;
+        g.add(m);
       });
-      CLUTCH_MODES.forEach(function(mode) {
-        sceneState.modeCueParts[mode].visible = false;
-        sceneState.modeCue.add(sceneState.modeCueParts[mode]);
+    }
+    function box2(w, h) {
+      return new THREE.BoxGeometry(w, h, thick);
+    }
+    fill("rotate", [{ geo: new THREE.TorusGeometry(radius, 0.018 * line, 6, 28) }]);
+    var side2 = radius * 2 + bar;
+    fill("window", [
+      { geo: box2(side2, bar), y: radius },
+      { geo: box2(side2, bar), y: -radius },
+      { geo: box2(bar, side2), x: radius },
+      { geo: box2(bar, side2), x: -radius }
+    ]);
+    var diag = radius * 0.5 / 0.42, q = diag / 2, edge = Math.hypot(diag, diag), turn2 = Math.PI / 4;
+    fill("table", [
+      { geo: box2(edge, bar), x: q, y: q, turn: -turn2 },
+      { geo: box2(edge, bar), x: q, y: -q, turn: turn2 },
+      { geo: box2(edge, bar), x: -q, y: -q, turn: -turn2 },
+      { geo: box2(edge, bar), x: -q, y: q, turn: turn2 }
+    ]);
+  }
+  function cueRadius(prop) {
+    if (prop.kind === "constrained") return CUE_R;
+    if (!prop.cueRadius) {
+      var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
+      prop.group.updateWorldMatrix(true, true);
+      toProp.copy(prop.group.matrixWorld).invert();
+      prop.group.traverseVisible(function(m) {
+        var pos = m.isMesh && m.geometry.attributes.position;
+        if (!pos) return;
+        for (var i = 0; i < pos.count; i++) {
+          far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
+        }
       });
-    })();
+      prop.cueRadius = Math.min(CUE_MAX_R, far * 1.15 + 0.012);
+    }
+    return prop.cueRadius;
   }
   function updateModeCue() {
     var now = performance.now();
@@ -19222,6 +19260,7 @@ three/build/three.module.js:
     sceneState.modeCue.visible = alpha > 0.01;
     if (!sceneState.modeCue.visible) return;
     sceneState.modeCue.position.copy(cueHold.prop.kind === "constrained" ? heldGrabWorld(cueHold) : cueHold.prop.group.position);
+    drawModeCue(cueRadius(cueHold.prop));
     CLUTCH_MODES.forEach(function(mode) {
       sceneState.modeCueParts[mode].visible = mode === cueHold.clutchMode;
     });
@@ -20458,7 +20497,7 @@ three/build/three.module.js:
     }
     part(g, mergeGeos([slab(K.t, K.h - K.lid, K.w, 0, -0.027 / 2, 0)]), steelMat, 0, 0, 0);
     part(g, mergeGeos([
-      slab(K.t * 0.6, 0.014, K.w * 0.45, 0, seam + 7e-3, 0),
+      slab(K.t * 0.6, K.chimney, K.w * 0.45, 0, seam + K.chimney / 2, 0),
       slab(K.t * 0.4, 0.01, 8e-3, 0, seam + 6e-3, K.w * 0.33)
     ]), insideMat, 0, 0, 0);
     lid.position.set(0, seam, -0.046 / 2);
@@ -20517,6 +20556,7 @@ three/build/three.module.js:
       open: false,
       openFor: 0,
       burning: false,
+      touching: false,
       heat: 0,
       lid: 0
     };
@@ -20564,7 +20604,7 @@ three/build/three.module.js:
     var yaw = MAGNETS.find(function(m) {
       return m.prop === "lantern";
     }).yaw;
-    var baseHy = 0.03, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
+    var baseHy = L.baseH / 2, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
     var lantern = registerProp(
       "lantern",
       g,
