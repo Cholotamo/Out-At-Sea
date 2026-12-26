@@ -91,15 +91,21 @@ export function peekWorld() {
   return boatLocalToWorldDir(player.peek);
 }
 
-/** Where an empty hand of the figure rests on the cap, or null when it does not. */
+/** How far along the boat (z) an empty hand of the figure belongs on the cap, or null when it does not rest. */
 export function capRest(side) {
   var k = player.peek;
   if (k.by < P.restFrom) return null;
-  // Clear of the middle of the body, to that side of the way it faces the sea.
-  var out = (k.rail.inner + k.rail.outer) / 2, a = side * P.restAside;
-  return boatLocalToWorldPoint({ x: player.x + k.rail.x * out - k.rail.z * a,
-    y: player.feetY + k.rail.top + 0.03, z: player.z + k.rail.z * out + k.rail.x * a });
+  // Clear of the middle of the body, to that side of the way it faces the sea; wider, further out.
+  return player.z + k.rail.z * (k.rail.inner + k.rail.outer) / 2 + k.rail.x * side * (P.restAside + P.restWider * k.by * (1 - k.rail.high));
 }
+/** That place on the cap in the world: the further out the body leans, the nearer its outer edge. */
+export function capPoint(z) {
+  var k = player.peek, by = k.by * (1 - k.rail.high);
+  var inboard = capEdges.middle - (capEdges.middle + capEdges.outer - P.restEdge) * by;
+  return boatLocalToWorldPoint({ x: Math.sign(k.rail.x) * (deckHalfWidthWorld(z) - inboard), y: railTopWorld(z) + 0.03, z: z });
+}
+/** How high its elbow is from the hand: just clear of the cap; at the high rail it hangs. */
+export function capElbow() { return P.elbowUp - P.elbowHang * player.peek.rail.high; }
 
 /**
  * The bulwark is in the way between a held thing and the hand on its other side: up, then across.

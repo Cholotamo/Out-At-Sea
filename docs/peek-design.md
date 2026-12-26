@@ -42,6 +42,8 @@ over something.
 - **You grab only what you can see and reach** from where your eyes are.
 - **The player's figure does the same:** bent at the hips, its head where the eyes are.
 - **Only an empty hand rests on the edge.** With one hand full the other rests; with both full neither does.
+  The further out you lean, the nearer the rail's outer edge it holds on (2026-12-26). Along the rail the hands go one after
+  the other, each staying put in between.
 - **The solid body stays upright** at the feet, or it would snag on the rail and push drawers shut.
 
 ## Slices
@@ -54,6 +56,10 @@ over something.
 
 - **Lean by the angle of the gaze between two fixed angles,** not by what it takes to see past the rail. It starts a
   little before the cap would come in the way, and stays smooth; what is needed for a clear view jumps.
+- **Elbows are placed by height,** just over the cap. Given only a direction to point, they stuck up like wings or
+  flipped over as a hand passed under its shoulder.
+- **When filming the figure, let the player walk to the rail.** Put a little inside it every frame, the push back out counts as
+  walking, and the head bobs.
 - **The sway of the boat is left out** of that angle, or a gaze held still would rock the eyes in and out.
 - **Coming back in, a held thing would be stuck behind the bulwark** and slip from the hand, so the hand goes up
   first, then across (`overTheRail()`).

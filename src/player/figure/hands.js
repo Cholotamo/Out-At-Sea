@@ -7,21 +7,22 @@
 
 import { THREE } from "../../lib/three.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
+import { PEEK as C } from "../../config/peek.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
-import { capRest } from "../peek.js";
+import { capPoint, capRest } from "../peek.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3;
 var UP = new V(0, 1, 0);
 
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
- * from its `shoulder`; * `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
+ * from its `shoulder`; `cap`: where it rests on the rail in a peek, and its step along it; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
-  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false, onCap: false,
+  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false, cap: null,
     t: 9, from: new V(), at: new V(), pole: new V(),
     shoulder: new V(), goal: null, took: new V(), since: 9, on: P.handOn, thrown: null };
 }
@@ -162,11 +163,32 @@ export function restOnThigh(hands, hand, thigh, walk) {
   if (on) hand.grip = (hand.grip || new V()).copy(thigh);
 }
 
-/** Peeking, an empty hand rests on the rail's cap; a full one never does. */
-export function restOnCap(hand, feet) {
-  var cap = hand.hold ? null : capRest(hand.side), on = !!cap;
-  if (on !== hand.onCap) { if (!hand.hold) changed(hand); hand.onCap = on; }
-  if (on) hand.grip = (hand.grip || new V()).copy(cap).sub(feet);
+/** Peeking, an empty hand rests on the rail's cap; a full one never does. Along the rail the hands
+ * go one after the other, each staying where it is in between. */
+export function restOnCap(hands, hand, feet, dt) {
+  var want = hand.hold ? null : capRest(hand.side), cap = hand.cap;
+  if (want === null) {
+    if (cap) { if (!hand.hold) changed(hand); hand.cap = null; }
+    return;
+  }
+  if (!cap) { changed(hand); cap = hand.cap = { z: want, want: want, speed: 0, from: 0, t: -1 }; }
+  if (dt > 0) cap.speed += ((want - cap.want) / dt - cap.speed) * (1 - Math.exp(-dt * 12));
+  cap.want = want;
+  var up = 0;
+  if (cap.t < 0) {
+    var off = Math.abs(want - cap.z), other = hands.all[hand.side > 0 ? 1 : 0].cap;
+    // The one further off goes first.
+    if (off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.z) > off + 0.02))) { cap.t = 0; cap.from = cap.z; }
+  }
+  if (cap.t >= 0) {
+    cap.t += dt / C.handTime;
+    var ahead = Math.max(-C.handOff, Math.min(C.handOff, cap.speed * C.handTime * 0.6)), u = Math.min(1, cap.t);
+    cap.z = cap.from + (want + ahead - cap.from) * smooth(u);
+    up = C.handLift * Math.sin(Math.PI * u);
+    if (u >= 1) cap.t = -1;
+  }
+  hand.grip = (hand.grip || new V()).copy(capPoint(cap.z)).sub(feet);
+  hand.grip.y += up;
 }
 
 /** Where the hand is now: `swinging` when free, else on its grip, moving over in between. Null: just swing. */

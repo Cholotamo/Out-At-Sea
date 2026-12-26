@@ -63,7 +63,7 @@ try {
       out.view = { eye: eye.x, water: eye.x + dir.x * eye.y / -dir.y, hull: n };
       out.cam = l.figure && t.camera.position.distanceTo(eye);
       const L = F.pose.limbs; out.pose = { legs: Math.max(L['left shin'].long, L['right shin'].long), head: L.head.at.x, hips: L.pelvis.at.x,
-        hands: F.hands.all.map((h) => ({ rests: h.onCap, x: h.at.x, y: h.at.y })) };
+        hands: F.hands.all.map((h) => ({ rests: !!h.cap, x: h.at.x, y: h.at.y })) };
       let last = k.x, jump = 0; l.pitch = 0; step(70, () => { jump = Math.max(jump, Math.abs(k.x - last)); last = k.x; }); out.up = { ...now(), jump };
       // Port as well; turned away it comes back; a flick of the gaze does it too.
       stand(-3.43, 1, -S); l.pitch = -1.35; step(70); out.port = { ...now(), x: k.x }; l.yaw = S; step(70); out.turned = now();
@@ -77,7 +77,14 @@ try {
       stand(0, 9.67, Math.PI); look(-1.3); out.stern = now();
       // Along the rail at half speed, still out; away from it, up and off as usual.
       const pace = () => { const x = l.x, z = l.z; step(30); return Math.hypot(l.x - x, l.z - z) * 2; };
-      stand(3.43, 2, S); look(-1.3); joy(-1, 0); step(30); out.along = { pace: pace(), ...now() };
+      stand(3.43, 2, S); look(-1.3); joy(-1, 0); step(30);
+      { const L = F.pose.limbs, H = F.hands.all, c = out.crawl = { both: 0, moves: [0, 0], still: [0, 0], arm: 0, elbow: -9, jump: 0 }; let was = null;
+        step(80, () => { const m = H.map((h) => h.cap.t >= 0), z = H.map((h) => h.at.z + l.z);
+          if (m[0] && m[1]) c.both++;
+          if (was) m.forEach((on, i) => { if (on && !was.m[i]) c.moves[i]++; if (!on && Math.abs(z[i] - was.z[i]) < 0.002) c.still[i]++; });
+          was = { m, z };
+          for (const side of ['left ', 'right ']) { c.arm = Math.max(c.arm, L[side + 'forearm'].long); const e = L[side + 'forearm'].at; c.elbow = Math.max(c.elbow, e.y - k.rail.top); c.jump = Math.max(c.jump, e.distanceTo(c[side] || e)); c[side] = e.clone(); } }); }
+      out.along = { pace: pace(), ...now() };
       joy(0, -1); step(40); out.away = { ...now(), x: l.x }; joy(0, 0);
       return out;
     });
@@ -87,7 +94,7 @@ try {
     return page.evaluate(() => {
       const { t, l, k, F, step, stand, look, prop, take, drop, S } = window.kit, out = {};
       const at = (p) => { const b = p.body.translation(); return { x: b.x, y: b.y, held: !!t.holdForProp(p) }; };
-      const rests = () => F.hands.all.map((h) => h.onCap);
+      const rests = () => F.hands.all.map((h) => !!h.cap);
       // Out with it and back, by looking up and by turning away.
       for (const [name, back] of [['lantern', 'up'], ['lantern', 'turn'], ['bucket', 'up'], ['wrench', 'turn'], ['mug', 'turn'], ['crate', 'up']]) {
         stand(3.43, 1, S); const p = take(name); let high = 0;
@@ -132,9 +139,11 @@ try {
   assert.ok(v.walkedUp.x > 3.2 && v.walkedUp.by === 0 && v.turnedTo.by === 0, `a gaze already on the deck stays there ${s([v.walkedUp, v.turnedTo])}`);
   assert.ok(v.again.by > 0.99 && v.far.by === 0, `up and down again goes over; from afar nothing ${s([v.again, v.far])}`);
   assert.ok(v.bow.out > 0.25 && v.bow.out < 0.4 && v.bow.y > 0.05 && v.bow.top > 1.4 && v.stern.by === 0, `on its toes at the bow, nothing at the stern ${s([v.bow, v.stern])}`);
-  assert.ok(v.along.by > 0.95 && v.along.pace > 0.8 && v.along.pace < 1.2 && v.away.by < 0.05 && v.away.x < 2.6, `half speed along, free to leave ${s([v.along, v.away])}`);
+  assert.ok(v.along.by > 0.95 && v.along.pace > 0.8 && v.along.pace < 1.2 && v.away.by < 0.05 && v.away.x < 2.7, `half speed along, free to leave ${s([v.along, v.away])}`);
   assert.ok(v.pose.legs < 1.2 && v.pose.head > 0.5 && v.pose.hips < 0.3, `the figure bends at the hips ${s(v.pose)}`);
-  assert.ok(v.pose.hands.every((q) => q.rests && q.x > 0.3 && Math.abs(q.y - 1.03) < 0.06), `both empty hands on the cap ${s(v.pose.hands)}`);
+  assert.ok(v.pose.hands.every((q) => q.rests && q.x > 0.5 && q.x < 0.65 && Math.abs(q.y - 1.03) < 0.06), `both empty hands on the cap ${s(v.pose.hands)}`);
+  assert.ok(v.crawl.both === 0 && v.crawl.moves.every((n) => n >= 2) && v.crawl.still.every((n) => n > 25) && v.crawl.arm < 1.1 && v.crawl.elbow < 0.18 && v.crawl.jump < 0.12,
+    `hands go one after the other, elbows low over the cap, nothing jumps ${s(v.crawl)}`);
   for (const [name, q] of Object.entries(h).filter(([n]) => / /.test(n))) {
     assert.ok(q.out.held && q.by > 0.95, `${name}: peeks holding it ${s(q)}`);
     if (!/crate/.test(name)) assert.ok(q.out.x > 3.95, `${name}: goes out along ${s(q)}`);

@@ -384,7 +384,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.27.0</div>
+      <div class="version" id="version">v0.27.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5685,9 +5685,20 @@ three/build/three.module.js:
     // 1/s, critically damped: about 0.4 s; with reduced motion
     walk: 0.5,
     // share of the walking speed left, unless walking away
-    // The empty hand on the cap: comes when leaning this far, this far to its side of the body.
+    // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
+    // that much wider leaning right out), and this far from the cap's outer edge then.
     restFrom: 0.3,
-    restAside: 0.33,
+    restAside: 0.31,
+    restWider: 0.18,
+    restEdge: 0.07,
+    elbowUp: 0.07,
+    elbowHang: 0.3,
+    // its elbow above the hand, and how much lower at the high rail
+    // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
+    // lifted, to land as far ahead. One hand at a time.
+    handOff: 0.15,
+    handTime: 0.26,
+    handLift: 0.06,
     overClear: 0.08
     // a held thing passes this far above the cap
   };
@@ -19617,12 +19628,15 @@ three/build/three.module.js:
   function capRest(side2) {
     var k = player.peek;
     if (k.by < PEEK.restFrom) return null;
-    var out = (k.rail.inner + k.rail.outer) / 2, a = side2 * PEEK.restAside;
-    return boatLocalToWorldPoint({
-      x: player.x + k.rail.x * out - k.rail.z * a,
-      y: player.feetY + k.rail.top + 0.03,
-      z: player.z + k.rail.z * out + k.rail.x * a
-    });
+    return player.z + k.rail.z * (k.rail.inner + k.rail.outer) / 2 + k.rail.x * side2 * (PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high));
+  }
+  function capPoint(z) {
+    var k = player.peek, by = k.by * (1 - k.rail.high);
+    var inboard = capEdges.middle - (capEdges.middle + capEdges.outer - PEEK.restEdge) * by;
+    return boatLocalToWorldPoint({ x: Math.sign(k.rail.x) * (deckHalfWidthWorld(z) - inboard), y: railTopWorld(z) + 0.03, z });
+  }
+  function capElbow() {
+    return PEEK.elbowUp - PEEK.elbowHang * player.peek.rail.high;
   }
   function overTheRail(hold, target, at) {
     var k = player.peek;
@@ -22436,7 +22450,7 @@ three/build/three.module.js:
       swapped: false,
       grip: null,
       onThigh: false,
-      onCap: false,
+      cap: null,
       t: 9,
       from: new V$2(),
       at: new V$2(),
@@ -22597,13 +22611,38 @@ three/build/three.module.js:
     }
     if (on) hand.grip = (hand.grip || new V$2()).copy(thigh2);
   }
-  function restOnCap(hand, feet) {
-    var cap = hand.hold ? null : capRest(hand.side), on = !!cap;
-    if (on !== hand.onCap) {
-      if (!hand.hold) changed(hand);
-      hand.onCap = on;
+  function restOnCap(hands, hand, feet, dt) {
+    var want = hand.hold ? null : capRest(hand.side), cap = hand.cap;
+    if (want === null) {
+      if (cap) {
+        if (!hand.hold) changed(hand);
+        hand.cap = null;
+      }
+      return;
     }
-    if (on) hand.grip = (hand.grip || new V$2()).copy(cap).sub(feet);
+    if (!cap) {
+      changed(hand);
+      cap = hand.cap = { z: want, want, speed: 0, from: 0, t: -1 };
+    }
+    if (dt > 0) cap.speed += ((want - cap.want) / dt - cap.speed) * (1 - Math.exp(-dt * 12));
+    cap.want = want;
+    var up = 0;
+    if (cap.t < 0) {
+      var off = Math.abs(want - cap.z), other = hands.all[hand.side > 0 ? 1 : 0].cap;
+      if (off > PEEK.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.z) > off + 0.02))) {
+        cap.t = 0;
+        cap.from = cap.z;
+      }
+    }
+    if (cap.t >= 0) {
+      cap.t += dt / PEEK.handTime;
+      var ahead = Math.max(-0.15, Math.min(PEEK.handOff, cap.speed * PEEK.handTime * 0.6)), u = Math.min(1, cap.t);
+      cap.z = cap.from + (want + ahead - cap.from) * smooth$1(u);
+      up = PEEK.handLift * Math.sin(Math.PI * u);
+      if (u >= 1) cap.t = -1;
+    }
+    hand.grip = (hand.grip || new V$2()).copy(capPoint(cap.z)).sub(feet);
+    hand.grip.y += up;
   }
   function placeHand(hand, swinging, shoulder) {
     hand.shoulder.copy(shoulder);
@@ -22698,6 +22737,17 @@ three/build/three.module.js:
     point(lower, joint, b, front2);
     upper.long = lower.long = long;
   }
+  function elbowAt(pole, a, b, y, out, keep) {
+    var dir = new V$1().copy(b).sub(a), d = Math.max(0.05, dir.length()), l1 = UPPER_ARM, l2 = FOREARM;
+    dir.divideScalar(d);
+    var along = Math.min(l1, (l1 * l1 - l2 * l2 + d * d) / (2 * d)), round = Math.sqrt(Math.max(1e-4, l1 * l1 - along * along));
+    var up = new V$1().copy(UP$1).addScaledVector(dir, -dir.y).normalize(), side2 = new V$1().crossVectors(dir, up);
+    var to = side2.dot(out) * Math.sqrt(1 - dir.y * dir.y) * d;
+    if (!keep.bend || to * keep.bend < -0.1) keep.bend = to < 0 ? -1 : 1;
+    side2.multiplyScalar(keep.bend);
+    var c = Math.max(-1, Math.min(1, (y - a.y - dir.y * along) / (round * Math.max(0.05, up.y))));
+    return pole.copy(up).multiplyScalar(c).addScaledVector(side2, Math.sqrt(1 - c * c));
+  }
   function keepClear(at) {
     _w.copy(at).applyQuaternion(_q.copy(activeBoatQuat()).invert());
     if (!clearOfWalls(_w)) return false;
@@ -22789,7 +22839,7 @@ three/build/three.module.js:
       var hand = hands.all[i], thigh2 = L[side2 + "thigh"];
       var swinging = new V$1(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
       restOnThigh(hands, hand, new V$1(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at), steps.walk);
-      restOnCap(hand, feet);
+      restOnCap(hands, hand, feet, dt);
       var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
       var at = placeHand(hand, swinging, upper.at);
       if (!at) {
@@ -22799,8 +22849,10 @@ three/build/three.module.js:
         at = hand.at.copy(swinging);
       } else if (!hand.grip) keepClear(at);
       at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
-      if (hand.grip) (hand.onCap ? elbow.set(foot2.side, 0.6, 0.3) : elbow.set(PLAYER_FIGURE.elbowOut * foot2.side, -0.8, 0.35)).applyAxisAngle(UP$1, chest2 + hands.turn);
-      hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate));
+      if (hand.cap) elbowAt(elbow, upper.at, at, at.y + capElbow(), _w.set(foot2.side * 0.6, 0, 0.8).applyAxisAngle(UP$1, view2), hand.cap);
+      else if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot2.side, -0.8, 0.35).applyAxisAngle(UP$1, chest2 + hands.turn);
+      if (hand.cap && hand.pole.dot(elbow) < 0) hand.pole.addScaledVector(UP$1, 0.5);
+      hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate * (hand.cap ? 4 : 1)));
       var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
       for (var n = 0; n < 4; n++) {
         reach(upper, fore, top, end, UPPER_ARM, FOREARM, pole);

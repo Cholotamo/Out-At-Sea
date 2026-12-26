@@ -18,7 +18,12 @@ export var PEEK = {
   facing: 0.45, aside: 0.1,            // cosine between the gaze and straight outboard: the same
   spring: 11, springGentle: 6,         // 1/s, critically damped: about 0.4 s; with reduced motion
   walk: 0.5,                           // share of the walking speed left, unless walking away
-  // The empty hand on the cap: comes when leaning this far, this far to its side of the body.
-  restFrom: 0.3, restAside: 0.33,
+  // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
+  // that much wider leaning right out), and this far from the cap's outer edge then.
+  restFrom: 0.3, restAside: 0.31, restWider: 0.18, restEdge: 0.07,
+  elbowUp: 0.07, elbowHang: 0.3,       // its elbow above the hand, and how much lower at the high rail
+  // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
+  // lifted, to land as far ahead. One hand at a time.
+  handOff: 0.15, handTime: 0.26, handLift: 0.06,
   overClear: 0.08                      // a held thing passes this far above the cap
 };
