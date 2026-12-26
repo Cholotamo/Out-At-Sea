@@ -384,7 +384,6 @@ function buildCompass() {
         level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
       colliders: [{ cylinder: { r: C.r, hy: half }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
     }));
-  compass.cueRadius = C.r * 1.15 + 0.012;   // the mode shape goes round the case, not the open lid
   worldState.compass = { prop: compass, lidPart: lid, needle: needle,
     open: false, lid: 0, heading: null, points: 0, speed: 0 };
 }

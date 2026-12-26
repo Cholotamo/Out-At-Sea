@@ -41,6 +41,11 @@ export function initModeCue() {
     sceneState.modeCue.add(g);
   });
   drawModeCue(CUE_R);
+  // Measured now, while nothing burns, pours or stands open: a flame or a stream of
+  // oil hangs from the object it comes from, but is no part of its size.
+  allInteractables().forEach(function (prop) {
+    prop.cueRadius = prop.kind === "constrained" ? CUE_R : cueRadius(prop);
+  });
 }
 
 var CUE_R = 0.42;       // m: round a door or drawer's grab point
@@ -75,23 +80,19 @@ function drawModeCue(radius) {
     { geo: box(edge, bar), x: -q, y: -q, turn: -turn }, { geo: box(edge, bar), x: -q, y: q, turn: turn }]);
 }
 
-/** Just clear of the object whichever way it is turned. Measured once from its shape. */
+/** Just clear of the object whichever way it is turned. */
 function cueRadius(prop) {
-  if (prop.kind === "constrained") return CUE_R;
-  if (!prop.cueRadius) {
-    var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
-    prop.group.updateWorldMatrix(true, true);
-    toProp.copy(prop.group.matrixWorld).invert();
-    prop.group.traverseVisible(function (m) {
-      var pos = m.isMesh && m.geometry.attributes.position;
-      if (!pos) return;
-      for (var i = 0; i < pos.count; i++) {
-        far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
-      }
-    });
-    prop.cueRadius = Math.min(CUE_MAX_R, far * 1.15 + 0.012);
-  }
-  return prop.cueRadius;
+  var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
+  prop.group.updateWorldMatrix(true, true);
+  toProp.copy(prop.group.matrixWorld).invert();
+  prop.group.traverseVisible(function (m) {
+    var pos = m.isMesh && m.geometry.attributes.position;
+    if (!pos) return;
+    for (var i = 0; i < pos.count; i++) {
+      far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
+    }
+  });
+  return Math.min(CUE_MAX_R, far * 1.15 + 0.012);
 }
 
 export function updateModeCue() {
@@ -121,7 +122,7 @@ export function updateModeCue() {
   // constrained lid (its group origin is the hinge line).
   sceneState.modeCue.position.copy(cueHold.prop.kind === "constrained" ?
     heldGrabWorld(cueHold) : cueHold.prop.group.position);
-  drawModeCue(cueRadius(cueHold.prop));
+  drawModeCue(cueHold.prop.cueRadius);
   CLUTCH_MODES.forEach(function (mode) {
     sceneState.modeCueParts[mode].visible = mode === cueHold.clutchMode;
   });

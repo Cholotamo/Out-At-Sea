@@ -383,7 +383,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.26.1</div>
+      <div class="version" id="version">v0.26.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -19569,6 +19569,9 @@ three/build/three.module.js:
       sceneState.modeCue.add(g);
     });
     drawModeCue(CUE_R);
+    allInteractables().forEach(function(prop) {
+      prop.cueRadius = prop.kind === "constrained" ? CUE_R : cueRadius(prop);
+    });
   }
   var CUE_R = 0.42;
   var CUE_MAX_R = 0.62;
@@ -19612,21 +19615,17 @@ three/build/three.module.js:
     ]);
   }
   function cueRadius(prop) {
-    if (prop.kind === "constrained") return CUE_R;
-    if (!prop.cueRadius) {
-      var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
-      prop.group.updateWorldMatrix(true, true);
-      toProp.copy(prop.group.matrixWorld).invert();
-      prop.group.traverseVisible(function(m) {
-        var pos = m.isMesh && m.geometry.attributes.position;
-        if (!pos) return;
-        for (var i = 0; i < pos.count; i++) {
-          far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
-        }
-      });
-      prop.cueRadius = Math.min(CUE_MAX_R, far * 1.15 + 0.012);
-    }
-    return prop.cueRadius;
+    var far = 0, v = new THREE.Vector3(), toProp = new THREE.Matrix4();
+    prop.group.updateWorldMatrix(true, true);
+    toProp.copy(prop.group.matrixWorld).invert();
+    prop.group.traverseVisible(function(m) {
+      var pos = m.isMesh && m.geometry.attributes.position;
+      if (!pos) return;
+      for (var i = 0; i < pos.count; i++) {
+        far = Math.max(far, v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).applyMatrix4(toProp).length());
+      }
+    });
+    return Math.min(CUE_MAX_R, far * 1.15 + 0.012);
   }
   function updateModeCue() {
     var now = performance.now();
@@ -19647,7 +19646,7 @@ three/build/three.module.js:
     sceneState.modeCue.visible = alpha > 0.01;
     if (!sceneState.modeCue.visible) return;
     sceneState.modeCue.position.copy(cueHold.prop.kind === "constrained" ? heldGrabWorld(cueHold) : cueHold.prop.group.position);
-    drawModeCue(cueRadius(cueHold.prop));
+    drawModeCue(cueHold.prop.cueRadius);
     CLUTCH_MODES.forEach(function(mode) {
       sceneState.modeCueParts[mode].visible = mode === cueHold.clutchMode;
     });
@@ -21074,7 +21073,6 @@ three/build/three.module.js:
         colliders: [{ cylinder: { r: C.r, hy: half }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
       })
     );
-    compass.cueRadius = C.r * 1.15 + 0.012;
     worldState.compass = {
       prop: compass,
       lidPart: lid,

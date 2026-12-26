@@ -27,6 +27,24 @@ try {
   await page.click('#startBtn');
   await page.waitForFunction(() => window.__littleTugTest.getAudioState().impactBuffersReady, null, { polling: 100, timeout: 25000 });
 
+  // The very first mode shapes of the game, with the lighter burning, the bottle pouring and the compass open.
+  const fit = await page.evaluate(() => {
+    const t = window.__littleTugTest, S = t.sceneState, out = {};
+    for (const [w, show] of [[t.lighter, t.lighter.flame], [t.oilBottle, t.oilBottle.stream], [t.compass, t.compass.lidPart]]) {
+      const p = w.prop, was = show.visible, turn = show.rotation.z; show.visible = true; if (w === t.compass) show.rotation.z = -1.8;
+      const at = t.eyePos().addScaledVector(t.lookDir(), 0.6);
+      const h = t.grabProp({ prop: p, point: at, dist: 0.6 }, 'touch', 1);
+      while (h.clutchMode !== 'rotate') t.cycleClutchMode(h);
+      t.updateGrabCue();
+      const ring = S.modeCueParts.rotate.children[0].geometry; ring.computeBoundingSphere(); out[p.name] = ring.boundingSphere.radius;
+      t.releaseGrab(false, h); show.visible = was; show.rotation.z = turn; t.respawnProp(p);
+    }
+    return out;
+  });
+  console.log(JSON.stringify(fit));
+  assert.ok(fit.lighter < 0.09 && fit['oil bottle'] < 0.16 && fit.compass < 0.09, `the mode shape leaves out flame, stream and open lid ${JSON.stringify(fit)}`);
+  console.log('[PASS] The mode shape fits the object, even lit, pouring or open');
+
   const r = await page.evaluate(async () => {
     const t = window.__littleTugTest, S = t.sceneState, l = t.player, lamp = t.lantern, lt = t.lighter, out = {};
     const HOOK = lamp.prop.magnet.cfg.hook, dt = 1 / 60;
