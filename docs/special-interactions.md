@@ -73,19 +73,20 @@ runs it. An entry binds a loose prop with compound colliders either to a hinged
 
 - Not a `MAGNETS` entry: they never join, and the lantern can be anywhere, moving or in
   the other hand. `src/physics/fire.js` runs it, with the lantern's oil.
-- The lighter alone is drawn, from about 23 cm, to the burner at the foot of the glass, and
-  leans in there. Only there does it light; near, or touching elsewhere, is not enough. The
-  pull ends once the lantern is lit.
-- Like the bottle it comes round to the holding hand's side (`besideLantern()`), with its
-  open lid on the far side of the flame.
+- The lighter alone is drawn, from about 27 cm, to the fuse, one fixed place on the lantern
+  (`FUSE` in `src/config/lantern.js`), and leans in there. Only there does it light; near, or
+  touching elsewhere, is not enough. The pull ends once the lantern is lit.
 
 ## The oil bottle and the lantern
 
 - Like the lighter, not a `MAGNETS` entry; `src/physics/pour.js` runs it. The bottle alone
-  is drawn, from about 30 cm, and the hand has to go about that far to take it away.
+  is drawn, from about 35 cm, and the hand has to go about that far to take it away.
 - The bottle's middle is drawn to its pouring place, a little high at first so the neck
   clears the tank's rim, and only there does it tip. It pours once settled, neck down.
-- It comes round to the side of the hand holding it. Straight on, it would hide the oil.
+- It always pours into the filler (`FILLER`), drawn round the lantern and out from under its
+  rim to get there, never straight through (`goRound()`).
+- On the hook the filler faces the door and a little to port, the fuse the port side: both
+  within reach from the open floor. Put any new fitting where it hides neither.
 
 ## The lantern and its roof hook
 

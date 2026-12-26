@@ -41,11 +41,15 @@ try {
     const axis = (p) => { const q = p.body.rotation(); return { x: 2 * (q.x * q.y - q.w * q.z), y: 1 - 2 * (q.x * q.x + q.z * q.z), z: 2 * (q.y * q.z + q.w * q.x) }; };
     const len = (v) => Math.hypot(v.x, v.y, v.z);
     const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
+    let from = [0.1, 0.4];   // port of the table
+    // Round the lantern's own y, in degrees.
+    t.lanternAngle = (q) => { const b = at(lamp.prop), k = lamp.prop.body.rotation(), v = t.eyePos().clone().set(q.x - b.x, q.y - b.y, q.z - b.z).applyQuaternion(lamp.prop.group.quaternion.clone().set(-k.x, -k.y, -k.z, k.w)); return (Math.atan2(v.z, v.x) * 180 / Math.PI + 360) % 360; };
     const inHand = (p, side = 1) => {
       drop(); t.respawnProp(lamp.prop); stand(0.1, 0.4); l.yaw = 1.5; l.pitch = -0.1; step(5);
       const c = t.eyePos().clone().addScaledVector(t.lookDir(), 0.6);
       p.body.setTranslation(c, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       t.grabProp({ prop: p, point: c.clone(), dist: 0.6 }, 'touch', side); step(80);
+      if (from[0] > 0.5) for (let i = 1; i <= 80; i++) { stand(0.1 + (from[0] - 0.1) * i / 80, 0.4 + (from[1] - 0.4) * i / 80); step(1); }
     };
     const near = (p, gap) => { const e = t.eyePos(), q = at(lamp.prop); lookAt({ x: q.x, y: q.y - 0.04, z: q.z }); const h = t.holdForProp(p); h.depth = h.depthTarget = Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z) - gap; };
 
@@ -69,7 +73,7 @@ try {
       step(420, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; if (n > 60) o.shoved = Math.max(o.shoved, len(lamp.prop.body.linvel())); });
       const m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
       o.mouth = { r: Math.hypot(a.x + m.x * k - b.x, a.z + m.z * k - b.z), up: a.y + m.y * k - b.y + 0.065 }; o.neck = m.y; o.w = len(bottle.body.angvel());
-      const right = { x: Math.cos(l.yaw), z: -Math.sin(l.yaw) }; o.side = (a.x - b.x) * right.x + (a.z - b.z) * right.z;
+      o.at = t.lanternAngle(a);
       o.stream = [ob.stream.visible, ob.stream.scale.y]; o.on = lamp.prop.magnet.connected; o.lit = lamp.lit; return o;
     };
     out.right = run(1); lamp.oil = 0; out.left = run(-1);
@@ -78,6 +82,7 @@ try {
     // 4. A lit one burning low comes back to full light.
     lamp.oil = 0.1; lamp.lit = true; lamp.litFor = 9; step(2); const low = lamp.glow; near(bottle, 0.2); let lit = true; step(420, () => { lit = lit && lamp.lit; });
     out.low = { low, after: lamp.glow, oil: lamp.oil, lit };
+    lamp.lit = false; lamp.oil = 0; from = [0.6, 1.75]; out.aft = run(1); from = [0.1, 0.4];
     // Upside down anywhere else gives nothing.
     drop(); lamp.lit = false; lamp.oil = 0.5; stand(0.75, 3.2); step(5);
     bottle.body.setTranslation({ x: 0, y: 2.6, z: 2.2 }, true); bottle.body.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true);
@@ -117,11 +122,11 @@ try {
   assert.ok(r.rolled.spin > 5 && r.rolled.in > 0 && r.rolled.in < 0.47 && Math.abs(r.rolled.dy) < 0.11, `rolls when the drawer opens and stays in ${s(r.rolled)}`);
   console.log('[PASS] Lies in the bottom drawer and rolls when it opens');
   assert.ok(r.hand.up > 0.98 && r.hand.w < 0.4 && !r.hand.pouring && r.hand.oil === 0, `upright and quiet in the hand ${s(r.hand)}`);
-  for (const k of ['right', 'left']) {
+  for (const k of ['right', 'left', 'aft']) {
     const o = r[k];
     assert.ok(o.pour && o.full - o.pour > 200 && o.full - o.pour < 290 && !o.lit && o.on, `${k}: fills in about 4 s, stays dark ${s(o)}`);
     assert.ok(o.mouth.r > 0.06 && o.mouth.r < 0.1 && o.mouth.up > 0.015 && o.mouth.up < 0.08 && o.neck < -0.15 && o.w < 0.4 && o.shoved < 0.12, `${k}: mouth over the tank, steady ${s(o)}`);
-    assert.ok(o.side * (k === 'right' ? 1 : -1) > 0.05 && o.stream[0] && o.stream[1] > 0.015 && o.stream[1] < 0.08, `${k}: seen from the side, with a thread of oil ${s(o)}`);
+    assert.ok(Math.abs(o.at - 138) < 5 && o.stream[0] && o.stream[1] > 0.015 && o.stream[1] < 0.08, `${k}: at the filler, with a thread of oil ${s(o)}`);
   }
   assert.ok(r.away.up > 0.95 && !r.away.pouring && !r.away.stream, `rights itself when taken away ${s(r.away)}`);
   assert.ok(r.low.low < 0.5 && r.low.after === 1 && r.low.oil > 0.95 && r.low.lit, `a low one comes back to full light ${s(r.low)}`);

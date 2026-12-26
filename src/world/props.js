@@ -10,7 +10,7 @@ import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boa
 import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
 import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
-import { LANTERN, LANTERN_HOOK } from "../config/lantern.js";
+import { FILLER, FUSE, LANTERN, LANTERN_HOOK } from "../config/lantern.js";
 import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
 import { BOTTLE, BOTTLE_SPAWN, OIL_COLOR } from "../config/oilBottle.js";
 import { buildStream } from "../render/oilStream.js";
@@ -335,7 +335,7 @@ function buildLighter() {
   lighter.group.quaternion.copy(lighter.spawnQuat);
   lighter.tip = { quat: new THREE.Quaternion(), amount: 0 };
   worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
-    open: false, openFor: 0, burning: false, leaning: false, touching: false, heat: 0, lid: 0 };
+    open: false, openFor: 0, burning: false, leaning: false, touching: false, flip: false, heat: 0, lid: 0 };
 }
 
 // Lamp oil in brown glass, with a paper label. It tips and pours by itself: physics/pour.js.
@@ -399,7 +399,7 @@ function buildLantern() {
   part(g, flatGeo(new THREE.CylinderGeometry(0.042, 0.046, 0.115, segs)), glassMat, 0, 0.008, 0);
   var wires = [];
   for (var i = 0; i < 4; i++) {
-    var a = (i + 0.5) * Math.PI / 2, r = L.bodyR - 0.004;
+    var a = i * Math.PI / 2, r = L.bodyR - 0.004;
     wires.push([new THREE.BoxGeometry(0.007, 0.14, 0.007),
       new THREE.Matrix4().makeTranslation(Math.cos(a) * r, 0.002, Math.sin(a) * r)]);
   }
@@ -412,6 +412,16 @@ function buildLantern() {
       new THREE.Matrix4().makeTranslation(s * hoopR, (hoopY + 0.06) / 2, 0)]);
   });
   part(g, mergeGeos(wires), wireMat, 0, 0, 0);
+  // The filler: a short brass neck, open and dark. The fuse: a pale wick in a dark collar.
+  function fitting(f, r, y0, y1) {
+    return [new THREE.CylinderGeometry(r, r, y1 - y0, 8), new THREE.Matrix4().makeTranslation(
+      Math.cos(f.angle) * f.r, L.bottom + L.tankH + (y0 + y1) / 2, Math.sin(f.angle) * f.r)];
+  }
+  var fillerMat = psxMaterial({ color: 0xd8b25a }), wickMat = psxMaterial({ color: 0xe8dcc0 });
+  part(g, mergeGeos([fitting(FILLER, FILLER.tube, -0.016, FILLER.top)]), fillerMat, 0, 0, 0);
+  part(g, mergeGeos([fitting(FILLER, FILLER.tube - 0.0035, FILLER.top, FILLER.top + 0.0006),
+    fitting(FUSE, FUSE.tube, -0.012, 0.006)]), psxMaterial({ color: 0x241a0c }), 0, 0, 0);
+  part(g, mergeGeos([fitting(FUSE, 0.0036, 0.006, FUSE.top)]), wickMat, 0, 0, 0);
   var yaw = MAGNETS.find(function (m) { return m.prop === "lantern"; }).yaw;
   var baseHy = L.baseH / 2, bodyHy = (L.capTop - L.bottom) / 2 - baseHy;
   var lantern = registerProp("lantern", g, new THREE.Vector3(H.x, H.y - L.handleTop, H.z), yaw, L.mass,

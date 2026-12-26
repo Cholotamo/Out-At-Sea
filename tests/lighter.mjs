@@ -1,7 +1,7 @@
 /**
  * The lantern's oil, the use gesture that puts it out, and the lighter that
  * lights it: burning down in two levels, tap against double tap and F, opening
- * near an unlit lantern only, drawn to its burner, catching only there, pocketing, the picture
+ * near an unlit lantern only, drawn to its fuse, catching only there, pocketing, the picture
  * and the clicks; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -100,10 +100,10 @@ try {
     l.yaw += 1.6; step(90); out.away = { open: lt.open, burning: lt.burning, lid: lt.lid, tint: S.lampUniforms.uFlameTint.value.x, clicks: clicks() - k0 };
 
     // The same from the left hand, and in the swell.
-    out.ways = [[-1, true], [1, false], [-1, false]].map(([side, calm]) => {
+    out.ways = [[-1, true], [1, false], [-1, false], [1, true, 0.6, 1.75]].map(([side, calm, x = 0.1, z = 0.4]) => {
       t.setSeaCalm(true); inHand(); drop(); const c = t.eyePos().clone().addScaledVector(t.lookDir(), 0.6); lt.prop.body.setTranslation(c, true); lt.prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      t.grabProp({ prop: lt.prop, point: c, dist: 0.6 }, 'touch', side); step(60); lamp.lit = false; lamp.oil = 1; t.setSeaCalm(calm); near(); let n = 0, lit = 0, s = 0;
-      step(300, () => { n++; if (lt.heat > 0.8) { const a = at(lt.prop), b = at(lamp.prop); s = (a.x - b.x) * Math.cos(l.yaw) - (a.z - b.z) * Math.sin(l.yaw); } if (lamp.lit && !lit) lit = n; }); return { side, lit, s };
+      t.grabProp({ prop: lt.prop, point: c, dist: 0.6 }, 'touch', side); step(60); if (x > 0.5) for (let i = 1; i <= 80; i++) { stand(0.1 + (x - 0.1) * i / 80, 0.4 + (z - 0.4) * i / 80); step(1); } lamp.lit = false; lamp.oil = 1; t.setSeaCalm(calm); near(); let n = 0, lit = 0, s = 0;
+      step(300, () => { n++; if (lt.heat > 0.8) { const a = at(lt.prop), b = at(lamp.prop), k = lamp.prop.body.rotation(), v = t.eyePos().clone().set(a.x - b.x, a.y - b.y, a.z - b.z).applyQuaternion(lamp.prop.group.quaternion.clone().set(-k.x, -k.y, -k.z, k.w)); s = (Math.atan2(v.z, v.x) * 180 / Math.PI + 360) % 360; } if (lamp.lit && !lit) lit = n; }); return { side, lit, s };
     });
     t.setSeaCalm(true); step(60);
 
@@ -112,11 +112,11 @@ try {
     l.yaw += 1.6; step(120); out.soon = { burnt, lit: lamp.lit };
     near(); step(50); const was = lt.open; drop(); step(3); out.dropped = { was, open: lt.open, lit: lamp.lit };
 
-    // 5. The pull. A hand that stops some way off: drawn to the burner from close by,
-    // and from further off it burns there for good without lighting anything.
+    // 5. The pull. A hand that stops some way off: drawn to the fuse from close by,
+    // and from further off nothing is lit.
     const gapNow = () => { const a = at(lt.prop), b = at(lamp.prop); return Math.hypot(a.x - b.x, a.z - b.z); };
     const stop = (gap, lit) => { inHand(); lamp.lit = lit; lamp.oil = 1; near(gap); let low = 9, touched = false, far = 0; step(300, (i) => { if (i > 60 && !lamp.lit) low = Math.min(low, gapNow()); if (lt.touching) { touched = true; far = Math.max(far, Math.hypot(...Object.values(lamp.prop.body.linvel()))); } }); return { low, touched, lit: lamp.lit, burning: lt.burning, end: gapNow(), shoved: far }; };
-    out.pull = { lit: stop(0.2, true), close: stop(0.2, false), far: stop(0.29, false) };
+    out.pull = { lit: stop(0.2, true), close: stop(0.2, false), far: stop(0.31, false) };
 
     // 6. Lantern in the other hand.
     inHand(); lamp.lit = false; take(lamp.prop, -1); step(5); l.yaw += 1.4; l.pitch = -0.25; step(100);
@@ -147,18 +147,18 @@ try {
   const g = r.light;
   assert.ok(g.open < g.burn && g.lit - g.burn > 50 && g.lit - g.burn < 90 && g.low < 0.5 && g.glow === 1 && g.oil < 0.9 && g.on && g.up > 0.95 && g.still && g.clicks === 2, `lights it ${JSON.stringify(g)}`);
   assert.ok(r.cue[0] < 0.09 && r.cue[1] > 0.45, `the mode shape fits what is held ${r.cue}`);
-  assert.ok(g.wick.r > 0.06 && g.wick.r < 0.095 && g.wick.up > 0.015 && g.wick.up < 0.05 && g.wick.lean < 0.85 && g.wick.lidAway > 0.3 && g.wick.side > 0.03, `leans in at the burner, flame in sight ${JSON.stringify(g.wick)}`);
+  assert.ok(g.wick.r > 0.06 && g.wick.r < 0.095 && g.wick.up > 0.015 && g.wick.up < 0.05 && g.wick.lean < 0.85 && g.wick.lidAway > -0.5, `leans in at the fuse ${JSON.stringify(g.wick)}`);
   assert.ok(g.touch && g.lit - g.touch >= 59 && r.glows.every((v) => [0, 0.42, 1].includes(v)), `only by touching, in steps ${JSON.stringify([g, r.glows])}`);
-  assert.ok(r.ways.every((w) => w.lit > 60 && w.lit < 150 && w.s * w.side > 0.03), `either hand, swell or calm ${JSON.stringify(r.ways)}`);
+  assert.ok(r.ways.every((w) => w.lit > 60 && w.lit < 150 && Math.abs(w.s - 228) < 6), `at the fuse from either hand and from aft, swell or calm ${JSON.stringify(r.ways)}`);
   assert.ok(!r.away.open && !r.away.burning && r.away.lid < 0.05 && r.away.tint === 0 && r.away.clicks === 3, `shuts when taken away ${JSON.stringify(r.away)}`);
   assert.ok(r.soon.burnt === 30 && !r.soon.lit && r.dropped.was && !r.dropped.open && !r.dropped.lit, `needs holding there ${JSON.stringify([r.soon, r.dropped])}`);
   console.log('[PASS] Opens near a dark lantern only, strikes, lights it low then full, shuts when taken away');
-  assert.ok(!r.pull.lit.burning && r.pull.close.touched && r.pull.close.lit && r.pull.close.low < r.pull.lit.end - 0.05 && r.pull.close.shoved < 0.05, `drawn to the burner ${JSON.stringify(r.pull)}`);
-  assert.ok(r.pull.far.burning && !r.pull.far.touched && !r.pull.far.lit, `near is not enough ${JSON.stringify(r.pull.far)}`);
+  assert.ok(!r.pull.lit.burning && r.pull.close.touched && r.pull.close.lit && r.pull.close.low < r.pull.lit.end - 0.05 && r.pull.close.shoved < 0.05, `drawn to the fuse ${JSON.stringify(r.pull)}`);
+  assert.ok(!r.pull.far.touched && !r.pull.far.lit, `near is not enough ${JSON.stringify(r.pull.far)}`);
   assert.ok(r.both.held === 2 && r.both.lit, `works with the lantern in the other hand ${JSON.stringify(r.both)}`);
   assert.ok(r.sea.on && !r.sea.lit && Math.abs(r.sea.oil - 0.6) < 0.03, `back from the sea dark ${JSON.stringify(r.sea)}`);
   assert.ok(Math.hypot(...r.home) < 0.06, `comes back to its drawer ${r.home}`);
-  console.log('[PASS] Drawn to the burner, lit only there; two hands; back from the sea dark; the lighter returns to its drawer');
+  console.log('[PASS] Drawn to the fuse, lit only there; two hands; back from the sea dark; the lighter returns to its drawer');
   assert.deepEqual(errors, []);
   console.log('\nALL LIGHTER CHECKS PASSED!');
 } finally {

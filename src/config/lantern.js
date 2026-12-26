@@ -11,6 +11,12 @@ import { TABLE } from "./furniture.js";
    Its middle is the middle of the flame. */
 export var LANTERN = { mass: 1.2, baseR: 0.085, bodyR: 0.066, bottom: -0.115, capTop: 0.105,
   baseH: 0.06, tankH: 0.05, handleTop: 0.18 };     // underside of the hoop's top, where hook and hand hold it
+/** Its two fittings, on the tank's shoulder: the filler, where oil goes in, and the fuse,
+    where it is lit. `angle` is round its own y, from +x towards +z. On its hook the filler
+    faces the cabin door, a little to port, and the fuse the port side, so both are in reach from the open floor,
+    and neither thing used on them hides the other. */
+export var FILLER = { angle: 138 * Math.PI / 180, r: 0.075, tube: 0.011, top: 0.013 };
+export var FUSE = { angle: 228 * Math.PI / 180, r: 0.07, tube: 0.007, top: 0.02 };
 /** Where the handle rests on the roof hook: over the middle of the table. */
 export var LANTERN_HOOK = {
   x: (TABLE.x0 + TABLE.x1) / 2, y: CABIN_CEILING_Y - 0.1, z: (TABLE.z0 + TABLE.z1) / 2

@@ -1,12 +1,12 @@
 /**
  * @module render/oilStream
- * The thin thread of oil from the bottle's mouth to the lantern's tank, there only
+ * The thin thread of oil from the bottle's mouth to the lantern's filler, there only
  * while it pours. It casts no shadow and cannot be tapped.
  */
 
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
-import { LANTERN } from "../config/lantern.js";
+import { FILLER, LANTERN } from "../config/lantern.js";
 import { BOTTLE } from "../config/oilBottle.js";
 import { runtimeState } from "../state/runtime.js";
 import { worldState } from "../state/world.js";
@@ -30,7 +30,7 @@ export function updateOilStream() {
   if (!bottle.pouring) return;
   var group = bottle.prop.group, lamp = worldState.lantern.prop.group;
   var mouth = new THREE.Vector3(0, BOTTLE.h / 2, 0).applyQuaternion(group.quaternion).add(group.position);
-  var fall = mouth.y - (lamp.position.y + LANTERN.bottom + LANTERN.tankH);
+  var fall = mouth.y - (lamp.position.y + LANTERN.bottom + LANTERN.tankH + FILLER.top);
   // It reaches the tank a moment after it starts, and wavers a little.
   var length = Math.max(0.004, Math.min(fall, bottle.pourFor * 0.35));
   var t = runtimeState.reducedMotion ? 0 : runtimeState.elapsed;
