@@ -116,7 +116,7 @@ src/
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
-    peek.js                   Peeking over the rail: updatePeek(), peekWorld() (added to everything that starts from the eyes), where an empty hand rests, held things over the rail
+    peek.js                   Peeking over the rail: updatePeek(), peekWorld() (added to everything that starts from the eyes), where an empty hand rests or an arm hangs over the edge, held things over the rail
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
     bodyView.js               The body view (`?body=1`): a second, small picture of the figure, its camera and its own touches & mouse
     figure/                   The player's figure: posed each frame, seen only as the player's shadow (or in the body view)

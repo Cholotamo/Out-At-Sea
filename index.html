@@ -399,7 +399,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.29.2</div>
+      <div class="version" id="version">v0.29.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5711,12 +5711,25 @@ three/build/three.module.js:
     // that much wider leaning right out), and this far from the cap's outer edge then.
     restFrom: 0.3,
     restAside: 0.31,
-    restWider: 0.24,
+    restWider: 0.2,
     restEdge: 0.07,
     restAlong: 0.35,
     // looking aside, the hand on that side reaches this much further
     elbow: { aside: 0.5, back: 0.8, up: -0.6 },
     // the way its elbow points: outwards, inboard, up
+    // Looking this far aside, the arm on the other side goes over the outer edge, in `overTime`: the hand holds that
+    // edge from outside, this far past it and below the top, in front of the body (0: the middle); the elbow hangs
+    // under its shoulder, this far out to its side, past the edge and below the top.
+    overFrom: 0.3,
+    overTime: 0.5,
+    overAlong: -0.07,
+    overOut: 0.04,
+    overDown: 0.16,
+    overAside: 0.02,
+    overElbow: 0.09,
+    overHang: 0.3,
+    overRound: 0.17,
+    // on the way there, hand and elbow swing this wide round the edge
     // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
     // lifted, to land as far ahead. One hand at a time.
     handOff: 0.15,
@@ -5731,10 +5744,7 @@ three/build/three.module.js:
     // hand at least this far from the shoulder: it bends square to the line between them
     elbowInside: 0.08,
     // and at least this far inboard of the hand
-    elbowPast: 0.13,
-    elbowHang: 0.09,
-    // leaning out: this far past the cap's outer edge, and below the hand
-    restReach: 0.66,
+    restReach: 0.6,
     // from the shoulder at most
     overClear: 0.08
     // a held thing passes this far above the cap
@@ -19775,25 +19785,29 @@ three/build/three.module.js:
   function peekWorld() {
     return boatLocalToWorldDir(player.peek);
   }
-  function capRest(side2, near) {
+  function lookAside() {
+    var yaw = player.yaw - boatState.yaw, rail = player.peek.rail;
+    return Math.sin(yaw) * rail.z - Math.cos(yaw) * rail.x;
+  }
+  function capOver(side2, was) {
+    var k = player.peek;
+    return k.by > (was ? 0.7 : 0.85) && k.rail.high < 0.5 && -side2 * lookAside() > (was ? PEEK.overFrom / 2 : PEEK.overFrom);
+  }
+  function capRest(side2, near, over) {
     var k = player.peek, round = bulwarkRound();
     if (k.by < PEEK.restFrom) return null;
-    var yaw = player.yaw - boatState.yaw, aside = Math.sin(yaw) * k.rail.z - Math.cos(yaw) * k.rail.x;
-    var s = k.rail.s + side2 * (PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high) + PEEK.restAlong * Math.max(0, side2 * aside));
+    var s = k.rail.s + side2 * (over ? PEEK.overAlong : PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high) + PEEK.restAlong * Math.max(0, side2 * lookAside()));
     return s + Math.round((near - s) / round) * round;
   }
-  function capPoint(s) {
-    var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - PEEK.restEdge) * k.by * (1 - k.rail.high);
-    return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03, z: at.z + at.nz * out });
+  function capPoint(s, over) {
+    var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - PEEK.restEdge) * k.by * (1 - k.rail.high), u = over || 0, h = smooth$1(u);
+    out += (CAP_HALF + PEEK.overOut - out) * h + PEEK.overRound * Math.sin(Math.PI * u);
+    return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03 - PEEK.overDown * h + PEEK.overRound / 2 * Math.sin(Math.PI * u), z: at.z + at.nz * out });
   }
   function capUnder(at) {
     var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
     var past = -CAP_HALF - insideBulwark(p.x, p.z);
     return at.y + railTopNear(p.x, p.z) + PEEK.elbowOver - p.y - 2 * Math.max(0, past);
-  }
-  function capOutside(out) {
-    var k = player.peek.rail;
-    return smooth$1((out - k.outer + 0.3) / 0.2) * (1 - k.high);
   }
   function capElbow(out, side2) {
     return out.set(PEEK.elbow.aside * side2, PEEK.elbow.up, PEEK.elbow.back);
@@ -22791,7 +22805,9 @@ three/build/three.module.js:
     if (on) hand.grip = (hand.grip || new V$3()).copy(thigh2);
   }
   function restOnCap(hands, hand, feet, dt) {
-    var want = hand.hold ? null : capRest(hand.side, hand.cap ? hand.cap.s : 0), cap = hand.cap;
+    var cap = hand.cap, was = !!cap && cap.over;
+    var over = cap && cap.t >= 0 ? was : capOver(hand.side, was);
+    var want = hand.hold ? null : capRest(hand.side, cap ? cap.s : 0, over);
     if (want === null) {
       if (cap) {
         if (!hand.hold) changed(hand);
@@ -22800,20 +22816,22 @@ three/build/three.module.js:
       return;
     }
     want = capWithin(want, function(s) {
-      return capPoint(s).sub(feet).distanceTo(hand.shoulder) > PEEK.restReach;
+      return capPoint(s, over ? 1 : 0).sub(feet).distanceTo(hand.shoulder) > PEEK.restReach;
     });
     if (!cap) {
       changed(hand);
-      cap = hand.cap = { s: want, want, walked: alongRail(), speed: 0, from: 0, t: -1, time: PEEK.handTime };
+      cap = hand.cap = { s: want, want, walked: alongRail(), over: false, hang: 0, speed: 0, from: 0, t: -1, time: PEEK.handTime };
     }
     var walked = alongRail();
     if (dt > 0) cap.speed += (Math.max(-3, Math.min(3, (walked - cap.walked) / dt)) - cap.speed) * (1 - Math.exp(-dt * 12));
     cap.walked = walked;
     cap.want = want;
+    cap.over = over;
+    cap.hang = Math.max(0, Math.min(1, cap.hang + (over ? dt : -dt) / PEEK.overTime));
     var up = 0;
     if (cap.t < 0) {
       var off = Math.abs(want - cap.s), other = hands.all[hand.side > 0 ? 1 : 0].cap;
-      if (off > PEEK.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
+      if (over !== was || off > PEEK.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
         cap.t = 0;
         cap.from = cap.s;
         cap.time = PEEK.handTime * (1 + PEEK.handLong * Math.max(0, off - 0.2));
@@ -22826,7 +22844,7 @@ three/build/three.module.js:
       up = PEEK.handLift * Math.sin(Math.PI * u);
       if (u >= 1) cap.t = -1;
     }
-    hand.grip = (hand.grip || new V$3()).copy(capPoint(cap.s)).sub(feet);
+    hand.grip = (hand.grip || new V$3()).copy(capPoint(cap.s, cap.hang)).sub(feet);
     hand.grip.y += up;
   }
   function placeHand(hand, swinging, shoulder) {
@@ -22923,14 +22941,17 @@ three/build/three.module.js:
     point(lower, joint, b, faces || front2);
     upper.long = lower.long = long;
   }
-  function settleElbow(e, shoulder, hand, ease, sea, dt) {
+  function settleElbow(e, shoulder, hand, ease, sea, aside, hang, dt) {
     var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth$2(d / PEEK.elbowFirm);
     var bend = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
-    var half = shoulder.clone().addScaledVector(line, 0.5);
-    var to = half.clone().addScaledVector(bend, Math.sqrt(Math.max(4e-3, UPPER_ARM * FOREARM - d * d / 4)));
+    var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend, Math.sqrt(Math.max(4e-3, UPPER_ARM * FOREARM - d * d / 4)));
     to.addScaledVector(sea, Math.min(0, _p$1.copy(hand).sub(to).dot(sea) - PEEK.elbowInside));
-    half.addScaledVector(sea, player.peek.rail.outer + PEEK.elbowPast - half.dot(sea)).y = hand.y - PEEK.elbowHang;
-    e.lerp(to.lerp(half, capOutside(shoulder.dot(sea))), 1 - Math.exp(-dt * PEEK.elbowEase));
+    if (hang) {
+      var down = shoulder.clone().addScaledVector(aside, PEEK.overAside);
+      down.addScaledVector(sea, player.peek.rail.outer + PEEK.overElbow - down.dot(sea)).y = player.peek.rail.top - PEEK.overHang;
+      to.lerp(down, hang).addScaledVector(aside, PEEK.overRound * Math.sin(Math.PI * hang)).y += 0.12 * Math.sin(Math.PI * hang);
+    }
+    e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
     keepClear(e);
     e.y = Math.max(e.y, capUnder(e));
   }
@@ -23049,8 +23070,9 @@ three/build/three.module.js:
         pole.copy(joint).sub(top).addScaledVector(_v.copy(end).sub(top).normalize(), -joint.sub(top).dot(_v)).normalize();
       }
       if (hand.cap) {
-        settleElbow(hand.elbow, top, end, elbow, sea, dt);
-        var thumb = new V$2().crossVectors(UP$1, _v.copy(end).sub(hand.elbow).normalize()).multiplyScalar(foot2.side).add(_w.set(-0.3 * foot2.side, 0, 0).applyAxisAngle(UP$1, square));
+        var hang = smooth$2(hand.cap.hang), aside = new V$2(foot2.side, 0, 0).applyAxisAngle(UP$1, square);
+        settleElbow(hand.elbow, top, end, elbow, sea, aside, hang, dt);
+        var thumb = new V$2().crossVectors(UP$1, _v.copy(end).sub(hand.elbow).normalize()).multiplyScalar(foot2.side).addScaledVector(aside, -0.3).lerp(UP$1, hang);
         point(upper, top, hand.elbow, _p$1.copy(elbow).negate());
         point(fore, hand.elbow, end, thumb);
         upper.long = hand.elbow.distanceTo(top) / UPPER_ARM;

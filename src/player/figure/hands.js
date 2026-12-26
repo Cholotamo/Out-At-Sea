@@ -11,14 +11,14 @@ import { PEEK as C } from "../../config/peek.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
-import { alongRail, capPoint, capRest, capWithin } from "../peek.js";
+import { alongRail, capOver, capPoint, capRest, capWithin } from "../peek.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3;
 var UP = new V(0, 1, 0);
 
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
- * from its `shoulder`; `cap`: where it rests on the rail in a peek, and its step along it; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
+ * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `pole`: which way its elbow points, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
@@ -166,24 +166,28 @@ export function restOnThigh(hands, hand, thigh, walk) {
 /** Peeking, an empty hand rests on the rail's cap; a full one never does. Along the rail the hands
  * go one after the other, each staying where it is in between. */
 export function restOnCap(hands, hand, feet, dt) {
-  var want = hand.hold ? null : capRest(hand.side, hand.cap ? hand.cap.s : 0), cap = hand.cap;
+  var cap = hand.cap, was = !!cap && cap.over;
+  // Over the edge and back it goes in one move with a step along, without waiting for the other hand.
+  var over = cap && cap.t >= 0 ? was : capOver(hand.side, was);
+  var want = hand.hold ? null : capRest(hand.side, cap ? cap.s : 0, over);
   if (want === null) {
     if (cap) { if (!hand.hold) changed(hand); hand.cap = null; }
     return;
   }
   // Where the arm really reaches.
-  want = capWithin(want, function (s) { return capPoint(s).sub(feet).distanceTo(hand.shoulder) > C.restReach; });
-  if (!cap) { changed(hand); cap = hand.cap = { s: want, want: want, walked: alongRail(), speed: 0, from: 0, t: -1, time: C.handTime }; }
+  want = capWithin(want, function (s) { return capPoint(s, over ? 1 : 0).sub(feet).distanceTo(hand.shoulder) > C.restReach; });
+  if (!cap) { changed(hand); cap = hand.cap = { s: want, want: want, walked: alongRail(), over: false, hang: 0, speed: 0, from: 0, t: -1, time: C.handTime }; }
   // How fast the body goes along the rail; a hand lands ahead by that. A turn of the head is no reason to.
   var walked = alongRail();
   if (dt > 0) cap.speed += (Math.max(-3, Math.min(3, (walked - cap.walked) / dt)) - cap.speed) * (1 - Math.exp(-dt * 12));
   cap.walked = walked;
-  cap.want = want;
+  cap.want = want; cap.over = over;
+  cap.hang = Math.max(0, Math.min(1, cap.hang + (over ? dt : -dt) / C.overTime));
   var up = 0;
   if (cap.t < 0) {
     var off = Math.abs(want - cap.s), other = hands.all[hand.side > 0 ? 1 : 0].cap;
     // The one further off goes first.
-    if (off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
+    if (over !== was || off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
       cap.t = 0; cap.from = cap.s;
       cap.time = C.handTime * (1 + C.handLong * Math.max(0, off - 0.2));
     }
@@ -195,7 +199,7 @@ export function restOnCap(hands, hand, feet, dt) {
     up = C.handLift * Math.sin(Math.PI * u);
     if (u >= 1) cap.t = -1;
   }
-  hand.grip = (hand.grip || new V()).copy(capPoint(cap.s)).sub(feet);
+  hand.grip = (hand.grip || new V()).copy(capPoint(cap.s, cap.hang)).sub(feet);
   hand.grip.y += up;
 }
 

@@ -56,13 +56,13 @@ over something.
 
 - **Lean by the angle of the gaze between two fixed angles,** not by what it takes to see past the rail. It starts a
   little before the cap would come in the way, and stays smooth; what is needed for a clear view jumps.
-- **An arm on the rail: angles first, lengths after** (v0.29.2). Limbs may stretch, unnatural angles may not. Leaning
-  out, the arms drape over the rail: elbows hang over the outer edge against the side of the ship, hands hold the cap
-  wide apart. Tucked in over the deck, the elbows went under the chest. At the high rail the shoulders do not get
-  past the cap, so there the elbows lie on it, towards the deck.
-- **Looking aside, the head turns and the chest stays nearly square to the rail.** The hand on that side reaches along
-  towards the look and the other stays put; drawn across in front of the chest, that arm clipped through the body.
-- **Palms are flat on the cap,** so where the thumbs point follows from the way the forearm lies.
+- **An arm on the rail: angles first, lengths after** (v0.29.3). Limbs may stretch, unnatural angles may not. Looking
+  straight out, both hands are planted on the cap, palms down, thumbs towards each other, elbows towards the deck.
+- **Looking aside, the two arms do different things,** as the user described it: looking left, the left hand reaches
+  left along the cap, and the right arm goes over the outer edge and hangs there, inner arm and palm against the
+  ship, thumb up, its hand grabbing further left. Tucked in on top, that arm clipped through the chest; with both
+  elbows over the edge and the hands reaching back, neither arm was possible. Not at the high rail: the shoulders do
+  not get past it. The head turns, and the chest stays nearly square to the rail.
 - **Tiptoes need heels.** Raising only the eyes just stretched the legs. The feet now tip up over the ball, and the back
   stays nearly straight; stooped, it did not look like reaching up.
 - **When filming the figure, let the player walk to the rail.** Put a little inside it every frame, the push back out counts as
