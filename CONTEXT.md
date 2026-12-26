@@ -41,6 +41,10 @@ Water that is quite flat, for tests and for players who asked for reduced motion
 The floor-to-ceiling metal box in the cabin around the pipe from the engine to the funnel.
 _Avoid_: Chimney, boiler, trunk
 
+**Drawer unit**:
+The chest of three drawers in the cabin, by the door on the starboard side.
+_Avoid_: Cabinet, dresser, cupboard (which has hinged doors)
+
 **Fiddle**:
 The low raised edge on a surface that keeps things from sliding off.
 _Avoid_: Rim, lip, rail

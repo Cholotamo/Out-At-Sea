@@ -129,6 +129,24 @@ Built, phone check pending.
   It can stand on the table or floor. Sounds are the small metal clanks, pitched a
   little lower than the mug's.
 
+### Drawers (being agreed, started 2026-12-26; not built)
+Settled so far:
+- For the feel of opening, shutting and rummaging first, with a little discovery:
+  each drawer starts with something in it.
+- First the drawer unit by the door, all three drawers in one slice. Later the
+  galley counter's cupboards (hinged doors), then the bunk's drawers.
+- One hand, held at the exact point tapped anywhere on the front, like the cabin
+  door. It slides with a light wooden drag; heavier contents make it slower.
+- A latch keeps it shut. Open, it stays put by friction in the swell, and slides
+  in rough waves.
+- It stops at the end of its travel with about three quarters showing (some
+  35 cm). It cannot be taken out.
+- What is inside is real loose objects: they slide, and anything that fits can be
+  put in. In a shut drawer they soon come to rest.
+- Things to go in it: a compass whose face reads well held close, a lighter that
+  lights the lantern, an oil bottle for the lantern (both special interactions),
+  and a notebook. Glass never breaks, it only tinks. Details still open.
+
 ### Later: wet cloth (design only, agreed 2026-12-24)
 - For any prop marked as cloth; the pillow is the only one so far.
 - Soaks gradually in the sea, about 3 seconds to soaked, and stays wet when it
