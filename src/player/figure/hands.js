@@ -10,6 +10,7 @@ import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
+import { capRest } from "../peek.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3;
@@ -20,7 +21,7 @@ var UP = new V(0, 1, 0);
  * `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
-  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false,
+  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false, onCap: false,
     t: 9, from: new V(), at: new V(), pole: new V(),
     shoulder: new V(), goal: null, took: new V(), since: 9, on: P.handOn, thrown: null };
 }
@@ -159,6 +160,13 @@ export function restOnThigh(hands, hand, thigh, walk) {
   var on = busy && !hand.hold && walk < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14);
   if (on !== hand.onThigh) { if (!hand.hold) changed(hand); hand.onThigh = on; }
   if (on) hand.grip = (hand.grip || new V()).copy(thigh);
+}
+
+/** Peeking, an empty hand rests on the rail's cap; a full one never does. */
+export function restOnCap(hand, feet) {
+  var cap = hand.hold ? null : capRest(hand.side), on = !!cap;
+  if (on !== hand.onCap) { if (!hand.hold) changed(hand); hand.onCap = on; }
+  if (on) hand.grip = (hand.grip || new V()).copy(cap).sub(feet);
 }
 
 /** Where the hand is now: `swinging` when free, else on its grip, moving over in between. Null: just swing. */

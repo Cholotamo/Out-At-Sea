@@ -150,10 +150,10 @@ export function manipulationLimits(hold) {
   // at level look, but when you look up past it —
   // lifting the hatch — it leaves a small allowance
   // instead of dragging the target back down.
-  var centreH = EYE + depth * sinP;
+  var centreH = EYE + player.peek.y + depth * sinP;
   up = Math.min(up, Math.max(MANIP_CEIL_MIN_UP,
     ceilH - centreH));
-  down = Math.min(down, Math.max(0, centreH - MANIP_FLOOR_H));
+  down = Math.min(down, Math.max(0, centreH - MANIP_FLOOR_H + 2 * player.peek.by));   // no deck outside the rail
   return { lat: lat, up: up, down: down, drift: drift };
 }
 // Soft edge for wipe drags: moving the effective

@@ -1,0 +1,24 @@
+/**
+ * @module config/peek
+ * Peeking over the rail: when the gaze brings it on, how far the eyes go, and how fast
+ * (player/peek.js; docs/peek-design.md). Metres, radians and seconds; `low` is for the rail
+ * amidships, `high` for the one at the bow, blended by its height above the deck.
+ */
+
+export var PEEK = {
+  railLow: 1.02, railHigh: 1.45,       // heights of the cap those two are for
+  out: { low: 0.78, high: 0.34 },      // how far the eyes go out
+  drop: { low: 0.4, high: -0.1 },      // and down; at the high rail, up on the toes
+  tip: { low: 1.1, high: 0.3 },        // how far the figure's back bends forward
+  // How far down the gaze is for the whole of it. It starts this share of the way from level
+  // to where the cap would cover what is looked at.
+  full: { low: 1.2, high: 0.75 },
+  startShare: 0.75,
+  near: 0.36, far: 0.75,               // from the cap's inner edge: all of it, none of it
+  facing: 0.45, aside: 0.1,            // cosine between the gaze and straight outboard: the same
+  spring: 11, springGentle: 6,         // 1/s, critically damped: about 0.4 s; with reduced motion
+  walk: 0.5,                           // share of the walking speed left, unless walking away
+  // The empty hand on the cap: comes when leaning this far, this far to its side of the body.
+  restFrom: 0.3, restAside: 0.33,
+  overClear: 0.08                      // a held thing passes this far above the cap
+};

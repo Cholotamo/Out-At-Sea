@@ -10,6 +10,7 @@ import { CAMERA_TILT_FOLLOW } from "../config/sea.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { boatState } from "../state/boat.js";
+import { peekWorld } from "./peek.js";
 import { activeBoatQuat, boatLocalToWorldPoint } from "../physics/boatPhysics.js";
 
 var _tiltEuler = new THREE.Euler(0, 0, 0, "YXZ");
@@ -55,11 +56,12 @@ export function syncCameraAndShadow() {
   var feet = playerFeetWorld();
   if (sceneState.camera) {
     // Honest eye height over deck feet + soft 35% partial boat roll/pitch follow.
+    // Peeking moves it, not the feet.
     sceneState.camera.position.set(
       feet.x,
       feet.y + EYE + player.bobY,
       feet.z
-    );
+    ).add(peekWorld());
     cameraOrientationQuat(sceneState.camera.quaternion);
     if (boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) {
       sceneState.camera.rotation.z = 0;

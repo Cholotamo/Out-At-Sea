@@ -47,6 +47,7 @@ import {
 import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
 import { easeTurning, faceTheEye, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
+import { overTheRail } from "../player/peek.js";
 import { cameraTiltQuat } from "../player/silhouette.js";
 import {
   boatLocalToWorldDir,
@@ -496,6 +497,7 @@ export function applyHandForce(hold) {
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
     .add(new THREE.Vector3(t.x, t.y, t.z));
   var target = computeHandTarget(hold);
+  if (prop.kind === "free") overTheRail(hold, target, grabWorld);
   updateDragHold(hold, target);
   if (isDragged(hold)) {
     if (!applyDragForce(hold, body, grabWorld, target, r)) {

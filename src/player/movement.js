@@ -50,6 +50,7 @@ import { drawerFootprint } from "../physics/drawers.js";
 import { slides } from "../physics/jointForces.js";
 import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
+import { peekWalkFactor, updatePeek } from "./peek.js";
 import { syncCameraAndShadow } from "./silhouette.js";
 
 export function clampToBulwarks() {
@@ -250,6 +251,7 @@ export function updatePlayer(dt) {
     var nx = ix / inputLen, nz = iz / inputLen;
     var baseDirX = cos * nx - sin * nz;
     var baseDirZ = -sin * nx - cos * nz;
+    speed *= peekWalkFactor(baseDirX, baseDirZ);
     if (onStairs(player.x, player.z)) {
       speed = Math.min(speed, WALK + (STAIR_SPEED - WALK) * Math.abs(baseDirZ));
     }
@@ -332,6 +334,7 @@ export function updatePlayer(dt) {
   }
 
   player.feetY = standingLevelY(player.x, player.z);
+  updatePeek(dt);
   syncCameraAndShadow();
 }
 

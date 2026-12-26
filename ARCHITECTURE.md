@@ -45,6 +45,7 @@ src/
     lighter.js                Lighter size, spawn, distances & times for opening, striking and touching, its place at the lantern's fuse, flame & tint
     oilBottle.js              Oil bottle size & spawn, its pouring place and tipping, filling time
     compass.js                Compass size & spawn, where north is, when its lid opens, how its needle swings
+    peek.js                   Peeking over the rail: how far, from which gaze, how fast
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
     fire.js                   Lantern oil & flame (full, low, out), putting out, and the lighter that lights it
     pour.js                   The oil bottle drawn round to the lantern's filler, tipping itself and filling it
@@ -115,6 +116,7 @@ src/
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
+    peek.js                   Peeking over the rail: updatePeek(), peekWorld() (added to everything that starts from the eyes), where an empty hand rests, held things over the rail
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
     figure/                   The player's figure: posed each frame, seen only as the player's shadow (`?body=1` shows it ahead)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
@@ -182,7 +184,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/runtime.js` | `runtimeState` | `errorBox`, `reducedMotion`, `coarsePointer`, `started`, `lastInputTouch`, `lastT`, `elapsed` |
 | `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `playerFigure`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
-| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `stride`, `bobAmp`, `bobTimer`, `bobY`, `figure`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
+| `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `stride`, `bobAmp`, `bobTimer`, `bobY`, `peek`, `figure`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
 | `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `magnets`, `lantern`, `lighter`, `oilBottle`, `compass`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
@@ -242,6 +244,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Use, lantern oil and lighter (`worldState.lantern`: `lit`, `oil`, `glow`; `worldState.lighter`). The lantern is only as bright as `glow`; `lit` says whether it burns | `src/interaction/use.js`, `src/physics/fire.js`, `src/render/lighterFlame.js`, `src/render/lampLight.js`, `src/config/lantern.js`, `src/config/lighter.js`, `src/input/touchGestures.js`, `src/input/keyboard.js` |
 | Oil bottle (`worldState.oilBottle`; `prop.tip` turns the grip servo's upright hold over). Filling never lights the lantern, lighting never fills it | `src/physics/pour.js`, `src/render/oilStream.js`, `src/config/oilBottle.js`, `src/physics/handPhysics.js` |
 | Compass (`worldState.compass`) and holding up (`tuning.heldUp`: `from` which depth, `slack`, `below` the middle of the view, m; `hold.heldUp`, `hold.turnedUp`) | `src/interaction/heldUp.js`, `src/physics/compass.js`, `src/config/compass.js`, `src/physics/handPhysics.js`, `src/world/props.js` |
+| Peeking over the rail (`player.peek`: `x`, `y`, `z` eyes from upright, `by` 0..1, `over` the gaze came across the sea; `hold.outboard`). Feet and solid body stay | `src/player/peek.js`, `src/config/peek.js`, `src/world/hull.js` (`capEdges`, `railTopWorld()`), `src/player/silhouette.js`, `src/interaction/grab.js` (`eyePos()`), `src/physics/handPhysics.js`, `src/player/movement.js`, `src/player/figure/`, [design notes](docs/peek-design.md) |
 | Panes that tink: `hitWindow()` finds hits on a porthole or the door's pane, `playWindowHit()` sounds them | `src/physics/world.js`, `src/audio/impacts.js`, `src/config/cabin.js` (`DOOR_PANE`) |
 | The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared, for any prop in several parts (`prop.whole`): `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk (`tuning.pullLoad`); it stretches further before slipping from a hand (`tuning.breakDist`, `strainDist`, `strainTime`) | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure/joints.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
 | The figure, braced (`worldState.figure.braced`, `brace` 0..1): starts when held up straight with a foot on the floor; ends by a blow, a lean, or losing the floor. Joints aim for the recorded pose, plus a limited hidden push that is firmer the longer nothing upsets it (`sure` 0..1) | `src/config/figure.js` (`FIGURE_BRACE`, `FIGURE_STEADY`), `src/physics/figure/balance.js`, `src/physics/figure/joints.js` |

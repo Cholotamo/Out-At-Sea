@@ -20,6 +20,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered
 - Pull close, then push far quickly: throw
+- At the rail, look down over it: you lean out (the same on PC)
 
 ## PC controls
 
@@ -63,6 +64,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
+npm run test:peek    # Playwright peek checks: over the rail by gaze, from the deck not, high rails, walking along, held things out and back, resting hands
 npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea

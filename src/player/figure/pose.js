@@ -13,8 +13,9 @@ import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
 import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
-import { activeBoatQuat, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { armMost, findGrips, leanToGrips, placeHand, restOnThigh } from "./hands.js";
+import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
+import { peekWorld } from "../peek.js";
+import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
@@ -109,8 +110,17 @@ export function poseBody(pose, steps, hands, feet, dt) {
   }
   turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
   turned(L.chest.turn, chest, bend).multiply(rec.chest);
+  // Bent over the rail, out towards the sea.
+  var peek = player.peek, over = new V(), ahead = 0;
+  if (peek.tip) {
+    boatLocalToWorldDir(peek.rail, over).setY(0).normalize();
+    ahead = -(over.x * Math.sin(view) + over.z * Math.cos(view)) * peek.tip;
+    over.crossVectors(UP, over);
+    L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, peek.tip * P.tipHips));
+    L.chest.turn.premultiply(_q.setFromAxisAngle(over, peek.tip));
+  }
   L.head.turn.setFromAxisAngle(UP, view).multiply(_q.setFromAxisAngle(RIGHT,
-    Math.max(player.pitch, -bend - P.neck)));
+    Math.max(player.pitch, -bend - Math.max(0, ahead) - P.neck)));
 
   // From the hips up, then all of it moved so the eyes are where the camera is.
   L.pelvis.at.set(0, 0, 0);
@@ -118,6 +128,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
   var shift = new V(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
   shift.y += EYE + player.bobY;
+  shift.add(peekWorld());
 
   // Towards what is held. This may take the head off the camera: only the shadow shows it.
   [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
@@ -170,6 +181,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
     var hand = hands.all[i], thigh = L[side + "thigh"];
     var swinging = new V(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
     restOnThigh(hands, hand, new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
+    restOnCap(hand, feet);
     // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
     var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
     var at = placeHand(hand, swinging, upper.at);
@@ -180,7 +192,8 @@ export function poseBody(pose, steps, hands, feet, dt) {
       at = hand.at.copy(swinging);
     } else if (!hand.grip) keepClear(at);
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
-    if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
+    // On the rail's cap elbows stick up and out, or they would go through it.
+    if (hand.grip) (hand.onCap ? elbow.set(foot.side, 0.6, 0.3) : elbow.set(P.elbowOut * foot.side, -0.8, 0.35)).applyAxisAngle(UP, chest + hands.turn);
     hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate));
     var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
     // Beside a wall the elbow finds another way to bend.

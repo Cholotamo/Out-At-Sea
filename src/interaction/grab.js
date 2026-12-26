@@ -24,6 +24,7 @@ import { handState } from "../state/hands.js";
 import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
 import { inputState } from "../state/input.js";
 import { allInteractables } from "../world/interactables.js";
+import { peekWorld } from "../player/peek.js";
 import { cameraOrientationQuat, playerFeetWorld } from "../player/silhouette.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
@@ -63,7 +64,7 @@ export function buildGrabOccluders() {
 
 export function eyePos() {
   var feet = playerFeetWorld();
-  return new THREE.Vector3(feet.x, feet.y + EYE, feet.z);
+  return new THREE.Vector3(feet.x, feet.y + EYE, feet.z).add(peekWorld());
 }
 export function lookDir() {
   return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
@@ -225,6 +226,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     pocketOvershoot: 0, pocketClampSince: 0,
     pocketLastSpreadT: 0, pocketGuardUntil: 0,
     pocketDepthGuardUntil: 0,
+    outboard: false,   // carried out over the rail in a peek, and not back yet (player/peek.js)
     // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
     thrown: null
   };

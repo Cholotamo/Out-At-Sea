@@ -28,6 +28,15 @@ export function deckHalfWidth(z) {
   return 2.6;
 }
 
+/** The bulwark's cap from the deck edge (deckHalfWidthWorld), m: `inner` and `middle` inboard, `outer` outboard. */
+export var capEdges = { inner: 0.22 * BOAT_SCALE, middle: 0.09 * BOAT_SCALE, outer: 0.04 * BOAT_SCALE };
+/** Height of the top of the cap at this point along the boat. */
+export function railTopWorld(zWorld) {
+  var s = worldState.HULL_STATIONS, z = zWorld / BOAT_SCALE, i = 0;
+  while (i < s.length - 2 && z > s[i + 1].z) i++;
+  return ((s[i].deck + s[i + 1].deck) / 2 + 0.69) * BOAT_SCALE;
+}
+
 export function buildWaterAndHull() {
   sceneState.waterMat = psxMaterial({ map: sceneState.textures.waterTex, waves: true });
   sceneState.water = new THREE.Mesh(
