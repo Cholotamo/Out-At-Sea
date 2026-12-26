@@ -92,7 +92,7 @@ try {
     near(0.2); step(90); out.nearLit = { open: lt.open, dist: Math.hypot(at(lt.prop).x - HOOK.x, at(lt.prop).z - HOOK.z) };
 
     // 4. Near a dark one it opens, strikes, and lights it: low, then full. Then away and shut.
-    inHand(); lamp.lit = false; lamp.oil = 0.1; step(30);
+    inHand(); lamp.lit = false; lamp.oil = 0.9; step(30);
     const k0 = clicks(); near(); const seen = {}, glows = new Set(); let n = 0;
     step(240, () => { n++; if (lt.open && !seen.open) seen.open = n; if (lt.burning && !seen.burn) seen.burn = n; if (lamp.lit && !seen.lit) seen.lit = n; if (lt.touching && !seen.touch) seen.touch = n; glows.add(lamp.glow); if (seen.lit && n === seen.lit + 40) seen.low = lamp.glow; });
     out.glows = [...glows];
@@ -137,7 +137,7 @@ try {
   console.log('[PASS] Use: one tap or F puts it out; a double tap still lets go');
   assert.ok(r.hand.up > 0.98 && r.hand.spin < 0.3 && !r.hand.open && !r.nearLit.open, `upright, quiet and shut ${JSON.stringify([r.hand, r.nearLit])}`);
   const g = r.light;
-  assert.ok(g.open < g.burn && g.lit - g.burn > 50 && g.lit - g.burn < 90 && g.low < 0.5 && g.glow === 1 && g.oil > 0.9 && g.on && g.up > 0.95 && g.still && g.clicks === 2, `lights it ${JSON.stringify(g)}`);
+  assert.ok(g.open < g.burn && g.lit - g.burn > 50 && g.lit - g.burn < 90 && g.low < 0.5 && g.glow === 1 && g.oil < 0.9 && g.on && g.up > 0.95 && g.still && g.clicks === 2, `lights it ${JSON.stringify(g)}`);
   assert.ok(r.cue[0] < 0.09 && r.cue[1] > 0.45, `the mode shape fits what is held ${r.cue}`);
   assert.ok(g.touch && g.lit - g.touch >= 59 && r.glows.every((v) => [0, 0.42, 1].includes(v)), `only by touching, in steps ${JSON.stringify([g, r.glows])}`);
   assert.ok(!r.away.open && !r.away.burning && r.away.lid < 0.05 && r.away.tint === 0 && r.away.clicks === 3, `shuts when taken away ${JSON.stringify(r.away)}`);

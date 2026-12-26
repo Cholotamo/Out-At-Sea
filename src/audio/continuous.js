@@ -7,6 +7,8 @@
  *   - `dragging_small_01..03.mp3` wrench (and future small/light props)
  *   - `dragging_fabric_01..03.mp3` any prop sliding on the mattress
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
+ *   - `glass_rolling.mp3`         the oil bottle rolling, with soft tinks from `impacts.js`
+ *   - `oil_pouring.mp3`           the oil bottle filling the lantern
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *
  * The dragging files are single scrapes, never looped directly: each material's
@@ -31,10 +33,18 @@ import dragFabric01Url from "../assets/sounds/props/dragging_fabric_01.mp3";
 import dragFabric02Url from "../assets/sounds/props/dragging_fabric_02.mp3";
 import dragFabric03Url from "../assets/sounds/props/dragging_fabric_03.mp3";
 import metalRollingUrl from "../assets/sounds/props/metal_rolling.mp3";
+import glassRollingUrl from "../assets/sounds/props/glass_rolling.mp3";
+import oilPouringUrl from "../assets/sounds/props/oil_pouring.mp3";
 import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
 
 import {
   BUCKET_ROLL_RADIUS,
+  DRAG_GLASS_MUL,
+  GLASS_ROLL_TICK_RAD,
+  POUR_GAIN,
+  ROLL_GLASS_GAIN,
+  ROLL_GLASS_RATE_MAX,
+  ROLL_GLASS_RATE_MIN,
   CONT_CROSS_DOOR_OPEN_HZ,
   CONT_CROSS_DOOR_OPEN_MUL,
   CONT_CROSS_DOOR_SHUT_MUL,
@@ -96,6 +106,7 @@ import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { notifyGlassRoll } from "./impacts.js";
 import { buildDragBed } from "./dragBed.js";
 import {
   bakeSeamlessLoopBuffer,
@@ -142,6 +153,16 @@ var GROUPS = {
   rollMetal: {
     keys: ["cont_roll_metal"],
     urls: [metalRollingUrl],
+    trims: [1.0]
+  },
+  rollGlass: {
+    keys: ["cont_roll_glass"],
+    urls: [glassRollingUrl],
+    trims: [1.0]
+  },
+  pour: {
+    keys: ["cont_pour"],
+    urls: [oilPouringUrl],
     trims: [1.0]
   },
   hinge: {
@@ -473,6 +494,24 @@ export function updateContinuous(dt) {
       if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
         activeLabels.push(chair ? "chair" : "crate");
       }
+    } else if (prop.tuning.sound === "glass") {
+      var gt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
+      var gg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * DRAG_GLASS_MUL * (0.18 + 0.82 * Math.pow(gt, 0.78)) : 0;
+      if (driveVoice("drag:" + prop.name, "dragSmall", gg, lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, gt),
+        spatial, dt)) activeLabels.push("glassDrag");
+      var glassSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
+      var rolls = glassSpin >= ROLL_MIN_SPIN, lt = clamp01((glassSpin - ROLL_MIN_SPIN) / (ROLL_MAX_SPIN - ROLL_MIN_SPIN));
+      if (driveVoice("roll:" + prop.name, "rollGlass", rolls ? ROLL_GLASS_GAIN * (0.25 + 0.75 * Math.pow(lt, 0.6)) : 0,
+        lerp(ROLL_GLASS_RATE_MIN, ROLL_GLASS_RATE_MAX, lt), spatial, dt)) activeLabels.push("glassRoll");
+      if (rolls) {
+        am.toTick = (am.toTick || 0) - rollSpeed * dt;
+        if (am.toTick <= 0) {
+          am.toTick = lerp(GLASS_ROLL_TICK_RAD[0], GLASS_ROLL_TICK_RAD[1], Math.random());
+          notifyGlassRoll(0.1 + 0.6 * lt, spatial);
+        }
+      }
+      var pouring = worldState.oilBottle.prop === prop && worldState.oilBottle.pouring;
+      if (driveVoice("pour", "pour", pouring ? POUR_GAIN : 0, 1, spatial, dt)) activeLabels.push("pour");
     } else if (prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "book") {
       var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
       var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;

@@ -62,6 +62,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
+npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea
 npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return

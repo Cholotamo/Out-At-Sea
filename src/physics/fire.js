@@ -3,8 +3,8 @@
  * The lantern's oil and flame, and the lighter that lights it. Once per physics
  * step: a lit lantern burns its oil, full, then low, then out; a lighter held near an
  * unlit one opens, strikes and is drawn against its base, and only touching it sets
- * it alight. Drawn by
- * `render/lampLight.js` and `render/lighterFlame.js`.
+ * it alight. Filling it is `physics/pour.js`. Drawn by `render/lampLight.js` and
+ * `render/lighterFlame.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -14,8 +14,7 @@ import {
   LAMP_CATCH_LOW_S,
   LAMP_LOW,
   LAMP_LOW_OIL,
-  LANTERN,
-  LIGHTING_FILLS
+  LANTERN
 } from "../config/lantern.js";
 import {
   LIGHTER,
@@ -40,7 +39,6 @@ export function putOut(lantern) {
 }
 
 function setAlight(lantern) {
-  if (LIGHTING_FILLS) lantern.oil = 1;
   if (lantern.oil <= 0) return;
   lantern.lit = true;
   lantern.litFor = 0;
@@ -61,7 +59,7 @@ function click(lighter, strength) {
   notifyLighterClick(strength, at.x, at.z, at.y);
 }
 
-function quatOf(body) {
+export function quatOf(body) {
   var r = body.rotation();
   return new THREE.Quaternion(r.x, r.y, r.z, r.w);
 }
@@ -107,7 +105,7 @@ function stepLighter(lighter, lantern) {
     lighter.heat = 0;
     click(lighter, 0.8);
   }
-  if (!lantern.lit) pull(prop, lamp, gap, dist);
+  if (!lantern.lit) drawTo(prop, lamp, gap, dist, LIGHTER_PULL);
   if (!lighter.touching) lighter.heat = 0;
   else if (lighter.burning) {
     lighter.heat += PHYS_DT;
@@ -115,15 +113,16 @@ function stepLighter(lighter, lantern) {
   }
 }
 
-/** The lantern feels nothing of it. Held bodies have their forces cleared after each step. */
-function pull(prop, lamp, gap, dist) {
-  var P = LIGHTER_PULL;
+/** Draw a held thing across `gap` to its place at the lantern, with a pull `P` (force,
+    range, damp). The lantern feels nothing of it. Held bodies have their forces cleared
+    after each step. */
+export function drawTo(prop, lamp, gap, dist, P) {
   if (dist >= P.range) return;
   var v = prop.body.linvel(), w = lamp.body.linvel();
   var fade = 1 - (dist / P.range) * (dist / P.range);
-  prop.body.addForce(gap.multiplyScalar(P.force * Math.min(1, dist / 0.01) / (dist || 1))
+  prop.body.addForceAtPoint(gap.multiplyScalar(P.force * Math.min(1, dist / 0.01) / (dist || 1))
     .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(P.damp))
-    .clampLength(0, P.force).multiplyScalar(fade), true);
+    .clampLength(0, P.force).multiplyScalar(fade), prop.body.translation(), true);
 }
 
 /** Once per substep, after the hands' forces and before the step. */

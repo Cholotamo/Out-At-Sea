@@ -99,7 +99,7 @@ try {
   assert.deepEqual(errors, []);
 
   assert.deepEqual(r.ownBlocks, ['bottom drawer', 'bucket', 'cabin door', 'can', 'chair', 'crate', 'fore hatch', 'lantern', 'lighter',
-    'middle drawer', 'mug', 'notebook', 'top drawer', 'wrench']);
+    'middle drawer', 'mug', 'notebook', 'oil bottle', 'top drawer', 'wrench']);
   assert.ok(r.unseen && r.boatBlocks > 3 && r.boatBlocks < 40, `boat blocks ${r.boatBlocks}`);
   assert.equal(r.loose, 0, 'every fixed part shares the merged shadow');
   assert.ok(r.flag > 0 && r.pillow, 'the waving flag and bending pillow keep their own shadow');

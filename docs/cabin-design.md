@@ -133,10 +133,9 @@ Built, phone check pending.
 Four slices, a phone check after each:
 1. **Built (v0.23.0), phone verdict good (2026-12-26).** The three working drawers, with the
    notebook inside.
-2. **Built (v0.24.0), awaiting the phone verdict.** The use gesture, lantern oil, and the
-   lighter. Until slice 3, lighting the lantern also refills it (`LIGHTING_FILLS`). It burns
-   low for its last quarter. The minute is `LAMP_BURN_S`; make it 420 once accepted.
-3. The oil bottle and glass sounds.
+2. **Built (v0.24.1), phone verdict good (2026-12-26).** The use gesture, lantern oil, and the
+   lighter. It burns low for its last quarter. The minute is `LAMP_BURN_S`; make it 420 once accepted.
+3. **Built (v0.25.0), awaiting the phone verdict.** The oil bottle and glass sounds.
 4. The compass.
 
 Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
@@ -176,7 +175,8 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
     about 25 cm in two dotted bands. It casts no shadows. Check with `?perf=1`.
 - **Oil bottle:** glass, no cap, never runs dry. Near the lantern a magnet draws its
   mouth to the lantern's base and tips it by itself; it pours for as long as it is
-  held there. A thin, slow trickle, full in about 4 s, and
+  held there, from the side of the hand that holds it, so the thread of oil shows.
+  A thin, slow trickle, full in about 4 s, and
   very quiet. Filling never
   lights a dark lantern; filling a low one brings it back to full light and starts its
   time again. Nothing comes out anywhere else.
@@ -185,7 +185,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   that agrees with the sun. Pocketing starts from the same closest point, so settle how
   the two fit together before building.
 - **Notebook:** a closed book for now. Opening it and turning pages is a later slice.
-- **Glass sound:** glass never breaks. A tink for the oil bottle on anything, and for
+- **Glass sound:** glass never breaks. Rolling is a low body with soft tinks. A tink for the oil bottle on anything, and for
   anything hard on a porthole or the door window; soft things thump; the lantern keeps
   its clank. A crate on a window is its usual knock plus a tink pitched well down.
   Clips from freesound.org, all CC0, measured but not heard by an agent:

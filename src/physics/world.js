@@ -18,7 +18,13 @@ import {
   CABIN_X,
   CABIN_Z_AFT,
   CABIN_Z_FORE,
+  DOOR_PANE,
   DOORWAY_TOP_Y,
+  PORTHOLE_R,
+  PORTHOLE_Y,
+  PORTHOLES_AFT_X,
+  PORTHOLES_FORE_X,
+  PORTHOLES_SIDE_Z,
   DOORWAY_X_MAX,
   DOORWAY_X_MIN,
   STEP_BOARD_THICK,
@@ -79,6 +85,7 @@ import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
+import { stepPour } from "./pour.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
@@ -332,7 +339,8 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     var propMatKind = prop.name === "bucket" ? "metal_big"
       : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small"
-      : prop.tuning.sound === "bedding" ? "bedding" : prop.tuning.sound === "book" ? "soft" : "wood";
+      : prop.tuning.sound === "bedding" ? "bedding" : prop.tuning.sound === "book" ? "soft"
+      : prop.tuning.sound === "glass" ? "glass" : "wood";
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -705,6 +713,32 @@ function smoothDown(hi, lo, val) {
   return t * t * (3 - 2 * t);
 }
 
+/** Did a loose thing knock on a pane: a porthole in the cabin's walls, or the door's?
+    Judged by where its middle is, square across the wall from the pane. */
+function hitWindow(prop, pos, other, dir) {
+  if (!other || !dir) return false;
+  if (other.kind === "constrained") {
+    if (other.item.name !== "cabin door") return false;
+    var r = other.item.body.rotation(), hinge = other.item.body.translation();
+    var p = new THREE.Vector3(pos.x - hinge.x, pos.y - hinge.y, pos.z - hinge.z)
+      .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w).invert());
+    return Math.hypot(p.x - DOOR_PANE.x, p.y - DOOR_PANE.y) < DOOR_PANE.r;
+  }
+  var at = boatWorldToLocalPoint(pos), n = new THREE.Vector3(dir.x, dir.y, dir.z)
+    .applyQuaternion(activeBoatQuat().clone().invert());
+  if (Math.abs(at.y - PORTHOLE_Y) > PORTHOLE_R) return false;
+  function near(along, list) {
+    return list.some(function (c) { return Math.hypot(along - c, at.y - PORTHOLE_Y) < PORTHOLE_R; });
+  }
+  function close(a, inner, outer) {   // the wall itself, not something else in the room
+    return a > inner - prop.boundRadius && a < outer + prop.boundRadius;
+  }
+  if (Math.abs(n.x) > 0.8) return close(Math.abs(at.x), CABIN_X, CABIN_WALL_X) && near(at.z, PORTHOLES_SIDE_Z);
+  if (Math.abs(n.z) < 0.8) return false;
+  return close(-at.z, -CABIN_Z_FORE, -CABIN_WALL_Z_FORE) && near(at.x, PORTHOLES_FORE_X) ||
+    close(at.z, CABIN_Z_AFT, CABIN_WALL_Z_AFT) && near(at.x, PORTHOLES_AFT_X);
+}
+
 function updateAudioMotion() {
   var world = physicsState.world;
   if (!world) return;
@@ -959,6 +993,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         });
       });
       applyMagnets();
+      stepPour();
       stepFire();
       settleDrawers();
       worldState.constrainedInteractables.forEach(function (item) {
@@ -1001,6 +1036,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var dvx = (lvA.x - bvA.x) - partA.preRelVx;
           var dvy = (lvA.y - bvA.y) - partA.preRelVy;
           var dvz = (lvA.z - bvA.z) - partA.preRelVz;
+          var dir = evt.maxForceDirection ? evt.maxForceDirection() : null;
           var surfaceMat = "wood";
           var pairKey;
           if (pB) {
@@ -1014,11 +1050,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
               ? (pA.name + "|" + pB.name)
               : (pB.name + "|" + pA.name);
           } else {
-            surfaceMat = (mB && mB.material) ? mB.material : "wood";
+            surfaceMat = hitWindow(pA, posA, mB, dir) ? "window" : (mB && mB.material) ? mB.material : "wood";
             pairKey = pA.name + "|s:" + surfaceMat;
           }
           var totalDv = Math.hypot(dvx, dvy, dvz);
-          var dir = evt.maxForceDirection ? evt.maxForceDirection() : null;
           var normalDv = dir
             ? Math.abs(dvx * dir.x + dvy * dir.y + dvz * dir.z)
             : totalDv;

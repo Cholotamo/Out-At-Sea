@@ -65,6 +65,10 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the only sliding sound of the pillow and the figure. |
 | `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. The notebook landing on anything (`1.35x`). |
 | `lighter_click_01..03.mp3` | Flip lighter's lid and wheel | one-shot variants, 0.1 s | The lighter opening, striking and shutting, its only sound (`impacts.js`, `notifyLighterClick`). Cut from freesound.org 850369 (CC0), at 0.51, 2.85 and 5.17 s. Knocked, the lighter uses the small metal clanks at `1.34x`. |
+| `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`notifyGlassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
+| `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |
+| `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
+| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 5 s | `continuous.js`, very quiet. From freesound.org 272216 (CC0), 4.0 to 5.6 s, low-passed at 3.5 kHz. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | **Slice 4**: mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## water/

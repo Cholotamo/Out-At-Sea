@@ -177,6 +177,16 @@ export var IMPACT_CHAIR_RATE = 1.1;
 export var IMPACT_TIN_MUL = 0.8;             // mug and can: small clank, lighter and higher
 export var IMPACT_TIN_RATE = 1.2;
 export var LIGHTER_CLICK_GAIN = 0.34;       // the lighter's lid and wheel, its only sound
+export var GLASS_TINK_GAIN = 0.36;          // the oil bottle on anything
+export var GLASS_ROLL_TICK_MUL = 0.22;      // its soft tinks as it rolls,
+export var GLASS_ROLL_TICK_RAD = [2.4, 5.2]; // this far round between them
+export var WINDOW_TINK_GAIN = 0.34;         // a pane, on top of the knock of what hit it
+/** By what hit it: rate of the pane's tink, its loudness, and what is left of the knock. */
+export var WINDOW_HIT = {
+  light: { rate: 1.0, tink: 1.0, knock: 0.45 },
+  middling: { rate: 0.62, tink: 0.9, knock: 0.8 },
+  heavy: { rate: 0.4, tink: 0.8, knock: 1.0 }
+};
 export var IMPACT_BOOK_RATE = 1.35;          // notebook: a small thump with a little wood knock in it
 export var IMPACT_BOOK_MUL = 0.75;
 export var IMPACT_BOOK_KNOCK_RATE = 2.0;
@@ -305,6 +315,11 @@ export var BUCKET_TIP_UP_LOW = 0.35;
 export var BUCKET_TIP_UP_HIGH = 0.65;
 export var ROLL_TIN_MUL = 0.4;               // the can on its side: bucket roll, small and high
 export var ROLL_TIN_RATE_MUL = 1.6;
+export var ROLL_GLASS_GAIN = 0.34;           // the oil bottle: only the low body of a roll
+export var ROLL_GLASS_RATE_MIN = 0.85;
+export var ROLL_GLASS_RATE_MAX = 1.25;
+export var DRAG_GLASS_MUL = 0.5;
+export var POUR_GAIN = 0.075;                // barely there
 export var BUCKET_ROLL_RADIUS = 0.242;
 
 export var HINGE_MIN_OMEGA = 0.08;

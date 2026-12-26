@@ -77,6 +77,14 @@ runs it. An entry binds a loose prop with compound colliders either to a hinged
   (its side, or its underside from below). Only touching it there lights it; near is not
   enough. The pull ends once the lantern is lit.
 
+## The oil bottle and the lantern
+
+- Like the lighter, not a `MAGNETS` entry; `src/physics/pour.js` runs it. The bottle alone
+  is drawn, from about 30 cm, and the hand has to go about that far to take it away.
+- The bottle's middle is drawn to its pouring place, a little high at first so the neck
+  clears the tank's rim, and only there does it tip. It pours once settled, neck down.
+- It comes round to the side of the hand holding it. Straight on, it would hide the oil.
+
 ## The lantern and its roof hook
 
 - The magnet only helps the hand bring the handle to the hook, from about 35 cm.

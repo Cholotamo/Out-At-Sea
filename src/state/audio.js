@@ -128,6 +128,8 @@ export var audioState = {
       wrench: 0,
       thump: 0,
       lighter: 0,
+      glass: 0,
+      window: 0,
       doorSlam: 0,
       hatchSlam: 0,
       splashBig: 0,

@@ -12,6 +12,8 @@ import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
 import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
 import { LANTERN, LANTERN_HOOK } from "../config/lantern.js";
 import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
+import { BOTTLE, BOTTLE_SPAWN, OIL_COLOR } from "../config/oilBottle.js";
+import { buildStream } from "../render/oilStream.js";
 import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
 import { MAGNETS } from "../config/magnets.js";
@@ -335,6 +337,48 @@ function buildLighter() {
     open: false, openFor: 0, burning: false, touching: false, heat: 0, lid: 0 };
 }
 
+// Lamp oil in brown glass, with a paper label. It tips and pours by itself: physics/pour.js.
+function buildOilBottle() {
+  var B = BOTTLE, half = B.h / 2, segs = 10, shoulder = -half + B.bodyH, neck = shoulder + 0.028;
+  var glassMat = psxMaterial({ color: 0x7a4a1e });
+  var labelMat = psxMaterial({ color: 0xe0d2a8 });
+  var bandMat = psxMaterial({ color: 0x9c3a28 });
+  var darkMat = psxMaterial({ color: 0x1c1208 });
+  var g = new THREE.Group();
+  function turned(points) {
+    return flatGeo(new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs));
+  }
+  part(g, turned([[0, -half], [B.r - 0.004, -half], [B.r, -half + 0.005], [B.r, shoulder],
+    [B.r * 0.72, shoulder + 0.014], [B.neckR, neck], [B.neckR, half - 0.012],
+    [B.neckR + 0.004, half - 0.011], [B.neckR + 0.004, half], [B.neckR - 0.002, half]]), glassMat, 0, 0, 0);
+  // Open at the top.
+  part(g, flatGeo(new THREE.CircleGeometry(B.neckR - 0.001, segs)), darkMat, 0, half - 0.002, 0).rotation.x = -Math.PI / 2;
+  function band(r, h, y) { return flatGeo(new THREE.CylinderGeometry(r, r, h, segs, 1, true)).translate(0, y, 0); }
+  part(g, band(B.r + 0.0008, 0.052, -half + 0.05), labelMat, 0, 0, 0);
+  part(g, band(B.r + 0.0016, 0.012, -half + 0.052), bandMat, 0, 0, 0);
+  var stream = buildStream(psxMaterial({ color: OIL_COLOR, emissive: 0x6a4410 }));
+  g.add(stream);
+  var S = BOTTLE_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer)), neckHy = (half - shoulder) / 2;
+  var bottle = registerProp("oil bottle", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
+    at.y + DRAWER_FLOOR + B.r + 0.001, at.z + S.z), 0, B.mass, [glassMat, labelMat, bandMat],
+    smallTinTuning(B, {
+      // Taken by the middle and kept upright, whatever was tapped.
+      sound: "glass", holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer,
+      torqueMul: 0.03, heldAngDamp: 6, colliderFriction: 0.35, colliderRestitution: 0.1,
+      grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.3, servoKd: 0.03, servoCap: 1.2,
+        level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
+      colliders: [
+        { cylinder: { r: B.r, hy: B.bodyH / 2 }, at: { x: 0, y: -half + B.bodyH / 2, z: 0 }, massFrac: 0.9 },
+        { cylinder: { r: B.neckR + 0.004, hy: neckHy }, at: { x: 0, y: half - neckHy, z: 0 }, massFrac: 0.1 }
+      ]
+    }));
+  bottle.restAngDamp = 0.3;
+  bottle.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+  bottle.group.quaternion.copy(bottle.spawnQuat);
+  bottle.tip = { neck: new THREE.Vector3(0, 1, 0), amount: 0 };
+  worldState.oilBottle = { prop: bottle, stream: stream, tipping: false, pouring: false, pourFor: 0 };
+}
+
 // An old storm lantern. Its light is in render/lampLight.js, its hook a magnet.
 function buildLantern() {
   var L = LANTERN, H = LANTERN_HOOK, segs = 10;
@@ -347,8 +391,8 @@ function buildLantern() {
       new THREE.Matrix4().makeTranslation(0, (y0 + y1) / 2, 0)];
   }
   part(g, mergeGeos([
-    turned(L.baseR - 0.012, L.baseR, L.bottom, L.bottom + 0.05),          // oil tank
-    turned(0.04, 0.06, L.bottom + 0.05, L.bottom + 0.068),                // burner
+    turned(L.baseR - 0.012, L.baseR, L.bottom, L.bottom + L.tankH),         // oil tank
+    turned(0.04, 0.06, L.bottom + L.tankH, L.bottom + 0.068),                // burner
     turned(0.034, L.bodyR, 0.062, 0.088), turned(0.026, 0.03, 0.088, L.capTop)   // cap and chimney
   ]), brassMat, 0, 0, 0);
   part(g, flatGeo(new THREE.CylinderGeometry(0.042, 0.046, 0.115, segs)), glassMat, 0, 0.008, 0);
@@ -759,4 +803,5 @@ export function buildProps() {
   buildPillow();
   buildLantern();
   buildLighter();
+  buildOilBottle();
 }

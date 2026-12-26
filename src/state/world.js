@@ -12,6 +12,7 @@
  * @property {Array<any>} constrainedInteractables - Jointed fixtures (hatch, door)
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {any} lantern - { prop, glassMat, lit, oil (0..1), litFor (s), glow (brightness shown, 0..1) }
+ * @property {any} oilBottle - { prop (with `tip`: { neck, amount 0..1 }), stream, tipping, pouring, pourFor (s) }
  * @property {any} lighter - { prop, lidPart, flame, open, openFor (s), burning, touching (the lantern's base), heat (s of that), lid (0..1) }
  * @property {Array<any>} grabOccluders - Boat meshes that block line-of-sight grabs
  * @property {any} figure - The figure, null unless aboard (physics/figure/state.js)
@@ -27,6 +28,7 @@ export var worldState = {
   figure: null,
   lantern: null,
   lighter: null,
+  oilBottle: null,
   grabOccluders: [],
   HULL_STATIONS: []
 };

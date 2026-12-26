@@ -23,6 +23,12 @@ import wrenchDrop03Url from "../assets/sounds/props/wrench_drop_03.mp3";
 import beddingThump01Url from "../assets/sounds/props/bedding_thump_01.mp3";
 import beddingThump02Url from "../assets/sounds/props/bedding_thump_02.mp3";
 import beddingThump03Url from "../assets/sounds/props/bedding_thump_03.mp3";
+import glassTink01Url from "../assets/sounds/props/glass_tink_01.mp3";
+import glassTink02Url from "../assets/sounds/props/glass_tink_02.mp3";
+import glassTink03Url from "../assets/sounds/props/glass_tink_03.mp3";
+import windowTink01Url from "../assets/sounds/props/window_tink_01.mp3";
+import windowTink02Url from "../assets/sounds/props/window_tink_02.mp3";
+import windowTink03Url from "../assets/sounds/props/window_tink_03.mp3";
 import lighterClick01Url from "../assets/sounds/props/lighter_click_01.mp3";
 import lighterClick02Url from "../assets/sounds/props/lighter_click_02.mp3";
 import lighterClick03Url from "../assets/sounds/props/lighter_click_03.mp3";
@@ -64,7 +70,11 @@ import {
   IMPACT_CHAIR_RATE,
   IMPACT_TIN_MUL,
   IMPACT_TIN_RATE,
+  GLASS_ROLL_TICK_MUL,
+  GLASS_TINK_GAIN,
   LIGHTER_CLICK_GAIN,
+  WINDOW_HIT,
+  WINDOW_TINK_GAIN,
   MAGNET_CLICK_MUL,
   MAGNET_KNOCK_MUL,
   IMPACT_THUMP_CLOTH_MUL,
@@ -156,6 +166,20 @@ var GROUPS = {
     gain: LIGHTER_CLICK_GAIN,
     counter: "lighter"
   },
+  glass: {
+    keys: ["imp_glass_1", "imp_glass_2", "imp_glass_3"],
+    urls: [glassTink01Url, glassTink02Url, glassTink03Url],
+    trims: [1.0, 1.0, 1.0],
+    gain: GLASS_TINK_GAIN,
+    counter: "glass"
+  },
+  window: {
+    keys: ["imp_window_1", "imp_window_2", "imp_window_3"],
+    urls: [windowTink01Url, windowTink02Url, windowTink03Url],
+    trims: [1.0, 1.0, 1.0],
+    gain: WINDOW_TINK_GAIN,
+    counter: "window"
+  },
   thump: {
     keys: ["imp_thump_1", "imp_thump_2", "imp_thump_3"],
     urls: [beddingThump01Url, beddingThump02Url, beddingThump03Url],
@@ -216,6 +240,7 @@ function propMaterialKind(prop) {
   if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
   if (prop.tuning.sound === "bedding") return "bedding";
   if (prop.tuning.sound === "book") return "soft";
+  if (prop.tuning.sound === "glass") return "glass";
   return "wood";
 }
 
@@ -382,6 +407,7 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
   var name = prop ? prop.name : "";
+  if (otherMaterial === "window") return playWindowHit(prop, strength, spatial, opts);
   var isSoft = otherMaterial === "soft";
   var softMul = isSoft ? IMPACT_SOFT_SURFACE_MUL : 1.0;
   var lpHz = isSoft ? IMPACT_SOFT_SURFACE_LP_HZ : 0;
@@ -425,6 +451,12 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     });
   }
 
+  if (prop && prop.tuning.sound === "glass") {
+    return playImpactGroup("glass", strength, spatial, {
+      softMul: softMul, lowpassHz: lpHz, layerMul: layerMul, label: isSoft ? "glass(soft)" : "glass"
+    });
+  }
+
   if (prop && prop.tuning.sound === "tin") {
     return playImpactGroup("metalSmall", strength, spatial, {
       rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
@@ -452,6 +484,17 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
     layerMul: layerMul * (isChair ? IMPACT_CHAIR_MUL : 1.0),
     label: isChair ? "chair" : "prop"
   });
+}
+
+// A pane never breaks. Something soft only thumps on it; anything hard gives its own
+// knock and a tink, lower the bigger it is. The oil bottle is all tink already.
+function playWindowHit(prop, strength, spatial, opts) {
+  var kind = propMaterialKind(prop);
+  if (kind === "soft" || kind === "glass" || prop.figure) return playPropMaterialLayer(prop, "wood", strength, spatial, opts);
+  var hit = WINDOW_HIT[kind === "metal_small" ? "light" : prop.mass < 3 ? "middling" : "heavy"];
+  var layerMul = opts.layerMul != null ? opts.layerMul : 1.0;
+  playPropMaterialLayer(prop, "wood", strength, spatial, { layerMul: layerMul * hit.knock });
+  return playImpactGroup("window", strength, spatial, { rate: hit.rate, layerMul: layerMul * hit.tink, label: "window" });
 }
 
 function cooldownKey(prop) {
@@ -538,6 +581,12 @@ export function notifyMagnetRattle(prop, shake, localX, localZ) {
 export function notifyLighterClick(strength, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "lighter" });
+}
+
+/** One soft tink of a bottle rolling. */
+export function notifyGlassRoll(strength, spatial) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("glass", strength, spatial, { layerMul: GLASS_ROLL_TICK_MUL, label: "glassRoll" });
 }
 
 export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) {

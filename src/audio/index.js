@@ -166,6 +166,8 @@ export function getAudioSnapshot() {
         wrench: imp.counts.wrench,
         thump: imp.counts.thump,
         lighter: imp.counts.lighter,
+        glass: imp.counts.glass,
+        window: imp.counts.window,
         doorSlam: imp.counts.doorSlam,
         hatchSlam: imp.counts.hatchSlam,
         splashBig: imp.counts.splashBig,

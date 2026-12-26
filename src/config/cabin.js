@@ -44,6 +44,9 @@ export var PORTHOLES_SIDE_Z = [-1.45, -0.35, 0.65, 1.5].map(function (z) { retur
 export var PORTHOLES_FORE_X = [-0.75 * BOAT_SCALE, 0.75 * BOAT_SCALE];
 export var PORTHOLES_AFT_X = [0.72 * BOAT_SCALE];
 
+/** The door's own pane, from its hinge. */
+export var DOOR_PANE = { x: 0.44, y: 0.43, r: 0.145 };
+
 /** Is a boat-local point in the cabin? Omit y for sources known to be at deck level. */
 export function isInsideCabin(x, z, y) {
   if (y != null && y > CABIN_CEILING_Y) return false;   // on the roof
