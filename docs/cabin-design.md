@@ -129,37 +129,63 @@ Built, phone check pending.
   It can stand on the table or floor. Sounds are the small metal clanks, pitched a
   little lower than the mug's.
 
-### Drawers (being agreed, started 2026-12-26; not built)
-Settled so far:
-- For the feel of opening, shutting and rummaging first, with a little discovery:
-  each drawer starts with something in it.
-- First the drawer unit by the door, all three drawers in one slice. Later the
-  galley counter's cupboards (hinged doors), then the bunk's drawers.
-- One hand, held at the exact point tapped anywhere on the front, like the cabin
-  door. It slides with a light wooden drag; heavier contents make it slower.
-- A latch keeps it shut. Open, it stays put by friction in the swell, and slides
-  in rough waves.
-- It stops at the end of its travel with about three quarters showing (some
-  35 cm). It cannot be taken out.
-- What is inside is real loose objects: they slide, and anything that fits can be
-  put in. In a shut drawer they soon come to rest.
-- Things to go in it: a compass whose face reads well held close, a lighter that
-  lights the lantern, an oil bottle for the lantern (both special interactions),
-  and a notebook. Glass never breaks, it only tinks.
-- **Use:** a new gesture. One tap on a held object sets off its own special
-  function; nothing else about the hold changes. First user: the lantern, which
-  it puts out.
-- **Lantern:** no longer always lit. It goes out by use, by running out of oil, or
-  in the sea. Oil burns only down two levels, full light and low, then out. A full
-  lantern lasts 1 minute for trying it out, 7 once accepted. The bottle never runs dry.
-- **Lighter:** closed and dark until near the lantern, then it sparks, shows a small
-  flickering flame, and the lantern catches after about a second. Its flame draws
-  no shadows and is not a second lamp. Works wherever the lantern is, the other
-  hand included, with a very slight magnet pull felt by the lighter only.
+### Drawers and what is in them (agreed 2026-12-26; not built)
+Four slices, a phone check after each:
+1. The three working drawers, with the notebook inside.
+2. The use gesture, lantern oil, and the lighter. Until slice 3, lighting the
+   lantern also refills it.
+3. The oil bottle and glass sounds.
+4. The compass.
+
+Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
+
+- **Drawers:** for the feel of opening, shutting and rummaging first, with a little
+  discovery. One hand, held at the exact point tapped anywhere on the front. Light
+  wooden drag; heavier contents make it slower.
+  - A latch keeps it shut. Open, it stays put by friction in the swell, and slides
+    in rough waves. It stops with about three quarters showing (some 35 cm) and
+    cannot be taken out.
+  - Contents are real loose objects; anything that fits can be put in, and they
+    soon come to rest in a shut drawer. Whatever sticks out stops it closing.
+  - The throw gesture flings it open or slams it shut, tumbling the contents.
+  - Walking against its front pushes it shut; from the side it blocks you.
+  - Sounds from what we have: the wood drag bed made lighter, the latch click, and
+    a crate knock pitched up for the slam, until a real recording turns up.
+  - Top: lighter and compass. Middle: notebook. Bottom: oil bottle, lying down so
+    it rolls when the drawer is opened.
+- **Use:** one tap on a held object sets off its own special function. It waits
+  about 0.3 s for a second tap, which lets go instead, and only on objects that
+  have a use. On desktop, F uses the object in the active hand.
+- **Lantern:** no longer always lit. It starts lit and full. Use puts it out; so do
+  running out of oil and the sea. Two levels only, full and low, then out. A full
+  lantern lasts 1 minute for trying it out, 7 once accepted. From the sea it comes
+  back to its hook dark, with the oil it had.
+- **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
+  lantern catches after about a second, coming up low, then full. An empty lantern
+  never catches. Works wherever the lantern is, the other hand included, with a very
+  slight magnet pull felt by the lighter only.
+  - Its flame is a few bright flat shapes with a dotted halo, and tints things within
+    about 25 cm in two dotted bands. It casts no shadows. Check with `?perf=1`.
+- **Oil bottle:** glass, no cap, never runs dry. Near the lantern a magnet draws its
+  mouth to the lantern's base. Full in about 2 s, with a thin stream. Filling never
+  lights a dark lantern; filling a low one brings it back to full light and starts its
+  time again. Nothing comes out anywhere else.
+- **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
+  and turns its face to you. A real needle swings lazily and settles on a fixed north
+  that agrees with the sun. Pocketing starts from the same closest point, so settle how
+  the two fit together before building.
 - **Notebook:** a closed book for now. Opening it and turning pages is a later slice.
-- **Glass sound:** the oil bottle on anything, and anything hard on a porthole or the
-  door window. Soft things thump; the lantern keeps its clank. Clips offered by
-  Cholo (licences to check): freesound.org sounds 545567, 789462, 235247, 272216.
+- **Glass sound:** glass never breaks. A tink for the oil bottle on anything, and for
+  anything hard on a porthole or the door window; soft things thump; the lantern keeps
+  its clank. A crate on a window is its usual knock plus a tink pitched well down.
+  Clips from freesound.org, all CC0, measured but not heard by an agent:
+
+  | Clip | Cut from it |
+  | --- | --- |
+  | 545567 shot glasses | about 20 clean bright tinks, 0.1 s each (loud: 0.74, 5.22, 14.62 s; light: 1.58, 7.36, 8.95 s) |
+  | 272216 pouring | pouring 0.4 to 3.3 s; deeper tinks at 9.06, 10.79 and 13.22 s, which suit the bottle best |
+  | 789462 bottle rolling | uneven and quiet, so blended into a steady bed like the drag sounds |
+  | 235247 metal bottle set down | four dull knocks at 0.79, 3.96, 6.50, 8.97 s; perhaps the lighter |
 
 ### Later: wet cloth (design only, agreed 2026-12-24)
 - For any prop marked as cloth; the pillow is the only one so far.
