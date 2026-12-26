@@ -39,8 +39,9 @@ The NPC, a ragdoll that stands, walks and holds what hurts, is not part of norma
 empty hands and it comes to you; again, and it stays.
 
 Append `?audioDebug=1` to the URL during phone or desktop testing for a live
-collapsible mix tuner panel (hidden in normal play), `?body=1` to see the body that casts
-your shadow standing a few steps ahead, `?roughwaves=1` for waves 2.5 times as high and a little
+collapsible mix tuner panel (hidden in normal play), `?body=1` for the body view, a small picture of the body that
+casts your shadow (phone: swipe, pinch, tap to shrink; PC: hold V and move the mouse, scroll,
+click for the next part of the body, tap V to shrink), `?roughwaves=1` for waves 2.5 times as high and a little
 quicker (even with reduced motion on, which otherwise keeps the sea flat), or `?perf=1` for a speed
 readout: frames per second, longest frame, the game's own work per frame, draw
 calls and shadow quality.
@@ -64,6 +65,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
+npm run test:bodyview # Playwright body view checks: drawn where it should be, swipe, pinch, tap, captured mouse, out of walls, absent in normal play
 npm run test:peek    # Playwright peek checks: over the rail by gaze, from the deck not, high rails, walking along, held things out and back, resting hands
 npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds

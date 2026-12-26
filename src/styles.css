@@ -211,6 +211,21 @@ body.touch.playing #joystick { display: block; }
   pointer-events: none;
 }
 
+/* The body view (?body=1 only; element absent in normal play). The picture itself is drawn on the canvas below. */
+#bodyView {
+  position: fixed; z-index: 8;
+  right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(8px + var(--bottom-pad));
+  width: max(33vw, 170px); height: min(max(25vw, 128px), 50vh);
+  box-sizing: border-box; border: 2px solid var(--plate-line);
+  touch-action: none; cursor: grab;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#bodyView[hidden] { display: none; }
+#bodyView.small {
+  width: 56px; height: 34px; background: var(--plate); color: var(--ink);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; line-height: 30px; text-align: center; cursor: pointer;
+}
+
 /* Opt-in audio mix tuner (?audioDebug=1 only; element absent in normal play). */
 #audioDebug {
   position: fixed; z-index: 40;

@@ -37,6 +37,7 @@ export var SHADOW_DISTANCE = 30;               // sun camera back-off
    Merged shadows use the same pair for everything rigid (render/shadowCasters.js). */
 export var LAYER_NO_SHADOW = 1;
 export var LAYER_SHADOW_ONLY = 2;
+export var LAYER_BODY_VIEW = 3;     // the player's own body, for the body view's camera alone (player/bodyView.js)
 
 export var BOB_GAIT = 2.0;     // metres per full gait cycle (1.0 m/footfall,
                                // matching the ~10-12 steps/s crunch of brisk walking)

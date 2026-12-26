@@ -49,6 +49,8 @@ export var sceneState = {
   lightShafts: null,
   shaftDust: null,
 
+  bodyCamera: null,     // the body view's camera while it is drawn (player/bodyView.js)
+
   modeCue: null,
   modeCueParts: null,
   modeCueMat: null,

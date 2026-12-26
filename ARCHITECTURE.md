@@ -118,7 +118,8 @@ src/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
     peek.js                   Peeking over the rail: updatePeek(), peekWorld() (added to everything that starts from the eyes), where an empty hand rests, held things over the rail
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
-    figure/                   The player's figure: posed each frame, seen only as the player's shadow (`?body=1` shows it ahead)
+    bodyView.js               The body view (`?body=1`): a second, small picture of the figure, its camera and its own touches & mouse
+    figure/                   The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
       hands.js                What each hand holds and where (`tuning.handSpots`), how the body turns, leans and crouches for it, going down for what is taken, and following a throw through
       pose.js                 All limbs round those feet: eyes at the camera, arms swinging or on what is held, legs reaching the feet
@@ -216,7 +217,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
 9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, footsteps, pocket rustles & latch clicks, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & cabin/door filters, refreshes `?audioDebug=1` telemetry)
 10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
-11. `syncPropMeshes()`, then `updatePlayerFigure(dt)` (its hands go where held objects now are)
+11. `syncPropMeshes()`, then `updatePlayerFigure(dt)` (its hands go where held objects now are); with `?body=1`, `aimBodyView(dt)` before the shadows and `drawBodyView()` after the normal view is on the screen
 12. `updateGrabCue()`
 13. Flag sway (unless `reducedMotion`)
 14. `updateLightShafts()` (dust drift), `updateLampLight()` (lamp place, flicker), then `renderShadowMap()` (sun, then the lantern's sides)

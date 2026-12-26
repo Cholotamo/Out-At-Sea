@@ -37,6 +37,7 @@ import { buildDeckhand } from "./character/deckhand.js";
 import { checkModel } from "./character/model.js";
 import { characterScreen } from "./character/screen.js";
 import { TEXTURES, wear, wearing } from "./character/textures.js";
+import { aimBodyView, bodyView } from "./player/bodyView.js";
 import { updatePlayerFigure } from "./player/figure/index.js";
 import { renderShadowMap } from "./render/ps1Material.js";
 import { updateOilStream } from "./render/oilStream.js";
@@ -216,7 +217,7 @@ export function installTestHook() {
       sceneState: sceneState,
       respawnProp: respawnProp,
       renderShadowMap: renderShadowMap,
-      updatePlayerFigure: updatePlayerFigure,
+      updatePlayerFigure: updatePlayerFigure, aimBodyView: aimBodyView, bodyView: bodyView,
       character: { build: buildDeckhand, check: checkModel, screen: characterScreen, textures: TEXTURES, wear: wear, wearing: wearing },
       updateLampLight: updateLampLight,
       boatState: boatState,

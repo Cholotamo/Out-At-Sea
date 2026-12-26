@@ -142,6 +142,7 @@ export function initLampLight() {
   });
   glassLit = new THREE.Color(0xffe2a0);
   viewFrustum = new THREE.Frustum();
+  bodyFrustum = new THREE.Frustum();
   sideFrustum = new THREE.Frustum();
   viewMatrix = new THREE.Matrix4();
   corner = new THREE.Vector3();
@@ -177,7 +178,7 @@ export function updateLampLight() {
 /* A side may be skipped only while nothing it lights can be on screen, and is
    redrawn the very frame it comes back, so no shadow is ever seen to pop in. */
 var fresh = [false, false, false, false, false, false];   // was kept up to date last frame
-var viewFrustum = null, sideFrustum = null, viewMatrix = null, corner = null;
+var viewFrustum, bodyFrustum = null, sideFrustum = null, viewMatrix = null, corner = null;
 var SEEN_MARGIN = 0.3;   // m: dotted edges reach into the next side, vertices snap a pixel
 
 /** True if some plane of `frustum` has every corner of `cam`'s own volume beyond it. */
@@ -193,7 +194,8 @@ function whollyOutside(frustum, cam) {
 }
 function sideInView(cam) {
   sideFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-  return !whollyOutside(viewFrustum, cam) && !whollyOutside(sideFrustum, sceneState.camera);
+  return seenBy(sceneState.camera, viewFrustum) || !!sceneState.bodyCamera && seenBy(sceneState.bodyCamera, bodyFrustum);
+  function seenBy(view, frustum) { return !whollyOutside(frustum, cam) && !whollyOutside(sideFrustum, view); }
 }
 
 /** Draw the sides due this frame. The caller has set up what casts. */
@@ -215,6 +217,8 @@ export function renderLampShadows() {
   var view = sceneState.camera;
   view.updateMatrixWorld();
   viewFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+  var body = sceneState.bodyCamera;   // the body view, if there is one
+  if (body) bodyFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(body.projectionMatrix, body.matrixWorldInverse));
   var due = [], waiting = [];
   for (var i = 1; i <= 6; i++) {
     var next = (sceneState.lampSide + i) % 6, c = sceneState.lampCams[next];

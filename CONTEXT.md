@@ -145,6 +145,10 @@ _Avoid_: Inspect, zoom, examine mode
 What the player's turning or wiping motion does to the held object: wipe it upright as on a window, wipe it flat as on a table, or rotate it. Every new hold starts with the window. The player chooses it, unlike the hold style, which comes with the object.
 _Avoid_: Clutch, clutch mode, manipulation mode
 
+**Body view**:
+The small picture, for testing, that shows the player's figure from outside while the normal view goes on.
+_Avoid_: Third person, mirror, body mode
+
 **Peek**:
 Leaning the eyes over a low edge, or in under one, to see what it hides, as when looking over the rail at the sea below. The gaze alone brings it on and ends it. The hands and the player's figure go along; the feet stay.
 _Avoid_: Lean (which the figure also does to reach things), look mode, peak

@@ -338,7 +338,12 @@ Agreed:
   ([peek-design.md](peek-design.md)), empty hands on the cap.
 - **What is let go of over your own body** still passes through you until you are clear of it, as before.
 - **Its outline** was the NPC's mannequin; since v0.21.0 it has the player's own look (last section).
-- **`?body=1`** shows it a few steps ahead, for testing only.
+- **`?body=1`, the body view** (agreed 2026-12-26), for testing only: a small picture at the bottom right shows the body
+  where it really stands, with what it holds. It replaced a copy standing a few steps ahead, which held and leaned on nothing.
+  - Its camera follows you but keeps its direction over the boat when you turn, or the angle just chosen would be lost.
+  - It comes closer when a wall is in the way, rather than leaving the wall out.
+  - Touches that start in it never reach the game. Pinching goes to the part of the body between the fingers.
+  - It draws everything twice, so the game is slower with it, and shadow quality may step down.
 
 Learned while building:
 

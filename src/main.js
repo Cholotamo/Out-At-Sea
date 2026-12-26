@@ -27,6 +27,7 @@ import { buildProps } from "./world/props.js";
 import { buildFigure } from "./world/figure.js";
 import { syncCameraAndShadow } from "./player/silhouette.js";
 import { buildPlayerFigure, updatePlayerFigure } from "./player/figure/index.js";
+import { aimBodyView, drawBodyView, initBodyView } from "./player/bodyView.js";
 import { updatePlayer } from "./player/movement.js";
 import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
@@ -76,6 +77,7 @@ function animate() {
     poseActivePocketAnims();
     syncPropMeshes();
     updatePlayerFigure(dt);
+    aimBodyView(dt);
     updateGrabCue();
     if (!runtimeState.reducedMotion) {
       sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
@@ -95,6 +97,7 @@ function animate() {
     }
     sceneState.renderer.setRenderTarget(null);
     sceneState.renderer.render(sceneState.finalScene, sceneState.finalCam);
+    drawBodyView();
     updatePerfReadout(frameMs, performance.now() - now);
   } catch (err) {
     showError((err && err.message) || String(err));
@@ -122,6 +125,7 @@ function boot() {
   buildFenders();
 
   buildPlayerFigure();
+  initBodyView();
   initModeCue();
   initGrabReticles();
   // MUST run after all boat geometry/props are mounted on sceneState.boatRoot.

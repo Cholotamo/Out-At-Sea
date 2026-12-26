@@ -358,6 +358,17 @@ export var PLAYER_FIGURE = {
   armClear: 0.05,        // a free hand, and any elbow, keeps this far from walls
   airStretch: 1.04,      // a foot in the air comes along once its leg is this long
   legStretch: 1.03, sinkMost: 0.3,
-  lowMost: 0.48,         // hips down at most, crouching and sinking together
-  seenAhead: 2.4         // ?body=1: how far ahead the visible copy stands
+  lowMost: 0.48          // hips down at most, crouching and sinking together
+};
+
+/* The body view, `?body=1` (player/bodyView.js). Metres, radians, seconds, screen px. */
+export var BODY_VIEW = {
+  fov: 40, lines: 240,           // degrees; picture lines, as many as the whole normal view has
+  whole: 2.3, close: 0.55,       // how much of the body is in the picture, zoomed out and in
+  turn: 0.6, tilt: -0.25,        // starts behind it, a little to one side, looking a little down
+  steepest: 1.45,
+  clear: 0.12, nearest: 0.2,     // kept this far off walls, but never closer to the body than that
+  above: 0.08,
+  ease: 12, scroll: 0.0011,
+  tapTime: 300, tapMove: 8   // ms, px: a shorter, stiller press is a tap
 };
