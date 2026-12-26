@@ -145,7 +145,21 @@ Settled so far:
   put in. In a shut drawer they soon come to rest.
 - Things to go in it: a compass whose face reads well held close, a lighter that
   lights the lantern, an oil bottle for the lantern (both special interactions),
-  and a notebook. Glass never breaks, it only tinks. Details still open.
+  and a notebook. Glass never breaks, it only tinks.
+- **Use:** a new gesture. One tap on a held object sets off its own special
+  function; nothing else about the hold changes. First user: the lantern, which
+  it puts out.
+- **Lantern:** no longer always lit. It goes out by use, by running out of oil, or
+  in the sea. Oil burns only down two levels, full light and low, then out. A full
+  lantern lasts 1 minute for trying it out, 7 once accepted. The bottle never runs dry.
+- **Lighter:** closed and dark until near the lantern, then it sparks, shows a small
+  flickering flame, and the lantern catches after about a second. Its flame draws
+  no shadows and is not a second lamp. Works wherever the lantern is, the other
+  hand included, with a very slight magnet pull felt by the lighter only.
+- **Notebook:** a closed book for now. Opening it and turning pages is a later slice.
+- **Glass sound:** the oil bottle on anything, and anything hard on a porthole or the
+  door window. Soft things thump; the lantern keeps its clank. Clips offered by
+  Cholo (licences to check): freesound.org sounds 545567, 789462, 235247, 272216.
 
 ### Later: wet cloth (design only, agreed 2026-12-24)
 - For any prop marked as cloth; the pillow is the only one so far.

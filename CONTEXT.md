@@ -141,6 +141,10 @@ _Avoid_: Special hold, grip type
 What the player's turning or wiping motion does to the held object: rotate it, wipe it upright as on a window, or wipe it flat as on a table. The player chooses it, unlike the hold style, which comes with the object.
 _Avoid_: Clutch, clutch mode, manipulation mode
 
+**Use**:
+Setting off a held object's own special function, such as putting the lantern out. It concerns that object alone, unlike a special interaction, which takes two.
+_Avoid_: Activate, trigger, interact
+
 **Special interaction**:
 Something an object does to another object or place when the two fit together, such as the chair blocking the door. It can go on with nobody holding anything.
 _Avoid_: Special hold, combo
