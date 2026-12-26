@@ -167,7 +167,8 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   - Its flame is a few bright flat shapes with a dotted halo, and tints things within
     about 25 cm in two dotted bands. It casts no shadows. Check with `?perf=1`.
 - **Oil bottle:** glass, no cap, never runs dry. Near the lantern a magnet draws its
-  mouth to the lantern's base. Full in about 2 s, with a thin stream. Filling never
+  mouth to the lantern's base and tips it by itself; it pours for as long as it is
+  held there. Full in about 2 s, with a thin stream. Filling never
   lights a dark lantern; filling a low one brings it back to full light and starts its
   time again. Nothing comes out anywhere else.
 - **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
