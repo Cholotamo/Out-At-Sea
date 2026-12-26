@@ -178,8 +178,9 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   held there, from the side of the hand that holds it, so the thread of oil shows.
   A thin, slow trickle, full in about 4 s, and
   very quiet. Filling never
-  lights a dark lantern; filling a low one brings it back to full light and starts its
-  time again. Nothing comes out anywhere else.
+  lights a dark lantern; the oil is like a
+  bar, never shown: each second of pouring adds a quarter of a full lantern's time, up
+  to full, and it burns bright again once past a quarter (2026-12-26). Nothing comes out anywhere else.
 - **Compass:** about 8 cm across. Pulled right in, it comes to about 20 cm from the eye
   and turns its face to you. A real needle swings lazily and settles on a fixed north
   that agrees with the sun. Pocketing starts from the same closest point, so settle how
