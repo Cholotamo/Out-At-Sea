@@ -23,6 +23,13 @@ function clamp01(t) { return Math.max(0, Math.min(1, t)); }
 function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 function mix(pair, high) { return pair.low + (pair.high - pair.low) * high; }
 
+/** How much the rail around `s` is like the high one, 0..1. Its cap goes up in steps; this does not. */
+export function railHigh(s) {
+  var top = 0;
+  for (var i = -4; i <= 4; i++) top += bulwarkAt(s + i * P.railBlur / 4).top / 9;
+  return clamp01((top - player.feetY - P.railLow) / (P.railHigh - P.railLow));
+}
+
 /** The rail where the gaze meets it: which way is out, how far and how high it is, and where along it the player is. */
 function railAhead(lx, lz) {
   var at = bulwarkAt(bulwarkAlong(player.x, player.z, lx, lz));
@@ -41,7 +48,7 @@ function handsForbid() {
 function wanted(rail, down, lx, lz) {
   var facing = lx * rail.x + lz * rail.z;
   rail.gate = smooth((P.far - rail.inner) / (P.far - P.near)) * smooth((facing - P.aside) / (P.facing - P.aside)) * rail.free;
-  rail.high = clamp01((rail.top - P.railLow) / (P.railHigh - P.railLow));
+  rail.high = railHigh(rail.s);
   rail.from = P.startShare * Math.atan2(Math.max(0, EYE - rail.top) * Math.max(P.facing, facing), rail.outer);
   rail.by = rail.gate * smooth((down - rail.from) / (mix(P.full, rail.high) - rail.from));
   return rail;

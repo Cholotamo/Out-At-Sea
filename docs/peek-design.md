@@ -63,6 +63,12 @@ over something.
   ship, thumb up, its hand grabbing further left. Tucked in on top, that arm clipped through the chest; with both
   elbows over the edge and the hands reaching back, neither arm was possible. Not at the high rail: the shoulders do
   not get past it. The head turns, and the chest stays nearly square to the rail.
+- **The body lies on the rail, it does not go through it** (v0.29.5, `player/figure/rail.js`). Points on the front of
+  the trunk are kept out of the cap and the bulwark: bent over a low rail the body is lifted onto it, its heels
+  coming up; at the high rail it stays on this side. Leaning for a held thing used to push it down into the wood:
+  out over the rail only the arm does that now, up over the cap and down the other side, as long as it takes.
+- **The cap goes up in steps towards the bow.** Whether a rail counts as high is taken from a stretch of it, or the
+  body jumps at each step.
 - **Tiptoes need heels.** Raising only the eyes just stretched the legs. The feet now tip up over the ball, and the back
   stays nearly straight; stooped, it did not look like reaching up.
 - **When filming the figure, let the player walk to the rail.** Put a little inside it every frame, the push back out counts as

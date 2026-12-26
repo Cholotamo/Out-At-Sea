@@ -17,6 +17,7 @@ import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
 import { capElbow, capUnder, peekWorld } from "../peek.js";
 import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
+import { clearOfRail, overTheEdge } from "./rail.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
@@ -33,7 +34,7 @@ export function newPose() {
   var limbs = {}, turns = {};
   eachLimb(function (limb, name) { limbs[name] = { at: new V(), turn: new Q(), long: 1 }; });
   ORDER.forEach(function (name) { turns[name] = new Q(); });
-  return { limbs: limbs, rec: { turns: turns, side: 0, tall: 0 }, stand: 0, sink: 0,
+  return { limbs: limbs, rec: { turns: turns, side: 0, tall: 0 }, stand: 0, sink: 0, railUp: 0, railBack: 0,
     ankles: [new V(), new V()], soles: [new Q(), new Q()] };
 }
 
@@ -52,8 +53,8 @@ function recorded(pose, steps, dt) {
 }
 
 /** Ankle and sole of a foot rolled `pitch` over its ball (or, toes up, its heel). Up on its toes in a peek, at least that far. */
-function placeFoot(foot, feet, ankle, sole) {
-  var pitch = Math.max(foot.pitch, player.peek.toes);
+function placeFoot(foot, feet, ankle, sole, heels) {
+  var pitch = Math.max(foot.pitch, player.peek.toes, heels);
   var from = pitch > 0 ? -BALL : HEEL, c = Math.cos(pitch), s = Math.sin(pitch);
   var ahead = from * c + ANKLE * s - from, up = ANKLE * c - from * s;
   _v.set(foot.at.x - Math.sin(foot.yaw) * ahead, foot.at.y + up, foot.at.z - Math.cos(foot.yaw) * ahead);
@@ -87,7 +88,7 @@ export function reach(upper, lower, a, b, l1, l2, front, faces) {
  * edge, `hang` 0..1, it is down outside, under its own shoulder, the inner arm against the ship; on its way there
  * it swings round to its side (`aside`) and up, not through the body.
  */
-function settleElbow(e, shoulder, hand, ease, sea, aside, hang, dt) {
+function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
   var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth(d / PEEK.elbowFirm);
   var bend = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
   var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend, Math.sqrt(Math.max(0.004, UPPER_ARM * FOREARM - d * d / 4)));
@@ -99,7 +100,7 @@ function settleElbow(e, shoulder, hand, ease, sea, aside, hang, dt) {
   }
   e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
   keepClear(e);
-  e.y = Math.max(e.y, capUnder(e));
+  e.y += Math.max(0, capUnder(e) - e.y) * onto;
 }
 
 /** Out of the wall it may be in (see clearOfWalls), for a point from the feet in world directions. */
@@ -173,7 +174,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
 
   // Hips sink as far as the legs need to reach both feet.
   var hip = steps.feet.map(function (foot, i) {
-    placeFoot(foot, feet, pose.ankles[i], pose.soles[i]);
+    placeFoot(foot, feet, pose.ankles[i], pose.soles[i], Math.min(P.toeOff, pose.railUp * P.railHeels));
     return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
   });
   var need = 0, full = (THIGH + SHIN) * P.legStretch;
@@ -187,11 +188,18 @@ export function poseBody(pose, steps, hands, feet, dt) {
   pose.sink += (Math.min(need, P.sinkMost, P.lowMost - hands.crouch) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
   L.pelvis.at.y -= pose.sink;
   L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+  // Lying on the rail, or against it, not in it.
+  var clear = clearOfRail(L), k = dt > 0 ? 1 - Math.exp(-dt * P.railRate) : 1;
+  pose.railUp += (clear.up - pose.railUp) * k; pose.railBack += (clear.back - pose.railBack) * k;
+  var rise = new V(0, pose.railUp, 0);
+  if (clear.out) rise.addScaledVector(clear.out, -pose.railBack);
+  L.pelvis.at.add(rise);
+  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
   L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
 
   steps.feet.forEach(function (foot, i) {
     var side = foot.side > 0 ? "right " : "left ";
-    hip[i].y -= pose.sink;
+    hip[i].y -= pose.sink; hip[i].add(rise);
     bringAlong(foot, hip[i], pose.ankles[i]);
     var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
     reach(L[side + "thigh"], L[side + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
@@ -215,7 +223,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
     if (!at) {
       hand.pole.copy(elbow).normalize();
       var bent = fore.at.clone(), walled = keepClear(bent);
-      if (!keepClear(swinging) && !walled) return;
+      if (!keepClear(swinging) && !walled) { hand.elbow.copy(fore.at); hand.lift.set(0, 0, 0); hand.capped = false; return; }
       at = hand.at.copy(swinging);
     } else if (!hand.grip) keepClear(at);
     var sea = new V(0, 0, -1).applyAxisAngle(UP, square);
@@ -232,14 +240,28 @@ export function poseBody(pose, steps, hands, feet, dt) {
       pole.copy(joint).sub(top).addScaledVector(_v.copy(end).sub(top).normalize(), -joint.sub(top).dot(_v)).normalize();
     }
     if (hand.cap) {
+      hand.capped = true;
       var hang = smooth(hand.cap.hang), aside = new V(foot.side, 0, 0).applyAxisAngle(UP, square);
-      settleElbow(hand.elbow, top, end, elbow, sea, aside, hang, dt);
+      settleElbow(hand.elbow, top, end, elbow, sea, aside, hang, smooth(hand.t / P.ontoCap), dt);
       // On top, palm down whichever way the arm lies: the thumb towards the other hand, ahead on an arm out to its
       // side. Over the edge, palm against the ship: the thumb up.
       var thumb = new V().crossVectors(UP, _v.copy(end).sub(hand.elbow).normalize()).multiplyScalar(foot.side)
         .addScaledVector(aside, -0.3).lerp(UP, hang);
       point(upper, top, hand.elbow, _p.copy(elbow).negate()); point(fore, hand.elbow, end, thumb);
       upper.long = hand.elbow.distanceTo(top) / UPPER_ARM; fore.long = hand.elbow.distanceTo(end) / FOREARM;
-    } else hand.elbow.copy(fore.at);
+    } else {
+      // Holding something out over the rail; the elbow comes up onto it, and off it, in a moment.
+      if (hand.capped) hand.lift.copy(hand.elbow).sub(fore.at);
+      hand.elbow.copy(fore.at);
+      if (hand.grip) overTheEdge(hand.elbow, top, end);
+      hand.lift.lerp(_p.copy(hand.elbow).sub(fore.at), dt > 0 ? 1 - Math.exp(-dt * PEEK.elbowEase) : 1);
+      hand.capped = false;
+      hand.elbow.copy(fore.at);
+      if (hand.lift.lengthSq() > 1e-6) {
+        hand.elbow.add(hand.lift);
+        point(upper, top, hand.elbow, _p.copy(pole).negate()); point(fore, hand.elbow, end, _p.copy(pole).negate());
+        upper.long = hand.elbow.distanceTo(top) / UPPER_ARM; fore.long = hand.elbow.distanceTo(end) / FOREARM;
+      }
+    }
   });
 }

@@ -18,12 +18,12 @@ var V = THREE.Vector3;
 var UP = new V(0, 1, 0);
 
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
- * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
+ * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, up onto the rail; `capped`: it rested there a frame ago; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `pole`: which way its elbow points, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
   return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false, cap: null,
-    t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(),
+    t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(), lift: new V(), capped: false,
     shoulder: new V(), goal: null, took: new V(), since: 9, on: P.handOn, thrown: null };
 }
 /** `reach`: how far the shoulders go for it, turned with the view; `turn`: chest; `rise`: how
@@ -150,6 +150,9 @@ export function leanToGrips(hands, shoulder, dt) {
   hands.tip = Math.min(P.tipMost, Math.max(P.tipLeast, P.tipLevel - hands.rise * P.tipLow), hands.tip);
   hands.crouch = Math.max(0, Math.min(P.crouchMost, down - P.torso * (1 - Math.cos(hands.tip))));
   hands.hips = Math.max(-P.hipsBack, Math.min(P.hipsAhead, flat - P.torso * Math.sin(hands.tip)));
+  // Out over the rail it is bent already, and lies on that: the arm does the rest.
+  var upright = 1 - player.peek.by;
+  hands.tip *= upright; hands.crouch *= upright; hands.hips *= upright;
   // At the end of its reach the other foot goes ahead, unless that is only for a moment.
   if (side) hands.brace.side = -side;
   hands.brace.by = smooth((flat + hands.crouch - 0.14) / 0.25) * steady;

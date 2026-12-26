@@ -119,7 +119,7 @@ src/
     peek.js                   Peeking over the rail: updatePeek(), peekWorld() (added to everything that starts from the eyes), where an empty hand rests or an arm hangs over the edge, held things over the rail
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
     bodyView.js               The body view (`?body=1`): a second, small picture of the figure, its camera and its own touches & mouse
-    figure/                   The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
+    figure/                   (`rail.js`: its trunk and arms on the rail, not in it) The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
       hands.js                What each hand holds and where (`tuning.handSpots`), how the body turns, leans and crouches for it, going down for what is taken, and following a throw through
       pose.js                 All limbs round those feet: eyes at the camera, arms swinging or on what is held, legs reaching the feet

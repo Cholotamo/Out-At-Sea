@@ -32,8 +32,8 @@ export function deckHalfWidth(z) {
 /** The stern bulwark's centreline, port to starboard, and its height without the cap; the sides end just short of it. */
 export var STERN_WALL = [[-1.0, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1.0, 7.1]];
 export var STERN_TOP = 2.05;
-/** Half the thickness of the bulwark, and half the width of its cap, m. */
-export var WALL_HALF = 0.085 * BOAT_SCALE, CAP_HALF = 0.13 * BOAT_SCALE;
+/** Half the thickness of the bulwark, half the width of its cap and how thick that is, m. */
+export var WALL_HALF = 0.085 * BOAT_SCALE, CAP_HALF = 0.13 * BOAT_SCALE, CAP_THICK = 0.07 * BOAT_SCALE;
 
 /* ================= The bulwark all the way round =================
    Its centreline in boat-local metres: from the stem down the starboard side, round the stern

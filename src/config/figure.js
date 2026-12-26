@@ -358,6 +358,9 @@ export var PLAYER_FIGURE = {
   headRoom: 0.2, braceAhead: 0.22, braceBack: 0.05,
   armClear: 0.05,        // a free hand, and any elbow, keeps this far from walls
   airStretch: 1.04,      // a foot in the air comes along once its leg is this long
+  railUp: 0.3, railBack: 0.35, railRate: 30, railHeels: 6,   // out of the rail at most, 1/s, and rad its heels come up per metre of that
+  ontoCap: 0.3,          // s in which the elbow of a hand coming to rest on the cap is over that too
+  armThick: 0.06,        // an arm lying on the cap: its middle is this far off it
   legStretch: 1.03, sinkMost: 0.3,
   lowMost: 0.48          // hips down at most, crouching and sinking together
 };

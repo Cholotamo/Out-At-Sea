@@ -128,6 +128,34 @@ try {
       return { far, leg, fast };
     });
   };
+  // The trunk lies on the rail or against it, never in it, whatever the hands hold; nor does anything jump.
+  const trunk = async () => {
+    const page = await open();
+    return page.evaluate(() => {
+      const { t, l, k, F, V, step, stand, look, take, S } = window.kit, out = {}, L = F.pose.limbs, skin = [];
+      F.character.parts.forEach((part) => { if (/chest|pelvis/.test(part.name)) for (let i = 0, a = part.points; i < a.length; i += 9) {
+        const [p, q, r] = [0, 3, 6].map((j) => new V(a[i + j], a[i + j + 1], a[i + j + 2]));
+        skin.push([part.name, p], [part.name, p.clone().lerp(q, 0.5)], [part.name, p.clone().add(q).add(r).divideScalar(3)]);
+      } });
+      const deep = () => {
+        const r = k.rail; if (!r || !k.by) return 0;
+        const mid = (r.inner + r.outer) / 2, half = (r.outer - r.inner) / 2; let most = 0;
+        for (const [name, p] of skin) { const e = p.clone().applyQuaternion(L[name].turn).add(L[name].at), up = r.top - e.y;
+          most = Math.max(most, Math.min((up < half * 0.5 ? half : half * 0.65) - Math.abs(e.x * r.x + e.z * r.z - mid), up)); }
+        return most;
+      };
+      for (const [name, x, z, yaw] of [['side', 3.43, 1, S], ['stern', 0, 10.5, Math.PI]]) for (const held of [[], ['lantern'], ['crate'], ['lantern', 'mug']]) {
+        stand(x, z, yaw); held.forEach((h, i) => take(h, 0.7, i ? -1 : 1));
+        const o = out[name + ' ' + (held.join('+') || 'empty')] = { deep: 0, jump: 0, elbow: 0 }, was = {};
+        const each = () => { o.deep = Math.max(o.deep, deep());
+          for (const [limb, key] of [['chest', 'jump'], ['left forearm', 'elbow'], ['right forearm', 'elbow']]) {
+            const e = L[limb].at.clone(); if (was[limb]) o[key] = Math.max(o[key], e.distanceTo(was[limb])); was[limb] = e; } };
+        step(40, (i, u) => { l.pitch = -1.35 * u; each(); }); step(40, each);
+        step(80, (i, u) => { l.yaw = yaw + 0.7 * Math.sin(u * 6.28); each(); }); step(40, (i, u) => { l.pitch = -1.35 * (1 - u); each(); }); step(30, each);
+      }
+      return out;
+    });
+  };
   // Looking from side to side while leaning, on both sides of the boat and at the high rail.
   const aside = async () => {
     const page = await open();
@@ -156,7 +184,7 @@ try {
     const page = await open({ reducedMotion: 'reduce' });
     return page.evaluate(() => { const { l, k, step, stand, S } = window.kit; stand(3.43, 1, S); l.pitch = -1.35; step(20); const early = k.by; step(100); return { early, by: k.by }; });
   };
-  const [v, h, w, g, a] = await Promise.all([views(), hands(), swell(), gentle(), aside()]);
+  const [v, h, w, g, a, b] = await Promise.all([views(), hands(), swell(), gentle(), aside(), trunk()]);
   const s = JSON.stringify; console.log(s(v), '\n' + s(h), '\n' + s(w), s(g), '\n' + s(a));
   assert.ok(v.sea.by === 0 && v.half.by > 0.3 && v.half.by < 0.7 && v.full.by > 0.99 && v.full.y < -0.3, `further down, further out ${s(v)}`);
   assert.ok(v.view.eye > 4.15 && v.cam < 0.02, `the eyes are out beyond the cap and the hull ${s(v.view)}`);
@@ -195,6 +223,7 @@ try {
     }
     assert.ok(left[1] < ahead[1] - 0.05 && right[0] > ahead[0] + 0.05, `${name}: the hand on that side reaches along with the look ${s(q.along)}`);
   }
+for (const [name, q] of Object.entries(b)) assert.ok(q.deep < 0.03 && q.jump < 0.12 && q.elbow < 0.25, `${name}: the body stays out of the rail, smoothly ${s(q)}`);
   assert.ok(a.held > 0.2, `thumb up holding something ${a.held}`);
   assert.deepEqual(errors, []);
   console.log('Peek checks passed.');
