@@ -1,7 +1,7 @@
 /**
  * Automated Playwright suite for the lantern: it hangs from its roof hook, is
  * taken down and put back only by hand, swings but is never knocked off, stands
- * up, survives throws alight, goes out overboard and returns lit; and its light
+ * up, survives throws alight, goes out overboard and returns dark; and its light
  * reaches what it should and nothing behind furniture, walls or the player;
  * against the built ./index.html?test=1.
  */
@@ -115,7 +115,7 @@ async function run() {
       const hookGap = () => { const h = handle(), b = t.boatRoot.position.clone().set(HOOK.x, HOOK.y, HOOK.z).applyQuaternion(t.boatState.quat).add(t.boatState.pos); return Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z); };
       const state = () => ({ on: m.connected, lit: lamp.lit, gap: hookGap(), up: up(), ...at() });
       const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
-      const home = () => { drop(); t.respawnProp(prop); step(30); };
+      const home = () => { drop(); Object.assign(lamp, { lit: true, oil: 1, litFor: 9 }); t.respawnProp(prop); step(30); };
 
       // 1. Hangs, in reach, taken by the handle wherever it is tapped.
       step(120); out.rest = state();
@@ -178,7 +178,7 @@ async function run() {
       out.table = stand(1.0, FLOOR + 0.75, 0.6); out.floor = stand(-0.2, FLOOR, 0);
       out.hard = [[9, 2, 0], [-9, 0, 3], [0, -9, 0], [0, 3, -9]].map(([x, y, z]) => { place(prop, 0, 2.4, -0.6, { x, y, z }); step(300); return state(); });
 
-      // 7. Overboard: out, sinks, back on its hook alight.
+      // 7. Overboard: out, sinks, back on its hook, dark.
       place(prop, 6, 1, 0); let wet = null;
       step(400, () => { if (!wet && prop.inWater) wet = { lit: lamp.lit }; });
       out.wet = wet; out.returned = state();
@@ -244,8 +244,8 @@ async function run() {
     for (const k of ['table', 'floor']) assert.ok(r[k].up > 0.999 && r[k].lit, `stands on the ${k} ${say(r[k])}`);
     for (const h of r.hard) assert.ok(h.lit && Math.abs(h.x) < 2.04 && h.z > -2.83 && h.z < 3.73 && h.y > 1.33 && h.y < 3.65, `stays in ${say(h)}`);
     console.log('[PASS] Stands on table and floor; hard throws leave it lit and inside');
-    assert.ok(r.wet && !r.wet.lit && r.returned.on && r.returned.lit, `overboard ${say([r.wet, r.returned])}`);
-    console.log('[PASS] Goes out overboard and comes back to its hook lit');
+    assert.ok(r.wet && !r.wet.lit && r.returned.on && !r.returned.lit, `overboard ${say([r.wet, r.returned])}`);
+    console.log('[PASS] Goes out overboard and comes back to its hook dark');
     const L = r.light;
     for (const k of ['table', 'ceiling', 'floor', 'pastCasing', 'deck']) assert.ok(L[k] > 8, `${k} lit ${say(L)}`);
     for (const k of ['underLamp', 'underTable', 'behindCasing', 'behindWall']) assert.ok(L[k] < 1, `${k} dark ${say(L)}`);

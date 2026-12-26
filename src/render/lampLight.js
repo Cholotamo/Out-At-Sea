@@ -26,6 +26,7 @@ import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { PACK_DEPTH_GLSL } from "./glsl.js";
+import { flameUniforms } from "./lighterFlame.js";
 
 // Looking direction and up of each side, matching sideView() below.
 var SIDES = [[[1, 0, 0], [0, 1, 0]], [[-1, 0, 0], [0, 1, 0]], [[0, 1, 0], [0, 0, 1]],
@@ -103,7 +104,7 @@ export function initLampLight() {
     generateMipmaps: false, stencilBuffer: false
   });
   // One set of uniforms, shared by all materials and changed in place.
-  sceneState.lampUniforms = {
+  sceneState.lampUniforms = Object.assign(flameUniforms(), {
     uShadowTaps: { value: q.taps },
     uLampMap: { value: sceneState.lampRT.texture },
     uLampFrame: { value: new THREE.Matrix4() },
@@ -111,7 +112,7 @@ export function initLampLight() {
     uLampFrom: { value: SIDES.map(function () { return new THREE.Vector3(); }) },
     uLampDown: { value: new THREE.Vector3(0, -1, 0) },
     uLampColor: { value: new THREE.Vector3() }
-  };
+  });
   sceneState.lampDepthMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { uFrom: { value: new THREE.Vector3() } },
@@ -139,6 +140,7 @@ export function initLampLight() {
       "}"
     ].join("\n")
   });
+  glassLit = new THREE.Color(0xffe2a0);
   viewFrustum = new THREE.Frustum();
   sideFrustum = new THREE.Frustum();
   viewMatrix = new THREE.Matrix4();
@@ -153,16 +155,18 @@ export function initLampLight() {
   });
 }
 
-/** Steady light, breathing very slightly; dark while the lantern is out. */
+var glassLit = null;
+/** As bright as its flame (`lantern.glow`, see physics/fire.js), breathing very slightly; dark while the lantern is out. */
 export function updateLampLight() {
   var u = sceneState.lampUniforms, lantern = worldState.lantern, group = lantern.prop.group;
   var t = runtimeState.elapsed;
-  var k = !lantern.lit ? 0 : runtimeState.reducedMotion ? 1 :
-    1 + LAMP_FLICKER * (0.6 * Math.sin(t * 1.7) + 0.4 * Math.sin(t * 2.9 + 1.3));
+  var glow = lantern.glow;
+  var k = glow * (runtimeState.reducedMotion ? 1 :
+    1 + LAMP_FLICKER * (0.6 * Math.sin(t * 1.7) + 0.4 * Math.sin(t * 2.9 + 1.3)));
   u.uLampColor.value.fromArray(LAMP_COLOR).multiplyScalar(k);
-  lantern.glassMat.uniforms.uEmissive.value.setHex(lantern.lit ? 0xffb84a : 0x000000);
-  lantern.glassMat.uniforms.uColor.value.setHex(lantern.lit ? 0xffe2a0 : 0x5d6660);
-  if (!lantern.lit) return;
+  lantern.glassMat.uniforms.uEmissive.value.setHex(0xffb84a).multiplyScalar(glow);
+  lantern.glassMat.uniforms.uColor.value.setHex(0x5d6660).lerp(glassLit, glow);
+  if (!glow) return;
   sceneState.boatRoot.updateMatrixWorld();
   u.uLampFrame.value.copy(sceneState.boatRoot.matrixWorld).invert();
   u.uLampPos.value.copy(group.position).applyMatrix4(u.uLampFrame.value);
@@ -195,7 +199,7 @@ function sideInView(cam) {
 /** Draw the sides due this frame. The caller has set up what casts. */
 export function renderLampShadows() {
   var lantern = worldState.lantern;
-  if (!lantern.lit) { fresh.fill(false); return; }
+  if (!lantern.glow) { fresh.fill(false); return; }
   var u = sceneState.lampUniforms, group = lantern.prop.group, renderer = sceneState.renderer;
   var rt = sceneState.lampRT, q = SHADOW_QUALITY[sceneState.shadowQuality];
   if (rt.width !== q.size * 3) { rt.setSize(q.size * 3, q.size * 2); fresh.fill(false); }

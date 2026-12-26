@@ -5,6 +5,7 @@
  * shadow render passes. The lantern's light is in render/lampLight.js.
  */
 
+import { FLAME_GLSL } from "./lighterFlame.js";
 import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, LAYER_NO_SHADOW, LAYER_SHADOW_ONLY, SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
 import { SEA_WAVES } from "../config/sea.js";
@@ -104,6 +105,7 @@ var PSX_FRAG = [
   BAYER_GLSL,
   SHADOW_EDGE_GLSL,
   LAMP_GLSL,
+  FLAME_GLSL,
   "float sunReaches(vec3 samplePos, float nDotL) {",
   "  vec4 sc = uShadowMatrix * vec4(samplePos, 1.0);",
   "  vec3 proj = sc.xyz / sc.w;",
@@ -141,7 +143,7 @@ var PSX_FRAG = [
   // Only the directional term is shadowed; ambient stays, so
   // shadowed deck reads as shade, never black. Emissive (the
   // lamps) is added unshadowed, as before.
-  "  vec3 light = uAmbient + uLightColor * vDiff * shadow + lampLight(vWorldPos, normal);",
+  "  vec3 light = uAmbient + uLightColor * vDiff * shadow + lampLight(vWorldPos, normal) + flameTint(vWorldPos, normal);",
   "  vec3 col = base * light + uEmissive;",
   "  float f = clamp((vDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);",
   "  col = mix(col, uFogColor, f);",

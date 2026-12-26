@@ -98,7 +98,7 @@ try {
   console.log(JSON.stringify(r));
   assert.deepEqual(errors, []);
 
-  assert.deepEqual(r.ownBlocks, ['bottom drawer', 'bucket', 'cabin door', 'can', 'chair', 'crate', 'fore hatch', 'lantern',
+  assert.deepEqual(r.ownBlocks, ['bottom drawer', 'bucket', 'cabin door', 'can', 'chair', 'crate', 'fore hatch', 'lantern', 'lighter',
     'middle drawer', 'mug', 'notebook', 'top drawer', 'wrench']);
   assert.ok(r.unseen && r.boatBlocks > 3 && r.boatBlocks < 40, `boat blocks ${r.boatBlocks}`);
   assert.equal(r.loose, 0, 'every fixed part shares the merged shadow');

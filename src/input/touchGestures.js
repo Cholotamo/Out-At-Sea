@@ -41,6 +41,7 @@ import {
 } from "../interaction/handHelpers.js";
 import { grabProp, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
+import { usableAt, useHeld } from "../interaction/use.js";
 import { isPocketInAbortSettle, tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import {
@@ -268,6 +269,7 @@ export function pairDoubleTapAction(midX, midY) {
   setActiveHand(midX < window.innerWidth / 2 ? -1 : 1);
 }
 var DOUBLE_TAP_MS = 480;
+var USE_WAIT_MS = 300;   // on something a lone tap uses: less waiting for a second one
 function loneTap(tap) {
   inputState.lastTap = null;
   orderAt((tap.x / window.innerWidth) * 2 - 1, -(tap.y / window.innerHeight) * 2 + 1);
@@ -279,6 +281,15 @@ export function noteTap(x, y, now) {
     handleDoubleTap(x, y);
   } else {
     var tap = inputState.lastTap = { t: now, x: x, y: y };
+    var used = usableAt((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    if (used) {
+      setTimeout(function () {
+        if (inputState.lastTap !== tap) return;
+        inputState.lastTap = null;
+        useHeld(used);
+      }, USE_WAIT_MS);
+      return;
+    }
     // Told apart from a double tap by waiting for the second one that does not come.
     setTimeout(function () { if (inputState.lastTap === tap) loneTap(tap); }, DOUBLE_TAP_MS + 10);
   }

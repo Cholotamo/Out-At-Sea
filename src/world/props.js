@@ -11,6 +11,8 @@ import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
 import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
 import { LANTERN, LANTERN_HOOK } from "../config/lantern.js";
+import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
+import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
 import { MAGNETS } from "../config/magnets.js";
 import { sceneState } from "../state/scene.js";
@@ -291,6 +293,48 @@ function buildPillow() {
   attachSkin(pillow, skin);
 }
 
+// A flip-top lighter in worn steel. It opens and burns by itself: physics/fire.js.
+function buildLighter() {
+  var K = LIGHTER, seam = K.h / 2 - K.lid;
+  var steelMat = psxMaterial({ color: 0xa3a7a6 });
+  var lidMat = psxMaterial({ color: 0xb4b7b4 });
+  var insideMat = psxMaterial({ color: 0x4a4a48 });
+  var g = new THREE.Group(), lid = new THREE.Group();
+  function slab(w, h, d, x, y, z) {
+    return [new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeTranslation(x, y, z)];
+  }
+  part(g, mergeGeos([slab(K.t, K.h - K.lid, K.w, 0, -K.lid / 2, 0)]), steelMat, 0, 0, 0);
+  // Chimney round the wick, and the wheel beside it.
+  part(g, mergeGeos([
+    slab(K.t * 0.6, 0.014, K.w * 0.45, 0, seam + 0.007, 0),
+    slab(K.t * 0.4, 0.01, 0.008, 0, seam + 0.006, K.w * 0.33)
+  ]), insideMat, 0, 0, 0);
+  // Hinged at the left as it is held; its shadow moves with it.
+  lid.position.set(0, seam, -K.w / 2);
+  lid.userData.moves = true;
+  part(lid, mergeGeos([slab(K.t + 0.001, K.lid, K.w, 0, K.lid / 2 + 0.0008, K.w / 2)]), lidMat, 0, 0, 0);
+  g.add(lid);
+  var flame = buildFlame(function (color) {
+    return psxMaterial({ color: 0x000000, emissive: color, side: THREE.DoubleSide });
+  });
+  g.add(flame);
+  var S = LIGHTER_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
+  var lighter = registerProp("lighter", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
+    at.y + DRAWER_FLOOR + K.t / 2 + 0.001, at.z + S.z), S.yaw, K.mass, [steelMat, lidMat],
+    smallTinTuning({ r: K.w / 2, h: K.h }, {
+      // Taken by the middle and kept upright, whatever was tapped.
+      holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer, pitch: 1.12, loudness: 0.7,
+      torqueMul: 0.01, heldAngDamp: 6, boundRadius: 0.05, rollRadius: 0,
+      grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.06, servoKd: 0.006, servoCap: 0.4,
+        level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
+      colliders: [{ half: { x: K.t / 2, y: K.h / 2, z: K.w / 2 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
+    }));
+  lighter.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
+  lighter.group.quaternion.copy(lighter.spawnQuat);
+  worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
+    open: false, openFor: 0, burning: false, heat: 0, lid: 0 };
+}
+
 // An old storm lantern. Its light is in render/lampLight.js, its hook a magnet.
 function buildLantern() {
   var L = LANTERN, H = LANTERN_HOOK, segs = 10;
@@ -345,7 +389,7 @@ function buildLantern() {
       buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 0.4 }
     });
   lantern.restAngDamp = 0.5;
-  worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true };
+  worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true, oil: 1, litFor: 99, glow: 1 };
   // The hook: a plate on the ceiling, a rod, and a bend for the handle to sit in.
   var bend = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
     [new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), new THREE.Matrix4().makeTranslation(0, CABIN_CEILING_Y - H.y - 0.006, 0)],
@@ -714,4 +758,5 @@ export function buildProps() {
   buildNotebook();
   buildPillow();
   buildLantern();
+  buildLighter();
 }

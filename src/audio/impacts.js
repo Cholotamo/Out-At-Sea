@@ -23,6 +23,9 @@ import wrenchDrop03Url from "../assets/sounds/props/wrench_drop_03.mp3";
 import beddingThump01Url from "../assets/sounds/props/bedding_thump_01.mp3";
 import beddingThump02Url from "../assets/sounds/props/bedding_thump_02.mp3";
 import beddingThump03Url from "../assets/sounds/props/bedding_thump_03.mp3";
+import lighterClick01Url from "../assets/sounds/props/lighter_click_01.mp3";
+import lighterClick02Url from "../assets/sounds/props/lighter_click_02.mp3";
+import lighterClick03Url from "../assets/sounds/props/lighter_click_03.mp3";
 import doorSlamUrl from "../assets/sounds/door-hatch/door_slam.mp3";
 import hatchSlamUrl from "../assets/sounds/door-hatch/hatch_slam.mp3";
 import splashBig01Url from "../assets/sounds/water/splash_big_01.mp3";
@@ -61,6 +64,7 @@ import {
   IMPACT_CHAIR_RATE,
   IMPACT_TIN_MUL,
   IMPACT_TIN_RATE,
+  LIGHTER_CLICK_GAIN,
   MAGNET_CLICK_MUL,
   MAGNET_KNOCK_MUL,
   IMPACT_THUMP_CLOTH_MUL,
@@ -144,6 +148,13 @@ var GROUPS = {
     trims: IMPACT_WRENCH_TRIMS,
     gain: IMPACT_WRENCH_GAIN,
     counter: "wrench"
+  },
+  lighter: {
+    keys: ["imp_lighter_1", "imp_lighter_2", "imp_lighter_3"],
+    urls: [lighterClick01Url, lighterClick02Url, lighterClick03Url],
+    trims: [1.0, 1.0, 1.0],
+    gain: LIGHTER_CLICK_GAIN,
+    counter: "lighter"
   },
   thump: {
     keys: ["imp_thump_1", "imp_thump_2", "imp_thump_3"],
@@ -419,7 +430,7 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
       rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
       softMul: softMul,
       lowpassHz: lpHz,
-      layerMul: layerMul * IMPACT_TIN_MUL,
+      layerMul: layerMul * IMPACT_TIN_MUL * (prop.tuning.loudness || 1),
       label: isSoft ? "tin(soft)" : "tin"
     });
   }
@@ -522,6 +533,11 @@ export function notifyMagnetClick(prop, localX, localZ) {
 export function notifyMagnetRattle(prop, shake, localX, localZ) {
   var strength = clamp01(0.1 + shake * 0.35);
   return playMagnet(prop, strength, strength, localX, localZ, "rattle");
+}
+
+export function notifyLighterClick(strength, localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "lighter" });
 }
 
 export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) {

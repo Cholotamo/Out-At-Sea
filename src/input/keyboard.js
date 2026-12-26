@@ -1,7 +1,7 @@
 /**
  * @module input/keyboard
  * Desktop keyboard handlers (WASD/arrows, R clutch, T mode cycle, Q/E hand
- * switch, Enter/Space start) and normalized movement axis helper.
+ * switch, F use, Enter/Space start) and normalized movement axis helper.
  */
 
 import { runtimeState } from "../state/runtime.js";
@@ -10,6 +10,7 @@ import { inputState } from "../state/input.js";
 import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { abortPocketScrub } from "../interaction/pocket.js";
+import { useHeld } from "../interaction/use.js";
 import { menuKey } from "../startFlow.js";
 import { toggleAudioMute } from "../audio/index.js";
 
@@ -45,6 +46,7 @@ export function initKeyboard() {
     if ((k === "q" || k === "e") && !e.repeat && runtimeState.started) {
       setActiveHand(k === "q" ? -1 : 1);
     }
+    if (k === "f" && !e.repeat && runtimeState.started) useHeld(keyHold);
     if (k === "m" && !e.repeat && runtimeState.started) {
       toggleAudioMute();
     }

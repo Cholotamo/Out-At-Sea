@@ -69,6 +69,13 @@ Add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
 runs it. An entry binds a loose prop with compound colliders either to a hinged
 `fixture`, like the chair and the door, or to a fixed `hook` on the boat.
 
+## The lighter and the lantern
+
+- Not a `MAGNETS` entry: they never join, and the lantern can be anywhere, moving or in
+  the other hand. `src/physics/fire.js` runs it, with the lantern's oil.
+- The pull is only a hint: under half a newton, on the lighter alone, while the lantern
+  is dark.
+
 ## The lantern and its roof hook
 
 - The magnet only helps the hand bring the handle to the hook, from about 35 cm.

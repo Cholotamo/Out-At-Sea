@@ -78,6 +78,7 @@ import { applyJointForces, jointAngle, jointOmega, slides } from "./jointForces.
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
+import { putOut, stepFire } from "./fire.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
@@ -576,7 +577,7 @@ function applyWaterForces(prop) {
   // Something in several parts does not vanish from a hand that has hold of another one.
   if (heldAsWhole(prop)) prop.overboardTimer = 0;
   else if (prop.inWater) prop.overboardTimer += PHYS_DT;
-  if (prop.inWater && prop === worldState.lantern.prop) worldState.lantern.lit = false;   // until it is back on its hook
+  if (prop.inWater && prop === worldState.lantern.prop) putOut(worldState.lantern);
 }
 function resetForces(prop, wake) {
   partsOf(prop).forEach(function (part) {
@@ -958,6 +959,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         });
       });
       applyMagnets();
+      stepFire();
       settleDrawers();
       worldState.constrainedInteractables.forEach(function (item) {
         if (!item.body) return;

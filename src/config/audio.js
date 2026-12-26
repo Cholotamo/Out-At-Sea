@@ -176,6 +176,7 @@ export var IMPACT_CHAIR_MUL = 0.9;           // crate knock, a touch drier
 export var IMPACT_CHAIR_RATE = 1.1;
 export var IMPACT_TIN_MUL = 0.8;             // mug and can: small clank, lighter and higher
 export var IMPACT_TIN_RATE = 1.2;
+export var LIGHTER_CLICK_GAIN = 0.34;       // the lighter's lid and wheel, its only sound
 export var IMPACT_BOOK_RATE = 1.35;          // notebook: a small thump with a little wood knock in it
 export var IMPACT_BOOK_MUL = 0.75;
 export var IMPACT_BOOK_KNOCK_RATE = 2.0;

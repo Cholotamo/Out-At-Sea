@@ -153,7 +153,6 @@ export function hangUp(prop) {
   if (!m || !m.cfg.hook || m.connected) return;
   m.connected = true;
   m.parted = false;
-  if (prop === worldState.lantern.prop) worldState.lantern.lit = true;
   m.joint = physicsState.world.createImpulseJoint(
     globalThis.RAPIER.JointData.spherical(m.cfg.hook, m.cfg.spot), physicsState.boatBody, prop.body, true);
 }

@@ -26,6 +26,14 @@ export var LAMP_BASE_TAN = 0.16;         // half-width of the base's dark spot p
 export var LAMP_FLICKER = 0.045;         // share of the brightness that comes and goes
 export var LAMP_FAR_AWAY = 6;            // m from the eye: shadows then redrawn a side at a time
 
+/* ================= Oil ================= */
+export var LAMP_BURN_S = 60;             // a full lantern; 420 once accepted (docs/cabin-design.md)
+export var LAMP_LOW_OIL = 0.25;          // share of the oil below which it burns low
+export var LAMP_LOW = 0.42;              // brightness burning low; there is only that and full
+export var LAMP_EASE_S = 0.12;           // between one brightness and another
+export var LAMP_CATCH_LOW_S = 1.2;       // burns low this long after catching
+export var LIGHTING_FILLS = true;        // until there is an oil bottle, lighting it also fills it
+
 /* ================= Shadows ================= */
 export var SHADOW_EDGE = 0.05;           // m either side of a shadow's edge that is dotted
 /** Cheaper and cheaper, stepped through only while the game runs slowly. */

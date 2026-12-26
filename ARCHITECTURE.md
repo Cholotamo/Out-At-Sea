@@ -42,7 +42,9 @@ src/
     cabin.js                  Cabin/companionway/porthole dimensions, isInsideCabin(), standingLevelY() (deck, steps slope, cabin floor)
     lightShafts.js            Light shaft strength, fades and dust amounts
     lantern.js                Lantern size & roof hook, lamp light, dotted shadow edges, shadow quality levels
+    lighter.js                Lighter size, spawn, distances & times for opening, striking and catching, its slight pull, flame & tint
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
+    fire.js                   Lantern oil & flame (full, low, out), putting out, and the lighter that lights it
     furniture.js              Fixed furniture as one list of solid boxes (drawn, collided and walked round from the same data), chair, mug, can & pillow size & spawn
     drawers.js                The drawer unit's three drawers: size, slide, latch, friction, hand depth, body push; notebook size & start
     figure.js                 Both figures' limbs and joints; the NPC's weight, balance, pain, spawn; `PLAYER_FIGURE`: steps, bowing, turning
@@ -88,6 +90,7 @@ src/
     renderer.js               WebGLRenderer, scene, unified boatRoot (scaled boat + unscaled boatWorldParts), camera, 240p RT, resize
     ps1Material.js            Custom Gouraud/snap shader, boat-local hatch discard, GPU wave vertex shader, sun shadow map with dotted edges, both shadow passes (LAYER_NO_SHADOW / LAYER_SHADOW_ONLY in config/boat.js)
     lampLight.js              The lantern's light: shared lamp uniforms & GLSL, six-sided shadow map in the boat's frame, slow-frame shadow quality
+    lighterFlame.js           The lighter's lid, flat flame, dotted halo and near tint (part of every psxMaterial)
     shadowCasters.js          Bakes fixed parts and each moving object into shared shadow-only shapes at boot
     glsl.js                   Shared shader snippets: Bayer dots, stepped dither, depth packing
     retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
@@ -103,7 +106,7 @@ src/
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
     figure.js                 The NPC, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, notebook, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, notebook, lighter, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
@@ -153,6 +156,7 @@ src/
     clutch.js                 Grab modes (rotate / window-wipe / table-wipe; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
     cues.js                   3D mode cue shape, DOM grab reticles, in-reach pulse highlight
     orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
+    use.js                    Use: a lone tap (or F) on a held object that has a function of its own
 
   input/
     keyboard.js               WASD/arrows, R grab-mode motion, T grab-mode change, Q/E hand switch, M audio mute, Enter/Space start
@@ -229,6 +233,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Cabin furniture: bunk, counter, funnel casing, table, shelf, the drawer unit's case (fixed); the chair (loose prop); fiddles; `"bedding"` surface thumps and brushes instead of the prop's own sound | `src/config/furniture.js`, `src/world/furniture.js`, `src/world/props.js`, `src/physics/world.js`, `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Mug & can (small tinware: pocketable, `sound: "tin"`, scaled-down wrist torque, `rollRadius` for rolling sound; the mug's grip is `level`) | `src/world/props.js`, `src/interaction/handHelpers.js` (`gripPitch()`), `src/audio/impacts.js`, `src/audio/continuous.js` |
 | Drawers (`preset: "drawer"`, prismatic: `slides()`, so angle and speed are metres and m/s; `colliderSpecs` for the box; dry friction holds them in the swell; meet loose things only, never the case) and the notebook (`sound: "book"`, `startsIn` puts it back in its drawer) | `src/config/drawers.js`, `src/world/drawers.js`, `src/physics/drawers.js`, `src/physics/jointForces.js`, `src/physics/handPhysics.js` (hand pulls level), `src/player/movement.js`, `src/audio/continuous.js`, `src/audio/impacts.js`, `src/audio/playerSounds.js` |
+| Use, lantern oil and lighter (`worldState.lantern`: `lit`, `oil`, `glow`; `worldState.lighter`). The lantern is only as bright as `glow`; `lit` says whether it burns | `src/interaction/use.js`, `src/physics/fire.js`, `src/render/lighterFlame.js`, `src/render/lampLight.js`, `src/config/lantern.js`, `src/config/lighter.js`, `src/input/touchGestures.js`, `src/input/keyboard.js` |
 | The figure, limp: every limb is its own free prop, so grabbing, water and shoving work per limb and each hand can hold a different one. Shared, for any prop in several parts (`prop.whole`): `heldAsWhole()`, `sameThing()`, respawn, one drag sound (hips), no CCD (it pulls joints apart). A hand pulls it with a fixed strength (`prop.hand`), and the pull slows your walk (`tuning.pullLoad`); it stretches further before slipping from a hand (`tuning.breakDist`, `strainDist`, `strainTime`) | `src/config/figure.js`, `src/world/figure.js`, `src/physics/figure/joints.js`, `src/physics/world.js`, `src/physics/handPhysics.js`, `src/physics/bodyPush.js`, `src/player/movement.js`, [design notes](docs/figure-design.md) |
 | The figure, braced (`worldState.figure.braced`, `brace` 0..1): starts when held up straight with a foot on the floor; ends by a blow, a lean, or losing the floor. Joints aim for the recorded pose, plus a limited hidden push that is firmer the longer nothing upsets it (`sure` 0..1) | `src/config/figure.js` (`FIGURE_BRACE`, `FIGURE_STEADY`), `src/physics/figure/balance.js`, `src/physics/figure/joints.js` |
 | The figure staggering (`figure.step`, `striding`, `stagger`, `steps`): steps when its weight heads past its feet, tidies its feet once steady, goes limp after too many. Walking, it only catches itself when it is off from where the recording has it | `src/config/figure.js` (`FIGURE_STAGGER`), `src/physics/figure/steps.js`, `src/physics/figure/balance.js` |

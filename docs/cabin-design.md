@@ -100,8 +100,8 @@ Two commits: mug and can first, then the pillow by itself.
 Built, phone check pending.
 - An old storm lantern in worn brass: round base, glass, wire cage, hoop handle.
   About 30 cm tall and 1.2 kg.
-- Always lit. Overboard it goes out, sinks, and returns to its hook lit. Turning
-  it on and off is a later feature.
+- Lit from the start. Overboard it goes out, sinks, and returns to its hook. Oil and
+  putting it out and lighting it: see Drawers and what is in them.
 - Warm light with a slow, barely noticeable flicker, steady under reduced motion.
   The light shafts must still show beside it.
 - Its light behaves as expected: it casts real shadows, and walls, furniture and
@@ -131,10 +131,11 @@ Built, phone check pending.
 
 ### Drawers and what is in them (agreed 2026-12-26)
 Four slices, a phone check after each:
-1. **Built (v0.23.0), awaiting the phone verdict.** The three working drawers, with the
+1. **Built (v0.23.0), phone verdict good (2026-12-26).** The three working drawers, with the
    notebook inside.
-2. The use gesture, lantern oil, and the lighter. Until slice 3, lighting the
-   lantern also refills it.
+2. **Built (v0.24.0), awaiting the phone verdict.** The use gesture, lantern oil, and the
+   lighter. Until slice 3, lighting the lantern also refills it (`LIGHTING_FILLS`). It burns
+   low for its last quarter. The minute is `LAMP_BURN_S`; make it 420 once accepted.
 3. The oil bottle and glass sounds.
 4. The compass.
 
@@ -165,7 +166,8 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
 - **Lighter:** closed and dark until near the lantern, then it sparks, burns, and the
   lantern catches after about a second, coming up low, then full. An empty lantern
   never catches. Works wherever the lantern is, the other hand included, with a very
-  slight magnet pull felt by the lighter only.
+  slight magnet pull felt by the lighter only. Only a dark lantern opens it, only in the
+  hand; it stays open beside the one it lit until taken away or let go.
   - Its only sound is its click. The lantern catching or going out is silent.
     Knocked, it clinks like the compass, a small metal clank pitched up.
   - Its flame is a few bright flat shapes with a dotted halo, and tints things within

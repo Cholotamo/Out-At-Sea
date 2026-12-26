@@ -39,6 +39,7 @@ import { characterScreen } from "./character/screen.js";
 import { TEXTURES, wear, wearing } from "./character/textures.js";
 import { updatePlayerFigure } from "./player/figure/index.js";
 import { renderShadowMap } from "./render/ps1Material.js";
+import { updateLighterFlame } from "./render/lighterFlame.js";
 import { updateLampLight } from "./render/lampLight.js";
 import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js";
 import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
@@ -202,6 +203,8 @@ export function installTestHook() {
       playerFeetWorld: playerFeetWorld,
       magnets: worldState.magnets,
       lantern: worldState.lantern,
+      lighter: worldState.lighter,
+      updateLighterFlame: updateLighterFlame,
       colliders: worldState.colliders,
       sceneState: sceneState,
       respawnProp: respawnProp,
