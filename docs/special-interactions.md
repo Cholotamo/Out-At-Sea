@@ -65,9 +65,37 @@ Design notes. Status: **chair and door built, phone verdict good (2026-12-24).**
 
 ## Adding another
 
-Add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
+First say the five things under Agreed: which object, which spot, when it takes hold, what it
+does, what releases it. Then pick the kind:
+
+| | Joining | Held tool |
+| --- | --- | --- |
+| Built so far | Chair and door, lantern and hook | Lighter and fuse, oil bottle and filler |
+| After letting go | Stays joined | Over |
+| The other thing | A hinged fixture or a fixed hook on the boat | A loose object, anywhere, even in the other hand |
+| What it does | Holds, by contact, friction or a joint | Acts while held there: lights, pours |
+| Pull | A limited force of its own | The hand's own spring, moved over |
+| Parts when | Pulled out of the magnet's reach; off a hook, by the hand alone | The hand aims away, or the job is done |
+
+**Joining:** add an entry to `MAGNETS` in `src/config/magnets.js`; `src/physics/magnets.js`
 runs it. An entry binds a loose prop with compound colliders either to a hinged
 `fixture`, like the chair and the door, or to a fixed `hook` on the boat.
+
+**Held tool:** there is no list to add to yet. Each has its own step (`src/physics/fire.js`,
+`src/physics/pour.js`) and settings, and works in the same order: find the place and pose on
+the target, ask how much of the tool the target has (`handOff()`, `drawAt()`), draw it there
+(`drawTo()`), turn it by `prop.tip`, and act only once it is settled in place. Keep to one
+fixed, visible place on the target: pouring anywhere round the lantern felt wrong.
+
+**When a third held tool comes** (likely the can opener, [cabin-design.md](cabin-design.md)),
+make that shared part general first, as its own change with no difference in feel:
+
+- Move `handOff()`, `drawAt()`, `drawTo()` and `DRAW` out of the lantern's files into their own.
+  They take any target body already, but sit in `fire.js` and `config/lantern.js`.
+- `wayOut()` and `goRound()` assume a round target with fittings about its own y; move them
+  only if the new target is like that.
+- Leave what each tool does once there in its own file, and do not merge the two kinds: a
+  joint that must hold by itself and a pull that must let go easily want opposite things.
 
 ## The lighter and the lantern
 
