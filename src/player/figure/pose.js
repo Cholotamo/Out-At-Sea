@@ -15,7 +15,7 @@ import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { capElbow, capUnder, peekWorld } from "../peek.js";
+import { bodyPeek, capElbow, capUnder, peekWorld } from "../peek.js";
 import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { clearOfRail, overTheEdge } from "./rail.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
@@ -125,7 +125,7 @@ function bringAlong(foot, hip, ankle) {
 export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
   var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
-  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag, peek = player.peek;
+  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag, peek = bodyPeek();
   // Leaning on the rail the chest stays nearly square to it, and the head does the turning.
   var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + yaw : view;
   chest += wrap(square + wrap(view - square) * P.peekTwist - chest) * smooth(peek.by * 1.5);
@@ -139,7 +139,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   }
   turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
   turned(L.chest.turn, chest, bend).multiply(rec.chest);
-  // Bent over the rail, out towards the sea.
+  // Bent over the rail, out towards the sea, or over a drawer.
   var over = new V(), ahead = 0;
   if (peek.tip) {
     boatLocalToWorldDir(peek.rail, over).setY(0).normalize();

@@ -16,6 +16,7 @@ import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
+import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
 
@@ -61,6 +62,8 @@ export function updatePeek(dt) {
   if (!(Math.hypot(player.x - k.lastX, player.z - k.lastZ) < 0.5)) {   // put somewhere else
     k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = k.toes = 0;
     k.over = false;
+    var d = k.drawer;
+    d.x = d.y = d.z = d.vx = d.vy = d.vz = d.by = d.tip = 0; d.into = null;
   }
   k.lastX = player.x; k.lastZ = player.z;
   var rail = wanted(railAhead(lx, lz), down, lx, lz);
@@ -72,9 +75,10 @@ export function updatePeek(dt) {
   if (dt <= 0) return;
   var out = mix(P.out, rail.high) * by, w = runtimeState.reducedMotion ? P.springGentle : P.spring;
   // Down along an arc, as a back bends: hardly at first.
-  spring("x", rail.x * out); spring("z", rail.z * out);
-  spring("y", -mix(P.drop, rail.high) * by * (rail.high > 0.5 ? 1 : by));
-  function spring(axis, to) {
+  spring(k, "x", rail.x * out); spring(k, "z", rail.z * out);
+  spring(k, "y", -mix(P.drop, rail.high) * by * (rail.high > 0.5 ? 1 : by));
+  updateDrawerPeek(spring);
+  function spring(k, axis, to) {
     // Critically damped, solved exactly, so it is the same at any frame rate.
     var v = "v" + axis, off = k[axis] - to, c = k[v] + w * off, e = Math.exp(-w * dt);
     k[axis] = to + (off + c * dt) * e;
@@ -95,8 +99,11 @@ export function peekWalkFactor(x, z) {
 
 /** Where the eyes are from where they would be upright, in world directions. */
 export function peekWorld() {
-  return boatLocalToWorldDir(player.peek);
+  var k = player.peek, d = k.drawer;
+  return boatLocalToWorldDir({ x: k.x + d.x, y: k.y + d.y, z: k.z + d.z });
 }
+/** The peek the body bends for: into a drawer, or over the rail. They are never near each other. */
+export function bodyPeek() { return player.peek.drawer.by ? player.peek.drawer : player.peek; }
 
 /** How far aside it looks along the rail: -1 left .. 1 right. */
 function lookAside() {

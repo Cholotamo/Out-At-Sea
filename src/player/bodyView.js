@@ -15,6 +15,7 @@ import { LAYER_BODY_VIEW, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BODY_VIEW as B } from "../config/figure.js";
 import { boatState } from "../state/boat.js";
 import { inputState } from "../state/input.js";
+import { bodyPeek } from "./peek.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -54,7 +55,7 @@ function partAt(name, out) {
   var figure = player.figure, limbs = figure.pose.limbs;
   if (name === "middle") {   // between the head and the feet, wherever it leans
     return out.copy(limbs["left foot"].at).add(limbs["right foot"].at).multiplyScalar(0.5).add(limbs.head.at).multiplyScalar(0.5)
-      .setY(limbs.head.at.y * 0.53).lerp(limbs.chest.at, player.peek.by * 0.7);   // over the rail, it is the upper half that matters
+      .setY(limbs.head.at.y * 0.53).lerp(limbs.chest.at, bodyPeek().by * 0.7);   // over the rail, it is the upper half that matters
   }
   if (name === "left hand" || name === "right hand") {
     var side = name === "left hand" ? -1 : 1;

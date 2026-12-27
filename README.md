@@ -21,6 +21,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered
 - Pull close, then push far quickly: throw
 - At the rail, look down over it: you lean out (the same on PC)
+- Look into a drawer pulled right out: you lean over it (the same on PC)
 
 ## PC controls
 
@@ -70,7 +71,7 @@ npm run test:peek    # Playwright peek checks: over the rail by gaze, from the d
 npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea
-npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds
+npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds, leaning over one
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
 npm run test:figure  # Playwright NPC checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, hit reactions & falling, holding where it hurts and aches, no arm behind its back, hard landings, getting up, wriggling loose, coming when tapped, walking as recorded
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door

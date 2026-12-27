@@ -96,7 +96,7 @@ try {
       t.setHeldDepthTarget(hold.depthTarget - 0.4); h.step(60); o.full = h.out(d);
       const p = h.at(d); o.true = Math.hypot(p.y - d.joint.anchor.y, p.z - d.joint.anchor.z);
       h.drop(); h.step(120); o.left = h.out(d);
-      h.stand(0.75, 3.2); o.again = h.take(d);
+      h.stand(0.75, 3.2); o.lean = t.player.peek.drawer.by; o.again = h.take(d);   // from leaning over it
       t.setHeldDepthTarget(h.hold().depthTarget + 0.42); h.step(80); h.drop(); h.step(60); o.back = h.out(d);
       return o;
     });
@@ -171,7 +171,7 @@ try {
     assert.ok(o.part > 0.15 && o.part < 0.25, `${name}: follows the hand ${s}`);
     assert.ok(o.full > 0.34 && o.full < 0.355 && o.true < 0.003, `${name}: runs true to its stop ${s}`);
     assert.ok(Math.abs(o.left - o.full) < 0.005, `${name}: stays where it is left ${s}`);
-    assert.ok(o.back < 0.005, `${name}: pushed shut by hand ${s}`);
+    assert.ok(o.lean > 0.98 && o.back < 0.005, `${name}: pushed shut by hand ${s}`);
   });
   console.log('[PASS] Each drawer is held where tapped, pulls out to its stop, stays, and pushes shut');
   assert.ok(r.carried < 0.06, `the drawer brings the notebook along (${r.carried})`);
@@ -199,6 +199,43 @@ try {
   assert.ok(w.hi - w.lo > 0.05, `rough waves slide an open one (${w.lo} to ${w.hi})`);
   assert.ok(w.shut < 0.01 && Math.abs(w.book) < 0.11, `the latch holds, the notebook stays in (${w.shut}, ${w.book})`);
   console.log('[PASS] Slides in rough waves, latched ones hold');
+
+  // Peeking into an open drawer: by looking into it, with free or small hands, and only when it is pulled right out.
+  const lean = await open('?test=1');
+  const n = await lean.evaluate(() => {
+    const h = window.h, t = h.t, l = t.player, k = l.peek.drawer, out = {}, mid = h.drawer[1];
+    const aim = (d, dx = 0.2) => { const p = h.at(d), e = { x: l.x, y: l.feetY + 1.65, z: l.z }; l.yaw = Math.atan2(e.x - p.x - dx, e.z - p.z); l.pitch = Math.atan2(p.y + 0.05 - e.y, Math.hypot(p.x + dx - e.x, p.z - e.z)); };
+    const fresh = (d, m, x = 0.75, z = 3.2) => { h.drop(); h.drawer.forEach((o) => h.slide(o, 0)); h.slide(d, m); h.stand(x, z, -Math.PI / 2, 0); h.step(40); };
+    const by = (count = 60) => { h.step(count); return +k.by.toFixed(2); };
+    t.setSeaCalm(true);
+    out.open = h.drawer.map((d) => {
+      fresh(d, 0.35); const e0 = { ...t.eyePos() }; aim(d); let last = 0, jump = 0; h.step(60, () => { jump = Math.max(jump, Math.abs(k.y - last)); last = k.y; });
+      // How much of the floor behind the front its top edge hides from the eyes.
+      const p = h.at(d), hides = (e) => { const lip = p.x + 0.011 - e.x, up = e.y - p.y - 0.106; return Math.max(0, lip / up * 0.19); };
+      const o = { by: k.by, jump, down: k.y, feet: l.x, before: hides(e0), after: hides(t.eyePos()) };
+      l.pitch = -1.45; o.near = by(); l.pitch = 0; o.up = by(); return o;
+    });
+    fresh(mid, 0.25); aim(mid); out.half = by();
+    fresh(mid, 0.35); aim(mid); by(); h.slide(mid, 0.25); aim(mid); out.slidIn = by(); h.slide(mid, 0.15); out.shutting = by();
+    fresh(mid, 0.35); aim(mid, 0.5); l.pitch = -0.75; out.caseTop = by();
+    fresh(mid, 0.35); aim(mid); by(); l.yaw += 1.8; out.away = by();
+    fresh(mid, 0.35, 0.1); aim(mid); out.far = by();
+    fresh(mid, 0.35, 1.3, 2.1); aim(mid); out.side = by();
+    // Taking hold of it stands you up again, and that does not move it.
+    fresh(mid, 0.35); aim(mid); by(); out.took = h.take(mid, 0.07, 0.1); let least = 9; h.step(80, () => { least = Math.min(least, h.out(mid)); });
+    out.grab = { by: k.by, held: !!h.hold(), least };
+    const hold = (name) => { fresh(mid, 0.35); const p = h.prop(name), q = t.eyePos().addScaledVector(t.lookDir(), 0.6); h.place(p, q.x, q.y, q.z); t.grabProp({ prop: p, point: q.clone(), dist: 0.6 }, 'touch', 1);
+      h.step(20); aim(mid); const v = by(); return { v, held: !!t.holdForProp(p), pair: !!t.holdList()[0].pairPartner }; };
+    out.mug = hold('mug'); out.crate = hold('crate');
+    return out;
+  });
+  const nj = JSON.stringify(n);
+  n.open.forEach((o) => assert.ok(o.by > 0.98 && o.near > 0.98 && o.up < 0.02 && o.down < -0.25 && o.jump < 0.06 && Math.abs(o.feet - 0.75) < 0.01 && o.after < o.before / 2, `leans over it, sees behind its front, and comes up ${nj}`));
+  assert.ok(n.half === 0 && n.slidIn > 0.98 && n.shutting < 0.02, `only right out, but not lost to a little sliding ${nj}`);
+  assert.ok(n.caseTop === 0 && n.away < 0.02 && n.far === 0 && n.side > 0.98, `only by looking into it from close by, the side too ${nj}`);
+  assert.ok(n.took === 'middle drawer' && n.grab.held && n.grab.by < 0.02 && n.grab.least > 0.33, `taking hold of it ends the lean and leaves it open ${nj}`);
+  assert.ok(n.mug.held && n.mug.v > 0.98 && n.crate.held && n.crate.pair && n.crate.v === 0, `with a mug, not with a crate ${nj}`);
+  console.log('[PASS] Peeking into an open drawer');
 
   const loud = await open('?test=1', true);
   const s = await loud.evaluate(() => {

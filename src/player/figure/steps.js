@@ -18,6 +18,7 @@ import {
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
+import { bodyPeek } from "../peek.js";
 import { worldState } from "../../state/world.js";
 import { insideBulwark, WALL_HALF } from "../../world/hull.js";
 
@@ -92,7 +93,7 @@ function home(foot, yaw) {
   return settle(_to, yaw);
 }
 /** How far it bows to look at the floor right in front of it, 0..1. */
-export function bow() { return smooth((-player.pitch - P.bowFrom) / P.bowOver) * (1 - player.peek.by); }   // peeking, it leans out instead
+export function bow() { return smooth((-player.pitch - P.bowFrom) / P.bowOver) * (1 - bodyPeek().by); }   // peeking, it leans out instead
 
 function lift(foot, time) {
   foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time: time };

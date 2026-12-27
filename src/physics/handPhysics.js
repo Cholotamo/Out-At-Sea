@@ -354,14 +354,21 @@ export function computeHandTarget(hold) {
   var camRight = new THREE.Vector3(
     Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
   var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
-  var reach = hold.depth, level = 0;
+  var reach = hold.depth, level = 0, away = player.yaw;
   if (hold.prop.kind === "constrained" && slides(hold.prop)) {
     // Pulled level. Along the look, down at a low drawer, the hand would mostly rise.
     reach = hold.reach;
     level = hold.depth - hold.tookDepth;
+    away += hold.lean.turn;
   }
-  var target = eyePos().addScaledVector(lookDir(), reach)
-    .addScaledVector(new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), level)
+  var from = eyePos();
+  if (hold.prop.kind === "constrained") {
+    // Taking a drawer ends the lean over it. That must not move the hand, or the drawer.
+    var now = player.peek.drawer, then = hold.lean;
+    from.add(boatLocalToWorldDir({ x: then.x - now.x, y: then.y - now.y, z: then.z - now.z }));
+  }
+  var target = from.addScaledVector(lookDir(), reach)
+    .addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level)
     .addScaledVector(camRight, effLat)
     .addScaledVector(camUp, effVert);
   // A pair's centre rides that target (centred, in

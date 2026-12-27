@@ -11,7 +11,7 @@ import { PEEK as C } from "../../config/peek.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
-import { alongRail, capOver, capPoint, capRest, capWithin } from "../peek.js";
+import { alongRail, bodyPeek, capOver, capPoint, capRest, capWithin } from "../peek.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3;
@@ -150,8 +150,8 @@ export function leanToGrips(hands, shoulder, dt) {
   hands.tip = Math.min(P.tipMost, Math.max(P.tipLeast, P.tipLevel - hands.rise * P.tipLow), hands.tip);
   hands.crouch = Math.max(0, Math.min(P.crouchMost, down - P.torso * (1 - Math.cos(hands.tip))));
   hands.hips = Math.max(-P.hipsBack, Math.min(P.hipsAhead, flat - P.torso * Math.sin(hands.tip)));
-  // Out over the rail it is bent already, and lies on that: the arm does the rest.
-  var upright = 1 - player.peek.by;
+  // Out over the rail, or a drawer, it is bent already: the arm does the rest.
+  var upright = 1 - bodyPeek().by;
   hands.tip *= upright; hands.crouch *= upright; hands.hips *= upright;
   // At the end of its reach the other foot goes ahead, unless that is only for a moment.
   if (side) hands.brace.side = -side;

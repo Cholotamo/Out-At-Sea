@@ -1,7 +1,7 @@
 # Peeking
 
-Agreed 2026-12-26. Status: **slice 1, the rail, built (v0.27.0), awaiting the phone verdict.** Slice 2, the
-drawers, is not built. Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-26. Status: **slice 1, the rail, built (v0.27.0) and liked. Slice 2, the drawers, built (v0.30.0),
+awaiting the phone verdict.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 
 Inspired by the lean in Thief Gold, but without its button: the game tells from the gaze that you want to look
 over something.
@@ -13,8 +13,9 @@ over something.
 - **The rail: over the sea or down at your feet?** You lean out only when your gaze came down across the sea to the
   rail. If it was already on the deck, you stay upright, also when you then walk up or turn to the rail. To see
   your feet after leaning out: look up or step back, then down again.
-- **Drawers (slice 2):** looking into an open drawer from close by is enough, since you already look down at one as
-  you open it. Its front, the case top and the floor beside it do nothing. If it shuts, you come back up.
+- **Drawers (slice 2, simplified 2026-12-27):** the middle of the view on the inside of a drawer that is pulled right
+  out, from close by, in front or beside it. Its front, the case top and the floor beside it do nothing. It starts at 90% open
+  and lasts until it is less than 60% open, so that a little sliding in the swell does not matter.
 - **Not round corners.** Looking at a door frame does not say whether you want to see past it.
 
 ## How far
@@ -23,8 +24,8 @@ over something.
 - **The bow** (1.5 m): up on your toes, chin over the rail; a bit more of the near water. In between, in between.
 - **The stern** as at the bow, its rail being as high. Until v0.28.0 you could not get within a metre of it.
 - **Not right over the stem,** where the forestay would be in your face. A step to either side it works.
-- **In a drawer (slice 2)** two things hide what is in it. Look at the near part and you lean over the front; look
-  at the back and you bend low to see in under the case.
+- **In a drawer (slice 2)** one lean, forward and down, from the hips and without crouching; further down for a lower
+  drawer. First agreed were two, over the front and low in under the case, but measured, one shows nearly all of the floor.
 
 ## How it feels
 
@@ -36,12 +37,15 @@ over something.
 
 - **What you hold comes along,** the crate too. Reach is measured from the eyes, wherever they are. A held thing
   goes over the rail, not through it, both ways.
-- **No peek while dragging the chair,** or, in slice 1, while holding a door, a hatch or a drawer.
-- **In slice 2 a drawer in the hand may be peeked into while it opens.** Then the pull must be measured from where the eyes
-  would be upright, so that the lean never moves the drawer, whether it is pulled by pinching or by looking down.
+- **No peek while dragging the chair,** or while holding a door, a hatch or a drawer; into a drawer, also not with
+  something in both hands, such as the crate.
+- **Taking hold of a drawer ends the lean over it** (2026-12-27; peeking while still pulling was dropped as needless).
+  Coming up must not move the hand, or it would pull the drawer along: a held drawer is measured from where the eyes were
+  when it was taken, and "away" is from the feet to the drawer, the view being nearly straight down (`leanNow()`).
 - **You grab only what you can see and reach** from where your eyes are.
 - **The player's figure does the same:** bent at the hips, its head where the eyes are.
-- **Only an empty hand rests on the edge.** With one hand full the other rests; with both full neither does.
+- **Nothing rests on a drawer;** the arms just hang.
+- **Only an empty hand rests on the rail's edge.** With one hand full the other rests; with both full neither does.
   The further out you lean, the nearer the rail's outer edge it holds on (2026-12-26). Along the rail the hands go one after
   the other, each staying put in between.
 - **The solid body stays upright** at the feet, or it would snag on the rail and push drawers shut.
@@ -49,7 +53,7 @@ over something.
 ## Slices
 
 1. The rail: view, hands and figure together.
-2. The drawers, both blind spots.
+2. The drawers.
 3. Later, if it is liked: the open fore hatch, the bunk, the table, the cupboards.
 
 ## Learned while building

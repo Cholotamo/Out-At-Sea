@@ -150,7 +150,7 @@ The small picture, for testing, that shows the player's figure from outside whil
 _Avoid_: Third person, mirror, body mode
 
 **Peek**:
-Leaning the eyes over a low edge, or in under one, to see what it hides, as when looking over the rail at the sea below. The gaze alone brings it on and ends it. The hands and the player's figure go along; the feet stay.
+Leaning the eyes over a low edge to see what it hides, as when looking over the rail at the sea below, or into an open drawer. The gaze alone brings it on and ends it. The hands and the player's figure go along; the feet stay.
 _Avoid_: Lean (which the figure also does to reach things), look mode, peak
 
 **Rest hand**:

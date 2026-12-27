@@ -1,7 +1,7 @@
 /**
  * @module config/peek
  * Peeking over the rail: when the gaze brings it on, how far the eyes go, and how fast
- * (player/peek.js; docs/peek-design.md). Metres, radians and seconds; `low` is for the rail
+ * (player/peek.js, player/drawerPeek.js; docs/peek-design.md). Metres, radians and seconds; `low` is for the rail
  * amidships, `high` for the one at the bow, blended by its height above the deck.
  */
 
@@ -46,4 +46,16 @@ export var PEEK = {
   armSpare: 0.16,                      // and this much more before leaning out, or to keep clear of the face
   armOver: 0.05,                       // the arm itself passes this far above the cap's outer edge
   overClear: 0.08                      // a held thing passes this far above the cap
+};
+
+/** Peeking into a drawer (player/drawerPeek.js). `open`, `shut`: share of its way out from which it starts, and at which it ends. */
+export var DRAWER_PEEK = {
+  open: 0.9, shut: 0.6,
+  near: 0.85,                          // the player this far at most from where the eyes would go
+  facing: 0.1,                         // and stays turned to it: cosine between the view and the way there
+  slack: 0.08,                         // once in, the gaze may stray this far past the drawer's edges
+  inside: 0.04,                        // the eyes go over this place, in from the front
+  out: 0.36,                           // this far at most
+  over: 0.5, dropMost: 0.45,           // and down to this far above the drawer, but no further than this
+  back: 0.62                           // from hips to eyes: how much it bends for that
 };
