@@ -121,6 +121,13 @@ function bringAlong(foot, hip, ankle) {
   ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
 }
 
+/** Where an empty hand rests on this side when seated: on the table, or else on the thigh. */
+function restSeated(side, thigh) {
+  var sit = player.sit, T = P.sitTable, s = Math.sin(sit.face), c = Math.cos(sit.face);
+  if (!sit.plan.table) return new V(0, -THIGH * P.sitThigh, -P.sitThighUp).applyQuaternion(thigh.turn).add(thigh.at);
+  return boatLocalToWorldDir({ x: -s * T.ahead + c * side * T.aside, y: T.up, z: -c * T.ahead - s * side * T.aside });
+}
+
 /** Pose every limb for this frame. `feet`: where the player stands, in the world. */
 export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
@@ -129,6 +136,9 @@ export function poseBody(pose, steps, hands, feet, dt) {
   // Leaning on the rail the chest stays nearly square to it, and the head does the turning.
   var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + yaw : view;
   chest += wrap(square + wrap(view - square) * P.peekTwist - chest) * smooth(peek.by * 1.5);
+  // Seated, the hips stay as the seat has them, and chest and neck share a look aside.
+  var sit = player.sit, w = smooth(sit.low);
+  chest += wrap(hips + wrap(view - hips) * P.sitTwist - chest) * w;
   var bend = -player.pitch * (player.pitch > 0 ? P.lookBack : P.lookDown) + P.bow * bow();
 
   // A little uphill against the roll, like anyone keeping their feet.
@@ -140,13 +150,27 @@ export function poseBody(pose, steps, hands, feet, dt) {
   turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
   turned(L.chest.turn, chest, bend).multiply(rec.chest);
   // Bent over the rail, out towards the sea, or over a drawer.
-  var over = new V(), ahead = 0;
+  var over = new V(), ahead = 0, face = sit.face + yaw;
   if (peek.tip) {
     boatLocalToWorldDir(peek.rail, over).setY(0).normalize();
     ahead = -(over.x * Math.sin(view) + over.z * Math.cos(view)) * peek.tip;
     over.crossVectors(UP, over);
     L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, peek.tip * P.tipHips));
     L.chest.turn.premultiply(_q.setFromAxisAngle(over, peek.tip));
+  }
+  if (w) {
+    // Bent as far as brings the eyes to where they are: over the table, or aside. And forward on the way down and up.
+    boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, over).setY(0);
+    var rise = P.sitRise * Math.sin(Math.PI * w) * P.sitTorso;
+    over.x -= Math.sin(face) * rise; over.z -= Math.cos(face) * rise;
+    var tip = Math.min(P.sitTip, Math.asin(Math.min(1, over.length() / P.sitTorso)));
+    if (tip > 1e-4) {
+      over.normalize();
+      ahead -= (over.x * Math.sin(view) + over.z * Math.cos(view)) * tip;
+      over.crossVectors(UP, over);
+      L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, tip * 0.4));
+      L.chest.turn.premultiply(_q.setFromAxisAngle(over, tip));
+    }
   }
   L.head.turn.setFromAxisAngle(UP, view).multiply(_q.setFromAxisAngle(RIGHT,
     Math.max(player.pitch, -bend - Math.max(0, ahead) - P.neck)));
@@ -161,6 +185,14 @@ export function poseBody(pose, steps, hands, feet, dt) {
 
   // Towards what is held. This may take the head off the camera: only the shadow shows it.
   [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
+  if (w) {   // and its hips on the seat, wherever that puts its head
+    // Over it well before they are down on it, or they would pass through its back.
+    boatLocalToWorldDir({ x: Math.sin(sit.face) * P.sitBack, y: P.sitHip, z: Math.cos(sit.face) * P.sitBack }, _p);
+    var above = smooth(sit.low * 2.5), high = L.pelvis.at.y + (_p.y - L.pelvis.at.y) * w;
+    L.pelvis.at.lerp(_p, above).y = high;
+    L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+    L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+  }
   function shoulder(side, out) {
     return (out || new V()).set(SHOULDER[0] * side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
   }
@@ -216,7 +248,8 @@ export function poseBody(pose, steps, hands, feet, dt) {
     upper.long = fore.long = 1;
     var hand = hands.all[i], thigh = L[side + "thigh"];
     var swinging = new V(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
-    restOnThigh(hands, hand, new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
+    restOnThigh(hands, hand, sit.phase && sit.by > P.sitHands ? restSeated(foot.side, thigh)
+      : new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), steps.walk);
     restOnCap(hands, hand, feet, dt);
     // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
     var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);

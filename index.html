@@ -399,7 +399,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.31.0</div>
+      <div class="version" id="version">v0.32.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5234,7 +5234,7 @@ three/build/three.module.js:
       lastZ: NaN,
       drawer: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, rail: null, into: null, full: null }
     },
-    sit: { phase: "", by: 0, low: 0, x: 0, y: 0, z: 0, vlow: 0, vx: 0, vy: 0, vz: 0, tilt: new THREE.Quaternion(), chair: null, want: null },
+    sit: { phase: "", by: 0, low: 0, x: 0, y: 0, z: 0, vlow: 0, vx: 0, vy: 0, vz: 0, tilt: new THREE.Quaternion(), face: 0, chair: null, want: null },
     figure: null,
     bobY: 0,
     // Boat-local Y of the surface under the feet — the standing
@@ -12658,6 +12658,26 @@ three/build/three.module.js:
     // the way the elbow points of an arm reaching out over the rail: aside, up
     armThick: 0.06,
     // an arm lying on the cap: its middle is this far off it
+    // Sitting (docs/sitting-design.md). From the middle of the seat, the way it faces.
+    sitHip: 0.62,
+    sitBack: 0.05,
+    // its hips: over the floor, and behind that
+    sitFeet: 0.25,
+    sitStance: 0.12,
+    sitFrom: 0.6,
+    // its feet; from how far down they go there
+    sitTwist: 0.45,
+    // share of a look aside that the chest goes along with; the neck does the rest
+    sitTorso: 0.5,
+    sitTip: 0.7,
+    sitRise: 0.3,
+    // hips to eyes; bent at most; and forward on the way down and up
+    sitHands: 0.6,
+    // from how far down empty hands rest
+    sitTable: { ahead: 0.36, aside: 0.17, up: 0.79 },
+    // on the table, or else
+    sitThigh: 0.62,
+    // this far along the thighs, over which they are
     legStretch: 1.03,
     sinkMost: 0.3,
     lowMost: 0.48
@@ -14799,6 +14819,16 @@ three/build/three.module.js:
   }
   var _to = new THREE.Vector3();
   function home(foot2, yaw) {
+    if (seated()) {
+      var ahead = PLAYER_FIGURE.sitFeet;
+      _to.set(
+        player.x - Math.sin(yaw) * ahead + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.sitStance,
+        0,
+        player.z - Math.cos(yaw) * ahead - Math.sin(yaw) * foot2.side * PLAYER_FIGURE.sitStance
+      );
+      _to.y = stepSurfaceY(_to.x, _to.z);
+      return _to;
+    }
     var back2 = PLAYER_FIGURE.behind + PLAYER_FIGURE.stepBack * bow() - f.brace.by * (foot2.side === f.brace.side ? PLAYER_FIGURE.braceAhead : -0.05);
     _to.set(
       player.x + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.stance + Math.sin(yaw) * back2,
@@ -14807,8 +14837,11 @@ three/build/three.module.js:
     );
     return settle(_to, yaw);
   }
+  function seated() {
+    return !!player.sit.phase && player.sit.by > PLAYER_FIGURE.sitFrom;
+  }
   function bow() {
-    return smooth$3((-player.pitch - PLAYER_FIGURE.bowFrom) / PLAYER_FIGURE.bowOver) * (1 - bodyPeek().by);
+    return smooth$3((-player.pitch - PLAYER_FIGURE.bowFrom) / PLAYER_FIGURE.bowOver) * (1 - bodyPeek().by) * (1 - player.sit.low);
   }
   function lift(foot2, time) {
     foot2.swing = { from: foot2.at.clone(), yaw: foot2.yaw, round: 0, pitch: foot2.pitch, start: null, t: 0, time };
@@ -14910,12 +14943,13 @@ three/build/three.module.js:
     var pace = gone / dt, going = player.walking && pace > PLAYER_FIGURE.slowest;
     f.walk += ((going ? Math.min(1, pace) : 0) - f.walk) * (1 - Math.exp(-dt * 9));
     if (!going) {
+      var to = seated() ? player.sit.face : view2;
       f.feet.forEach(function(foot2, i) {
-        standFoot(foot2, f.feet[1 - i], view2);
+        standFoot(foot2, f.feet[1 - i], to);
       });
       if (!f.feet[0].swing && !f.feet[1].swing && Math.max(f.feet[0].off, f.feet[1].off) <= 0.35) f.tidy = false;
       var a = f.feet[0].yaw, mean = a + wrap$3(f.feet[1].yaw - a) / 2;
-      turnHips(mean + wrap$3(view2 - mean) * 0.4, view2, dt, 10);
+      turnHips(mean + wrap$3(to - mean) * (seated() ? 1 : 0.4), view2, dt, 10);
       f.dir.multiplyScalar(Math.exp(-dt * 8));
       return;
     }
@@ -14934,7 +14968,8 @@ three/build/three.module.js:
   }
   function turnHips(want, view2, dt, rate) {
     f.hips += wrap$3(want - f.hips) * (1 - Math.exp(-dt * rate));
-    f.hips = view2 + clamp(wrap$3(f.hips - view2), -1.1, PLAYER_FIGURE.twist);
+    var most = PLAYER_FIGURE.twist + (Math.PI - PLAYER_FIGURE.twist) * smooth$3(player.sit.low * 1.5);
+    f.hips = view2 + clamp(wrap$3(f.hips - view2), -most, most);
   }
   function figureAt(ndcX, ndcY) {
     var dx = 24 / (window.innerWidth / 2), dy = 24 / (window.innerHeight / 2);
@@ -18477,7 +18512,7 @@ three/build/three.module.js:
     var bq = boatState.quat;
     var spawnWorld = new THREE.Vector3(
       prop.spawn.x,
-      prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn ? 0.02 : 0.3),
+      prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn || prop.tuning.startsUnder ? 0.02 : 0.3),
       prop.spawn.z
     ).add(startShift(prop)).applyQuaternion(bq).add(bp);
     var spawnQuat = bq.clone().multiply(prop.spawnQuat);
@@ -20328,6 +20363,7 @@ three/build/three.module.js:
     }
     if (dt <= 0) return;
     var x = 0, y = 0, z = 0, tilt = null, down = s.phase ? s.by : 0;
+    if (s.phase === "down" || s.phase === "seated") s.face = wrap(seatPose(s.chair).yaw + Math.PI);
     if (s.phase === "seated" || s.phase === "up" && !s.fast) {
       var pose = seatPose(s.chair), rel = wrap(player.yaw - boatState.yaw - pose.yaw - Math.PI);
       var over = SIT.shoulderShift * smooth$2((Math.abs(rel) - SIT.shoulders) / (SIT.neck - SIT.shoulders)) * Math.sign(rel);
@@ -22828,6 +22864,8 @@ three/build/three.module.js:
         {
           holdClass: "dragged",
           sound: "chair",
+          startsUnder: true,
+          // its seat reaches under the table
           // Top rail, either end.
           handSpots: [-0.13, 0.13].map(function(x) {
             return new THREE.Vector3(x, half - 0.02, -legZ);
@@ -23529,9 +23567,10 @@ three/build/three.module.js:
     hands.crouch = Math.max(0, Math.min(PLAYER_FIGURE.crouchMost, down - PLAYER_FIGURE.torso * (1 - Math.cos(hands.tip))));
     hands.hips = Math.max(-0.26, Math.min(PLAYER_FIGURE.hipsAhead, flat2 - PLAYER_FIGURE.torso * Math.sin(hands.tip)));
     var upright = 1 - bodyPeek().by;
+    var free = upright * (1 - smooth$3(player.sit.low * 1.5));
     hands.tip *= upright;
-    hands.crouch *= upright;
-    hands.hips *= upright;
+    hands.crouch *= free;
+    hands.hips *= free;
     if (side2) hands.brace.side = -side2;
     hands.brace.by = smooth$3((flat2 + hands.crouch - 0.14) / 0.25) * steady2;
   }
@@ -23539,7 +23578,7 @@ three/build/three.module.js:
     var busy = hands.all.some(function(other) {
       return other.hold;
     });
-    var on = busy && !hand.hold && walk2 < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14);
+    var on = !hand.hold && (player.sit.phase && player.sit.by > PLAYER_FIGURE.sitHands || busy && walk2 < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14));
     if (on !== hand.onThigh) {
       if (!hand.hold) changed(hand);
       hand.onThigh = on;
@@ -23782,12 +23821,19 @@ three/build/three.module.js:
     var most = PLAYER_FIGURE.airStretch + 0.15 * (1 - smooth$3(u / 0.35) + smooth$3((u - 0.75) / 0.25));
     ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
   }
+  function restSeated(side2, thigh2) {
+    var sit = player.sit, T = PLAYER_FIGURE.sitTable, s = Math.sin(sit.face), c = Math.cos(sit.face);
+    if (!sit.plan.table) return new V$2(0, -THIGH * PLAYER_FIGURE.sitThigh, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at);
+    return boatLocalToWorldDir({ x: -s * T.ahead + c * side2 * T.aside, y: T.up, z: -c * T.ahead - s * side2 * T.aside });
+  }
   function poseBody(pose, steps, hands, feet, dt) {
     recorded(pose, steps, dt);
     var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view2 = player.yaw;
     var hips = steps.hips + yaw, chest2 = view2 + wrap$3(hips - view2) * PLAYER_FIGURE.chestLag, peek = bodyPeek();
     var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + yaw : view2;
     chest2 += wrap$3(square + wrap$3(view2 - square) * PLAYER_FIGURE.peekTwist - chest2) * smooth$3(peek.by * 1.5);
+    var sit = player.sit, w = smooth$3(sit.low);
+    chest2 += wrap$3(hips + wrap$3(view2 - hips) * PLAYER_FIGURE.sitTwist - chest2) * w;
     var bend = -player.pitch * (player.pitch > 0 ? PLAYER_FIGURE.lookBack : PLAYER_FIGURE.lookDown) + PLAYER_FIGURE.bow * bow();
     var deckUp = _v.copy(UP$1).applyQuaternion(activeBoatQuat());
     var lean = new Q().setFromUnitVectors(UP$1, new V$2(-deckUp.x * PLAYER_FIGURE.againstRoll, 1, -deckUp.z * PLAYER_FIGURE.againstRoll).normalize());
@@ -23796,13 +23842,27 @@ three/build/three.module.js:
     }
     turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
     turned(L.chest.turn, chest2, bend).multiply(rec.chest);
-    var over = new V$2(), ahead = 0;
+    var over = new V$2(), ahead = 0, face = sit.face + yaw;
     if (peek.tip) {
       boatLocalToWorldDir(peek.rail, over).setY(0).normalize();
       ahead = -(over.x * Math.sin(view2) + over.z * Math.cos(view2)) * peek.tip;
       over.crossVectors(UP$1, over);
       L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, peek.tip * PLAYER_FIGURE.tipHips));
       L.chest.turn.premultiply(_q.setFromAxisAngle(over, peek.tip));
+    }
+    if (w) {
+      boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, over).setY(0);
+      var rise = PLAYER_FIGURE.sitRise * Math.sin(Math.PI * w) * PLAYER_FIGURE.sitTorso;
+      over.x -= Math.sin(face) * rise;
+      over.z -= Math.cos(face) * rise;
+      var tip = Math.min(PLAYER_FIGURE.sitTip, Math.asin(Math.min(1, over.length() / PLAYER_FIGURE.sitTorso)));
+      if (tip > 1e-4) {
+        over.normalize();
+        ahead -= (over.x * Math.sin(view2) + over.z * Math.cos(view2)) * tip;
+        over.crossVectors(UP$1, over);
+        L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, tip * 0.4));
+        L.chest.turn.premultiply(_q.setFromAxisAngle(over, tip));
+      }
     }
     L.head.turn.setFromAxisAngle(UP$1, view2).multiply(_q.setFromAxisAngle(
       RIGHT,
@@ -23817,6 +23877,13 @@ three/build/three.module.js:
     [L.pelvis, L.chest, L.head].forEach(function(limb) {
       limb.at.add(shift);
     });
+    if (w) {
+      boatLocalToWorldDir({ x: Math.sin(sit.face) * PLAYER_FIGURE.sitBack, y: PLAYER_FIGURE.sitHip, z: Math.cos(sit.face) * PLAYER_FIGURE.sitBack }, _p$1);
+      var above = smooth$3(sit.low * 2.5), high = L.pelvis.at.y + (_p$1.y - L.pelvis.at.y) * w;
+      L.pelvis.at.lerp(_p$1, above).y = high;
+      L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
+      L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+    }
     function shoulder(side2, out) {
       return (out || new V$2()).set(SHOULDER[0] * side2, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
     }
@@ -23868,7 +23935,7 @@ three/build/three.module.js:
       upper.long = fore.long = 1;
       var hand = hands.all[i], thigh2 = L[side2 + "thigh"];
       var swinging = new V$2(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
-      restOnThigh(hands, hand, new V$2(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at), steps.walk);
+      restOnThigh(hands, hand, sit.phase && sit.by > PLAYER_FIGURE.sitHands ? restSeated(foot2.side, thigh2) : new V$2(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at), steps.walk);
       restOnCap(hands, hand, feet, dt);
       var elbow = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
       var at = placeHand(hand, swinging, upper.at);
@@ -23922,7 +23989,7 @@ three/build/three.module.js:
   function buildPlayerFigure() {
     var character = buildCharacter(buildDeckhand()), geometry2 = character.geometry;
     geometry2.setAttribute("solidLimb", new THREE.BufferAttribute(new Float32Array(geometry2.attributes.position.count).fill(1), 1));
-    var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), character, seen: null, hidden: false };
+    var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), character, seen: null };
     var body = new THREE.Mesh(geometry2, sceneState.shadowDepthMat);
     body.frustumCulled = false;
     body.layers.set(LAYER_SHADOW_ONLY);
@@ -23943,12 +24010,6 @@ three/build/three.module.js:
     moveFeet(figure.steps, figure.hands.brace, dt);
     poseBody(figure.pose, figure.steps, figure.hands, feet, dt);
     sceneState.playerFigure.position.copy(feet);
-    var hidden = player.sit.low > 0.25;
-    if (hidden !== figure.hidden) {
-      figure.hidden = hidden;
-      sceneState.playerFigure.children[0].visible = !hidden;
-      if (figure.seen) figure.seen.visible = !hidden;
-    }
     if (figure.seen) figure.seen.position.copy(feet);
     poseCharacter(figure.character, figure.pose.limbs, !!figure.seen);
   }

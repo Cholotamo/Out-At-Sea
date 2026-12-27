@@ -152,16 +152,20 @@ export function leanToGrips(hands, shoulder, dt) {
   hands.hips = Math.max(-P.hipsBack, Math.min(P.hipsAhead, flat - P.torso * Math.sin(hands.tip)));
   // Out over the rail, or a drawer, it is bent already: the arm does the rest.
   var upright = 1 - bodyPeek().by;
-  hands.tip *= upright; hands.crouch *= upright; hands.hips *= upright;
+  // Seated, it bends over but stays on the seat.
+  var free = upright * (1 - smooth(player.sit.low * 1.5));
+  hands.tip *= upright; hands.crouch *= free; hands.hips *= free;
   // At the end of its reach the other foot goes ahead, unless that is only for a moment.
   if (side) hands.brace.side = -side;
   hands.brace.by = smooth((flat + hands.crouch - 0.14) / 0.25) * steady;
 }
 
-/** In a crouch for what the other hand holds, a free hand leans on its thigh. `thigh`: where that would be. */
+/** In a crouch for what the other hand holds, a free hand leans on its thigh; and seated, there or on the table.
+ * `thigh`: where that would be. */
 export function restOnThigh(hands, hand, thigh, walk) {
   var busy = hands.all.some(function (other) { return other.hold; });
-  var on = busy && !hand.hold && walk < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14);
+  var on = !hand.hold && (player.sit.phase && player.sit.by > P.sitHands ||
+    busy && walk < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14));
   if (on !== hand.onThigh) { if (!hand.hold) changed(hand); hand.onThigh = on; }
   if (on) hand.grip = (hand.grip || new V()).copy(thigh);
 }

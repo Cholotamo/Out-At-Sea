@@ -87,13 +87,22 @@ export function clearOfWalls(at) {
 var _to = new THREE.Vector3();
 /** Where this foot belongs with the body standing still, looking along `yaw`. */
 function home(foot, yaw) {
+  if (seated()) {   // ahead of the seat; under a table too, where they could not stand
+    var ahead = P.sitFeet;
+    _to.set(player.x - Math.sin(yaw) * ahead + Math.cos(yaw) * foot.side * P.sitStance, 0,
+      player.z - Math.cos(yaw) * ahead - Math.sin(yaw) * foot.side * P.sitStance);
+    _to.y = stepSurfaceY(_to.x, _to.z);
+    return _to;
+  }
   var back = P.behind + P.stepBack * bow() - f.brace.by * (foot.side === f.brace.side ? P.braceAhead : -P.braceBack);
   _to.set(player.x + Math.cos(yaw) * foot.side * P.stance + Math.sin(yaw) * back, 0,
     player.z - Math.sin(yaw) * foot.side * P.stance + Math.cos(yaw) * back);
   return settle(_to, yaw);
 }
+/** Do the feet belong in front of a seat? */
+function seated() { return !!player.sit.phase && player.sit.by > P.sitFrom; }
 /** How far it bows to look at the floor right in front of it, 0..1. */
-export function bow() { return smooth((-player.pitch - P.bowFrom) / P.bowOver) * (1 - bodyPeek().by); }   // peeking, it leans out instead
+export function bow() { return smooth((-player.pitch - P.bowFrom) / P.bowOver) * (1 - bodyPeek().by) * (1 - player.sit.low); }   // peeking or seated, it leans out instead
 
 function lift(foot, time) {
   foot.swing = { from: foot.at.clone(), yaw: foot.yaw, round: 0, pitch: foot.pitch, start: null, t: 0, time: time };
@@ -190,10 +199,11 @@ export function moveFeet(steps, brace, dt) {
   var pace = gone / dt, going = player.walking && pace > P.slowest;
   f.walk += ((going ? Math.min(1, pace) : 0) - f.walk) * (1 - Math.exp(-dt * 9));
   if (!going) {
-    f.feet.forEach(function (foot, i) { standFoot(foot, f.feet[1 - i], view); });
+    var to = seated() ? player.sit.face : view;   // seated, looking about moves neither feet nor hips
+    f.feet.forEach(function (foot, i) { standFoot(foot, f.feet[1 - i], to); });
     if (!f.feet[0].swing && !f.feet[1].swing && Math.max(f.feet[0].off, f.feet[1].off) <= 0.35) f.tidy = false;
     var a = f.feet[0].yaw, mean = a + wrap(f.feet[1].yaw - a) / 2;
-    turnHips(mean + wrap(view - mean) * 0.4, view, dt, 10);
+    turnHips(mean + wrap(to - mean) * (seated() ? 1 : 0.4), view, dt, 10);
     f.dir.multiplyScalar(Math.exp(-dt * 8));
     return;
   }
@@ -209,5 +219,6 @@ export function moveFeet(steps, brace, dt) {
 }
 function turnHips(want, view, dt, rate) {
   f.hips += wrap(want - f.hips) * (1 - Math.exp(-dt * rate));
-  f.hips = view + clamp(wrap(f.hips - view), -P.twist, P.twist);
+  var most = P.twist + (Math.PI - P.twist) * smooth(player.sit.low * 1.5);
+  f.hips = view + clamp(wrap(f.hips - view), -most, most);
 }

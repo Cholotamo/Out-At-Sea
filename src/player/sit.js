@@ -5,7 +5,7 @@
  *
  * `player.sit`: `phase` is "" (not at all), "down", "seated", "up", or "clear" (up again, but still over the chair, which
  * is then not in the way). `low` 0..1 is how seated the body really is; `x`, `y`, `z` where that puts the eyes from
- * upright (boat-local, in peekWorld()); `chair` the prop; `want` where the hands and legs move it (physics/seat.js),
+ * upright (boat-local, in peekWorld()); `face` which way the seat has the body face, as a view's yaw on the boat; `chair` the prop; `want` where the hands and legs move it (physics/seat.js),
  * or null when nothing does.
  */
 
@@ -269,6 +269,7 @@ export function updateSit(dt) {
   if (!s.phase && !s.low && !s.x && !s.y && !s.z) { s.tilt.identity(); return; }
   if (dt <= 0) return;
   var x = 0, y = 0, z = 0, tilt = null, down = s.phase ? s.by : 0;
+  if (s.phase === "down" || s.phase === "seated") s.face = wrap(seatPose(s.chair).yaw + Math.PI);
   if (s.phase === "seated" || s.phase === "up" && !s.fast) {
     var pose = seatPose(s.chair), rel = wrap(player.yaw - boatState.yaw - pose.yaw - Math.PI);
     // Turning far, the shoulders go along; looking down at the table, the whole trunk leans to it.

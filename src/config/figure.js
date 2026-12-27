@@ -362,6 +362,15 @@ export var PLAYER_FIGURE = {
   ontoCap: 0.3,          // s in which the elbow of a hand coming to rest on the cap is over that too
   elbowOver: [0.8, 0.6], // the way the elbow points of an arm reaching out over the rail: aside, up
   armThick: 0.06,        // an arm lying on the cap: its middle is this far off it
+  // Sitting (docs/sitting-design.md). From the middle of the seat, the way it faces.
+  sitHip: 0.62, sitBack: 0.05,            // its hips: over the floor, and behind that
+  sitFeet: 0.25, sitStance: 0.12, sitFrom: 0.6,   // its feet; from how far down they go there
+  sitTwist: 0.45,        // share of a look aside that the chest goes along with; the neck does the rest
+  sitTorso: 0.5, sitTip: 0.7, sitRise: 0.3,      // hips to eyes; bent at most; and forward on the way down and up
+  sitHands: 0.6,         // from how far down empty hands rest
+  sitTable: { ahead: 0.36, aside: 0.17, up: 0.79 },   // on the table, or else
+  sitThigh: 0.62,        // this far along the thighs, over which they are
+  sitThighUp: 0.1,
   legStretch: 1.03, sinkMost: 0.3,
   lowMost: 0.48          // hips down at most, crouching and sinking together
 };

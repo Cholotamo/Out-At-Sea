@@ -1,6 +1,6 @@
 # Sitting
 
-Agreed 2026-12-27. Status: **slice 1 built (v0.31.0), awaiting the phone verdict; slice 2 to come.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-27. Status: **slice 1 built (v0.31.0) and liked on the phone; slice 2 built (v0.32.0), awaiting the phone verdict.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 Numbers are starting points, to be tuned on the phone.
 
 ## What brings it on
@@ -63,8 +63,8 @@ only if those disappoint on the phone.
 
 ## Slices
 
-1. Sitting down, seated, standing up, cancelling. The player's shadow is hidden meanwhile.
-2. The player's figure sits too, in its shadow and in the body view.
+1. Sitting down, seated, standing up, cancelling. **Built (v0.31.0).**
+2. The player's figure sits too, in its shadow and in the body view. **Built (v0.32.0).**
 
 ## Learned while building
 
@@ -77,3 +77,14 @@ only if those disappoint on the phone.
 - **The weight comes on only once the chair has arrived.** On a chair still moving it became momentum, and slid it
   20 cm too far.
 - **A stick held since before the tap does not count** until it has been let go, or walking up and tapping would call it off.
+
+## The figure, seated (slice 2)
+
+- It follows `player.sit` alone, so it turns round halfway along with the player, with no motion of its own to undo.
+- **Hips are put on the seat, not hung from the eyes** as when standing; the trunk bends as far as brings the head near
+  the camera: 14 to 20 cm off, as its trunk is taller than the seated view (1.2 m). Only the shadow shows it. They are over the seat well before they are down on it, or they pass through the chair's back.
+- **Feet** step to in front of the seat by the ordinary small steps, under a table too, where they could not stand.
+- **A look aside** turns the neck and partly the chest; hips and feet stay as the seat faces.
+- **Empty hands** rest on the table, or on the thighs in the open. A full hand holds as it does standing.
+- **The chair's place is partly under the table,** so lost overboard it is set straight down there. Dropped from 30 cm
+  up like other things, its seat came out inside the tabletop and it landed on its side.

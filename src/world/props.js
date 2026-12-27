@@ -843,7 +843,7 @@ export function buildProps() {
     registerProp("chair", g,
       new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z), CHAIR_SPAWN.yaw, C.mass,
       [woodMat, frameMat],
-      { holdClass: "dragged", sound: "chair",
+      { holdClass: "dragged", sound: "chair", startsUnder: true,   // its seat reaches under the table
         // Top rail, either end.
         handSpots: [-0.13, 0.13].map(function (x) { return new THREE.Vector3(x, half - 0.02, -legZ); }),
         handForceMul: 1, torqueMul: 1, throwMul: 0.8, minDepth: 0.5,

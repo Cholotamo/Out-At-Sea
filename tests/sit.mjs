@@ -1,7 +1,7 @@
 /**
  * Automated Playwright regression suite for sitting on the chair (src/player/sit.js): down at every side of the
  * table and in the open, never through the table and without a jump of the view, turning round halfway,
- * hands while seated, the ways to stand up, being knocked over, and where it cannot be done; against the built ./index.html?test=1.
+ * hands while seated, the figure that casts the shadow, the ways to stand up, being knocked over, and where it cannot be done; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -164,6 +164,31 @@ async function run() {
           return [name, { ...state(), started, from, ...m }];
         }));
 
+      // The player's figure (its shadow) goes along: fastest joint, m a frame, and how it sits. World directions.
+      const figure = (n) => {
+        const o = { fast: 0, part: '' }, F = P.figure; let was = null;
+        step(n, () => {
+          t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(dt);
+          const f = t.playerFeetWorld(), now = {};
+          Object.entries(F.pose.limbs).forEach(([k, l]) => { now[k] = l.at.clone().add(f); });
+          F.hands.all.forEach((h) => { now['hand ' + h.side] = h.at.clone().add(f); });
+          if (was) Object.keys(now).forEach((k) => { const d = now[k].distanceTo(was[k]); if (d > o.fast) { o.fast = d; o.part = k + ' ' + P.sit.phase + ' ' + P.sit.low.toFixed(2); } });
+          was = now;
+        });
+        const L = F.pose.limbs, s = Math.sin(P.sit.face), c = Math.cos(P.sit.face), ahead = (v) => -v.x * s - v.z * c;
+        const eyes = L.head.at.clone().set(0, 0.15, -0.06).applyQuaternion(L.head.turn).add(L.head.at);
+        const cam = t.eyePos().sub(t.eyePos().set(P.x, t.playerFeetY(), P.z));
+        return { ...o, phase: P.sit.phase, hips: L.pelvis.at.y, behind: -ahead(L.pelvis.at), eyes: eyes.distanceTo(cam),
+          feet: F.steps.feet.map((f) => ({ up: f.at.y - t.playerFeetY(), ahead: ahead({ x: f.at.x - P.x, z: f.at.z - P.z }) })),
+          long: Math.max(...Object.values(L).map((l) => l.long)), hands: F.hands.all.map((h) => ({ up: h.at.y, ahead: ahead(h.at) })) };
+      };
+      out.body = {};
+      ready(0.8, 1.3, Math.PI); figure(20); tap('f'); out.body.table = figure(170);
+      P.pitch = -1; out.body.over = figure(60); P.pitch = 0;
+      key('w', true); out.body.up = figure(60); key('w', false); figure(60); out.body.stood = figure(1);
+      ready(-0.3, -0.6, Math.PI); figure(20); tap('f'); out.body.open = figure(170);
+      ready(0.8, 1.3, Math.PI); figure(20); tap('f'); figure(65); key('s', true); step(0); out.body.cancel = figure(90); key('s', false);
+
       // 2. In the open, from the front of it: the view swings round to where the chair faces.
       ready(-0.3, -0.6, Math.PI, 0.4, 0.8);
       measure(); tap('f'); step(130);
@@ -247,6 +272,16 @@ async function run() {
     }
     console.log('[PASS] Sits at every side of the table, smoothly and round it');
     seated(r.open, 'in the open'); smooth(r.open, 'in the open');
+    if (process.env.SHOW) console.log('body', say(r.body));
+    ['table', 'over', 'open'].forEach((k) => {
+      const o = r.body[k];
+      assert.ok(o.phase === 'seated' && Math.abs(o.hips - 0.62) < 0.02 && Math.abs(o.behind - 0.05) < 0.02 && o.eyes < 0.22 && o.long < 1.1, `${k}: the figure sits on the seat, its head near the camera ${say(o)}`);
+      o.feet.forEach((f) => assert.ok(Math.abs(f.up) < 0.02 && f.ahead > 0.1 && f.ahead < 0.4, `${k}: feet on the floor in front ${say(o)}`));
+    });
+    r.body.table.hands.forEach((h) => assert.ok(h.up > 0.74 && h.up < 0.86 && h.ahead > 0.25, `hands on the table ${say(r.body.table)}`));
+    r.body.open.hands.forEach((h) => assert.ok(h.up > 0.55 && h.up < 0.8 && h.ahead > 0.1, `hands on its thighs ${say(r.body.open)}`));
+    ['table', 'over', 'up', 'open', 'cancel'].forEach((k) => assert.ok(r.body[k].fast < 0.15, `${k}: no joint leaps ${say(r.body[k])}`));
+    assert.ok(r.body.stood.hips > 0.85, `stands again ${say(r.body.stood)}`);
     assert.ok(Math.abs(r.open.aside) < 0.03 && r.open.turn < 3.5, `faces where the chair faces ${say(r.open)}`);
     seated(r.deck, 'on deck'); seated(r.lifted, 'put down first'); assert.ok(r.liftedUp > 0.3 && Math.abs(r.lifted.up) < 0.02, `lifted ${say([r.liftedUp, r.lifted])}`);
     seated(r.sea, 'in a rolling sea');
@@ -286,6 +321,8 @@ async function run() {
     await page.waitForFunction(() => !window.__littleTugTest.player.sit.phase, null, { timeout: 15000 });
     await page.evaluate(() => Object.assign(window.__littleTugTest.player, { x: 0.8, z: 2.0, yaw: 0, pitch: -0.55, vx: 0, vz: 0 }));
     await page.waitForTimeout(500);
+    const upright = await page.evaluate(() => { const q = window.__littleTugTest.props.find((p) => p.name === 'chair').body.rotation(); return Math.hypot(q.x, q.z); });
+    assert.ok(upright < 0.01, `put back in its place it stands, not dropped onto the table's edge (${upright})`);
     const held = await page.evaluate(() => {
       const t = window.__littleTugTest, chair = t.props.find((p) => p.name === 'chair'), c = chair.body.translation(), e = t.eyePos();
       const point = e.clone().set(c.x, c.y + 0.5, c.z + 0.21);

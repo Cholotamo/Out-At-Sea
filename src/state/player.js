@@ -39,7 +39,7 @@ export var player = {
   bobPhase: 0, stride: 1, bobAmp: 0, bobTimer: 0,
   peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, toes: 0, over: false, rail: null, lastX: NaN, lastZ: NaN,
     drawer: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, rail: null, into: null, full: null } },
-  sit: { phase: "", by: 0, low: 0, x: 0, y: 0, z: 0, vlow: 0, vx: 0, vy: 0, vz: 0, tilt: new THREE.Quaternion(), chair: null, want: null },
+  sit: { phase: "", by: 0, low: 0, x: 0, y: 0, z: 0, vlow: 0, vx: 0, vy: 0, vz: 0, tilt: new THREE.Quaternion(), face: 0, chair: null, want: null },
   figure: null,
   bobY: 0,
   // Boat-local Y of the surface under the feet — the standing

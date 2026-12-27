@@ -661,7 +661,7 @@ function respawnOne(prop) {
   var bp = boatState.pos;
   var bq = boatState.quat;
   var spawnWorld = new THREE.Vector3(prop.spawn.x,
-    prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn ? 0.02 : 0.3), prop.spawn.z)
+    prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn || prop.tuning.startsUnder ? 0.02 : 0.3), prop.spawn.z)
     .add(startShift(prop))
     .applyQuaternion(bq).add(bp);
   var spawnQuat = bq.clone().multiply(prop.spawnQuat);
