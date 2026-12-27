@@ -376,6 +376,12 @@ Learned while building:
   get this by themselves. Holding something it points back and down **from the chest**: from the world, bent over the
   rail, "down" was in front of the chest, and pocketing there folded the arm backwards. `npm run test:stress` checks
   both arms in every frame of every case.
+- **Adding a pose or action to the player's figure:**
+  - Say only where the hand goes (`hand.grip` in `hands.js`). The elbow then follows by itself, within the limit above
+    and out of walls. Setting an arm's angles directly skips all that.
+  - If the elbow should point some way of its own, give that **from the chest**, not the world (`elbowHeld` is an example).
+  - Only elbows are looked after. Knees, neck, wrists and spine have no such limit: look at them with `?body=1`.
+  - Add a case to `tests/stress.mjs`. Both arms are checked in it by themselves, but only in what the cases play.
 - **A door may be held from further than an arm is long.** The arm then strains towards it, up to 0.75 m short.
   Agreed to leave: first person keeps its reach.
 - **In rough waves too (v0.19.0, `?roughwaves=1`):** nine of the edge cases also run there, with the boat well over.
