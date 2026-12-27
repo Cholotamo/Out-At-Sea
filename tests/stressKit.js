@@ -40,13 +40,25 @@ export function installKit() {
   let w = null;
   /** Start watching. `keep`: things that must stay in the hand until `letGo(name)`. */
   function watch(...keep) {
-    return w = { keep: new Set(keep), lost: [], eye: 0, eyeAt: '', leap: 0, leapAt: '', bad: '', t0: clock.t, was: null };
+    return w = { keep: new Set(keep), lost: [], eye: 0, eyeAt: '', leap: 0, leapAt: '', arm: 0, armAt: '', bent: [0, 0], elbow: 0, elbowAt: '', bad: '', t0: clock.t, was: null };
   }
   const letGo = (n) => w && w.keep.delete(n);
   const phase = () => `${((clock.t - (w ? w.t0 : 0)) / 1000).toFixed(2)}s sit:${P.sit.phase || '-'} peek:${P.peek.by.toFixed(2)}/${P.peek.drawer.by.toFixed(2)}`;
+  const L = P.figure.pose.limbs, Q = L.chest.turn.constructor, DOWN = new V(0, -1, 0);
+  /** Degrees an upper arm of the player's figure is rolled beyond what a shoulder does (100 inwards, 70 outwards; 23
+   * more leaning on the rail), and
+   * where its elbow is from the chest. From its limbs alone, not from what posed them. */
+  function armOf(side) {
+    const s = side > 0 ? 'right ' : 'left ', up = L[s + 'upper arm'], fore = L[s + 'forearm'], back = L.chest.turn.clone().invert();
+    const u = fore.at.clone().sub(up.at).normalize().applyQuaternion(back), f = DOWN.clone().applyQuaternion(fore.turn).applyQuaternion(back);
+    const straight = u.angleTo(f) < 0.5;   // its elbow hardly shows then
+    f.applyQuaternion(new Q().setFromUnitVectors(DOWN, u).invert());
+    const roll = Math.atan2(-f.x * side, -f.z) * 180 / Math.PI, more = P.figure.hands.all.find((h) => h.side === side).cap ? 23 : 0;
+    return { over: straight ? 0 : Math.max(0, roll - 100 - more, -70 - more - roll), roll, elbow: fore.at.clone().sub(L.chest.at).applyQuaternion(back) };
+  }
   function see() {
     if (!w) return;
-    const e = rel(t.eyePos()), now = { e, yaw: P.yaw, pitch: P.pitch, things: {} }, was = w.was;
+    const e = rel(t.eyePos()), now = { e, yaw: P.yaw, pitch: P.pitch, things: {}, arms: [armOf(1), armOf(-1)] }, was = w.was;
     if (!isFinite(e.x + e.y + e.z + P.yaw + P.pitch)) w.bad = 'eyes not a number at ' + phase();
     t.holdList().forEach((h) => { now.things[h.prop.name] = rel(h.prop.group.position); });
     if (was) {
@@ -57,6 +69,14 @@ export function installKit() {
         if (s > w.leap) { w.leap = s; w.leapAt = n + ' ' + phase(); }
       }
     }
+    if (w.settle > 0) { w.settle--; w.bent = [0, 0]; } else now.arms.forEach((a, i) => {
+      const at = () => `${i ? 'left' : 'right'}, rolled ${a.roll.toFixed(0)} deg, ${phase()}`;
+      // Swinging round through there for a moment is not being bent like that.
+      w.bent[i] = a.over > 3 ? w.bent[i] + 1 / 60 : 0;
+      if (w.bent[i] > w.arm) { w.arm = w.bent[i]; w.armAt = at(); }
+      const d = was ? a.elbow.distanceTo(was.arms[i].elbow) : 0;
+      if (d > w.elbow) { w.elbow = d; w.elbowAt = at(); }
+    });
     for (const n of w.keep) if (!t.holdForProp(prop(n) || fixture(n))) { w.lost.push(n + ' ' + phase()); w.keep.delete(n); }
     w.was = now;
   }
@@ -124,7 +144,7 @@ export function installKit() {
   }
   function stand(x, z, yaw = 0, pitch = 0) {
     Object.assign(P, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-    if (w) w.was = null;   // put there, not gone there
+    if (w) { w.was = null; w.settle = 12; }   // put there, not gone there; its arms take some frames to follow
     run(400);
   }
   /** Put it in that hand, `depth` in front. */
@@ -155,7 +175,7 @@ export function installKit() {
   const eyes = () => rel(t.eyePos());
   const toEye = (n) => prop(n).group.position.distanceTo(t.eyePos());
   /** What the watch saw; it ends. */
-  const report = () => { const o = { lost: w.lost, eye: w.eye, eyeAt: w.eyeAt, leap: w.leap, leapAt: w.leapAt, bad: w.bad}; w = null; return o; };
+  const report = () => { const o = { lost: w.lost, eye: w.eye, eyeAt: w.eyeAt, leap: w.leap, leapAt: w.leapAt, arm: w.arm, armAt: w.armAt, elbow: w.elbow, elbowAt: w.elbowAt, bad: w.bad }; w = null; return o; };
 
   document.body.classList.add('touch');
   t.setSeaCalm(true); t.startPlay(true); run(500);

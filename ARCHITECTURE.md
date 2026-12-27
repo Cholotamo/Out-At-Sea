@@ -122,7 +122,7 @@ src/
     sit.js                    Sitting down, being seated and standing up as one reversible motion: steerSit() (takes over the walk), updateSit() (the eyes), sittingOn()
     movement.js               Substepped boat-local movement, weight-tiered prop blocking & knockback decay, sea-legs slope bias/~1.5° deadzone drift, bulwark clamp, wall slide, head bob, a slower step per tread in the companionway
     bodyView.js               The body view (`?body=1`): a second, small picture of the figure, its camera and its own touches & mouse
-    figure/                   (`rail.js`: its trunk and arms on the rail, not in it) The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
+    figure/                   (`rail.js`: its trunk and arms on the rail, not in it; `joints.js`: elbows only where a shoulder allows) The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
       hands.js                What each hand holds and where (`tuning.handSpots`), how the body turns, leans and crouches for it, going down for what is taken, and following a throw through
       pose.js                 All limbs round those feet: eyes at the camera (seated, hips on the seat), arms swinging or on what is held, legs reaching the feet

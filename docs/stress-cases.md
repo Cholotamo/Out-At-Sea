@@ -11,7 +11,8 @@ Where a design note says otherwise, the note wins.
 1. **Hands and body are independent.** Sitting, peeking and walking never cancel what a hand is doing, or the other way round.
 2. **What is held or pocketed is never lost.** It leaves the hand only when let go, thrown, or pulled out by something solid.
 3. **Any motion can be interrupted at any moment,** without a jump.
-4. **Afterwards nothing is left over:** no stuck pose, nothing that cannot be taken, nothing where it cannot be.
+4. **Arms bend like arms** (since v0.32.3): no shoulder is turned further than one goes for longer than 0.1 s, and no elbow leaps.
+5. **Afterwards nothing is left over:** no stuck pose, nothing that cannot be taken, nothing where it cannot be.
 
 The worst failure is something stuck or lost for good, then a jump of the view, then of a held thing, then what only
 looks wrong. Between equals, what happens more easily in normal play on the phone.
@@ -70,6 +71,8 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
   the rail (`overTheRail()`), but the pocket waits for it at the plain place in front of the eyes
   (`pocketReadyAtHip()`), where it never comes.
 - **Fixed:** the pocket waits for the thing where the hand really takes it (`handPlace()`).
+- **Later (v0.32.3):** the arm folded backwards on the way to the pocket; see [the figure](figure-design.md). And about one
+  time in five the mug was still refused at the bow: the high rail held it 1 cm too far off. That no longer counts (`besideRail()`).
 
 ### S3. Lean out with something held close, and come back
 - **Setup:** at the rail amidships; mug, wrench, notebook, bucket or lantern pulled in close.

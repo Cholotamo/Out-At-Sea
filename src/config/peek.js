@@ -45,7 +45,8 @@ export var PEEK = {
   armSpare: 0.16,                      // and this much more before leaning out, or to keep clear of the face
   faceClear: 0.08,                     // held above the cap, a thing is this far in front of the eyes
   armOver: 0.05,                       // the arm itself passes this far above the cap's outer edge
-  overClear: 0.08                      // a held thing passes this far above the cap
+  overClear: 0.08,                     // a held thing passes this far above the cap
+  beside: 0.1                          // and, lying against the rail, its grip is up to this far off the cap
 };
 
 /** Peeking into a drawer (player/drawerPeek.js). `open`, `shut`: share of its way out from which it starts, and at which it ends. */

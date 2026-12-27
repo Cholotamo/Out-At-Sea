@@ -20,7 +20,9 @@ const say = (v) => JSON.stringify(v, (k, x) => (typeof x === 'number' ? +x.toFix
 const fluid = (r, eye = EYE_STEP, thing = THING_STEP) => [
   [!r.bad && r.eye < eye, `the view never leaps: ${r.eye.toFixed(3)} m in a frame at ${r.eyeAt}`],
   [r.leap < thing, `nothing held leaps: ${r.leap.toFixed(3)} m in a frame, ${r.leapAt}`],
-  [!r.lost.length, `nothing leaves the hand by itself: ${r.lost.join(', ')}`]
+  [!r.lost.length, `nothing leaves the hand by itself: ${r.lost.join(', ')}`],
+  [r.arm < 0.1, `the arms bend like arms: not for ${r.arm.toFixed(2)} s, ${r.armAt}`],
+  [r.elbow < 0.25, `no elbow leaps: ${r.elbow.toFixed(3)} m in a frame, ${r.elbowAt}`]
 ];
 
 const CASES = [

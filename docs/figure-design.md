@@ -369,6 +369,13 @@ Learned while building:
 - **Edge cases (v0.18.2, `npm run test:edge`):** a free arm and any elbow are kept out of walls, a foot in the air
   comes along once its leg is long enough, and the arms change over gradually between forwards and backwards.
   A leg up to 1.2 of its length is normal: ordinary walking has that at the ends of a stride.
+- **An elbow only goes where a shoulder allows (v0.32.3, `joints.js`).** With shoulder and hand in place, the elbow can
+  still swing round the line between them. Each game action only wishes for a direction; how far the upper arm is
+  then rolled about its length decides what is possible: about 90° with the forearm inwards, 65° outwards, some more
+  leaning on the rail. The elbow travels there through what is possible, never in one frame. New actions
+  get this by themselves. Holding something it points back and down **from the chest**: from the world, bent over the
+  rail, "down" was in front of the chest, and pocketing there folded the arm backwards. `npm run test:stress` checks
+  both arms in every frame of every case.
 - **A door may be held from further than an arm is long.** The arm then strains towards it, up to 0.75 m short.
   Agreed to leave: first person keeps its reach.
 - **In rough waves too (v0.19.0, `?roughwaves=1`):** nine of the edge cases also run there, with the boat well over.

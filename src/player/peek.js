@@ -211,6 +211,17 @@ export function overTheRail(hold, target, at) {
   }
   target.copy(boatLocalToWorldPoint(to));
 }
+/** Leaning out, a place wanted in the wood of the rail, or right beside it, by a thing on the inside of it at `at`:
+ * as near to there as that wood lets it. World; changes `target`. */
+export function besideRail(target, at) {
+  var k = player.peek;
+  if (!k.by || !k.rail) return target;
+  var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
+  var short = Math.min(insideBulwark(from.x, from.z), CAP_HALF + P.beside) - insideBulwark(to.x, to.z);
+  if (short <= 0 || insideBulwark(to.x, to.z) < 0) return target;
+  to.x -= k.rail.x * short; to.z -= k.rail.z * short;
+  return target.copy(boatLocalToWorldPoint(to));
+}
 /** Boat-local, where the figure has the shoulder of the hand that holds this; null before there is one. */
 function shoulderOf(hold) {
   var hand = player.figure && player.figure.hands.all.find(function (h) { return h.hold === hold; });
