@@ -158,8 +158,20 @@ A hand that holds nothing and is laid on the edge during a peek. A hand that hol
 _Avoid_: Support hand, brace
 
 **Use**:
-Setting off a held object's own special function, such as putting the lantern out. It concerns that object alone, unlike a special interaction, which takes two.
+Setting off a held object's own special function, such as putting the lantern out or sitting down on the chair. It concerns that object alone, unlike a special interaction, which takes two.
 _Avoid_: Activate, trigger, interact
+
+**Sit**:
+Taking a seat on the chair, set off by using it. The hands are free once seated. The chair stays an ordinary object: it can slide with the player on it, and knocking it over ends the sit.
+_Avoid_: Mount, enter, dock
+
+**Stand up**:
+Leaving the chair, by walking, by turning further round than a neck can, or because the chair is knocked over. The legs push the chair back.
+_Avoid_: Unseat, dismount, exit; Get up (which is the NPC's)
+
+**At the table**:
+Said of a sit where the chair stood close to a side of the table and faced it, so the player pulls it in and sits with the legs under the top. Any other sit is in the open.
+_Avoid_: Docked, snapped, seated position
 
 **Special interaction**:
 Something an object does to another object or place when the two fit together, such as the chair blocking the door. It can go on with nobody holding anything.
