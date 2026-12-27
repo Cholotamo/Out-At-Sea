@@ -44,6 +44,8 @@ over something.
   when it was taken, and "away" is from the feet to the drawer, the view being nearly straight down (`leanNow()`).
 - **You grab only what you can see and reach** from where your eyes are.
 - **The player's figure does the same:** bent at the hips, its head where the eyes are.
+- **A lifted chair is no dragged chair:** it goes out over the rail like anything carried, and can only be set down
+  over the deck (v0.30.1). A low hand out there used to count as setting it down, and it fell into the sea still held.
 - **Nothing rests on a drawer;** the arms just hang.
 - **Only an empty hand rests on the rail's edge.** With one hand full the other rests; with both full neither does.
   The further out you lean, the nearer the rail's outer edge it holds on (2026-12-26). Along the rail the hands go one after

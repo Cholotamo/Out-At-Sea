@@ -399,7 +399,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.30.0</div>
+      <div class="version" id="version">v0.30.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14306,6 +14306,13 @@ three/build/three.module.js:
   }
   function updateDragHold(hold, target) {
     if (hold.prop.holdClass !== "dragged") return;
+    if (overTheSide(hold.prop)) {
+      if (!hold.lifted) {
+        hold.lifted = true;
+        hold.liftBlend = 0;
+      }
+      return;
+    }
     var handH = boatWorldToLocalPoint(target).y - playerFeetY();
     var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
     if (!hold.lifted) {
@@ -14325,6 +14332,11 @@ three/build/three.module.js:
       hold.handHeights.length = 0;
       hold.uprightBlend = 0;
     }
+  }
+  function overTheSide(prop) {
+    var at = boatWorldToLocalPoint(prop.body.translation()), h = prop.tuning.dragHalf;
+    var room = insideBulwark(at.x, at.z);
+    return room < 0 || room < WALL_HALF + Math.min(h.x, h.z) && at.y - h.y > playerFeetY() + DRAG_SET_DOWN_H / 2;
   }
   function footRise(prop, centre, quat, dx, dz) {
     var h = prop.tuning.dragHalf, best = -Infinity;

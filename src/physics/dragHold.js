@@ -39,6 +39,7 @@ import {
   boatWorldToLocalDir,
   boatWorldToLocalPoint
 } from "./boatPhysics.js";
+import { insideBulwark, WALL_HALF } from "../world/hull.js";
 
 /** On the floor in the hand right now (false once lifted, and for every other prop). */
 export function isDragged(hold) {
@@ -56,6 +57,11 @@ export function dragTilt(body) {
 /** Lift or set down by hand height; call once per substep before the forces. */
 export function updateDragHold(hold, target) {
   if (hold.prop.holdClass !== "dragged") return;
+  // Out over the rail there is no floor to set it down on, however low the hand: it stays carried.
+  if (overTheSide(hold.prop)) {
+    if (!hold.lifted) { hold.lifted = true; hold.liftBlend = 0; }
+    return;
+  }
   var handH = boatWorldToLocalPoint(target).y - playerFeetY();
   var gripH = hold.local.y + hold.prop.tuning.dragHalf.y;
   if (!hold.lifted) {
@@ -80,6 +86,14 @@ export function updateDragHold(hold, target) {
     hold.handHeights.length = 0;
     hold.uprightBlend = 0;
   }
+}
+
+/** Not all of it is over the deck. */
+function overTheSide(prop) {
+  var at = boatWorldToLocalPoint(prop.body.translation()), h = prop.tuning.dragHalf;
+  var room = insideBulwark(at.x, at.z);
+  // On its feet right against the bulwark it is still aboard.
+  return room < 0 || room < WALL_HALF + Math.min(h.x, h.z) && at.y - h.y > playerFeetY() + DRAG_SET_DOWN_H / 2;
 }
 
 /** How far the worst-placed foot is below the surface (dx, dz) ahead of it. */

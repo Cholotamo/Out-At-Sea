@@ -112,6 +112,11 @@ try {
       { const q = t.eyePos().addScaledVector(t.lookDir(), 0.6); q.y = l.feetY + 0.02; c.body.setTranslation(q, true); step(20);
         const b = c.body.translation(); const g = q.clone().set(b.x, b.y + 0.9, b.z); t.grabProp({ prop: c, point: g, dist: 0.8 }, 'touch', 1); step(20);
         const held = !!t.holdForProp(c); look(-1.2, 20, 20); out.chair = { held, still: !!t.holdForProp(c), by: k.by }; }
+      // Lifted out over the rail it is carried like the rest: looking down does not set it down on a floor that is not there.
+      { drop(); stand(3.43, 1, S); const c = prop('chair'); c.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); take('chair', 0.8); const H = t.holdForProp(c); H.lifted = true; step(40);
+        let low = 9; l.pitch = 0; step(60, (i, u) => { l.pitch = -1.35 * u; }); step(180, () => { low = Math.min(low, c.body.translation().y - l.feetY); });
+        const o = out.lifted = { out: at(c), low, by: k.by, carried: !!t.holdForProp(c) && H.lifted }; look(0); step(60, (i, u) => { l.yaw = S + 3 * u; }); step(40); look(-0.9); step(60);
+        o.back = at(c); o.down = o.back.y - l.feetY; o.set = !H.lifted; drop(); t.respawnProp(c); }
       // Out there only what is within reach of the eyes: not what lies on the deck behind the rail.
       drop(); stand(3.43, 1, S); m = prop('wrench'); m.body.setTranslation({ x: 3.2, y: l.feetY + 0.05, z: 1 }, true); step(60); look(-1.35);
       const cam = t.camera; cam.updateMatrixWorld(); const v = m.group.position.clone().project(cam); out.deck = { by: k.by, pick: !!t.pickProp(v.x, v.y) && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
@@ -212,6 +217,8 @@ try {
     assert.deepEqual(q.rests, /crate/.test(name) ? [false, false] : [false, true], `${name}: only an empty hand rests`);
   }
   assert.ok(h.sunk.x > 3.95 && h.sunk.y < 1, `dropped into the sea ${s(h.sunk)}`);
+  assert.ok(h.lifted.carried && h.lifted.by > 0.98 && h.lifted.out.x > 3.9 && h.lifted.low > 0 && h.lifted.back.held && h.lifted.back.x < 3.4,
+    `a lifted chair stays in the hand out there, and comes back ${s(h.lifted)}`);
   assert.ok(h.chair.held && h.chair.still && h.chair.by === 0, `not while dragging the chair ${s(h.chair)}`);
   assert.ok(h.deck.by > 0.95 && !h.deck.pick, `no grabbing back through the rail ${s(h.deck)}`);
   assert.ok(w.far < 0.05 && w.leg < 1.2 && w.fast < 0.3, `steady in the swell ${s(w)}`);
