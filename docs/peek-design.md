@@ -1,7 +1,7 @@
 # Peeking
 
-Agreed 2026-12-26. Status: **slice 1, the rail, built (v0.27.0) and liked. Slice 2, the drawers, built (v0.30.0),
-awaiting the phone verdict.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-26. Status: **slice 1, the rail, built (v0.27.0), and slice 2, the drawers, built (v0.30.0);
+both liked.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 
 Inspired by the lean in Thief Gold, but without its button: the game tells from the gaze that you want to look
 over something.
