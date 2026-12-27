@@ -30,6 +30,7 @@
     "test:magnets": "node tests/magnets.mjs",
     "test:lantern": "node tests/lantern.mjs",
     "test:shadows": "node tests/shadows.mjs",
+    "test:stress": "node tests/stress.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:joystick": "node tests/joystickArea.mjs",
     "test:recovery": "node tests/touchRecovery.mjs",

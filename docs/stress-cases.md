@@ -1,0 +1,220 @@
+# Stress cases
+
+Agreed 2026-12-27. Status: **written and first run against v0.32.0; 7 of the 10 tested cases fail, nothing is fixed yet.**
+Words are defined in [CONTEXT.md](../CONTEXT.md). Numbers are never reused or changed; new cases go at the end.
+
+## What fluid means
+
+Where a design note says otherwise, the note wins.
+
+1. **Hands and body are independent.** Sitting, peeking and walking never cancel what a hand is doing, or the other way round.
+2. **What is held or pocketed is never lost.** It leaves the hand only when let go, thrown, or pulled out by something solid.
+3. **Any motion can be interrupted at any moment,** without a jump.
+4. **Afterwards nothing is left over:** no stuck pose, nothing that cannot be taken, nothing where it cannot be.
+
+The worst failure is something stuck or lost for good, then a jump of the view, then of a held thing, then what only
+looks wrong. Between equals, what happens more easily in normal play on the phone.
+
+## Rules for this list
+
+- **Failures are reported first.** No new gestures, and no special case for one combination: a fix goes where the cause is.
+- S1 to S10 are tested by `npm run test:stress` (`-- S3 S6` for some of them): the real main loop, with fingers on
+  a phone-sized screen. It stays red until they are fixed, and is not part of `test:parity`.
+- The rest are for trying by hand. "Measured" means tried once by script, without a test.
+- Unless it says otherwise: phone, swell, thing in the right hand. *Pull in* is spreading two fingers, *push off* pinching them.
+
+## Results on v0.32.0
+
+| Case | Result | Rule |
+| --- | --- | --- |
+| S1 Up from the chair at the rail | **Fails**: no leaning out at all until you have walked off | 1, 4 |
+| S2 Pocketing while leaning out | **Fails** at the bow and stern; fine amidships | 1 |
+| S3 Back from the rail | **Fails**: small things stay 30 to 40 cm too far out, for good | 4 |
+| S4 Chair pushed right in | **Fails**: only the short tug | (sitting) |
+| S5 Two quick things | **Fails**: the first tap is lost | 1 |
+| S6 Compass before the eyes | **Fails** coming back from the rail; fine while sitting | 1 |
+| S7 Sitting with a hand full | Passes | |
+| S8 A phone call halfway | Passes | |
+| S9 Out of the pocket over the sea | **Fails** for the wrench at the high rail: it ends up in the wood | 2, 4 |
+| S10 Anything at any moment | Passes, four runs of 90 actions | |
+| S11, S12, S13 | **Fail**, measured | 1, 4 |
+| S14, S15, S16 | Fine, measured | |
+| S17 to S24 | Not tried yet | |
+
+## Tested
+
+### S1. Up from the chair at the rail, then look over
+- **Setup:** on deck, the chair 40 cm from the rail amidships, facing the sea. Sit.
+- **Do:** push the stick ahead for half a second and let go. Look out to sea, then slowly down over the rail.
+- **Fluid:** you stand at the rail and lean out as always.
+- **Failure:** you stand there bolt upright, however often you look up and down again.
+- **Found:** a peek of 0.00 instead of 1.00, also 5 s later. Up again you still stand where the chair is, and until you
+  have stepped clear of it (`player.sit.phase` "clear") the game counts you as sitting, which forbids both peeks. By
+  the code the same must happen at the drawers.
+
+### S2. Pocket something while leaning out
+- **Setup:** wrench, mug or compass in the hand; at the rail amidships, at the bow and at the stern, looking right down.
+- **Do:** pull it in to the hip, and on into the pocket.
+- **Fluid:** it goes in, as it does standing on the deck.
+- **Failure:** it stops short, and pulling on does nothing.
+- **Found:** amidships all three go in; at the bow and stern none does. The arm holds a thing where it can reach over
+  the rail (`overTheRail()`), but the pocket waits for it at the plain place in front of the eyes
+  (`pocketReadyAtHip()`), where it never comes.
+
+### S3. Lean out with something held close, and come back
+- **Setup:** at the rail amidships; mug, wrench, notebook, bucket or lantern pulled in close.
+- **Do:** look down over the rail, then up again. Wait. Then try to pocket it.
+- **Fluid:** it comes back as close as it was, and can be pocketed.
+- **Failure:** it stays out over the sea at arm's length.
+- **Found:** 3 s later mug, wrench and notebook are 0.72 to 0.78 m from the eyes instead of 0.43 to 0.46, the bucket
+  0.96 instead of 0.53, and none can be pocketed. The lantern does come back. A step back from the rail cures it; let go before that,
+  the mug and the bucket fell into the sea.
+
+### S4. Push the chair right in under the table, then sit
+- **Setup:** the chair at the aft side of the table, held by its back.
+- **Do:** walk ahead gently, pushing it in under the top; stop; one tap on it.
+- **Fluid:** the player pulls it back and sits down at the table.
+- **Failure:** the short tug and knock of a chair with no room.
+- **Found:** as it stands it works. With its middle 14 cm or more in past the table's edge it refuses. The code takes any chair whose middle is past the edge as not
+  standing at the table (`atTable()`), and then finds the table in its way.
+
+### S5. Tap a held thing and go straight on with the next
+- **Setup:** lit lantern in the left hand, chair in the right.
+- **Do:** tap the lantern, and 0.12 s later tap the chair; or tap either, and at once pinch.
+- **Fluid:** both happen.
+- **Failure:** the first tap is forgotten.
+- **Found:** the lantern stays lit and the chair is not sat on. Going on with a look round is fine. A Use waits 0.3 s to
+  see whether it was a double tap, and another tap elsewhere or a second finger throws the waiting one away
+  (`noteTap()`, and the second finger in `pointerEvents.js`).
+
+### S6. The compass before the eyes, whatever the body does
+- **Setup:** compass held up. At the rail amidships and at the stern; and with the chair in the other hand.
+- **Do:** lean right out and look up again within 0.6 s. With the chair: sit down, bend over the table, stand up.
+- **Fluid:** it stays before the eyes, as it does looking up on the open deck.
+- **Failure:** it strays off and drifts back.
+- **Found:** sitting and standing up are fine. Coming back from the rail it strays from 0.24 to 0.46 m amidships
+  for 0.3 s, and to 0.58 m at the stern for 0.5 s. It is taken up and round the rail like something still outside.
+
+### S7. Sit down and get up with the other hand full
+- **Setup:** chair in the right hand; lantern, mug, wrench or oil bottle in the left. Aft and port of the table, and in the open.
+- **Do:** one tap on the chair. Once seated, the stick back.
+- **Fluid:** it swings along and is still in the hand.
+- **Failure:** it catches on the table or the chair's back and drops, or jerks.
+- **Found:** passes, all twelve.
+
+### S8. A phone call halfway: pocketing while sitting down
+- **Setup:** chair in the right hand, wrench in the left, or in the left pocket.
+- **Do:** tap the chair; early, halfway or late in sitting down start pocketing the wrench, or taking it out. Then all fingers are gone at once.
+- **Fluid:** the wrench goes back where it came from, and you finish sitting down.
+- **Failure:** a wrench half shrunk or not solid, a ghost finger, a sit that hangs.
+- **Found:** passes at all three moments, both ways.
+
+### S9. Out of the pocket and across to the other hand, over the sea
+- **Setup:** wrench, mug or compass in the right pocket; leaning right out, amidships and at the stern.
+- **Do:** pinch it out, pass it to the left hand, turn round and look back aboard.
+- **Fluid:** it crosses over outside and comes back in the hand.
+- **Failure:** it is caught in the rail or lost.
+- **Found:** at the stern the wrench comes out inside the bulwark. Turning away tears it from the hand, and it hangs there
+  in the wood, 1.3 m above the deck, also 4 s later. Measured, the bow does the same. It leaves the pocket for the plain
+  place in front of the eyes, without a look at what is there. The others come back.
+
+### S10. Anything at any moment, in the swell
+- **Setup:** the chair in one hand and something in the other, in the cabin or at the rail.
+- **Do:** 90 things by chance, one after the other: look, lean out, walk, stop, pull, push off, sit, switch hands, grab, a phone call.
+- **Fluid:** the view never jumps, and afterwards everything works: you stand, nothing is shrunk or unsolid, you can sit.
+- **Failure:** anything left over.
+- **Found:** passes, four different runs. By chance it did not meet S1 to S9: it only looks for jumps and for what is left at the end.
+
+## Tried by script, no test
+
+### S11. Pocket something while seated
+- **Setup:** seated at the table, wrench in the hand.
+- **Do:** pull it in and on into the pocket, watching the shadow.
+- **Fluid:** it goes in at the hip.
+- **Failure:** it vanishes beside the ribs.
+- **Measured:** fails. The pocket stays 0.92 m above the floor; the seated hips are at 0.62 m. It only looks wrong.
+
+### S12. Pocket something at full walk
+- **Setup:** open deck, wrench or mug pulled in close.
+- **Do:** walk at full stick, and pull it on into the pocket.
+- **Fluid:** it goes in.
+- **Failure:** nothing happens until you stop.
+- **Measured:** fails at full walk, fine at less than half speed. The thing trails the hand by more than the pocket allows. Takes three fingers, so rare on a phone.
+
+### S13. Sit down on something left on the seat
+- **Setup:** a mug, a can or the bucket on the seat.
+- **Do:** take the chair by its back, one tap.
+- **Fluid:** it is nudged aside, as [the design](sitting-design.md) says.
+- **Failure:** you sit through it.
+- **Measured:** the bucket falls off. Mug and can stay on the seat, inside the player. It only looks wrong.
+
+### S14. The crate into your lap
+- **Setup:** seated in the open.
+- **Do:** take the crate, pull it right in, look down at it, stand up ahead with it.
+- **Fluid:** it stays in both hands and does not push the chair about.
+- **Failure:** the chair tips, or the crate is torn away.
+- **Measured:** fine.
+
+### S15. A drawer into your lap
+- **Setup:** seated facing the drawer unit, once close and once further off.
+- **Do:** double tap a drawer, pull it open, and stand up still holding it.
+- **Fluid:** it stops against the chair or at its own stop; standing up lets go without yanking it.
+- **Failure:** the chair and you jitter, or are pushed apart.
+- **Measured:** fine. Close by it stops 16 cm out, against the chair.
+
+### S16. Change your mind six times
+- **Setup:** chair in the right hand, lantern in the left.
+- **Do:** tap the chair, stick back, let go, tap it again, and so on, each time a little later.
+- **Fluid:** one body going up and down, the lantern along with it.
+- **Failure:** the view or the lantern jumps, or the chair ends up where it cannot be reached.
+- **Measured:** fine.
+
+## To try by hand
+
+### S17. Light the lantern while getting up
+- **Setup:** seated at the table; dark lantern in the left hand, lighter in the right.
+- **Do:** bring them together, and just as the lighter leans in to the fuse push the stick back.
+- **Fluid:** the lighter stays with the fuse and lights it, or lets go gently.
+- **Failure:** the two snap apart, or one drops.
+
+### S18. Pour oil from the chair
+- **Setup:** seated at the table below the hanging lantern, half empty; oil bottle in the hand. Rough waves (testing mode).
+- **Do:** look up, bring the bottle to the filler, and keep pouring while the chair slides.
+- **Fluid:** it pours, or parts from the lantern by itself once too far off.
+- **Failure:** the bottle is dragged through the lantern, or the hand sticks to it.
+
+### S19. Off its hook from the chair
+- **Setup:** seated below the lantern.
+- **Do:** double tap it, look down at the table with it, bring it back up to the hook and stand up in that moment.
+- **Fluid:** it is either on the hook or in the hand.
+- **Failure:** it jumps from the one to the other and back, or falls.
+
+### S20. Something in the drawer as it shuts
+- **Setup:** the top drawer right out; leaning over it with the wrench held low inside it.
+- **Do:** take hold of the drawer with the other hand and push it shut.
+- **Fluid:** the lean ends, the wrench comes up with you, or jams the drawer as something solid does.
+- **Failure:** the wrench is dragged through the front, or left behind shut in, still held.
+
+### S21. Compass out of the drawer and straight up
+- **Setup:** the middle drawer right out, leaning over it.
+- **Do:** double tap the compass, pull it right in, and look up while it is still on its way.
+- **Fluid:** it meets your eyes as they come up.
+- **Failure:** it catches on the drawer or the case, or trails behind.
+
+### S22. The chair in the way of the door
+- **Setup:** on deck, seated with your back to the shut cabin door, one step off. Something in the hand.
+- **Do:** turn, take the door by its handle and pull it open against yourself; then throw it shut.
+- **Fluid:** the door stops at the chair, or tips you off it and you stand.
+- **Failure:** it goes through you, or you and the chair part.
+
+### S23. The crate along the rail to the bow
+- **Setup:** amidships, the crate in both hands, leaning right out. Rough waves (testing mode).
+- **Do:** walk along the rail to the bow, where it gets higher, always looking down.
+- **Fluid:** the crate rises from outside the rail to above it, smoothly.
+- **Failure:** it catches on a step in the cap, or is torn away.
+
+### S24. Overboard and straight back
+- **Setup:** on deck close to the rail, chair in the right hand, mug in the left pocket.
+- **Do:** lift the chair out over the rail, tap it, let it go into the sea, take out the mug at once, go in to the table and sit.
+- **Fluid:** the tap gives at most a tug; the chair is back in its place and can be sat on; the mug is in the hand.
+- **Failure:** the tap sits you down on nothing, or something of the old sit is left on the chair.

@@ -246,3 +246,9 @@ _Avoid_: Joystick area, dead zone, hit box
 **Follow zone**:
 The region the centre of the stick may drift within while chasing a thumb that has already landed. It is the same region as the touch area; a thumb beyond it keeps walking.
 _Avoid_: Leash area, drag zone
+
+### Testing
+
+**Stress case**:
+A situation where several systems are used at once, or interrupt each other, to see whether they stay fluid. Each has a number that never changes.
+_Avoid_: Combo, edge case, torture test
