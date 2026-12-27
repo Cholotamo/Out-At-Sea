@@ -1,6 +1,6 @@
 # Sitting
 
-Agreed 2026-12-27. Status: **slice 1 built (v0.31.0) and liked on the phone; slice 2 built (v0.32.0), awaiting the phone verdict.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-27. Status: **done: slice 1 (v0.31.0) and slice 2 (v0.32.0), both accepted.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 Numbers are starting points, to be tuned on the phone.
 
 ## What brings it on
@@ -82,7 +82,8 @@ only if those disappoint on the phone.
 
 - It follows `player.sit` alone, so it turns round halfway along with the player, with no motion of its own to undo.
 - **Hips are put on the seat, not hung from the eyes** as when standing; the trunk bends as far as brings the head near
-  the camera: 14 to 20 cm off, as its trunk is taller than the seated view (1.2 m). Only the shadow shows it. They are over the seat well before they are down on it, or they pass through the chair's back.
+  the camera: 10 to 20 cm off, as its trunk is taller than the seated view (1.2 m)
+  and it bends further over the table than the view does. Only the shadow shows it; agreed to leave it so. They are over the seat well before they are down on it, or they pass through the chair's back.
 - **Feet** step to in front of the seat by the ordinary small steps, under a table too, where they could not stand.
 - **A look aside** turns the neck and partly the chest; hips and feet stay as the seat faces.
 - **Empty hands** rest on the table, or on the thighs in the open. A full hand holds as it does standing.
