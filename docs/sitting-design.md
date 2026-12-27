@@ -23,6 +23,7 @@ One fluid motion of about 2 s, not a chain of separate steps:
 - **At the table** if the seat is within about 60 cm of a side and turned within 45° of it. Always the side it already
   stands at and faces, never another: being carried round the table would take control away. Along a side, you sit
   where the chair was put, clear of the corners.
+- **Pushed right in under the table** counts too: it is pulled out first, which takes a little longer.
 - **In the open** otherwise, also when that side of the table is blocked: only a small tug and settle, about 10 cm.
 - **In the way:** small things are nudged aside. If something heavy or fixed leaves no room, nothing starts but a
   short tug and a knock.

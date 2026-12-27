@@ -1,7 +1,7 @@
 # Stress cases
 
-Agreed 2026-12-27. Status: **all 24 run against v0.32.0, where 13 failed. v0.32.1 fixes S1, S2, S3, S5, S9, S11 and S12; S20, S21 and S23 are
-accepted as they are; S4, S6 and S13 are left for now.**
+Agreed 2026-12-27. Status: **all 24 run against v0.32.0, where 13 failed. v0.32.1 fixes S1, S2, S3, S5, S9, S11 and S12, and v0.32.2 S4;
+S20, S21 and S23 are accepted as they are; S6 and S13 are left for now.**
 Words are defined in [CONTEXT.md](../CONTEXT.md). Numbers are never reused or changed; new cases go at the end.
 
 ## What fluid means
@@ -20,7 +20,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 
 - **Failures are reported first.** No new gestures, and no special case for one combination: a fix goes where the cause is.
 - S1 to S12 are tested by `npm run test:stress` (`-- S3 S6` for some of them): the real main loop, with fingers on
-  a phone-sized screen. It is not part of `test:parity`. S4 is not fixed, so it stays red.
+  a phone-sized screen. It is not part of `test:parity`.
 - **What makes sense for a real person in an awkward spot is accepted,** even where it breaks a rule above.
 - The rest have no test. "Measured" means played by script, with the same fingers on the same screen; how it feels is still for the phone.
 - Unless it says otherwise: phone, swell, thing in the right hand. *Pull in* is spreading two fingers, *push off* pinching them.
@@ -32,7 +32,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 | S1 Up from the chair at the rail | No leaning out at all until you have walked off | Fixed |
 | S2 Pocketing while leaning out | Refused at the bow and stern | Fixed, with S3 and S9 |
 | S3 Back from the rail | Small things stay 30 to 40 cm too far out, for good | Fixed |
-| S4 Chair pushed right in | Only the short tug | **Open** |
+| S4 Chair pushed right in | Only the short tug | Fixed |
 | S5 Two quick things | The first tap is lost | Fixed |
 | S6 Compass before the eyes | Strays for up to half a second coming back from the rail | Left: brief, and it comes back |
 | S7 Sitting with a hand full | Fine | |
@@ -88,6 +88,8 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 - **Failure:** the short tug and knock of a chair with no room.
 - **Found:** as it stands it works. With its middle 14 cm or more in past the table's edge it refuses. The code takes any chair whose middle is past the edge as not
   standing at the table (`atTable()`), and then finds the table in its way.
+- **Fixed:** pushed in under the top, it still stands at the table. It takes a little longer to pull out. Jammed crookedly
+  round a corner of the table it still refuses.
 
 ### S5. Tap a held thing and go straight on with the next
 - **Setup:** lit lantern in the left hand, chair in the right.

@@ -22,6 +22,7 @@ export var SIT = {
   time: 1.5, timeOpen: 1.2,  // s
   timeRound: 0.4,            // s more for the whole way round it, less for less
   timeSwing: 0.6,            // and for swinging the view right round
+  timePull: 0.8,             // and for every metre it is pulled back beyond 40 cm, as from right under the table
   late: 0.8,                 // s it may take longer before it is given up
   letGo: 0.34,               // the part of the motion at which the hand lets go of the chair
   fastest: 2.4,              // m/s of the player going round it

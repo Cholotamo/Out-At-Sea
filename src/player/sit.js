@@ -72,7 +72,7 @@ export function sitDown(hold) {
     start: { x: pose.x, z: pose.z, yaw: pose.yaw }, want: null, from: null,
     far: Math.hypot(dx, dz), round: round, roundTo: Math.abs(round) < 0.9 ? round : Math.sign(round) * 0.9,
     time: (plan.table ? P.time : P.timeOpen) + P.timeRound * Math.min(1, Math.abs(round) / Math.PI) +
-      P.timeSwing * Math.abs(swing) / Math.PI,
+      P.timeSwing * Math.abs(swing) / Math.PI + P.timePull * Math.max(0, Math.hypot(plan.back.x - pose.x, plan.back.z - pose.z) - 0.4),
     // The view: how far to swing round and tip, how much of it is done, and what the player added.
     swing: swing,
     nod: (plan.table ? P.pitchTable : P.pitchOpen) - player.pitch,

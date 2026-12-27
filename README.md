@@ -69,7 +69,7 @@ npm run test:tunnel  # Playwright anti-tunneling (doors/walls/bulwarks), hex buc
 npm run test:door    # Playwright cabin door push & blocking checks
 npm run test:chair   # Playwright chair checks: upright drag, steps, standing up, lift & set-down
 npm run test:sit     # Playwright sitting checks: every side of the table, in the open, calling it off, hands, standing up, being knocked over
-npm run test:stress  # Playwright stress cases (docs/stress-cases.md): several systems at once, by touch; S4 is a known failure
+npm run test:stress  # Playwright stress cases (docs/stress-cases.md): several systems at once, by touch
 npm run test:small   # Playwright mug and can checks: rest, reach, level hold, pocketing, rolling, hard throws
 npm run test:bodyview # Playwright body view checks: drawn where it should be, swipe, pinch, tap, captured mouse, nothing in front of the body from any side, absent in normal play
 npm run test:peek    # Playwright peek checks: over the rail by gaze, from the deck not, high rails, walking along, held things out and back, resting hands

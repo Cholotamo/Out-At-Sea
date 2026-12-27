@@ -399,7 +399,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.32.1</div>
+      <div class="version" id="version">v0.32.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8033,6 +8033,8 @@ three/build/three.module.js:
     // s more for the whole way round it, less for less
     timeSwing: 0.6,
     // and for swinging the view right round
+    timePull: 0.8,
+    // and for every metre it is pulled back beyond 40 cm, as from right under the table
     late: 0.8,
     // s it may take longer before it is given up
     letGo: 0.34,
@@ -17251,7 +17253,7 @@ three/build/three.module.js:
       var nx = side2[0], nz = side2[1], off = Math.abs(wrap$2(Math.atan2(-nx, -nz) - pose.yaw));
       var out = pose.x * nx + pose.z * nz - side2[2], along = nx ? pose.z : pose.x;
       var on = Math.max(side2[3] + SIT.tableCorner, Math.min(side2[4] - SIT.tableCorner, along));
-      if (off > SIT.tableFacing || out < 0 || out - CHAIR.depth / 2 > SIT.tableNear || Math.abs(along - on) > SIT.tableBeside) return;
+      if (off > SIT.tableFacing || out < -0.48 || out - CHAIR.depth / 2 > SIT.tableNear || Math.abs(along - on) > SIT.tableBeside) return;
       if (best && best.off <= off) return;
       var edge = side2[2] + SIT.tableOut;
       best = { off, x: nx ? nx * edge : on, z: nz ? nz * edge : on, yaw: Math.atan2(-nx, -nz) };
@@ -20178,7 +20180,7 @@ three/build/three.module.js:
       far: Math.hypot(dx, dz),
       round,
       roundTo: Math.abs(round) < 0.9 ? round : Math.sign(round) * 0.9,
-      time: (plan.table ? SIT.time : SIT.timeOpen) + SIT.timeRound * Math.min(1, Math.abs(round) / Math.PI) + SIT.timeSwing * Math.abs(swing2) / Math.PI,
+      time: (plan.table ? SIT.time : SIT.timeOpen) + SIT.timeRound * Math.min(1, Math.abs(round) / Math.PI) + SIT.timeSwing * Math.abs(swing2) / Math.PI + SIT.timePull * Math.max(0, Math.hypot(plan.back.x - pose.x, plan.back.z - pose.z) - 0.4),
       // The view: how far to swing round and tip, how much of it is done, and what the player added.
       swing: swing2,
       nod: (plan.table ? SIT.pitchTable : SIT.pitchOpen) - player.pitch,

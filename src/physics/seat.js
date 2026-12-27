@@ -64,7 +64,7 @@ function fits(prop, pose, atTable, legs) {
   });
 }
 
-/** The place at the side of the table it stands close to and faces, or null. */
+/** The place at the side of the table it stands close to and faces, or null. Pushed right in, its back is still outside. */
 function atTable(pose) {
   if (stepSurfaceY(pose.x, pose.z) !== CABIN_FLOOR_Y) return null;
   var T = TABLE, best = null;
@@ -72,7 +72,7 @@ function atTable(pose) {
     var nx = side[0], nz = side[1], off = Math.abs(wrap(Math.atan2(-nx, -nz) - pose.yaw));
     var out = pose.x * nx + pose.z * nz - side[2], along = nx ? pose.z : pose.x;
     var on = Math.max(side[3] + P.tableCorner, Math.min(side[4] - P.tableCorner, along));
-    if (off > P.tableFacing || out < 0 || out - CHAIR.depth / 2 > P.tableNear || Math.abs(along - on) > P.tableBeside) return;
+    if (off > P.tableFacing || out < -CHAIR.depth || out - CHAIR.depth / 2 > P.tableNear || Math.abs(along - on) > P.tableBeside) return;
     if (best && best.off <= off) return;
     var edge = side[2] + P.tableOut;
     best = { off: off, x: nx ? nx * edge : on, z: nz ? nz * edge : on, yaw: Math.atan2(-nx, -nz) };
