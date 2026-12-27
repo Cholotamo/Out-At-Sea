@@ -1,7 +1,6 @@
 # Peeking
 
-Agreed 2026-12-26. Status: **slice 1, the rail, built (v0.27.0), and slice 2, the drawers, built (v0.30.0);
-both liked.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-26. Status: **finished and liked: the rail (v0.27.0) and the drawers (v0.30.0).** Words are defined in [CONTEXT.md](../CONTEXT.md).
 
 Inspired by the lean in Thief Gold, but without its button: the game tells from the gaze that you want to look
 over something.
@@ -56,7 +55,8 @@ over something.
 
 1. The rail: view, hands and figure together.
 2. The drawers.
-3. Later, if it is liked: the open fore hatch, the bunk, the table, the cupboards.
+
+Nothing else gets it (decided 2026-12-27): the fore hatch, the bunk, the table and the cupboards do not need it.
 
 ## Learned while building
 

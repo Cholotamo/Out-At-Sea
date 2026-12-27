@@ -95,7 +95,7 @@ export function aimBodyView(dt) {
   _from.y += B.above * close;              // off the floor or the cap a foot or hand is on
   var far = between(B.whole, B.close, view.zoomNow) / 2 / Math.tan(B.fov * Math.PI / 360);
   // Walls never move it. What stands between it and the body is cut away instead, a little before the body.
-  view.away = far;
+  view.away = far;   // read by the tests
   camera.near = Math.max(0.05, far - towardsCamera() - B.clear);
   camera.position.copy(_from).addScaledVector(_back, view.away);
 

@@ -67,6 +67,7 @@ export function clearOfRail(limbs) {
   need.up = Math.min(need.up, P.railUp); need.back = Math.min(need.back, P.railBack);
   return need;
 }
+/** The place on the bulwark nearest to the player, and its `s` along it. */
 function nearest() {
   var best = null, least = Infinity;
   for (var i = 0; i < 16; i++) {

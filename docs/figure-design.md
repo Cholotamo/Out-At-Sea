@@ -334,8 +334,8 @@ Agreed:
   which runs up to 10 cm above the real treads, so its hips sink to reach them.
 - **Picking up from afar or off the floor** stays instant: it catches the thing on its way up. Holding
   something low, it crouches for as long as that lasts, a foot forward at the furthest reach.
-- **Leaning stops at walls and rails;** the arm stretches for the rest. Only in a peek it bends out over the rail
-  ([peek-design.md](peek-design.md)), empty hands on the cap.
+- **Leaning stops at walls and rails;** the arm stretches for the rest. Only in a peek it bends out over the rail,
+  empty hands on the cap, or over an open drawer, empty arms hanging ([peek-design.md](peek-design.md)).
 - **What is let go of over your own body** still passes through you until you are clear of it, as before.
 - **Its outline** was the NPC's mannequin; since v0.21.0 it has the player's own look (last section).
 - **`?body=1`, the body view** (agreed 2026-12-26), for testing only: a small picture at the bottom right shows the body

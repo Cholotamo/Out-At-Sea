@@ -9,7 +9,7 @@
  * Everything that starts from the eyes adds `peekWorld()`; the feet and the solid body stay put.
  */
 
-import { BOAT_SCALE, EYE } from "../config/boat.js";
+import { EYE } from "../config/boat.js";
 import { PEEK as P } from "../config/peek.js";
 import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";

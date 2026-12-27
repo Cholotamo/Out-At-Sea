@@ -22,7 +22,7 @@ var UP = new V(0, 1, 0);
  * `pole`: which way its elbow points, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
-  return { side: side, hold: null, spot: new V(), swapped: false, grip: null, onThigh: false, cap: null,
+  return { side: side, hold: null, spot: new V(), grip: null, onThigh: false, cap: null,
     t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(), lift: new V(), capped: false,
     shoulder: new V(), goal: null, took: new V(), since: 9, on: P.handOn, thrown: null };
 }

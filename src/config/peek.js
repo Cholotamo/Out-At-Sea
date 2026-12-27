@@ -1,6 +1,6 @@
 /**
  * @module config/peek
- * Peeking over the rail: when the gaze brings it on, how far the eyes go, and how fast
+ * Peeking over the rail and into a drawer: when the gaze brings it on, how far the eyes go, and how fast
  * (player/peek.js, player/drawerPeek.js; docs/peek-design.md). Metres, radians and seconds; `low` is for the rail
  * amidships, `high` for the one at the bow, blended by its height above the deck.
  */
@@ -10,7 +10,7 @@ export var PEEK = {
   railBlur: 0.8,                       // m along it, either way, that count for that
   out: { low: 0.78, high: 0.34 },      // how far the eyes go out
   drop: { low: 0.4, high: -0.1 },      // and down; at the high rail, up on the toes
-  tip: { low: 1.1, high: 0.08 },        // how far the figure's back bends forward
+  tip: { low: 1.1, high: 0.08 },       // how far the figure's back bends forward
   toes: 1.0,                           // and stands up on its toes, at the high rail
   // How far down the gaze is for the whole of it. It starts this share of the way from level
   // to where the cap would cover what is looked at.
@@ -42,8 +42,8 @@ export var PEEK = {
   restReach: 0.6,                      // from the shoulder at most
   armReach: 0.69,                      // a held thing is taken no further than this from the shoulder: an arm, hardly stretched
   armsReach: 0.78,                     // in both hands, a little further: it is big
-  faceClear: 0.08,                     // held above the cap, a thing is this far in front of the eyes
   armSpare: 0.16,                      // and this much more before leaning out, or to keep clear of the face
+  faceClear: 0.08,                     // held above the cap, a thing is this far in front of the eyes
   armOver: 0.05,                       // the arm itself passes this far above the cap's outer edge
   overClear: 0.08                      // a held thing passes this far above the cap
 };
