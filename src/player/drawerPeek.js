@@ -17,12 +17,13 @@ import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { jointAngle } from "../physics/jointForces.js";
+import { sittingOn } from "./sit.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
 
 /** Holding a door or drawer, dragging the chair or carrying something in both hands, it stays upright. */
 function handsForbid() {
-  return !!player.sit.phase || holdList().some(function (hold) { return hold.prop.kind === "constrained" || hold.pairPartner || isDragged(hold); });
+  return !!sittingOn() || holdList().some(function (hold) { return hold.prop.kind === "constrained" || hold.pairPartner || isDragged(hold); });
 }
 
 /** The drawer whose mouth the middle of the view goes through, from eyes at `eye`: its row, or -1. An upper one hides those below. */

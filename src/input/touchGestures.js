@@ -277,15 +277,17 @@ function loneTap(tap) {
 export function noteTap(x, y, now) {
   if (inputState.lastTap && now - inputState.lastTap.t <= DOUBLE_TAP_MS &&
       Math.hypot(x - inputState.lastTap.x, y - inputState.lastTap.y) <= 85) {
+    inputState.lastTap.doubled = true;
     inputState.lastTap = null;
     handleDoubleTap(x, y);
   } else {
     var tap = inputState.lastTap = { t: now, x: x, y: y };
     var used = usableAt((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     if (used) {
+      // Only a second tap on it takes it back, not what the fingers go on to do.
       setTimeout(function () {
-        if (inputState.lastTap !== tap) return;
-        inputState.lastTap = null;
+        if (tap.doubled) return;
+        if (inputState.lastTap === tap) inputState.lastTap = null;
         useHeld(used);
       }, USE_WAIT_MS);
       return;

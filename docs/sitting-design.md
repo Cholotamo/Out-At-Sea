@@ -38,6 +38,7 @@ One fluid motion of about 2 s, not a chain of separate steps:
 ## Seated
 
 - **Both hands are free** and work as ever: grab, use, pocket, throw. What the other hand held stays in it.
+  The pockets are on the hips, so they come down with them.
 - Looking down at the table leans you forward a little, so its far edge is within reach.
 - **The view turns freely, up to where a neck would look wrong:** past about 120° to a side you stand up at once. No
   timer and no stop, so that nothing feels held back. From about 90° the eyes shift to that side, as shoulders turn.

@@ -16,7 +16,7 @@ import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
-import { sitDrop } from "./sit.js";
+import { sitDrop, sittingOn } from "./sit.js";
 import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
@@ -42,9 +42,10 @@ function railAhead(lx, lz) {
     free: at.z > P.stem.z ? 1 : smooth((Math.abs(at.x) - P.stem.none) / (P.stem.all - P.stem.none)) };
 }
 
-/** Holding a door, hatch or drawer, or dragging the chair, the hands need the body where it is; and so does sitting. */
+/** Holding a door, hatch or drawer, or dragging the chair, the hands need the body where it is; and so does sitting,
+ * until up again, even if still over the chair. */
 function handsForbid() {
-  return !!player.sit.phase || holdList().some(function (hold) { return hold.prop.kind === "constrained" || isDragged(hold); });
+  return !!sittingOn() || holdList().some(function (hold) { return hold.prop.kind === "constrained" || isDragged(hold); });
 }
 
 function wanted(rail, down, lx, lz) {
@@ -158,26 +159,24 @@ export function capWithin(s, far) {
  * Where a hand can take a held thing during a peek. Changes `target` (world) for a grip point at `at`. Never further
  * from the shoulder than an arm reaches, so the arm need not stretch: past the rail and down where that is near
  * enough, else above the cap. And the bulwark is in the way between the thing and a target on its other side: up
- * first, then across. Goes on after the peek until the thing is back aboard.
+ * first, then across. Upright again it only sees to that way back over the rail: the hand itself is where it always is.
  */
 export function overTheRail(hold, target, at) {
   var k = player.peek;
   var held = player.figure && player.figure.pose.railBack > 0.02;
   if (!k.by && !hold.outboard && !held || !k.rail && !held) return;
-  var to = boatWorldToLocalPoint(target);
-  if (!k.by && !hold.outboard || !k.rail) {
+  var to = boatWorldToLocalPoint(target), arm = shoulderOf(hold);
+  if (!k.by || !k.rail) {
     // Standing against a high rail the body cannot follow the hands: what they hold stays nearer.
-    var arm0 = shoulderOf(hold);
-    if (!arm0 || insideBulwark(to.x, to.z) > CAP_HALF) return;
-    reachable(to, arm0, P.armReach + P.armSpare, 0);
-    target.copy(boatLocalToWorldPoint(to));
-    return;
+    if (held && arm && insideBulwark(to.x, to.z) <= CAP_HALF) reachable(to, arm, P.armReach + P.armSpare, 0);
+    if (!hold.outboard) { target.copy(boatLocalToWorldPoint(to)); return; }
+    arm = null;
   }
   var from = boatWorldToLocalPoint(at);
   var body = hold.prop.body.translation(), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
   var was = hold.outboard = insideBulwark(from.x, from.z) < 0, out = -insideBulwark(to.x, to.z);
   var top = railTopNear(from.x, from.z), clear = top + Math.max(0, at.y - body.y + half.y) + P.overClear;
-  var arm = shoulderOf(hold), most = (hold.pairPartner ? P.armsReach : P.armReach) + P.armSpare * (1 - smooth(k.by * 2));
+  var most = (hold.pairPartner ? P.armsReach : P.armReach) + P.armSpare * (1 - smooth(k.by * 2));
   if (arm) {
     // How far out the grip must be for the thing to hang clear of the cap. Two hands on it agree.
     var middle = boatWorldToLocalPoint(body), n = k.rail;

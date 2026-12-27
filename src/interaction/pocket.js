@@ -20,9 +20,11 @@ import {
   POCKET_SCRUB_OMEGA,
   POCKET_SCRUB_WHEEL_ABORT_MS,
   POCKET_SETTLE_OMEGA,
+  POCKET_START_OFF_FAR,
   POCKET_START_OFF_TAU
 } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
+import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
@@ -53,11 +55,30 @@ export function pocketForward() {
 }
 // Where the pocket is: on that hip, where the player's figure has it
 // too. Bowing to look straight down takes the hips back under the head.
+// Seated they are lower, and face the way the seat does.
 export function pocketAnchorWorld(side) {
-  var feet = playerFeetWorld();
-  return new THREE.Vector3(feet.x, feet.y + POCKET_AT.up, feet.z)
-    .addScaledVector(pocketRight(), side * POCKET_AT.side)
-    .addScaledVector(pocketForward(), POCKET_AT.ahead - POCKET_AT.bowBack * bow());
+  var feet = playerFeetWorld(), sit = player.sit, low = sit.low;
+  var turn = low ? sit.face + boatState.yaw - player.yaw : 0;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * low;
+  var up = new THREE.Vector3(0, 1, 0);
+  return new THREE.Vector3(feet.x, feet.y + POCKET_AT.up + (POCKET_AT.seated - POCKET_AT.up) * low, feet.z)
+    .addScaledVector(pocketRight().applyAxisAngle(up, turn), side * POCKET_AT.side)
+    .addScaledVector(pocketForward().applyAxisAngle(up, turn), POCKET_AT.ahead - POCKET_AT.bowBack * bow());
+}
+// Just over its mouth.
+function pocketMouthWorld(side) {
+  var at = pocketAnchorWorld(side)
+    .addScaledVector(pocketRight(), side * 0.05)
+    .addScaledVector(pocketForward(), 0.06);
+  at.y += POCKET_AT.over;
+  return at;
+}
+// Where the hand has a thing just before it goes in or after it comes out.
+// Leaning out, the hand itself is over the rail or in the wood of it: it is
+// passed over the pocket instead, inboard, and goes over the rail from there.
+function atHip(hold) {
+  return computeHandTarget(hold)
+    .lerp(pocketMouthWorld(hold.handSide), pocketSmooth(player.peek.by / 0.3));
 }
 export function toPlayerLocal(point) {
   var delta = point.clone().sub(playerFeetWorld());
@@ -134,7 +155,7 @@ export function pocketSmooth(t) {
 }
 function liveHipPose(anim) {
   var prop = anim.prop;
-  var hipPoint = computeHandTarget(anim.hold);
+  var hipPoint = atHip(anim.hold);
   var hipQuat;
   if (prop.grip) {
     hipQuat = gripPoseQuat(anim.hold);
@@ -178,10 +199,7 @@ export function posePocketAnim(anim) {
     targetQuat.set(-targetQuat.x, -targetQuat.y, -targetQuat.z, -targetQuat.w);
   }
   anim.prevPocketQuat = targetQuat.clone();
-  var pocket = pocketAnchorWorld(side), over = pocket.clone()
-    .addScaledVector(pocketRight(), side * 0.05)
-    .addScaledVector(pocketForward(), 0.06);
-  over.y += POCKET_AT.over;
+  var pocket = pocketAnchorWorld(side), over = pocketMouthWorld(side);
   var grabPoint = hipPoint.clone().lerp(over, p).lerp(over.lerp(pocket, p), p);
   var quat = hipQuat.clone().slerp(targetQuat, p);
   var baseScale = 1 - (1 - POCKET_AT.small) *
@@ -492,7 +510,7 @@ export function updatePocketAnims(now) {
     if (runtimeState.reducedMotion) {
       anim.startOffWeight = 0;
     } else if (anim.startOffWeight > 0) {
-      anim.startOffWeight *= Math.exp(-rawDt / POCKET_START_OFF_TAU);
+      anim.startOffWeight *= Math.exp(-rawDt / anim.startOffTau);
       if (anim.startOffWeight < 0.002) anim.startOffWeight = 0;
     }
     if (anim.phase === "scrub") {
@@ -621,7 +639,7 @@ export function startPocketInScrub(hold, initialPull,
   var fromGrab = hold.local.clone()
     .applyQuaternion(prop.group.quaternion)
     .add(prop.group.position);
-  var livePoint = computeHandTarget(hold);
+  var livePoint = atHip(hold);
   var liveQuat = prop.grip ? gripPoseQuat(hold) : prop.group.quaternion.clone();
   var startQuatOff = liveQuat.clone().invert()
     .multiply(prop.group.quaternion).normalize();
@@ -642,6 +660,8 @@ export function startPocketInScrub(hold, initialPull,
       .multiply(prop.group.quaternion),
     startPosOffLocal: toPlayerLocalDelta(fromGrab.clone().sub(livePoint)),
     startQuatOff: startQuatOff,
+    // From further off, as over the rail, it takes longer rather than coming faster.
+    startOffTau: POCKET_START_OFF_TAU * Math.max(1, fromGrab.distanceTo(livePoint) / POCKET_START_OFF_FAR),
     startScaleOff: startScaleOff,
     startOffWeight: runtimeState.reducedMotion ? 0 : 1,
     prevPocketQuat: null,
@@ -653,7 +673,7 @@ export function startPocketInScrub(hold, initialPull,
     p: Math.max(0, Math.min(1,
       initialPull / POCKET_OVERSHOOT)),
     shownP: 0, shownVel: 0, source: source,
-    lastInputT: now, lastUpdateT: now,
+    lastInputT: now, lastUpdateT: Math.max(now, performance.now()),   // `now` may be from before the pinch was told from a drag
     clampSince: clampSince || now,
     startT: now, dur: 0, cancelledByReverse: false
   };
@@ -760,7 +780,7 @@ export function startPocketOutScrub(side, mode, initialPinch,
     p: 1 - Math.max(0, Math.min(1,
       initialPinch / POCKET_RETRIEVE_PINCH)),
     shownP: 1, shownVel: 0, source: source,
-    lastInputT: now, lastUpdateT: now,
+    lastInputT: now, lastUpdateT: Math.max(now, performance.now()),   // `now` may be from before the pinch was told from a drag
     clampSince: now,
     startT: now, dur: 0, cancelledByReverse: false
   };

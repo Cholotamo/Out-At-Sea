@@ -400,6 +400,12 @@ export function computeHandTarget(hold) {
   }
   return target;
 }
+/** Where the hand really takes a thing whose grip is now at `grab`: during a peek, over the rail and within an arm's reach. */
+export function handPlace(hold, grab) {
+  var target = computeHandTarget(hold);
+  if (hold.prop.kind === "free") overTheRail(hold, target, grab);
+  return target;
+}
 // Hand-target velocity, sampled once per frame after the
 // player and depth have moved. This is the input signal
 // for the joint velocity-servo: looking, walking, pinch
@@ -488,8 +494,8 @@ export function applyJointServo(hold, prop, grabWorld) {
         z: axisW.z * torque }, true);
   }
 }
-/** A hand's pull on a loose thing: N per metre, per kg. */
-export var HAND_SPRING = 60;
+/** A hand's pull on a loose thing: N per metre, per kg, and N per m/s, per kg. */
+export var HAND_SPRING = 60, HAND_DAMP = 8;
 export function applyHandForce(hold) {
   // A pair released by the other hand's grip-break
   // earlier in this same substep pulls no more.
@@ -505,8 +511,7 @@ export function applyHandForce(hold) {
   var grabWorld = hold.local.clone()
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
     .add(new THREE.Vector3(t.x, t.y, t.z));
-  var target = computeHandTarget(hold);
-  if (prop.kind === "free") overTheRail(hold, target, grabWorld);
+  var target = handPlace(hold, grabWorld);
   updateDragHold(hold, target);
   if (isDragged(hold)) {
     if (!applyDragForce(hold, body, grabWorld, target, r)) {
@@ -577,7 +582,7 @@ export function applyHandForce(hold) {
     handMul *= prop.tuning.pairForceMul;
   }
   var kp = (prop.hand ? prop.hand.kp : m * HAND_SPRING) * handMul;
-  var kd = (prop.hand ? prop.hand.kd : m * 8) * handMul;
+  var kd = (prop.hand ? prop.hand.kd : m * HAND_DAMP) * handMul;
   var maxForce = (prop.hand ? prop.hand.maxForce :
     m * 9.81 * 5) * handMul;
   var fx = kp * (target.x - grabWorld.x) - kd * vpx;
