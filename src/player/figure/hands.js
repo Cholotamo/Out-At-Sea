@@ -18,7 +18,7 @@ var V = THREE.Vector3;
 var UP = new V(0, 1, 0);
 
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
- * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, up onto the rail; `capped`: it rested there a frame ago; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
+ * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, still coming off the rail; `capped`: it rested there a frame ago; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `pole`: which way its elbow points, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
  * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {

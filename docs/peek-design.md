@@ -66,7 +66,12 @@ over something.
 - **The body lies on the rail, it does not go through it** (v0.29.5, `player/figure/rail.js`). Points on the front of
   the trunk are kept out of the cap and the bulwark: bent over a low rail the body is lifted onto it, its heels
   coming up; at the high rail it stays on this side. Leaning for a held thing used to push it down into the wood:
-  out over the rail only the arm does that now, up over the cap and down the other side, as long as it takes.
+  out over the rail only the arm does that now.
+- **A held thing goes where an arm reaches, not the arm where the thing is** (v0.29.6, `overTheRail()`). Following
+  the gaze it was carried so far down outside that arms grew to twice their length, bent sharply at the edge. Now it
+  stays within reach of the shoulder, the arm over the cap: low down amidships, just past the edge at the high rail. What
+  is too big for that, a crate at the high rail, is held above the cap, in front of the face. Upper arm and forearm
+  always stretch alike. A crate in both hands may be a little further off, or it fills the view.
 - **The cap goes up in steps towards the bow.** Whether a rail counts as high is taken from a stretch of it, or the
   body jumps at each step.
 - **Tiptoes need heels.** Raising only the eyes just stretched the legs. The feet now tip up over the ball, and the back

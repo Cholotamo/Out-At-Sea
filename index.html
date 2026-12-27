@@ -399,7 +399,7 @@ body.touch.playing #joystick { display: block; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.29.5</div>
+      <div class="version" id="version">v0.29.6</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5748,6 +5748,16 @@ three/build/three.module.js:
     // and at least this far inboard of the hand
     restReach: 0.6,
     // from the shoulder at most
+    armReach: 0.69,
+    // a held thing is taken no further than this from the shoulder: an arm, hardly stretched
+    armsReach: 0.78,
+    // in both hands, a little further: it is big
+    faceClear: 0.08,
+    // held above the cap, a thing is this far in front of the eyes
+    armSpare: 0.16,
+    // and this much more before leaning out, or to keep clear of the face
+    armOver: 0.05,
+    // the arm itself passes this far above the cap's outer edge
     overClear: 0.08
     // a held thing passes this far above the cap
   };
@@ -10074,6 +10084,8 @@ three/build/three.module.js:
     // out of the rail at most, 1/s, and rad its heels come up per metre of that
     ontoCap: 0.3,
     // s in which the elbow of a hand coming to rest on the cap is over that too
+    elbowOver: [0.8, 0.6],
+    // the way the elbow points of an arm reaching out over the rail: aside, up
     armThick: 0.06,
     // an arm lying on the cap: its middle is this far off it
     legStretch: 1.03,
@@ -18520,6 +18532,8 @@ three/build/three.module.js:
       pocketLastSpreadT: 0,
       pocketGuardUntil: 0,
       pocketDepthGuardUntil: 0,
+      beyond: false,
+      // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
       outboard: false,
       // carried out over the rail in a peek, and not back yet (player/peek.js)
       // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
@@ -19845,20 +19859,83 @@ three/build/three.module.js:
   }
   function overTheRail(hold, target, at) {
     var k = player.peek;
-    if (!k.by && !hold.outboard || !k.rail) return;
-    var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
-    var was = insideBulwark(from.x, from.z) < 0;
-    hold.outboard = was;
-    if (was === insideBulwark(to.x, to.z) < 0) return;
-    var prop = hold.prop, half = prop.pushHalf || { y: 0.1 };
-    var below = Math.max(0, at.y - prop.body.translation().y + half.y);
-    var clear = railTopNear(from.x, from.z) + below + PEEK.overClear;
-    if (to.y >= clear) return;
-    var up = clamp01(1 - (clear - from.y) / 0.12);
-    to.x = from.x + (to.x - from.x) * up;
-    to.z = from.z + (to.z - from.z) * up;
-    to.y = clear + 0.04;
+    var held = player.figure && player.figure.pose.railBack > 0.02;
+    if (!k.by && !hold.outboard && !held || !k.rail && !held) return;
+    var to = boatWorldToLocalPoint(target);
+    if (!k.by && !hold.outboard || !k.rail) {
+      var arm0 = shoulderOf(hold);
+      if (!arm0 || insideBulwark(to.x, to.z) > CAP_HALF) return;
+      reachable(to, arm0, PEEK.armReach + PEEK.armSpare, 0);
+      target.copy(boatLocalToWorldPoint(to));
+      return;
+    }
+    var from = boatWorldToLocalPoint(at);
+    var body = hold.prop.body.translation(), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
+    var was = hold.outboard = insideBulwark(from.x, from.z) < 0, out = -insideBulwark(to.x, to.z);
+    var top = railTopNear(from.x, from.z), clear = top + Math.max(0, at.y - body.y + half.y) + PEEK.overClear;
+    var arm = shoulderOf(hold), most = (hold.pairPartner ? PEEK.armsReach : PEEK.armReach) + PEEK.armSpare * (1 - smooth$1(k.by * 2));
+    if (arm) {
+      var middle = boatWorldToLocalPoint(body), n = k.rail;
+      var least = CAP_HALF + 0.03 + Math.max(0, (from.x - middle.x) * n.x + (from.z - middle.z) * n.z + Math.min(half.x, half.z));
+      var lead = hold.pairPartner && hold.handSide < 0 ? hold.pairPartner : hold;
+      if (lead === hold) hold.beyond = Math.hypot(least + insideBulwark(arm.x, arm.z), arm.y - top) < PEEK.armReach + (hold.beyond ? 0.12 : 0.08);
+      if (out > -CAP_HALF) {
+        if (!lead.beyond) to.y = Math.max(to.y, clear);
+        reachable(to, arm, most, lead.beyond ? 1 : 0);
+        if (!lead.beyond) {
+          var eyes = -insideBulwark(player.x + k.x, player.z + k.z), wide = Math.max(half.x, half.z);
+          var near = eyes + wide + PEEK.faceClear + insideBulwark(to.x, to.z) - ((middle.x - from.x) * n.x + (middle.z - from.z) * n.z);
+          if (near > 0) {
+            to.x += n.x * near;
+            to.z += n.z * near;
+            reachable(to, arm, PEEK.armReach + PEEK.armSpare, 0);
+          }
+        }
+        if (lead.beyond && (was || out > 0)) {
+          var short = least + insideBulwark(to.x, to.z);
+          if (short > 0) {
+            to.x += n.x * short;
+            to.z += n.z * short;
+            reachable(to, arm, most, -1);
+          }
+          var a = -insideBulwark(arm.x, arm.z), past = -insideBulwark(to.x, to.z);
+          if (a < CAP_HALF) to.y = Math.max(to.y, arm.y + (top + PEEK.armOver - arm.y) * (past - a) / (CAP_HALF - a));
+        }
+        out = -insideBulwark(to.x, to.z);
+      }
+    }
+    if (was !== out > 0 && to.y < clear || arm && !lead.beyond && out > -CAP_HALF && from.y < clear - 0.12) {
+      var up = clamp01(1 - (clear - from.y) / 0.12);
+      to.x = from.x + (to.x - from.x) * up;
+      to.z = from.z + (to.z - from.z) * up;
+      to.y = Math.max(to.y, clear + 0.04);
+    }
     target.copy(boatLocalToWorldPoint(to));
+  }
+  function shoulderOf(hold) {
+    var hand = player.figure && player.figure.hands.all.find(function(h) {
+      return h.hold === hold;
+    });
+    if (!hand || !hand.shoulder.lengthSq()) return null;
+    return boatWorldToLocalPoint(boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }).add(hand.shoulder));
+  }
+  function reachable(to, arm, most, way) {
+    var x = to.x - arm.x, y = to.y - arm.y, z = to.z - arm.z, flat2 = Math.hypot(x, z), far = Math.hypot(flat2, y);
+    if (far <= most) return;
+    if (way > 0) {
+      x *= most / far;
+      y *= most / far;
+      z *= most / far;
+    } else if (way < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat2 * flat2));
+    else {
+      y = Math.min(y, most * 0.95);
+      var less = Math.min(1, Math.sqrt(most * most - y * y) / Math.max(1e-3, flat2));
+      x *= less;
+      z *= less;
+    }
+    to.x = arm.x + x;
+    to.y = arm.y + y;
+    to.z = arm.z + z;
   }
   var _tiltEuler = new THREE.Euler(0, 0, 0, "YXZ");
   var _tiltYawInv = new THREE.Quaternion();
@@ -22959,17 +23036,14 @@ three/build/three.module.js:
     }
     return best;
   }
-  function overTheEdge(elbow, shoulder, hand) {
-    var s = atRail(shoulder), h = atRail(hand), edge = CAP_HALF + PLAYER_FIGURE.armThick, i = atRail(elbow);
-    if (h.out > -CAP_HALF && i.down > -0.06 && Math.abs(i.out) < edge) elbow.y += Math.min(i.down + PLAYER_FIGURE.armThick, 3 * (edge - Math.abs(i.out)));
-    if (h.out <= 0 || s.out >= edge) return;
-    var e = atRail(elbow), inner = e.out < edge, a = inner ? elbow : shoulder, b = inner ? hand : elbow, from = inner ? e : s, to = inner ? h : e;
-    var t = Math.max(0, Math.min(1, (edge - from.out) / Math.max(1e-3, to.out - from.out)));
-    var low = from.down + (to.down - from.down) * t + PLAYER_FIGURE.armThick, by = smooth$2(low / 0.1) * smooth$2(h.out / 0.08);
-    if (!by) return;
-    var top = a.clone().lerp(b, t), near = nearest();
-    top.addScaledVector(boatLocalToWorldDir({ x: near.nx, y: 0, z: near.nz }), Math.max(0, edge - from.out - (to.out - from.out) * t)).y += low;
-    elbow.lerp(top, by);
+  function overTheEdge(shoulder, hand) {
+    var s = atRail(shoulder), h = atRail(hand), low = -1;
+    if (h.out <= -CAP_HALF || s.out >= CAP_HALF) return 0;
+    [-CAP_HALF, CAP_HALF].forEach(function(edge) {
+      var t = (edge - s.out) / Math.max(1e-3, h.out - s.out);
+      if (t >= 0) low = Math.max(low, s.down + (h.down - s.down) * Math.min(1, t));
+    });
+    return smooth$2((low + PLAYER_FIGURE.armThick * 2) / (PLAYER_FIGURE.armThick * 2)) * smooth$2((h.out + CAP_HALF) / 0.1);
   }
   var V$2 = THREE.Vector3, Q = THREE.Quaternion;
   var UP$1 = new V$2(0, 1, 0), RIGHT = new V$2(1, 0, 0);
@@ -23049,7 +23123,7 @@ three/build/three.module.js:
     }
     e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
     keepClear(e);
-    e.y += Math.max(0, capUnder(e) - e.y) * onto;
+    e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth$2(1 - (capUnder(hand) - PEEK.elbowOver - hand.y) / 0.15);
   }
   function keepClear(at) {
     _w.copy(at).applyQuaternion(_q.copy(activeBoatQuat()).invert());
@@ -23169,7 +23243,7 @@ three/build/three.module.js:
       var sea = new V$2(0, 0, -1).applyAxisAngle(UP$1, square);
       at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
       if (hand.cap) capElbow(elbow, foot2.side).applyAxisAngle(UP$1, square);
-      else if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot2.side, -0.8, 0.35).applyAxisAngle(UP$1, chest2 + hands.turn);
+      else if (hand.grip) elbow.set(PLAYER_FIGURE.elbowOut * foot2.side, -0.8, 0.35).applyAxisAngle(UP$1, chest2 + hands.turn).lerp(_p$1.set(PLAYER_FIGURE.elbowOver[0] * foot2.side, PLAYER_FIGURE.elbowOver[1], 0).applyAxisAngle(UP$1, square), overTheEdge(upper.at, at));
       hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate * (hand.cap ? 4 : 1)));
       var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
       for (var n = 0; n < 4; n++) {
@@ -23190,10 +23264,8 @@ three/build/three.module.js:
       } else {
         if (hand.capped) hand.lift.copy(hand.elbow).sub(fore.at);
         hand.elbow.copy(fore.at);
-        if (hand.grip) overTheEdge(hand.elbow, top, end);
-        hand.lift.lerp(_p$1.copy(hand.elbow).sub(fore.at), dt > 0 ? 1 - Math.exp(-dt * PEEK.elbowEase) : 1);
+        hand.lift.multiplyScalar(dt > 0 ? Math.exp(-dt * PEEK.elbowEase) : 0);
         hand.capped = false;
-        hand.elbow.copy(fore.at);
         if (hand.lift.lengthSq() > 1e-6) {
           hand.elbow.add(hand.lift);
           point(upper, top, hand.elbow, _p$1.copy(pole).negate());

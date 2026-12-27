@@ -77,18 +77,16 @@ function nearest() {
   return best;
 }
 
-/** The elbow of an arm from `shoulder` to a hand holding something outside: on the edge of the cap, if the arm would cut through it. */
-export function overTheEdge(elbow, shoulder, hand) {
-  var s = atRail(shoulder), h = atRail(hand), edge = CAP_HALF + P.armThick, i = atRail(elbow);
-  // An elbow in the cap comes up onto it.
-  if (h.out > -CAP_HALF && i.down > -P.armThick && Math.abs(i.out) < edge) elbow.y += Math.min(i.down + P.armThick, 3 * (edge - Math.abs(i.out)));
-  if (h.out <= 0 || s.out >= edge) return;
-  var e = atRail(elbow), inner = e.out < edge, a = inner ? elbow : shoulder, b = inner ? hand : elbow, from = inner ? e : s, to = inner ? h : e;
-  // Where it passes the edge; a hand right under the cap does not get as far.
-  var t = Math.max(0, Math.min(1, (edge - from.out) / Math.max(1e-3, to.out - from.out)));
-  var low = from.down + (to.down - from.down) * t + P.armThick, by = smooth(low / 0.1) * smooth(h.out / 0.08);
-  if (!by) return;
-  var top = a.clone().lerp(b, t), near = nearest();
-  top.addScaledVector(boatLocalToWorldDir({ x: near.nx, y: 0, z: near.nz }), Math.max(0, edge - from.out - (to.out - from.out) * t)).y += low;
-  elbow.lerp(top, by);
+/**
+ * How much (0..1) an arm that holds something out over the rail has to bend upwards to pass over the cap,
+ * not through it: whether the straight line from `shoulder` to `hand` would touch it.
+ */
+export function overTheEdge(shoulder, hand) {
+  var s = atRail(shoulder), h = atRail(hand), low = -1;
+  if (h.out <= -CAP_HALF || s.out >= CAP_HALF) return 0;
+  [-CAP_HALF, CAP_HALF].forEach(function (edge) {
+    var t = (edge - s.out) / Math.max(1e-3, h.out - s.out);
+    if (t >= 0) low = Math.max(low, s.down + (h.down - s.down) * Math.min(1, t));
+  });
+  return smooth((low + P.armThick * 2) / (P.armThick * 2)) * smooth((h.out + CAP_HALF) / 0.1);
 }

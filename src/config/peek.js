@@ -40,5 +40,10 @@ export var PEEK = {
   elbowFirm: 0.16,                     // hand at least this far from the shoulder: it bends square to the line between them
   elbowInside: 0.08,                   // and at least this far inboard of the hand
   restReach: 0.6,                      // from the shoulder at most
+  armReach: 0.69,                      // a held thing is taken no further than this from the shoulder: an arm, hardly stretched
+  armsReach: 0.78,                     // in both hands, a little further: it is big
+  faceClear: 0.08,                     // held above the cap, a thing is this far in front of the eyes
+  armSpare: 0.16,                      // and this much more before leaning out, or to keep clear of the face
+  armOver: 0.05,                       // the arm itself passes this far above the cap's outer edge
   overClear: 0.08                      // a held thing passes this far above the cap
 };

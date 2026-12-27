@@ -226,6 +226,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     pocketOvershoot: 0, pocketClampSince: 0,
     pocketLastSpreadT: 0, pocketGuardUntil: 0,
     pocketDepthGuardUntil: 0,
+    beyond: false,     // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
     outboard: false,   // carried out over the rail in a peek, and not back yet (player/peek.js)
     // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
     thrown: null

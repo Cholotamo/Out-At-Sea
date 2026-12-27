@@ -100,7 +100,8 @@ function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
   }
   e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
   keepClear(e);
-  e.y += Math.max(0, capUnder(e) - e.y) * onto;
+  // Up onto the cap no sooner than the hand is.
+  e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth(1 - (capUnder(hand) - PEEK.elbowOver - hand.y) / 0.15);
 }
 
 /** Out of the wall it may be in (see clearOfWalls), for a point from the feet in world directions. */
@@ -229,7 +230,9 @@ export function poseBody(pose, steps, hands, feet, dt) {
     var sea = new V(0, 0, -1).applyAxisAngle(UP, square);
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
     if (hand.cap) capElbow(elbow, foot.side).applyAxisAngle(UP, square);
-    else if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn);
+    else if (hand.grip) elbow.set(P.elbowOut * foot.side, -0.8, 0.35).applyAxisAngle(UP, chest + hands.turn)
+      // Reaching out over the rail the elbow comes up and out to its side.
+      .lerp(_p.set(P.elbowOver[0] * foot.side, P.elbowOver[1], 0).applyAxisAngle(UP, square), overTheEdge(upper.at, at));
     hand.pole.lerp(elbow.normalize(), 1 - Math.exp(-dt * P.elbowRate * (hand.cap ? 4 : 1)));
     var top = upper.at.clone(), end = at.clone(), pole = hand.pole.clone();
     // Beside a wall the elbow finds another way to bend.
@@ -250,13 +253,11 @@ export function poseBody(pose, steps, hands, feet, dt) {
       point(upper, top, hand.elbow, _p.copy(elbow).negate()); point(fore, hand.elbow, end, thumb);
       upper.long = hand.elbow.distanceTo(top) / UPPER_ARM; fore.long = hand.elbow.distanceTo(end) / FOREARM;
     } else {
-      // Holding something out over the rail; the elbow comes up onto it, and off it, in a moment.
+      // The elbow comes off the cap in a moment.
       if (hand.capped) hand.lift.copy(hand.elbow).sub(fore.at);
       hand.elbow.copy(fore.at);
-      if (hand.grip) overTheEdge(hand.elbow, top, end);
-      hand.lift.lerp(_p.copy(hand.elbow).sub(fore.at), dt > 0 ? 1 - Math.exp(-dt * PEEK.elbowEase) : 1);
+      hand.lift.multiplyScalar(dt > 0 ? Math.exp(-dt * PEEK.elbowEase) : 0);
       hand.capped = false;
-      hand.elbow.copy(fore.at);
       if (hand.lift.lengthSq() > 1e-6) {
         hand.elbow.add(hand.lift);
         point(upper, top, hand.elbow, _p.copy(pole).negate()); point(fore, hand.elbow, end, _p.copy(pole).negate());

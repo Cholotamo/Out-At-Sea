@@ -132,7 +132,7 @@ try {
   const trunk = async () => {
     const page = await open();
     return page.evaluate(() => {
-      const { t, l, k, F, V, step, stand, look, take, S } = window.kit, out = {}, L = F.pose.limbs, skin = [];
+      const { t, l, k, F, V, step, stand, look, take, prop, S } = window.kit, out = {}, L = F.pose.limbs, skin = [];
       F.character.parts.forEach((part) => { if (/chest|pelvis/.test(part.name)) for (let i = 0, a = part.points; i < a.length; i += 9) {
         const [p, q, r] = [0, 3, 6].map((j) => new V(a[i + j], a[i + j + 1], a[i + j + 2]));
         skin.push([part.name, p], [part.name, p.clone().lerp(q, 0.5)], [part.name, p.clone().add(q).add(r).divideScalar(3)]);
@@ -146,12 +146,17 @@ try {
       };
       for (const [name, x, z, yaw] of [['side', 3.43, 1, S], ['stern', 0, 10.5, Math.PI]]) for (const held of [[], ['lantern'], ['crate'], ['lantern', 'mug']]) {
         stand(x, z, yaw); held.forEach((h, i) => take(h, 0.7, i ? -1 : 1));
-        const o = out[name + ' ' + (held.join('+') || 'empty')] = { deep: 0, jump: 0, elbow: 0 }, was = {};
+        const o = out[name + ' ' + (held.join('+') || 'empty')] = { deep: 0, jump: 0, elbow: 0, arm: 0, uneven: 0, fold: 180, held: true }, was = {};
         const each = () => { o.deep = Math.max(o.deep, deep());
           for (const [limb, key] of [['chest', 'jump'], ['left forearm', 'elbow'], ['right forearm', 'elbow']]) {
             const e = L[limb].at.clone(); if (was[limb]) o[key] = Math.max(o[key], e.distanceTo(was[limb])); was[limb] = e; } };
         step(40, (i, u) => { l.pitch = -1.35 * u; each(); }); step(40, each);
-        step(80, (i, u) => { l.yaw = yaw + 0.7 * Math.sin(u * 6.28); each(); }); step(40, (i, u) => { l.pitch = -1.35 * (1 - u); each(); }); step(30, each);
+        // Arms that hold something keep to about their own length, evenly, and hang on to it.
+        const arms = () => { each(); F.hands.all.forEach((h) => { if (!h.hold) return;
+          const side = h.side > 0 ? 'right ' : 'left ', U = L[side + 'upper arm'], E = L[side + 'forearm'];
+          o.arm = Math.max(o.arm, U.long, E.long); o.uneven = Math.max(o.uneven, Math.abs(U.long - E.long));
+          o.fold = Math.min(o.fold, U.at.clone().sub(E.at).angleTo(h.at.clone().sub(E.at)) * 57.3); }); };
+        step(80, (i, u) => { l.yaw = yaw + 0.7 * Math.sin(u * 6.28); arms(); }); o.held = held.every((h) => !!t.holdForProp(prop(h))); step(40, (i, u) => { l.pitch = -1.35 * (1 - u); each(); }); step(30, each);
       }
       return out;
     });
@@ -224,6 +229,7 @@ try {
     assert.ok(left[1] < ahead[1] - 0.05 && right[0] > ahead[0] + 0.05, `${name}: the hand on that side reaches along with the look ${s(q.along)}`);
   }
 for (const [name, q] of Object.entries(b)) assert.ok(q.deep < 0.03 && q.jump < 0.12 && q.elbow < 0.25, `${name}: the body stays out of the rail, smoothly ${s(q)}`);
+  for (const [name, q] of Object.entries(b)) assert.ok(q.arm < (/crate/.test(name) ? 1.5 : 1.3) && q.uneven < 0.2 && q.fold > 45 && q.held, `${name}: arms hold on, neither stretched nor folded ${s(q)}`);
   assert.ok(a.held > 0.2, `thumb up holding something ${a.held}`);
   assert.deepEqual(errors, []);
   console.log('Peek checks passed.');
