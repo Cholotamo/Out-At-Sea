@@ -1,6 +1,6 @@
 # Stress cases
 
-Agreed 2026-12-27. Status: **written and first run against v0.32.0; 7 of the 10 tested cases fail, nothing is fixed yet.**
+Agreed 2026-12-27. Status: **all 24 run against v0.32.0: 13 fail (7 of the 10 tested, 6 of the 14 measured), nothing is fixed yet.**
 Words are defined in [CONTEXT.md](../CONTEXT.md). Numbers are never reused or changed; new cases go at the end.
 
 ## What fluid means
@@ -20,7 +20,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 - **Failures are reported first.** No new gestures, and no special case for one combination: a fix goes where the cause is.
 - S1 to S10 are tested by `npm run test:stress` (`-- S3 S6` for some of them): the real main loop, with fingers on
   a phone-sized screen. It stays red until they are fixed, and is not part of `test:parity`.
-- The rest are for trying by hand. "Measured" means tried once by script, without a test.
+- The rest have no test. "Measured" means played by script, with the same fingers on the same screen; how it feels is still for the phone.
 - Unless it says otherwise: phone, swell, thing in the right hand. *Pull in* is spreading two fingers, *push off* pinching them.
 
 ## Results on v0.32.0
@@ -39,7 +39,10 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 | S10 Anything at any moment | Passes, four runs of 90 actions | |
 | S11, S12, S13 | **Fail**, measured | 1, 4 |
 | S14, S15, S16 | Fine, measured | |
-| S17 to S24 | Not tried yet | |
+| S17, S18, S19, S22, S24 | Fine, measured | |
+| S20 Something in the drawer as it shuts | **Fails** for the mug, measured: shut in, still held, then lost | 2 |
+| S21 Compass out of the drawer | **Fails** from 0.9 m, measured: hidden behind the front; fine from closer | (peek) |
+| S23 The crate to the bow | **Fails**, measured: torn from the hands at the very bow, also in ordinary swell | 2 |
 
 ## Tested
 
@@ -169,52 +172,71 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 - **Failure:** the view or the lantern jumps, or the chair ends up where it cannot be reached.
 - **Measured:** fine.
 
-## To try by hand
-
 ### S17. Light the lantern while getting up
 - **Setup:** seated at the table; dark lantern in the left hand, lighter in the right.
 - **Do:** bring them together, and just as the lighter leans in to the fuse push the stick back.
 - **Fluid:** the lighter stays with the fuse and lights it, or lets go gently.
 - **Failure:** the two snap apart, or one drops.
+- **Measured:** fine, with the lantern in the other hand and with it on its hook, getting up as the lighter opens, burns, touches the
+  fuse and has just lit it. In the hand they part by up to 30 cm, come together again and it still lights. On the hook the
+  lighter lets go and shuts, as you stand up away from it.
 
 ### S18. Pour oil from the chair
 - **Setup:** seated at the table below the hanging lantern, half empty; oil bottle in the hand. Rough waves (testing mode).
 - **Do:** look up, bring the bottle to the filler, and keep pouring while the chair slides.
 - **Fluid:** it pours, or parts from the lantern by itself once too far off.
 - **Failure:** the bottle is dragged through the lantern, or the hand sticks to it.
+- **Measured:** fine, 25 s in ordinary swell and in rough waves. The mouth stays at the filler. With your weight on it the chair
+  slides only 3 cm, so that part hardly comes up. Looking away parts them.
 
 ### S19. Off its hook from the chair
 - **Setup:** seated below the lantern.
 - **Do:** double tap it, look down at the table with it, bring it back up to the hook and stand up in that moment.
 - **Fluid:** it is either on the hook or in the hand.
 - **Failure:** it jumps from the one to the other and back, or falls.
+- **Measured:** fine, from the port and aft sides, getting up at four different moments. At most it catches on the hook once and comes off
+  once, as standing up lifts the hand away; it never leaves the hand.
 
 ### S20. Something in the drawer as it shuts
-- **Setup:** the top drawer right out; leaning over it with the wrench held low inside it.
+- **Setup:** the top drawer right out; leaning over it with the wrench or mug held low inside it.
 - **Do:** take hold of the drawer with the other hand and push it shut.
 - **Fluid:** the lean ends, the wrench comes up with you, or jams the drawer as something solid does.
 - **Failure:** the wrench is dragged through the front, or left behind shut in, still held.
+- **Measured:** fails for the mug. Pushed shut at once, the drawer closes with the mug inside and the hand still holding it, through
+  the front; looking up then tears it from the hand. Pushed shut half a second later the mug jams it 10 cm open, and is torn
+  away just the same. It is not lost for good: it lies in the drawer. The wrench jams the drawer 6 cm open and stays in the
+  hand. The can, lighter and oil bottle did not get inside it in the script, so they show nothing.
 
 ### S21. Compass out of the drawer and straight up
-- **Setup:** the middle drawer right out, leaning over it.
+- **Setup:** the top drawer pulled right out in one go, leaning over it.
 - **Do:** double tap the compass, pull it right in, and look up while it is still on its way.
 - **Fluid:** it meets your eyes as they come up.
 - **Failure:** it catches on the drawer or the case, or trails behind.
+- **Measured:** once taken it is fine: never more than 0.21 m from the eyes on the way up. But from 0.9 m off the drawer unit it cannot be
+  taken at all. Pulled open in one go, the compass and the lighter slide up against the front, and leaning in as far as it goes
+  the front still hides both. From 0.8 m or closer they are in view.
 
 ### S22. The chair in the way of the door
-- **Setup:** on deck, seated with your back to the shut cabin door, one step off. Something in the hand.
+- **Setup:** on deck, seated sideways to the shut cabin door, one step off. Something in the hand.
 - **Do:** turn, take the door by its handle and pull it open against yourself; then throw it shut.
 - **Fluid:** the door stops at the chair, or tips you off it and you stand.
 - **Failure:** it goes through you, or you and the chair part.
+- **Measured:** fine, seated sideways, at six places. The door stops at the chair, neither moves on, and it swings shut again; the mug in the
+  other hand stays. With your back straight to the door its handle is further round than a seated player can turn, so you stand up.
 
 ### S23. The crate along the rail to the bow
-- **Setup:** amidships, the crate in both hands, leaning right out. Rough waves (testing mode).
+- **Setup:** amidships, the crate in both hands, leaning right out. Ordinary swell, then rough waves (testing mode).
 - **Do:** walk along the rail to the bow, where it gets higher, always looking down.
 - **Fluid:** the crate rises from outside the rail to above it, smoothly.
 - **Failure:** it catches on a step in the cap, or is torn away.
+- **Measured:** along the rail it is fine: it rises over the higher bow smoothly, at most 5 cm in a frame. But at the very bow, still leaning right
+  out, the crate stays caught behind the hands by more than a metre and is torn away after a second or so, mostly into the sea:
+  every time in rough waves (all 5 runs that got there), and in the one run in ordinary swell. On flat water it held.
 
 ### S24. Overboard and straight back
 - **Setup:** on deck close to the rail, chair in the right hand, mug in the left pocket.
 - **Do:** lift the chair out over the rail, tap it, let it go into the sea, take out the mug at once, go in to the table and sit.
 - **Fluid:** the tap gives at most a tug; the chair is back in its place and can be sat on; the mug is in the hand.
 - **Failure:** the tap sits you down on nothing, or something of the old sit is left on the chair.
+- **Measured:** fine, with one tap and with three quick ones. The chair is back in its place some 6 s later and can be sat on, with the mug in
+  the other hand. The walk in to the table was skipped: the script put the player there.
