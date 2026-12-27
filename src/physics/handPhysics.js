@@ -54,6 +54,7 @@ import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld
 } from "./boatPhysics.js";
+import { seatMoved } from "./seat.js";
 import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
 import { hookCarries, magnetReach } from "./magnets.js";
 import { jointAngle, jointOmega, slides } from "./jointForces.js";
@@ -499,6 +500,7 @@ export function applyHandForce(hold) {
   var prop = hold.prop, body = prop.body;
   // Mid throw the push does the work (physics/jointThrow.js).
   if (prop.throwPush) return;
+  if (seatMoved(prop)) return;   // sitting down on it (physics/seat.js)
   var t = body.translation(), r = body.rotation();
   var grabWorld = hold.local.clone()
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))

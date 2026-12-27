@@ -5,6 +5,7 @@
  * Based on `checkpoint/index.html`, plus impact knockback fields.
  */
 
+import { THREE } from "../lib/three.js";
 import { DECK_WORLD_Y, START } from "../config/boat.js";
 
 /**
@@ -25,6 +26,7 @@ import { DECK_WORLD_Y, START } from "../config/boat.js";
  * @property {number} bobY - Current vertical bob offset (m)
  * @property {number} feetY - Boat-local Y of the surface under the feet
  * @property {any} peek - Peeking over the rail (player/peek.js): where the eyes are from upright, boat-local; `drawer`: the same into a drawer (player/drawerPeek.js)
+ * @property {any} sit - Sitting on the chair (player/sit.js): `phase`, `by`, `low`, where the eyes are from upright, `chair` and where it is moved to (`want`)
  * @property {any} figure - The player's figure, posed each frame (player/figure/)
  */
 
@@ -37,6 +39,7 @@ export var player = {
   bobPhase: 0, stride: 1, bobAmp: 0, bobTimer: 0,
   peek: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, toes: 0, over: false, rail: null, lastX: NaN, lastZ: NaN,
     drawer: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, by: 0, tip: 0, rail: null, into: null, full: null } },
+  sit: { phase: "", by: 0, low: 0, x: 0, y: 0, z: 0, vlow: 0, vx: 0, vy: 0, vz: 0, tilt: new THREE.Quaternion(), chair: null, want: null },
   figure: null,
   bobY: 0,
   // Boat-local Y of the surface under the feet — the standing

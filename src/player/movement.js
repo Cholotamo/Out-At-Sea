@@ -50,12 +50,13 @@ import { slides } from "../physics/jointForces.js";
 import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from "../physics/bodyPush.js";
 import { keyAxis } from "../input/keyboard.js";
 import { peekWalkFactor, updatePeek } from "./peek.js";
+import { bodyRadius, sitWalkFactor, steerSit, updateSit } from "./sit.js";
 import { syncCameraAndShadow } from "./silhouette.js";
 
 export function clampToBulwarks() {
   // A radius clear of the wall all the way round, so it
   // slides you along instead of letting you into the water.
-  keepInside(player, WALL_HALF + RADIUS);
+  keepInside(player, WALL_HALF + bodyRadius());
 }
 export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
   stepX = stepX || 0;
@@ -86,7 +87,7 @@ export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
          (player.z - seg.az) * abz) / len2));
       var cx = seg.ax + abx * u, cz = seg.az + abz * u;
       var dx = player.x - cx, dz = player.z - cz;
-      var minDist = RADIUS + item.playerBlocker.radius;
+      var minDist = bodyRadius() + item.playerBlocker.radius;
       var d2 = dx * dx + dz * dz;
       if (d2 >= minDist * minDist) return;
       if (d2 > 1e-12) {
@@ -143,13 +144,14 @@ export function resolvePlayerCollision(stepX, stepZ, allowSlowYield) {
 }
 /** Keep the player's circle clear of a standing box, sliding along it. */
 function pushOutOf(c) {
+  var radius = bodyRadius();
   var closestX = Math.max(c.minX, Math.min(c.maxX, player.x));
   var closestZ = Math.max(c.minZ, Math.min(c.maxZ, player.z));
   var dx = player.x - closestX, dz = player.z - closestZ;
   var d2 = dx * dx + dz * dz;
-  if (d2 >= RADIUS * RADIUS) return;
+  if (d2 >= radius * radius) return;
   if (d2 > 1e-12) {
-    var d = Math.sqrt(d2), push = (RADIUS - d) / d;
+    var d = Math.sqrt(d2), push = (radius - d) / d;
     player.x += dx * push;
     player.z += dz * push;
   } else {
@@ -159,10 +161,10 @@ function pushOutOf(c) {
     var left = player.x - c.minX, right = c.maxX - player.x;
     var fore = player.z - c.minZ, aft = c.maxZ - player.z;
     var m = Math.min(left, right, fore, aft);
-    if (m === left) player.x = c.minX - RADIUS;
-    else if (m === right) player.x = c.maxX + RADIUS;
-    else if (m === fore) player.z = c.minZ - RADIUS;
-    else player.z = c.maxZ + RADIUS;
+    if (m === left) player.x = c.minX - radius;
+    else if (m === right) player.x = c.maxX + radius;
+    else if (m === fore) player.z = c.minZ - radius;
+    else player.z = c.maxZ + radius;
   }
 }
 export function movePlayerBy(dx, dz) {
@@ -244,7 +246,7 @@ export function updatePlayer(dt) {
     var nx = ix / inputLen, nz = iz / inputLen;
     var baseDirX = cos * nx - sin * nz;
     var baseDirZ = -sin * nx - cos * nz;
-    speed *= peekWalkFactor(baseDirX, baseDirZ);
+    speed *= peekWalkFactor(baseDirX, baseDirZ) * sitWalkFactor();
     if (onStairs(player.x, player.z)) {
       speed = Math.min(speed, WALK + (STAIR_SPEED - WALK) * Math.abs(baseDirZ));
     }
@@ -271,6 +273,8 @@ export function updatePlayer(dt) {
   player.vz += (tz - player.vz) * k;
   if (Math.abs(player.vx) < 0.001) player.vx = 0;
   if (Math.abs(player.vz) < 0.001) player.vz = 0;
+
+  steerSit(dt, mag);
 
   var startX = player.x, startZ = player.z;
   movePlayerBy((player.vx + player.knockVx) * dt, (player.vz + player.knockVz) * dt);
@@ -328,6 +332,7 @@ export function updatePlayer(dt) {
 
   player.feetY = standingLevelY(player.x, player.z);
   updatePeek(dt);
+  updateSit(dt);
   syncCameraAndShadow();
 }
 

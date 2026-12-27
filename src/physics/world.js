@@ -81,6 +81,7 @@ import {
 } from "./boatPhysics.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces, jointAngle, jointOmega, slides } from "./jointForces.js";
+import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
@@ -995,6 +996,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         });
       });
       applyMagnets();
+      stepSeat();
       stepPour();
       stepFire();
       stepCompass();
@@ -1123,7 +1125,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       // Body-push and water forces are per-substep only: clear them so
       // contact ending never leaves a ghost force on the prop.
       worldState.props.forEach(function (prop) {
-        if ((prop.bodyPushContact || prop.waterForceActive || magnetReach(prop)) && prop.body) {
+        if ((prop.bodyPushContact || prop.waterForceActive || magnetReach(prop) || seatMoved(prop)) && prop.body) {
           resetForces(prop, false);
         }
         if (prop.pocketRestoreGuardUntil) {

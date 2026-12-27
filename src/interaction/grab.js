@@ -27,6 +27,7 @@ import { allInteractables } from "../world/interactables.js";
 import { leanNow } from "../player/drawerPeek.js";
 import { peekWorld } from "../player/peek.js";
 import { cameraOrientationQuat, playerFeetWorld } from "../player/silhouette.js";
+import { sittingOn } from "../player/sit.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
@@ -125,7 +126,8 @@ export function pickProp(ndcX, ndcY) {
   if (!physicsState.ready) return null;
   raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
   raycaster.far = FLOOR_REACH + 0.3;
-  var groups = allInteractables().map(function (p) { return p.group; });
+  var seat = sittingOn();   // the chair you sit on is not to be taken
+  var groups = allInteractables().filter(function (p) { return p !== seat; }).map(function (p) { return p.group; });
   var hits = raycaster.intersectObjects(groups, true);
   if (!hits.length) return null;
   var hit = hits[0];
@@ -251,7 +253,7 @@ export function grabProp(pick, mode, preferredSide) {
   // Already held stays held — no stealing, no
   // re-grip, no joining a second hand later.
   if (holdsForProp(prop).length) return null;
-  if (prop.pocketedSide) return null;   // in a pocket
+  if (prop.pocketedSide || prop === sittingOn()) return null;
   // Two-handed class (crate and fore hatch): both
   // hands or nothing. One hand busy — bucket,
   // wrench, anything — and the grab simply does

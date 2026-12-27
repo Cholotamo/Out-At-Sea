@@ -3,7 +3,7 @@
  * Slice 5 player one-shots routed into `audioState.buses.playerBus` (terms in
  * CONTEXT.md):
  *   - `footsteps_wood_01..03.mp3`  footfalls, on deck and in the cabin
- *   - `cloth_rustle_01.mp3`        a tool going into or out of a pocket
+ *   - `cloth_rustle_01.mp3`        a tool going into or out of a pocket, sitting down, standing up
  *   - `door_latch_click.mp3`       two clicks in one file: unlatch, then latch
  *
  * Everything is detected by watching shared state once per frame, so gameplay
@@ -42,13 +42,15 @@ import {
   RUSTLE_IN_RATE,
   RUSTLE_OUT_RATE,
   RUSTLE_RMS,
+  SIT_CREAK_GAIN,
+  SIT_CREAK_RATE,
   audioTuning
 } from "../config/audio.js";
 import { audioState } from "../state/audio.js";
 import { handState } from "../state/hands.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { computeCarryFrac } from "./boatCreaks.js";
+import { computeCarryFrac, triggerBoatCreak } from "./boatCreaks.js";
 import { computeImpactSpatial } from "./impacts.js";
 import { loadBuffer, pickVariant, playOneShot, smoothParam } from "./engine.js";
 
@@ -190,6 +192,17 @@ function updateRustles(ready) {
   }
 }
 
+// The weight coming down on the chair, and coming off it again.
+function updateSitting(ready) {
+  var ps = audioState.player, low = player.sit.low, was = ps.seated;
+  if (low > 0.8) ps.seated = true; else if (low < 0.6) ps.seated = false;
+  if (!ready || !!was === ps.seated) return;
+  if (ps.seated) triggerBoatCreak("impact", { gain: SIT_CREAK_GAIN, rate: SIT_CREAK_RATE });
+  if (playClip("cloth_rustle", "cloth_rustle", RUSTLE_RMS, {
+    rate: ps.seated ? RUSTLE_IN_RATE : RUSTLE_OUT_RATE, pan: 0
+  })) ps.counts[ps.seated ? "sit" : "stand"] += 1;
+}
+
 function updateLatches(ready) {
   var ps = audioState.player;
   var items = worldState.constrainedInteractables;
@@ -249,5 +262,6 @@ export function updatePlayerSounds(dt) {
   var ready = !!(ctx && bus && audioState.started && audioState.playerBuffersReady);
   updateFootfalls(ready);
   updateRustles(ready);
+  updateSitting(ready);
   updateLatches(ready);
 }

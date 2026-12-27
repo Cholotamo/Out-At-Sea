@@ -157,6 +157,8 @@ export var audioState = {
       step: 0,
       rustleIn: 0,
       rustleOut: 0,
+      sit: 0,
+      stand: 0,
       latch: 0,
       unlatch: 0
     }

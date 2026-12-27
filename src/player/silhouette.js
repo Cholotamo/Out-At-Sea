@@ -11,6 +11,7 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { boatState } from "../state/boat.js";
 import { peekWorld } from "./peek.js";
+import { sitTilt } from "./sit.js";
 import { activeBoatQuat, boatLocalToWorldPoint } from "../physics/boatPhysics.js";
 
 var _tiltEuler = new THREE.Euler(0, 0, 0, "YXZ");
@@ -40,7 +41,10 @@ export function cameraOrientationQuat(out) {
   out = out || new THREE.Quaternion();
   _lookEuler.set(player.pitch, player.yaw, 0, "YXZ");
   _lookQuat.setFromEuler(_lookEuler);
-  return cameraTiltQuat(out).multiply(_lookQuat);
+  cameraTiltQuat(out);
+  var seat = sitTilt();   // on a chair that tilts
+  if (seat) out.premultiply(seat);
+  return out.multiply(_lookQuat);
 }
 
 export function playerFeetY() {
@@ -56,14 +60,14 @@ export function syncCameraAndShadow() {
   var feet = playerFeetWorld();
   if (sceneState.camera) {
     // Honest eye height over deck feet + soft 35% partial boat roll/pitch follow.
-    // Peeking moves it, not the feet.
+    // Peeking and sitting move it, not the feet.
     sceneState.camera.position.set(
       feet.x,
       feet.y + EYE + player.bobY,
       feet.z
     ).add(peekWorld());
     cameraOrientationQuat(sceneState.camera.quaternion);
-    if (boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) {
+    if ((boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) && !sitTilt()) {
       sceneState.camera.rotation.z = 0;
     }
   }

@@ -16,6 +16,7 @@ import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
+import { sitDrop } from "./sit.js";
 import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
@@ -41,9 +42,9 @@ function railAhead(lx, lz) {
     free: at.z > P.stem.z ? 1 : smooth((Math.abs(at.x) - P.stem.none) / (P.stem.all - P.stem.none)) };
 }
 
-/** Holding a door, hatch or drawer, or dragging the chair, the hands need the body where it is. */
+/** Holding a door, hatch or drawer, or dragging the chair, the hands need the body where it is; and so does sitting. */
 function handsForbid() {
-  return holdList().some(function (hold) { return hold.prop.kind === "constrained" || isDragged(hold); });
+  return !!player.sit.phase || holdList().some(function (hold) { return hold.prop.kind === "constrained" || isDragged(hold); });
 }
 
 function wanted(rail, down, lx, lz) {
@@ -97,10 +98,10 @@ export function peekWalkFactor(x, z) {
   return 1 - (1 - P.walk) * k.by * (1 - clamp01(-(x * k.rail.x + z * k.rail.z)));
 }
 
-/** Where the eyes are from where they would be upright, in world directions. */
+/** Where the eyes are from where they would be upright, peeking or sitting, in world directions. */
 export function peekWorld() {
-  var k = player.peek, d = k.drawer;
-  return boatLocalToWorldDir({ x: k.x + d.x, y: k.y + d.y, z: k.z + d.z });
+  var k = player.peek, d = k.drawer, s = player.sit;
+  return boatLocalToWorldDir({ x: k.x + d.x + s.x, y: k.y + d.y - sitDrop(), z: k.z + d.z + s.z });
 }
 /** The peek the body bends for: into a drawer, or over the rail. They are never near each other. */
 export function bodyPeek() { return player.peek.drawer.by ? player.peek.drawer : player.peek; }

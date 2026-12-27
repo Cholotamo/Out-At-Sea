@@ -1,6 +1,6 @@
 # Sitting
 
-Agreed 2026-12-27. Status: **designed, not built.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-27. Status: **slice 1 built (v0.31.0), awaiting the phone verdict; slice 2 to come.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 Numbers are starting points, to be tuned on the phone.
 
 ## What brings it on
@@ -12,7 +12,7 @@ Numbers are starting points, to be tuned on the phone.
 
 ## Sitting down
 
-One fluid motion of about 1.5 s, not a chain of separate steps:
+One fluid motion of about 2 s, not a chain of separate steps:
 
 1. The hand pulls the chair back to make room.
 2. The player goes round its side to the front of the seat.
@@ -65,3 +65,15 @@ only if those disappoint on the phone.
 
 1. Sitting down, seated, standing up, cancelling. The player's shadow is hidden meanwhile.
 2. The player's figure sits too, in its shadow and in the body view.
+
+## Learned while building
+
+- **The eyes follow on a spring, the motion only says how far down they should be.** That is why it can turn round
+  anywhere without a jump.
+- **The way round the chair is measured from the chair as it is, not from where it should be,** so stepping back as it
+  is pulled comes by itself, and it still ends on the seat if the chair could not get all the way.
+- **The body gets slimmer as it sits** (0.30 to 0.15 m) and wider again standing up. The table then pushes it out
+  gently, so it is solid without a special case.
+- **The weight comes on only once the chair has arrived.** On a chair still moving it became momentum, and slid it
+  20 cm too far.
+- **A stick held since before the tap does not count** until it has been let go, or walking up and tapping would call it off.

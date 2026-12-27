@@ -24,7 +24,7 @@ export function buildPlayerFigure() {
   var character = buildCharacter(buildDeckhand()), geometry = character.geometry;
   // Read by the lantern's shadow pass (render/lampLight.js).
   geometry.setAttribute("solidLimb", new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(1), 1));
-  var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), character: character, seen: null };
+  var figure = player.figure = { steps: newSteps(), hands: newHands(), pose: newPose(), character: character, seen: null, hidden: false };
 
   var body = new THREE.Mesh(geometry, sceneState.shadowDepthMat);
   body.frustumCulled = false;
@@ -49,6 +49,13 @@ export function updatePlayerFigure(dt) {
   moveFeet(figure.steps, figure.hands.brace, dt);
   poseBody(figure.pose, figure.steps, figure.hands, feet, dt);
   sceneState.playerFigure.position.copy(feet);
+  // It cannot sit yet (docs/sitting-design.md, slice 2), and would stand up through the chair.
+  var hidden = player.sit.low > 0.25;
+  if (hidden !== figure.hidden) {
+    figure.hidden = hidden;
+    sceneState.playerFigure.children[0].visible = !hidden;
+    if (figure.seen) figure.seen.visible = !hidden;
+  }
   if (figure.seen) figure.seen.position.copy(feet);
   poseCharacter(figure.character, figure.pose.limbs, !!figure.seen);
 }

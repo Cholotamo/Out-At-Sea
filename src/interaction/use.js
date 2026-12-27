@@ -9,22 +9,24 @@ import { worldState } from "../state/world.js";
 import { putOut } from "../physics/fire.js";
 import { handState } from "../state/hands.js";
 import { holdForProp, pocketAnimatingHold } from "./handHelpers.js";
+import { canSit, sitDown } from "../player/sit.js";
 import { pickAtTap } from "./grab.js";
 
 var USES = {
   lantern: {
     ready: function () { return worldState.lantern.lit; },
     run: function () { putOut(worldState.lantern); }
-  }
+  },
+  chair: { ready: canSit, run: sitDown }
 };
 
 export function canUse(hold) {
   var use = hold && USES[hold.prop.name];
-  return !!use && handState.hands[hold.handSide] === hold && !pocketAnimatingHold(hold) && use.ready();
+  return !!use && handState.hands[hold.handSide] === hold && !pocketAnimatingHold(hold) && use.ready(hold);
 }
 export function useHeld(hold) {
   if (!canUse(hold)) return false;
-  USES[hold.prop.name].run();
+  USES[hold.prop.name].run(hold);
   return true;
 }
 /** The hold tapped here, if a tap on it does something. */

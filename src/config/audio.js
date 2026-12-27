@@ -347,6 +347,9 @@ export var FOOTSTEP_CARRY_RATE_DROP = 0.06;
 export var RUSTLE_RMS = 0.028;
 export var RUSTLE_IN_RATE = 0.94;
 export var RUSTLE_OUT_RATE = 1.08;
+// Sitting down on the chair: its wood under the weight, a deck knock pitched up, with a rustle.
+export var SIT_CREAK_GAIN = 0.3;
+export var SIT_CREAK_RATE = 1.25;
 
 // door_latch_click.mp3 holds two separate clicks (seconds within the file).
 export var LATCH_REGIONS = { unlatch: [0.29, 0.74], latch: [0.80, 1.30] };
