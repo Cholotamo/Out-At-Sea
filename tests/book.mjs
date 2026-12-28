@@ -167,8 +167,8 @@ try {
     k.stand(0.1, 2.4, 0, -0.25); k.give('notebook', 1); k.pinch(120, 300);
     let was = S.camera.fov; o.jump = 0; k.run(900, () => { o.jump = Math.max(o.jump, Math.abs(S.camera.fov - was)); was = S.camera.fov; });
     o.plain = now(); k.pinch(-200, 90); k.run(900); o.shut = now();
-    // Right in front of a wall there is less room.
-    k.drop(); k.stand(1.0, 2.0, k.S, 0); k.give('notebook', 1, 0.3); k.stick(0, 1); k.run(1200); k.stick(0, 0); k.run(200); k.pinch(120, 300); k.run(900); o.wall = now();
+    // Right in front of a wall there is less room. Between two portholes: their brass rings stand out further than the wall.
+    k.drop(); k.stand(1.0, 1.4, k.S, 0); k.give('notebook', 1, 0.3); k.stick(0, 1); k.run(1200); k.stick(0, 0); k.run(200); k.pinch(120, 300); k.run(900); o.wall = now();
     { S.scene.updateMatrixWorld(true); const ray = new THREE.Raycaster(); ray.layers.mask = S.camera.layers.mask; const from = S.camera.position, mine = (q) => { for (; q; q = q.parent) if (!q.visible || q === g || q === S.playerFigure) return true; return false; };   // nothing drawn before it
       o.hidden = []; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
         const p = g.localToWorld(new k.V(x * 0.1, 0, z * 0.14)), d = p.clone().sub(from), far = d.length(); ray.set(from, d.normalize());
