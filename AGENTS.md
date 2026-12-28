@@ -60,6 +60,7 @@ Read the matching note before changing these areas; each records agreed decision
 - `docs/figure-design.md`: the NPC (active ragdoll), paused and only aboard with `?figure=1`, and the player's figure, which casts the player's shadow
 - `docs/peek-design.md`: leaning out over the rail and over open drawers by gaze alone
 - `docs/sitting-design.md`: sitting on the chair, at the table and in the open
+- `docs/book-design.md`: reading and writing: the notebook, the pen, and how letters are drawn
 - `docs/stress-cases.md`: several systems at once: what fluid means, the known failures, and how they are reported
 - `docs/performance.md`: speed, merged shadows, and what must never be merged
 

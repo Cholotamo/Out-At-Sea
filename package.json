@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "proto:book": "node prototypes/book/build.mjs",
     "test:parity": "node tests/parity.mjs",
     "test:menu": "node tests/startMenu.mjs",
     "test:character": "node tests/character.mjs",

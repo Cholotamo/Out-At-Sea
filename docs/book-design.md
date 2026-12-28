@@ -1,0 +1,87 @@
+# Books: reading and writing
+
+Agreed 2026-12-28. Status: **design agreed; slice 1, a throwaway test, comes first.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+
+The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
+
+## Opening and closing
+
+- **As the compass, with a stop.** Pulled right in, a book is held up and opens by itself; that is reading. The same pull never goes on
+  into the pocket: lift the fingers and spread again for that.
+- **One clear pinch** shuts it and lowers it, and the usual gestures are back.
+- It opens where it was left.
+
+## While reading
+
+- **The screen belongs to the book.** No walking, looking, grabbing or using. Two fingers are always the pull or push, and cancel a
+  letter half drawn.
+- **The world goes on.** You sway, slide and are shoved, and hear everything. The book is carried with the head, so the swell never
+  spoils a letter. A book knocked from the hand, or a chair tipping over, ends reading; what is written stays.
+- **The other hand keeps what it holds:** the lantern, to read by, or the pen. Take the pen before opening the book. If that is too
+  slow on the phone, one gesture while reading could draw it from its pocket.
+- **The page is lit like everything else,** so a dark corner is harder to read in.
+
+## The pages
+
+- **Drawn at 240 lines like everything else,** in a pixel font, square to the eye. Slice 1 tests whether that can be read.
+- **Two pages side by side,** for a phone held sideways. Held upright they are cut off at the sides; nothing is done about it, and
+  nobody is told to turn the phone.
+- **40 pages, each a sheet of its own.** Text put in the middle never moves another page. A full left page goes on at the top of the
+  right one; when that is full the pen stops until the page is turned.
+- **Turning:** a finger on a bottom outer corner lifts the page and bends it along. Let go past halfway, or flicked, it falls over;
+  otherwise back. Right is forward, left is back. A stroke begun on a corner is never a letter. Works with the other hand full or empty.
+
+## Writing
+
+- **A letter is drawn anywhere on the screen,** large, as ordinary printed letters in as many strokes as wanted. It is finished
+  after about half a second without a stroke, or at once when the next stroke starts well away.
+- **The pen is the text cursor.** Its tip rests where the next letter goes. While a letter is drawn it copies the finger in miniature
+  there, with a quiet scratching, and a faint trail shows under the finger. Recognised, the trail goes, the letter stands typed, and the pen moves along.
+- **The hand never leaves the pen.** The hand of the player's figure is on it as on anything held, wherever the pen goes.
+- **A tap in the text** moves the pen there, on either page. No selecting, copying or undo.
+- The pen leans towards you, over the lines below and not over what is written. No pen: no cursor and no writing.
+- **Not recognised:** the trail fades and nothing is typed. A missing letter is less annoying than a wrong one.
+
+### Letters
+
+- **The shape says which letter, capital or small** (A a, B b, E e, G g, R r). No automatic capitals.
+- **Only look-alikes go by size:** C K L O P S U V W X Y Z. Taller than about half the screen it is the capital.
+- **I** has its two bars, top and bottom. **i** and **j** have their dot. **l is a small L.** A bare upright line is no letter.
+- **Numbers** are told apart by their details, at any size: 1 with its diagonal tip, 0 with a dash through the middle, 5 with a
+  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back, 9 with a straight leg. **q** needs a flick at its foot, or it is that 9.
+- **Symbols:** comma, `?` and `!`. A comma with a letter straight after it turns into an apostrophe. No hyphen.
+
+### Strokes that are no letters
+
+One quick stroke, and never in the middle of a letter, which keeps the bars of T, E and H safe.
+
+| Stroke | Does |
+| --- | --- |
+| Long and straight to the left | Backspace |
+| Long and straight to the right | Space |
+| Two spaces in a row | Full stop and a space |
+| Down and then left with a sharp corner, as on an Enter key | New line |
+
+## The pen
+
+A small thing for the pocket, in the middle drawer beside the notebook. It never runs out.
+
+## On PC
+
+Scrolling opens, shuts and pockets, as for the compass. Corners are dragged with the mouse. With the pen in the other hand you type on
+the keyboard. While reading, keys do nothing else: M does not mute, WASD does not walk.
+
+## Kept or not
+
+Nothing is saved yet: a reload empties the notebook. The text is plain data per page, so that saving can be added. Lost overboard, the
+notebook comes back dry with its writing. A phone call loses only the unfinished letter.
+
+## Slices
+
+A phone check after each.
+
+1. A throwaway test (`prototypes/book/`, built by `npm run proto:book`): can text be read at 240 lines in the swell, and is handwriting understood?
+2. Reading: open, turn, shut, pocket, be interrupted.
+3. The pen and writing, and typing on PC.
+
+Later: saving, and printed books (a logbook, a manual), which read the same but cannot be written in.

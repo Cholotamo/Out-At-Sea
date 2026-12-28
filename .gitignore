@@ -1,3 +1,4 @@
 node_modules/
 .vite/
 .vite-tmp/
+prototypes/book/book-test.html

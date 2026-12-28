@@ -205,7 +205,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
     carried like that, never the fingers' (v0.26.1): carried too, a swipe threw it about at
     seven times its speed out in front. Close up a swipe also moves it less (`wipeScale()`),
     and it turns after the eye by only half.
-- **Notebook:** a closed book for now. Opening it and turning pages is a later slice.
+- **Notebook:** a closed book for now. Opening it, turning pages and writing: [book-design.md](book-design.md).
 - **Glass sound:** glass never breaks. Rolling is a low body with soft tinks. A tink for the oil bottle on anything, and for
   anything hard on a porthole or the door window; soft things thump; the lantern keeps
   its clank. A crate on a window is its usual knock plus a tink pitched well down.
