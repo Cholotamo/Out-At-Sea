@@ -10,16 +10,16 @@ import { runtimeState } from "../../src/state/runtime.js";
 import { RT_H } from "../../src/config/boat.js";
 import { psxMaterial } from "../../src/render/ps1Material.js";
 import { glyph } from "./font.js";
-import { boxOf, command, LIMITS, recognise } from "./recognise.js";
+import { boxOf, command, learn, recognise } from "./recognise.js";
 
 var PW = 148, PH = 212, MARGIN = 9, BOOK_H = 0.2;      // a page in pixels of the 240 lines; its height in metres
-var SIZES = ["Small", "Large"], SWAYS = ["Soft", "Off", "With tilt"], CAPITALS = [0.5, 0.4, 0.6];
-var ui = { open: true, size: 0, sway: 0, cap: 0, practice: null };
+var SIZES = ["Small", "Large"], SWAYS = ["Soft", "Off", "With tilt"], WAITS = [500, 700, 350];
+var ui = { open: true, size: 0, sway: 0, wait: 0, practice: null };
 var SAMPLE = "Tuesday. Woke before the sun and heard rain on the wheelhouse. Swell from the west, gentle. " +
   "I made coffee on the little stove and it slid off the table, as always.\n\nBy 10 it had cleared. " +
   "Oiled the lantern, fixed the drawer that sticks. Saw 3 gulls and a seal! Where do they sleep?\n\n" +
   "Tomorrow I'll look at the anchor chain.";
-var text = "";
+var text = "", at = 0, capital = false;      // at: where in the text the pen is
 
 /* ---------- the page ---------- */
 function letter(g, ch, x, y) {      // draws if g; gives the width
@@ -32,19 +32,21 @@ function letter(g, ch, x, y) {      // draws if g; gives the width
   return (cols.length + 1) * k;
 }
 
-/** Word-wrapped; gives where the next letter goes. */
+/** Word-wrapped; gives the place of every sign, and of the one after the last. */
 function layText(g, str) {
-  var line = [10, 19][ui.size], x = MARGIN, y = MARGIN, right = PW - MARGIN;
+  var line = [10, 19][ui.size], x = MARGIN, y = MARGIN, right = PW - MARGIN, spots = [];
   str.split(/(\n| )/).forEach(function (word) {
-    if (word === "\n") { x = MARGIN; y += line; return; }
+    if (word === "\n") { spots.push({ x: x, y: y }); x = MARGIN; y += line; return; }
     var w = 0;
     for (var i = 0; i < word.length; i++) w += letter(null, word[i], 0, 0);
     if (word !== " " && x + w > right && x > MARGIN) { x = MARGIN; y += line; }
     for (var j = 0; j < word.length; j++) {
-      if (y + line <= PH - 4) x += letter(g, word[j], x, y);
+      spots.push({ x: x, y: y });
+      x += letter(y + line <= PH - 4 ? g : null, word[j], x, y);
     }
   });
-  return { x: x, y: y, line: line };
+  spots.push({ x: x, y: y });
+  return spots;
 }
 function Page(left) {
   var c = document.createElement("canvas");
@@ -55,20 +57,23 @@ function Page(left) {
   this.tex.magFilter = this.tex.minFilter = THREE.NearestFilter;
   this.tex.generateMipmaps = false;
 }
-Page.prototype.draw = function (str, mini) {
+Page.prototype.draw = function (str, mini, where) {
   var g = this.g;
   g.fillStyle = "#e6dcc0"; g.fillRect(0, 0, PW, PH);
   g.fillStyle = "#cdbf9d"; g.fillRect(this.left ? PW - 4 : 0, 0, 4, PH);
   g.fillStyle = "#b8a883"; g.fillRect(this.left ? PW - 1 : 0, 0, 1, PH);
   g.fillStyle = "#26303c";
-  var at = layText(g, str);
+  var spots = layText(g, str), at = spots[where || 0];
+  if (where != null && capital) {      // a little roof over the place: a capital comes next
+    g.fillRect(at.x, at.y - 2, 1, 1); g.fillRect(at.x + 1, at.y - 3, 1, 1); g.fillRect(at.x + 2, at.y - 2, 1, 1);
+  }
   if (mini) mini.forEach(function (p) { g.fillRect(Math.round(at.x + p[0]), Math.round(at.y + p[1]), 1, 1); });
   this.tex.needsUpdate = true;
-  return at;
+  return spots;
 };
 
 /* ---------- the book before the camera ---------- */
-var left = new Page(true), right = new Page(false), caret = { x: 0, y: 0, line: 10 };
+var left = new Page(true), right = new Page(false), caret = { x: 0, y: 0 }, spots = [], shift = [0, 0];
 var book = new THREE.Group(), pen = new THREE.Group();
 function slab(w, h, d, mat, x, y, z) {
   var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -110,6 +115,7 @@ function placeBook() {
   book.quaternion.copy(cam.quaternion);
   if (ui.sway === 2) book.quaternion.multiply(new THREE.Quaternion().setFromEuler(
     new THREE.Euler(-0.05 + 0.03 * Math.sin(t * 1.1), 0.03 * Math.sin(t * 0.7), 0.025 * Math.sin(t * 0.9))));
+  shift = [x, y];
   book.scale.setScalar(px);
   book.position.set(x * px, y * px, -d).applyMatrix4(cam.matrixWorld);
   var want = finger ? [(finger[0] / innerWidth - 0.5) * 16, (finger[1] / innerHeight - 0.5) * 12] : [2, -3];
@@ -167,21 +173,67 @@ function miniature() {
 }
 function redraw() {
   left.draw(SAMPLE);
-  caret = right.draw(text, miniature());
+  spots = right.draw(text, miniature(), at);
+  caret = spots[at];
   }
 function say(big, info) {
   document.getElementById("pSay").textContent = big;
   document.getElementById("pInfo").textContent = info || "";
 }
+function put(str, instead) {      // at the pen, in place of the last `instead` signs
+  text = text.slice(0, at - (instead || 0)) + str + text.slice(at);
+  at += str.length - (instead || 0);
+}
 function type(ch) {
-  if (/[A-Za-z]/.test(ch) && /[A-Za-z],$/.test(text)) text = text.slice(0, -1) + "'";
-  text += ch;
+  var before = text.slice(0, at);
+  if (/[a-z]/.test(ch) && /[A-Za-z],$/.test(before)) put("'", 1);
+  put(capital ? ch.toUpperCase() : ch);
+  capital = false;
+}
+
+/* The pen moved through the text: a tap to jump, or hold still and then slide. */
+function jumpTo(p) {
+  var W = sceneState.rt.width;
+  var x = (p[0] / innerWidth - 0.5) * W - shift[0], y = (p[1] / innerHeight - 0.5) * RT_H + shift[1] + PH / 2;
+  if (x < 0 || x > PW || y < 0 || y > PH) return;
+  at = nearest(x, y - 4);
+  redraw();
+}
+function nearest(x, y) {
+  var best = 0, d = Infinity;
+  spots.forEach(function (s, i) {
+    var e = Math.abs(s.y - y) * 100 + Math.abs(s.x - x);
+    if (e < d) { d = e; best = i; }
+  });
+  return best;
+}
+var hold = 0, slide = null;
+function beginSlide() {
+  if (!current || strokes.length) return;
+  slide = { id: current.id, x: finger[0], y: finger[1] };
+  current = null; finger = null;
+  if (navigator.vibrate) navigator.vibrate(12);
+  say("\u2194", "moving the pen");
+  drawTrail(); redraw();
+}
+function slideTo(x, y) {
+  var across = 13, down = 30, was = at;
+  while (Math.abs(x - slide.x) >= across) {
+    var s = Math.sign(x - slide.x);
+    at = Math.max(0, Math.min(text.length, at + s)); slide.x += s * across;
+  }
+  while (Math.abs(y - slide.y) >= down) {
+    var v = Math.sign(y - slide.y);
+    at = nearest(spots[at].x, spots[at].y + v * [10, 19][ui.size]); slide.y += v * down;
+  }
+  if (at !== was) redraw();
 }
 function finish() {
   clearTimeout(timer); timer = 0;
   if (!strokes.length) return;
   var done = strokes; strokes = [];
-  var t0 = performance.now(), r = recognise(done, innerHeight), ms = performance.now() - t0;
+  var t0 = performance.now(), r = recognise(done, innerHeight,
+    ui.practice ? before[results.length] : text[at - 1] || " "), ms = performance.now() - t0;
   var info = r.why + (r.list.length ? "\n" + r.list.map(function (l) { return l[0] + " " + l[1].toFixed(2); }).join("  ") : "") +
     "\nheight " + Math.round(r.size * 100) + "%, " + ms.toFixed(0) + " ms";
   if (ui.practice) return answer(r, done, info);
@@ -189,12 +241,12 @@ function finish() {
   say(r.ch || "?", info);
   drawTrail(); redraw();
 }
-function cancel() { clearTimeout(timer); strokes = []; current = null; finger = null; drawTrail(); redraw(); }
+function cancel() { clearTimeout(timer); clearTimeout(hold); slide = null; strokes = []; current = null; finger = null; drawTrail(); redraw(); }
 
 root.addEventListener("pointerdown", function (e) {
   if (!ui.open || e.target.tagName === "BUTTON") return;
   e.preventDefault();
-  if (current) { cancel(); return; }      // two fingers are never a letter
+  if (current || slide) { cancel(); return; }      // two fingers are never a letter
   var p = [e.clientX, e.clientY];
   if (strokes.length) {
     var b = boxOf(strokes), gap = Math.max(p[0] - b.x1, b.x0 - p[0]);
@@ -202,46 +254,61 @@ root.addEventListener("pointerdown", function (e) {
   }
   clearTimeout(timer);
   current = [p]; current.id = e.pointerId; startAt = performance.now(); finger = p;
+  clearTimeout(hold);
+  if (!strokes.length && !ui.practice) hold = setTimeout(beginSlide, 350);
   try { root.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
 });
 root.addEventListener("pointermove", function (e) {
+  if (slide && e.pointerId === slide.id) { slideTo(e.clientX, e.clientY); return; }
   if (!current || e.pointerId !== current.id) return;
   (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (c) {
     var l = current[current.length - 1];
     if (Math.hypot(c.clientX - l[0], c.clientY - l[1]) >= 1.5) current.push([c.clientX, c.clientY]);
   });
   finger = [e.clientX, e.clientY];
+  if (Math.hypot(e.clientX - current[0][0], e.clientY - current[0][1]) > 8) clearTimeout(hold);
   drawTrail(); redraw();
 });
 function up(e) {
+  clearTimeout(hold);
+  if (slide && e.pointerId === slide.id) { slide = null; say(""); return; }
   if (!current || e.pointerId !== current.id) return;
   if (e.type === "pointercancel") return cancel();
   var s = current; current = null; finger = null;
+  var box = boxOf([s]);
+  if (!strokes.length && Math.max(box.w, box.h) < 8) {
+    drawTrail();
+    if (ui.practice) redraw(); else jumpTo(s[0]);
+    return;
+  }
   if (s.length === 1) s.push([s[0][0] + 1, s[0][1] + 1]);
   var cmd = strokes.length ? null : command(s, performance.now() - startAt, innerWidth, innerHeight);
   if (cmd) {
-    if (ui.practice) { answer({ ch: { back: "backspace", space: "space", enter: "new line" }[cmd] }, [s], ""); return; }
-    if (cmd === "back") text = text.slice(0, -1);
-    else if (cmd === "enter") text += "\n";
-    else if (/[A-Za-z0-9'] $/.test(text)) text = text.slice(0, -1) + ". ";
-    else text += " ";
-    say({ back: "\u2190", space: "space", enter: "\u21b5" }[cmd]);
+    if (ui.practice) { answer({ ch: { back: "backspace", space: "space", enter: "new line", capital: "capital (swipe up)" }[cmd] }, [s], ""); return; }
+    if (cmd === "back") { if (at) put("", 1); capital = false; }
+    else if (cmd === "capital") capital = !capital;
+    else if (cmd === "enter") put("\n");
+    else if (/[A-Za-z0-9'] $/.test(text.slice(0, at))) put(". ", 1);
+    else put(" ");
+    say({ back: "\u2190", space: "space", enter: "\u21b5", capital: capital ? "\u21e7" : "no capital" }[cmd]);
     drawTrail(); redraw();
     return;
   }
   strokes.push(s);
-  timer = setTimeout(finish, 500);
+  timer = setTimeout(finish, WAITS[ui.wait]);
   drawTrail(); redraw();
 }
 root.addEventListener("pointerup", up);
 root.addEventListener("pointercancel", up);
 
 /* ---------- practice: says what to write, and keeps every drawing ---------- */
-var HINT = { "0": "zero, dash through it", "1": "one, with its tip", l: "small L shape", I: "with both bars", q: "with a flick at the foot" };
+var HINT = { "0": "zero, dash through it", "1": "one, with its tip", q: "with a flick at the foot", ",": "a small tick" };
+// Letters come as words, so that the one before counts as it does in writing.
+var SENTENCE = "pack my box with five dozen liquor jugs", before = [];
 var results = [], nextUp = 0;
 function ask() {
   if (!ui.practice.length) { stop(); return; }
-  var c = ui.practice[0], kind = /[A-Z]/.test(c) && c.length === 1 ? "capital" : /[a-z]/.test(c) && c.length === 1 ? "small" : "";
+  var c = ui.practice[0], kind = /^[a-z]$/.test(c) ? "small or capital form" : "";
   document.getElementById("pSay").textContent = "Write " + c;
   document.getElementById("pInfo").textContent = [HINT[c] || kind, ui.practice.length + " to go"].filter(Boolean).join("\n") +
     (results.length ? "\n\nLast: " + results[results.length - 1].want + " read as " + (results[results.length - 1].got || "nothing") : "");
@@ -252,6 +319,8 @@ function answer(r, drawn) {
       var step = Math.max(1, Math.floor(s.length / 20));
       return s.filter(function (p, i) { return i % step === 0 || i === s.length - 1; }).map(function (p) { return p.map(Math.round); });
     }) });
+  var want = results[results.length - 1].want;
+  if (/^[a-z0-9]$/.test(want) && boxOf(drawn).h > innerHeight * 0.1) learn(want, drawn);      // better from here on
   drawTrail(); redraw(); ask();
 }
 function stop() {
@@ -262,7 +331,7 @@ function stop() {
   buttons();
 }
 function copy() {
-  var out = JSON.stringify({ capital: LIMITS.capital, w: innerWidth, results: results });
+  var out = JSON.stringify({ v: 2, w: innerWidth, results: results });
   function byHand() {
     var a = document.createElement("textarea");
     a.value = out; document.body.appendChild(a); a.select();
@@ -291,15 +360,19 @@ function buttons() {
   if (ui.practice) { add("Stop", stop); return; }
   add("Text: " + SIZES[ui.size], function () { ui.size = (ui.size + 1) % 2; });
   add("Sway: " + SWAYS[ui.sway], function () { ui.sway = (ui.sway + 1) % 3; });
-  add("Capital: " + CAPITALS[ui.cap] * 100 + "%", function () { ui.cap = (ui.cap + 1) % 3; LIMITS.capital = CAPITALS[ui.cap]; });
-  add("Clear page", function () { text = ""; say(""); });
+  add("Wait: " + WAITS[ui.wait] / 1000 + " s", function () { ui.wait = (ui.wait + 1) % 3; });
+  add("Clear page", function () { text = ""; at = 0; capital = false; say(""); });
   add("Practice", function () {
     results = [];
-    ui.practice = ("abcdefghijklmnopqrstuvwxyz" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "0123456789,?!").split("").concat(["space", "backspace", "new line"])
-      .map(function (c) { return [Math.random(), c]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (c) { return c[1]; });
+    ui.practice = []; before = [];
+    (SENTENCE + " 0123456789").split("").forEach(function (c, i, all) {
+      if (c === " ") return;
+      ui.practice.push(c); before.push(/[a-z]/.test(c) ? all[i - 1] || " " : null);
+    });
+    [",", "?", "!", "space", "backspace", "new line", "capital (swipe up)"].forEach(function (c) { ui.practice.push(c); before.push(null); });
     ask();
   });
   if (results.length) add("Copy results", copy);
 }
 buttons(); redraw();
-window.__book = { ui: ui, finish: finish, get text() { return text; }, results: results, redraw: redraw, buttons: buttons };
+window.__book = { ui: ui, finish: finish, get text() { return text; }, get at() { return at; }, results: results, redraw: redraw, buttons: buttons };

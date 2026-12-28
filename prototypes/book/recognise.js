@@ -3,7 +3,9 @@
  * A drawing and every template are fitted into the same box and laid over each
  * other; the closest wins, by place and by direction of the line. The order and
  * direction of the strokes, and drawing a line twice, make no difference.
+ * Capital or small does not matter: either form gives the small letter.
  */
+import { PAIRS } from "./pairs.js";
 
 // 0 is right, 90 down, 180 left, -90 up.
 function arc(cx, cy, rx, ry, from, to) {
@@ -92,13 +94,25 @@ var T = [
   ["j^", [[.5, 0], [.5, .75]].concat(arc(.25, .75, .25, .25, 0, 160))],
   ["!_", [[0, 0], [0, 1]]],
   ["?_", arc(.35, .3, .35, .3, -170, 60).concat([[.35, .75], [.35, 1]])],
-  ["|", [[0, 0], [0, 1]]],
+  ["l", [[0, 0], [0, 1]]],
+  ["l", [[0, 0], [0, .8]].concat(arc(.2, .8, .2, .2, 180, 40))],
+  ["a", arc(.45, .5, .45, .5, -40, -330).concat([[.88, 0], [.88, 1]])],
+  ["b", [[0, 0], [0, 1]].concat(arc(.32, .7, .32, .3, 180, 500))],
+  ["f", STEM, [[0, 0], [.65, 0]], [[0, .35], [.5, .35]]],
+  ["e", arc(.5, .25, .4, .25, -30, -270).concat(arc(.5, .75, .45, .25, -90, -330))],
+  ["g", arc(.5, .5, .5, .5, -45, -360).concat([[.6, .5]])],
+  ["g", arc(.32, .3, .32, .3, -40, -330).concat([[.64, 0], [.64, .75]], arc(.34, .75, .3, .25, 0, 160))],
+  ["k", [[.62, 0], [0, .5], [.65, 1]], STEM],
+  ["m", [[0, 1], [0, .1]].concat(arc(.25, .35, .25, .35, -180, 0), [[.5, 1]], arc(.75, .35, .25, .35, -180, 0), [[1, 1]])],
+  ["n", [[0, 1], [0, .3]].concat(arc(.4, .4, .4, .4, -180, 0), [[.8, 1]])],
+  ["r", [[0, 0], [0, 1], [0, .4]].concat(arc(.35, .4, .35, .36, -180, -30))],
+  ["s", [[.75, .05], [.1, .25], [.7, .7], [0, .97]]],
+  ["w", [[0, 0], [.25, 1], [.5, 0], [.75, 1], [1, 0]]],
+  ["x", [[0, 0], [.6, 1]], [[.6, 0], [0, 1]]],
   ["-", [[0, 0], [1, 0]]]
 ];
 
-/** Drawn alike in both sizes: only these go by size. */
-export var ALIKE = "ckklopsuvwxyz";
-var N = 48;
+var N = 40;
 
 function pathLength(s) {
   var d = 0;
@@ -177,52 +191,80 @@ function oneWay(a, b) {
 }
 
 var TEMPLATES = T.map(function (t) {
-  return { name: t[0][0], dot: t[0][1] || "", cloud: cloud(t.slice(1)) };
+  return { name: t[0][0].toLowerCase(), dot: t[0][1] || "", cloud: cloud(t.slice(1)) };
 });
 
-export var LIMITS = { worst: 0.32, margin: 0.008, capital: 0.5, ways: 0.05 };
+export var LIMITS = { worst: 0.55, ways: 0.05, pairs: 0.012, slant: 0.015 };
+
+/** From practice: this player's own way of writing it, until the page is reloaded. */
+export function learn(name, strokes) {
+  var split = apart(strokes);
+  TEMPLATES.push({ name: name, dot: split.dot, cloud: cloud(split.body) });
+}
+
+/** How unlikely a sign is after `prev`; 0 when nothing is known. */
+function unlikely(name, prev) {
+  if (prev == null) return 0;
+  var digit = /[0-9]/.test(name), after = /[0-9]/.test(prev);
+  if (digit) return after ? 2 : /[a-z]/i.test(prev) ? 8 : 4.5;
+  if (after) return 6;
+  var row = PAIRS[prev.toLowerCase()] || PAIRS[" "], i = name.charCodeAt(0) - 97;
+  return i < 0 || i > 25 ? 3 : (row.charCodeAt(i) - 48) / 5;
+}
+
+function leaned(strokes, by) {
+  return strokes.map(function (s) { return s.map(function (p) { return [p[0] + p[1] * by, p[1]]; }); });
+}
+
+/** A dot above or below the rest is what tells i, j, ! and ?. */
+function apart(strokes) {
+  var all = boxOf(strokes), big = Math.max(all.w, all.h), dot = "", body = strokes;
+  if (strokes.length > 1) {
+    var small = strokes.filter(function (s) { var b = boxOf([s]); return Math.hypot(b.w, b.h) < big * 0.22; });
+    if (small.length === 1) {
+      var rest = strokes.filter(function (s) { return s !== small[0]; });
+      var r = boxOf(rest), d = boxOf(small), y = (d.y0 + d.y1) / 2;
+      if (y < r.y0 + r.h * 0.05) { dot = "^"; body = rest; } else if (y > r.y1 - r.h * 0.03) { dot = "_"; body = rest; }
+    }
+  }
+  return { dot: dot, body: body };
+}
 
 /**
  * @param strokes arrays of [x, y], y down
  * @param screenH what sizes are measured against
+ * @param prev the sign before it in the text, if that should count
  * @returns {{ch: string|null, why: string, list: Array, size: number}}
  */
-export function recognise(strokes, screenH) {
+export function recognise(strokes, screenH, prev) {
   var all = boxOf(strokes), big = Math.max(all.w, all.h), size = all.h / screenH;
   if (big < screenH * 0.1) {
     return strokes.length === 1 && big > screenH * 0.02
       ? { ch: ",", why: "tick", list: [], size: size }
       : { ch: null, why: "too small", list: [], size: size };
   }
-  var dot = "", body = strokes;
-  if (strokes.length > 1) {
-    var small = strokes.filter(function (s) { var b = boxOf([s]); return Math.hypot(b.w, b.h) < big * 0.17; });
-    if (small.length === 1) {
-      var rest = strokes.filter(function (s) { return s !== small[0]; });
-      var r = boxOf(rest), d = boxOf(small), y = (d.y0 + d.y1) / 2;
-      if (y < r.y0) { dot = "^"; body = rest; } else if (y > r.y1) { dot = "_"; body = rest; }
-    }
+  var split = apart(strokes), dot = split.dot, body = split.body, box = boxOf(body);
+  if (body.length === 1 && straight(body[0]) > 0.9) {
+    if (box.w > box.h * 2) return { ch: null, why: "a bare line", list: [], size: size };
+    if (dot) return { ch: dot === "^" ? "i" : "!", why: "", list: [], size: size };
   }
-  if (dot && body.length === 1) {
-    var stem = boxOf(body);
-    if (straight(body[0]) > 0.94 && stem.h > stem.w * 1.5) return { ch: dot === "^" ? "i" : "!", why: "", list: [], size: size };
-  }
-  var c = cloud(body), byName = {};
+  var clouds = [0, -0.25, 0.25].map(function (by) { return { cloud: cloud(leaned(body, by)), extra: by ? LIMITS.slant : 0 }; });
+  var byName = {};
   TEMPLATES.forEach(function (t) {
     if (t.dot !== dot) return;
-    var cost = (oneWay(c.pts, t.cloud.pts) + oneWay(t.cloud.pts, c.pts)) / 2 + 0.07 * Math.abs(c.aspect - t.cloud.aspect) +
-      LIMITS.ways * waysApart(c.ways, t.cloud.ways);
-    if (!(byName[t.name] <= cost)) byName[t.name] = cost;
+    clouds.forEach(function (k) {
+      var c = k.cloud;
+      var cost = (oneWay(c.pts, t.cloud.pts) + oneWay(t.cloud.pts, c.pts)) / 2 + 0.07 * Math.abs(c.aspect - t.cloud.aspect) +
+        LIMITS.ways * waysApart(c.ways, t.cloud.ways) + k.extra;
+      if (!(byName[t.name] <= cost)) byName[t.name] = cost;
+    });
   });
-  var list = Object.keys(byName).map(function (n) { return [n, byName[n]]; })
+  var list = Object.keys(byName).filter(function (n) { return n !== "-"; })
+    .map(function (n) { return [n, byName[n] + LIMITS.pairs * unlikely(n, prev)]; })
     .sort(function (a, b) { return a[1] - b[1]; });
   var out = { ch: null, why: "", list: list.slice(0, 3), size: size };
-  if (!list.length || list[0][1] > LIMITS.worst + 0.06) { out.why = "like nothing"; return out; }
-  if (list[1] && list[1][1] - list[0][1] < LIMITS.margin) { out.why = "could be either"; return out; }
-  var ch = list[0][0];
-  if (ch === "|" || ch === "-") { out.why = "a bare line"; return out; }
-  if (ALIKE.indexOf(ch) >= 0 && size > LIMITS.capital) ch = ch.toUpperCase();
-  out.ch = ch;
+  if (!list.length || list[0][1] > LIMITS.worst) { out.why = "like nothing"; return out; }
+  out.ch = list[0][0];
   return out;
 }
 
@@ -230,12 +272,13 @@ function straight(s) {
   var a = s[0], b = s[s.length - 1];
   return Math.hypot(b[0] - a[0], b[1] - a[1]) / (pathLength(s) || 1);
 }
-/** A quick single stroke that is no letter: "back", "space", "enter" or null. */
+/** A quick single stroke that is no letter: "back", "space", "enter", "capital" or null. */
 export function command(s, ms, screenW, screenH) {
   var a = s[0], b = s[s.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
   if (ms < 450 && Math.abs(dx) > screenW * 0.28 && Math.abs(dy) < Math.abs(dx) * 0.27 && straight(s) > 0.94) {
     return dx < 0 ? "back" : "space";
   }
+  if (ms < 350 && -dy > screenH * 0.35 && Math.abs(dx) < -dy * 0.25 && straight(s) > 0.94) return "capital";
   if (ms > 900 || dx > -screenH * 0.12 || dy < screenH * 0.12) return null;
   var far = 0, at = 0, len = Math.hypot(dx, dy);
   s.forEach(function (p, i) {

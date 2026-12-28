@@ -1,6 +1,6 @@
 # Books: reading and writing
 
-Agreed 2026-12-28. Status: **design agreed; slice 1, a throwaway test, comes first.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-28. Status: **design agreed; slice 1, a throwaway test, is on the phone. Reading at 240 lines is fine; recognition was too rough and is being made more lenient.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 
 The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
 
@@ -38,17 +38,21 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - **The pen is the text cursor.** Its tip rests where the next letter goes. While a letter is drawn it copies the finger in miniature
   there, with a quiet scratching, and a faint trail shows under the finger. Recognised, the trail goes, the letter stands typed, and the pen moves along.
 - **The hand never leaves the pen.** The hand of the player's figure is on it as on anything held, wherever the pen goes.
-- **A tap in the text** moves the pen there, on either page. No selecting, copying or undo.
+- **Moving the pen:** a tap in the text puts it there, on either page. Or hold still for about a third of a second, then slide: along
+  for signs, up and down for lines. No selecting, copying or undo.
 - The pen leans towards you, over the lines below and not over what is written. No pen: no cursor and no writing.
-- **Not recognised:** the trail fades and nothing is typed. A missing letter is less annoying than a wrong one.
+- **The best guess is nearly always typed** (2026-12-28; first agreed was nothing when in doubt, which felt rough). Only what looks
+  like no letter at all fades.
 
 ### Letters
 
-- **The shape says which letter, capital or small** (A a, B b, E e, G g, R r). No automatic capitals.
-- **Only look-alikes go by size:** C K L O P S U V W X Y Z. Taller than about half the screen it is the capital.
-- **I** has its two bars, top and bottom. **i** and **j** have their dot. **l is a small L.** A bare upright line is no letter.
-- **Numbers** are told apart by their details, at any size: 1 with its diagonal tip, 0 with a dash through the middle, 5 with a
-  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back, 9 with a straight leg. **q** needs a flick at its foot, or it is that 9.
+- **Capital or small form, any size: both give the small letter** (2026-12-28). A capital is asked for by a stroke of its own, below.
+  First agreed was by shape, and by size for look-alikes; telling D from d and C from c as well made recognition rough.
+- **A bare upright line is l.** I with its two bars, or i with its dot, is i.
+- **Numbers** are told apart by their details: 1 with its diagonal tip, 0 with a dash through the middle, 5 with a
+  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back, 9 with a straight leg. **q** needs a flick
+  at its foot, or it is that 9.
+- **The sign before it settles what looks alike:** which letters go together in English, and numbers after numbers.
 - **Symbols:** comma, `?` and `!`. A comma with a letter straight after it turns into an apostrophe. No hyphen.
 
 ### Strokes that are no letters
@@ -59,6 +63,7 @@ One quick stroke, and never in the middle of a letter, which keeps the bars of T
 | --- | --- |
 | Long and straight to the left | Backspace |
 | Long and straight to the right | Space |
+| Long and straight up | The next letter is a capital; again takes it back |
 | Two spaces in a row | Full stop and a space |
 | Down and then left with a sharp corner, as on an Enter key | New line |
 
