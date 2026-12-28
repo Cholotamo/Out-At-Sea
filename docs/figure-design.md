@@ -364,6 +364,14 @@ Agreed:
 - **With its hand up before its face the elbow goes out and forward, not back** (v0.37.1, `elbowUp`). An elbow that wants down and
   back is right for carrying, but up there that is the way away from the hand: what was left of it put the upper arm across the
   chest and, looking up with the compass, behind its neck. Compass, book, pen and lighter are tested in every posture (`npm run test:postures`).
+- **Looked for and left as it is** (agreed 2026-12-28, v0.37.1). Everything aboard, in either hand, in every posture and on the way
+  between them: few faults, and all only seen in the shadow. `npm run test:postures` prints them as known, and fails if one gets clearly worse.
+  - The hand does not turn with a thing that is turned in it. That looks fine.
+  - The arms may pass through each other while the lantern in the other hand is lit or filled, looking down or up.
+  - The crate held overhead stretches one arm to 1.1 m (an arm is 0.63).
+  - Found by the wider test (v0.37.2), not decided yet: coming back over the rail, the hand with the bucket passes 8 cm from the face; looking up
+    while wiping something about or with both hands up close, and book left and pen right looking up or bent over a drawer, take an arm across the chest; and taking
+    out with the left hand, or carrying the lantern in it, while the right holds a low drawer brings it 11 cm from the face.
 - **There is one pocket, on its hip** (v0.37.0), in first person as well. It used to be at a fixed height under the camera: 25 cm off
   the hip peeking into a drawer, up to 49 holding one. The body never bends towards its own pocket, or it would run after it.
   On the way there a thing held before its face goes over to where it really is. An empty hand that hangs further from the pocket takes longer to reach it.
