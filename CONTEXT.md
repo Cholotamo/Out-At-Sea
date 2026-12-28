@@ -141,6 +141,18 @@ _Avoid_: Special hold, grip type
 Held close with its face turned to the player's eyes, as the compass is when pulled right in. Any other object pulled in goes to the hip. It is a place in the hand's reach, not a hold style.
 _Avoid_: Inspect, zoom, examine mode
 
+**Reading**:
+Having a book held up and open, so that the fingers work its pages and no longer the world. The world goes on acting on the player. It ends when the book is pushed off, pocketed or knocked from the hand.
+_Avoid_: Book mode, reading mode, inspect
+
+**Writing**:
+Putting letters in the notebook, by reading it with the pen in the other hand. A letter is drawn anywhere, then goes, and stands typed at the text cursor.
+_Avoid_: Drawing, typing, inking
+
+**Notebook**:
+The one book that can be written in. Any other book is printed and can only be read.
+_Avoid_: Journal, diary, logbook
+
 **Grab mode**:
 What the player's turning or wiping motion does to the held object: wipe it upright as on a window, wipe it flat as on a table, or rotate it. Every new hold starts with the window. The player chooses it, unlike the hold style, which comes with the object.
 _Avoid_: Clutch, clutch mode, manipulation mode
