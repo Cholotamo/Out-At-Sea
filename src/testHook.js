@@ -213,7 +213,7 @@ export function installTestHook() {
       compass: worldState.compass,
       poseCompass: poseCompass,
       updateHeldTargetVelocity: updateHeldTargetVelocity,
-      notebook: worldState.notebook, updateReading: updateReading,
+      notebook: worldState.notebook, pen: worldState.pen, updateReading: updateReading,
       updateLighterFlame: updateLighterFlame,
       colliders: worldState.colliders,
       sceneState: sceneState,

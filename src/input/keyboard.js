@@ -1,7 +1,8 @@
 /**
  * @module input/keyboard
  * Desktop keyboard handlers (WASD/arrows, R clutch, T mode cycle, Q/E hand
- * switch, F use, Enter/Space start) and normalized movement axis helper.
+ * switch, F use, Enter/Space start) and normalized movement axis helper. While a book
+ * is read they write in it, given the pen, and do nothing else.
  */
 
 import { runtimeState } from "../state/runtime.js";
@@ -11,6 +12,7 @@ import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { abortPocketScrub } from "../interaction/pocket.js";
 import { reading } from "../interaction/reading.js";
+import { writeKey } from "../interaction/writing.js";
 import { useHeld } from "../interaction/use.js";
 import { menuKey } from "../startFlow.js";
 import { toggleAudioMute } from "../audio/index.js";
@@ -19,7 +21,7 @@ export function initKeyboard() {
   window.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
     if (reading()) {   // the keys are the book's too; the browser's own shortcuts still work
-      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); writeKey(e.key); }
       return;
     }
     // In the menu these keys scroll the controls and press buttons.

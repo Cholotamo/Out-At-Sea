@@ -8,7 +8,7 @@
 import { NOTEBOOK } from "./drawers.js";
 
 /** `rim`: how much taller the cover is than the page, above and below, in lines. Lying behind, it shows less. */
-export var PAGE = { w: 148, h: 212, rim: 10, margin: 9, line: 10, count: 40 };
+export var PAGE = { w: 148, h: 212, rim: 10, margin: 9, line: 10, lines: 19, count: 40 };
 /** Metres to a line. */
 export var LINE = NOTEBOOK.d / (PAGE.h + 2 * PAGE.rim);
 

@@ -19,6 +19,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Pull a small item to your hip and keep spreading: pocket it
 - Pull the compass right in: it comes up before your eyes and opens; keep spreading to pocket it
 - Pull the notebook right in: it opens before your eyes. Swipe a bottom outer corner to turn the page; pinch to shut it, or lift your fingers and spread again to pocket it. Until then nothing else listens
+- With the pen in the other hand, write in it: draw capital letters anywhere on the screen, one at a time; they are typed small where the pen is. One stroke to the left is a backspace, to the right a space (twice: full stop), down and then left a new line, straight up a capital next; two fingers tapped twice lock capitals. Tap in the text, or drag two fingers, to move the pen
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered
@@ -33,7 +34,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Hold click: grab, release to let go (click a thing taken from a pocket to let go of it)
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
-- The notebook scrolled right in opens, and stays in the hand without the button: drag its bottom outer corners to turn pages, scroll up to shut it, down once more to pocket it. Keys do nothing meanwhile
+- The notebook scrolled right in opens, and stays in the hand without the button: drag its bottom outer corners to turn pages, scroll up to shut it, down once more to pocket it. Keys do nothing meanwhile, unless the pen is in the other hand: then you type in it
 - Q / E: switch or select hand
 - T: change grab mode (window-wipe / table-wipe / rotate)
 - F: use the held item: sit down on the chair (walk to stand up), put the lantern out
@@ -77,6 +78,7 @@ npm run test:bodyview # Playwright body view checks: drawn where it should be, s
 npm run test:peek    # Playwright peek checks: over the rail by gaze, from the deck not, high rails, walking along, held things out and back, resting hands
 npm run test:compass # Playwright compass checks: held up, lid, north, steady while walking, turned away, pocketing
 npm run test:book # Playwright reading checks: the notebook opening and its stop, turning pages, everything else off, shut, pocketed, knocked away, dot for dot, by touch and mouse
+npm run test:writing # Playwright writing checks: pen and notebook out of the drawer, letters drawn, strokes that are no letters, moving the pen, full pages, interruptions, the figure's hand on the pen, typing
 npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling, glass & window sounds
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea
 npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds, leaning over one

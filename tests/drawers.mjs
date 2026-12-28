@@ -238,7 +238,7 @@ try {
   console.log('[PASS] Peeking into an open drawer');
 
   const loud = await open('?test=1', true);
-  const s = await loud.evaluate(() => {
+  const s = await loud.evaluate(async () => {
     const h = window.h, t = h.t, mid = h.drawer[1], out = {};
     const heard = () => { t.updateAudio(1 / 60); const a = t.getAudioState(); (a.continuous.activeSummary || '').split(',').forEach((x) => labels.add(x)); labels.add(a.impacts.lastLabel); };
     let labels = new Set();
@@ -248,6 +248,8 @@ try {
     out.open = [...labels]; labels = new Set();
     t.throwHeld({ strength: 0.7 }, h.hold()); h.step(90, heard);
     out.shut = [...labels]; labels = new Set();
+    // Steps take no time, but sounds do: the slam's have to be over.
+    await new Promise((done) => setTimeout(done, 700));
     h.place(h.book, 0, h.FLOOR + 0.8, 1.0); h.step(60, heard); out.drop = [...labels];
     const c1 = t.getAudioState().player.counts, i1 = t.getAudioState().impacts.counts;
     out.clicks = [c1.unlatch - c0.unlatch, c1.latch - c0.latch]; out.door = i1.doorSlam - i0.doorSlam;

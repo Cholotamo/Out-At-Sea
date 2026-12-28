@@ -1,4 +1,5 @@
-/** PROTOTYPE, throwaway: how unlikely each letter a-z is after another, or first (" "), as code - 48, a fifth of a nat each. */
+/** @module interaction/letterPairs
+ * How unlikely each letter a-z is after another, or first (" "), as code - 48, a fifth of a nat each. From English prose. */
 export var PAIRS = {
 "a": "X@>@XGBN>XE=C7XCX<=;JCCQ?N",
 "b": ";GPP8PPP@BP<PP7PPADL;NPP<P",

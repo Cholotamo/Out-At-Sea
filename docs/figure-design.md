@@ -202,6 +202,9 @@ belly. Ours looks first, so that it does not kick itself overboard.
   them; and a foot is tidied beside the other one, not under a body that sways.
 - A lone tap is only known once no second one follows, so an order starts half a
   second after the tap.
+- **Known, not solved: a limb may twitch for good** (0.2 to 0.35 m/s) as it lies in a heap after being hauled up. It depends on
+  the moment it is dropped and on what else is aboard, however far off: 1 of 24 drops in v0.33.0 (3 with the mug taken out),
+  4 in v0.34.0 (2 with the new pen taken out). At the one moment `npm run test:figure` drops it, v0.34.0 mostly twitches, so that test fails there.
 
 ## Pain (agreed 2026-12-25)
 

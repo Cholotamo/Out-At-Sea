@@ -1,12 +1,11 @@
 {
   "name": "out-at-sea",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "proto:book": "node prototypes/book/build.mjs",
     "test:parity": "node tests/parity.mjs",
     "test:menu": "node tests/startMenu.mjs",
     "test:character": "node tests/character.mjs",
@@ -23,6 +22,7 @@
     "test:bodyview": "node tests/bodyView.mjs",
     "test:peek": "node tests/peek.mjs",
     "test:compass": "node tests/compass.mjs",
+    "test:writing": "node tests/writing.mjs",
     "test:book": "node tests/book.mjs",
     "test:oil": "node tests/oilBottle.mjs",
     "test:lighter": "node tests/lighter.mjs",

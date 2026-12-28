@@ -153,7 +153,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
   - Walking against its front pushes it shut; from the side it blocks you.
   - Sounds from what we have: the wood drag bed made lighter, the latch click, and
     a crate knock pitched up for the slam, until a real recording turns up.
-  - Top: lighter and compass. Middle: notebook. Bottom: oil bottle, lying down so
+  - Top: lighter and compass. Middle: notebook and pen. Bottom: oil bottle, lying down so
     it rolls when the drawer is opened.
 - **Use:** one tap on a held object sets off its own special function. It waits
   about 0.3 s for a second tap, which lets go instead, and only on objects that
@@ -205,7 +205,7 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
     carried like that, never the fingers' (v0.26.1): carried too, a swipe threw it about at
     seven times its speed out in front. Close up a swipe also moves it less (`wipeScale()`),
     and it turns after the eye by only half.
-- **Notebook:** it opens held up, and its pages turn; writing comes next: [book-design.md](book-design.md).
+- **Notebook:** it opens held up, its pages turn, and the pen beside it writes in it: [book-design.md](book-design.md).
 - **Glass sound:** glass never breaks. Rolling is a low body with soft tinks. A tink for the oil bottle on anything, and for
   anything hard on a porthole or the door window; soft things thump; the lantern keeps
   its clank. A crate on a window is its usual knock plus a tink pitched well down.

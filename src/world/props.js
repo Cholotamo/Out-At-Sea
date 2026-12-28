@@ -1,6 +1,6 @@
 /**
  * @module world/props
- * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern, notebook, lighter, oil bottle, compass) with visual meshes, grab
+ * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern, notebook, pen, lighter, oil bottle, compass) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
  * and spawn poses.
  */
@@ -13,6 +13,7 @@ import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAW
 import { FILLER, FUSE, LANTERN, LANTERN_HOOK } from "../config/lantern.js";
 import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
 import { BOTTLE, BOTTLE_SPAWN, OIL_COLOR } from "../config/oilBottle.js";
+import { PEN, PEN_SPAWN } from "../config/pen.js";
 import { COMPASS, COMPASS_SPAWN, NEEDLE } from "../config/compass.js";
 import { dialTexture } from "../render/textures.js";
 import { buildStream } from "../render/oilStream.js";
@@ -229,6 +230,37 @@ function buildNotebook() {
     pushMu: 0.5, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.88, pushHeight: 0.02,
     buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.01, eqDraft: 0.02, linDrag: 3.8, angDrag: 4.2 }
   });
+}
+
+// With the notebook in the other hand it writes: interaction/writing.js.
+function buildPen() {
+  var P = PEN, r = P.r - 0.0014, g = new THREE.Group();
+  var bodyMat = psxMaterial({ color: 0x345488 }), brassMat = psxMaterial({ color: 0xc79a45 });
+  function round(r0, r1, length, x) {   // along x, `r1` at the end nearer the point
+    return [new THREE.CylinderGeometry(r1, r0, length, 7), new THREE.Matrix4().makeRotationZ(-Math.PI / 2).setPosition(x, 0, 0)];
+  }
+  part(g, mergeGeos([round(r, r, P.l * 0.62, -P.l * 0.19), round(r * 0.92, r * 0.8, P.l * 0.38 - P.nib, P.l * 0.31 - P.nib / 2)]), bodyMat, 0, 0, 0);
+  part(g, mergeGeos([round(r * 0.8, 0.0004, P.nib, P.l / 2 - P.nib / 2), round(r + 0.0006, r + 0.0006, 0.004, P.l * 0.12),
+    // The clip on its cap, which also keeps it from rolling.
+    [new THREE.BoxGeometry(P.l * 0.27, 0.0012, 0.003), new THREE.Matrix4().makeTranslation(-P.l * 0.32, P.r, 0)]]), brassMat, 0, 0, 0);
+  // As thin as it is no finger would hit it: this is never seen, but can be tapped (rays do not ask what is visible).
+  part(g, new THREE.BoxGeometry(P.l + 0.01, P.touch, P.touch), bodyMat, 0, 0, 0).visible = false;
+  var S = PEN_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
+  var prop = registerProp("pen", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
+    at.y + DRAWER_FLOOR + P.r + 0.001, at.z + S.z), S.yaw, P.mass, [bodyMat, brassMat],
+    smallTinTuning({ r: P.r, h: P.l }, {
+      // Taken by the middle; its point ahead and down.
+      holdClass: "gripped-tool", gravityComp: 1, startsIn: S.drawer, pitch: 1.7, loudness: 0.35,
+      torqueMul: 0.006, heldAngDamp: 6, boundRadius: 0.07, rollRadius: 0,
+      handSpots: [new THREE.Vector3(P.l / 2 - P.held, 0, 0)],
+      grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.04, servoKd: 0.004, servoCap: 0.3,
+        headPitch: -0.5, pitchFollow: 0, outward: 0, roll: 0 },
+      colliders: [{ half: { x: P.l / 2, y: P.r, z: P.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
+      pushHalf: { x: P.l / 2, y: P.r, z: P.r }
+    }));
+  worldState.pen = { prop: prop, up: 0, side: 1, point: new THREE.Vector3(),
+    page: 0, at: 0, capital: false, caps: false, rev: 1,
+    strokes: [], current: null, since: 0, due: 0, drawn: 0, keyFor: 0, noise: 0 };
 }
 
 // A smooth cushion: thick in the middle, pinched to a seam, corners drawn out.
@@ -851,6 +883,7 @@ export function buildProps() {
   buildMug();
   buildCan();
   buildNotebook();
+  buildPen();
   buildPillow();
   buildLantern();
   buildLighter();

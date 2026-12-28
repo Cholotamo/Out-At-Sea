@@ -5,7 +5,7 @@
  * (input/bookInput.js); shut, pocketed or lost, everything is as before. Its body
  * stays in the hand all along, held up like the compass (interaction/heldUp.js):
  * only what is seen of it is moved, onto whole lines of the picture, so that text
- * can be read.
+ * can be read. With the pen in the other hand: interaction/writing.js.
  */
 
 import { THREE } from "../lib/three.js";
@@ -25,6 +25,7 @@ import { pagePicture } from "../render/bookPages.js";
 import { bendPage } from "../world/notebook.js";
 import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
+import { miniature, writingHold } from "./writing.js";
 import { eyePos } from "./grab.js";
 import { holdForProp, holdList, holdMinDepth, pocketAnimForProp } from "./handHelpers.js";
 
@@ -137,7 +138,8 @@ function stepSheets(book, dt) {
 
 function showPages(book) {
   var seen = book.lid > 0, air = book.turning.slice().sort(function (a, b) { return a.k - b.k; });
-  function put(mesh, index) { mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index]); }
+  var pen = worldState.pen, mark = writingHold() && { page: pen.page, at: pen.at, caps: pen.caps, capital: pen.capital, rev: pen.rev, mini: miniature() };
+  function put(mesh, index) { mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index], mark && index === mark.page ? mark : null); }
   book.flat.forEach(function (page, right) {
     page.visible = seen;
     if (seen) put(page, 2 * topOf(book, right ? 1 : -1) + right);

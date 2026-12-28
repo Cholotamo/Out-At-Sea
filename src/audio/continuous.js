@@ -9,6 +9,7 @@
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
  *   - `glass_rolling.mp3`         the oil bottle rolling, with soft tinks from `impacts.js`
  *   - `oil_pouring.mp3`           the oil bottle filling the lantern
+ *   - `pen_writing.mp3`           the pen on the page
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *
  * The dragging files are single scrapes, never looped directly: each material's
@@ -35,6 +36,7 @@ import dragFabric03Url from "../assets/sounds/props/dragging_fabric_03.mp3";
 import metalRollingUrl from "../assets/sounds/props/metal_rolling.mp3";
 import glassRollingUrl from "../assets/sounds/props/glass_rolling.mp3";
 import oilPouringUrl from "../assets/sounds/props/oil_pouring.mp3";
+import penWritingUrl from "../assets/sounds/player/pen_writing.mp3";
 import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
 
 import {
@@ -42,6 +44,7 @@ import {
   DRAG_GLASS_MUL,
   GLASS_ROLL_TICK_RAD,
   POUR_GAIN,
+  WRITE_GAIN,
   ROLL_GLASS_GAIN,
   ROLL_GLASS_RATE_MAX,
   ROLL_GLASS_RATE_MIN,
@@ -164,6 +167,11 @@ var GROUPS = {
     keys: ["cont_pour"],
     urls: [oilPouringUrl],
     xfade: 0.6,   // glugs, so its ends need longer to blend
+    trims: [1.0]
+  },
+  write: {
+    keys: ["cont_write"],
+    urls: [penWritingUrl],
     trims: [1.0]
   },
   hinge: {
@@ -519,6 +527,10 @@ export function updateContinuous(dt) {
       var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
       if (driveVoice("drag:" + prop.name, "dragSmall", sg, sr, spatial, dt)) {
         activeLabels.push(prop.name === "wrench" ? "wrDrag" : prop.name);
+      }
+      if (worldState.pen.prop === prop) {
+        var writing = worldState.pen.noise;
+        if (driveVoice("write", "write", writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, 0.9 + 0.25 * writing, spatial, dt)) activeLabels.push("write");
       }
       if (prop.tuning.rollRadius) {
         // Judged by rim speed, as the bucket's spin is at its own radius.

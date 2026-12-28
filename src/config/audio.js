@@ -320,6 +320,7 @@ export var ROLL_GLASS_RATE_MIN = 0.85;
 export var ROLL_GLASS_RATE_MAX = 1.25;
 export var DRAG_GLASS_MUL = 0.5;
 export var POUR_GAIN = 0.075;                // barely there
+export var WRITE_GAIN = 0.05;                // the pen on the page, at its fastest
 export var BUCKET_ROLL_RADIUS = 0.242;
 
 export var HINGE_MIN_OMEGA = 0.08;

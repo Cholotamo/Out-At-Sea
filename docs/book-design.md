@@ -1,6 +1,6 @@
 # Books: reading and writing
 
-Agreed 2026-12-28. Status: **slice 1, the throwaway test, accepted 2026-12-28. Slice 2, reading, built in v0.33.0; phone verdict pending. Next: the pen and writing.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-28. Status: **slice 1, the throwaway test, accepted 2026-12-28; slice 2, reading (v0.33.0), too. Slice 3, the pen and writing, built in v0.34.0; phone verdict pending.**
 
 The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
 
@@ -50,9 +50,15 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - **Moving the pen** (2026-12-28): drag with two fingers, along for signs, up and down for lines; or tap in the text to put it there, on
   either page. Holding still and then sliding was tried first. No selecting, copying or undo.
 - **Capitals locked:** two fingers tapped twice, and again to end it. The page marks the place while it is on.
-- The pen leans towards you, over the lines below and not over what is written. No pen: no cursor and no writing.
+- The pen leans towards the side of its hand, over the lines below and not over what is written. No pen: no cursor and no writing.
 - **The best guess is nearly always typed** (2026-12-28; first agreed was nothing when in doubt, which felt rough). Only what looks
   like no letter at all fades.
+
+- **Turned to other pages,** the pen goes to where the writing there ends. While a page is in the air it waits beside the book.
+- **Moved past the end of the left page** it goes on to the right one, and back.
+- **Full:** at the end of a full left page the unfinished word goes along to the right one, if that is empty. Put in the middle
+  of a full page, or at the end of the right one, nothing is typed.
+- **Unfinished letters:** the first of two fingers draws nothing, but a letter already drawn is typed, also as the book is pinched shut.
 
 ### Letters
 
@@ -80,12 +86,13 @@ the bar of a T or E begun first. Drawn straight after a letter, it is a swipe if
 
 ## The pen
 
-A small thing for the pocket, in the middle drawer beside the notebook. It never runs out.
+A small thing for the pocket, in the middle drawer beside the notebook. It never runs out. To a finger it is thicker than it looks:
+as thin as it is, nobody would hit it.
 
 ## On PC
 
 Scrolling opens, shuts and pockets, as for the compass. Once open it stays in the hand without the mouse button, also after it is shut. Corners are dragged with the mouse. With the pen in the other hand you type on
-the keyboard. While reading, keys do nothing else: M does not mute, WASD does not walk.
+the keyboard, each key just itself (two spaces are two spaces), and the arrow keys move the pen; the mouse can draw letters too. While reading, keys do nothing else: M does not mute, WASD does not walk.
 
 ## Kept or not
 
@@ -96,7 +103,7 @@ notebook comes back dry with its writing. A phone call loses only the unfinished
 
 A phone check after each.
 
-1. A throwaway test (`prototypes/book/`, built by `npm run proto:book`): can text be read at 240 lines in the swell, and is handwriting understood?
+1. A throwaway test: can text be read at 240 lines in the swell, and is handwriting understood? Both yes. Its last version is in commit f3d7679, `prototypes/book/`; it could also collect a player's own handwriting (Practice), if letters ever have to be learnt again.
 2. Reading: open, turn, shut, pocket, be interrupted.
 3. The pen and writing, and typing on PC.
 

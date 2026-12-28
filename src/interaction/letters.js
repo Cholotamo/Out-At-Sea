@@ -1,11 +1,12 @@
 /**
- * PROTOTYPE, throwaway: which letter do these strokes make?
- * A drawing and every template are fitted into the same box and laid over each
- * other; the closest wins, by place and by direction of the line. The order and
- * direction of the strokes, and drawing a line twice, make no difference.
- * Only capital forms are known; whether a letter is typed small or capital is asked for by a gesture.
+ * @module interaction/letters
+ * Which letter do these strokes make? A drawing and every template are fitted into
+ * the same box and laid over each other; the closest wins, by place and by direction
+ * of the line. The order and direction of the strokes, and drawing a line twice, make
+ * no difference. Only capital shapes are known, given as small letters: whether it is
+ * typed as a capital is asked for by a gesture. Also tells the strokes that are no letters.
  */
-import { PAIRS } from "./pairs.js";
+import { PAIRS } from "./letterPairs.js";
 
 // 0 is right, 90 down, 180 left, -90 up.
 function arc(cx, cy, rx, ry, from, to) {
@@ -18,6 +19,7 @@ function arc(cx, cy, rx, ry, from, to) {
 }
 function ring(cx, cy, rx, ry) { return arc(cx, cy, rx, ry, 0, 360); }
 
+/* name (with _ : a dot below it), then its strokes in a box about 1 by 1, y down. */
 var STEM = [[0, 0], [0, 1]];
 var T = [
   ["A", [[.5, 0], [0, 1]], [[.5, 0], [1, 1]], [[.2, .62], [.8, .62]]],
@@ -168,13 +170,7 @@ var TEMPLATES = T.map(function (t) {
   return { name: t[0][0].toLowerCase(), dot: t[0][1] || "", cloud: cloud(t.slice(1)) };
 });
 
-export var LIMITS = { worst: 0.55, ways: 0.05, pairs: 0.012, slant: 0.015 };
-
-/** From practice: this player's own way of writing it, until the page is reloaded. */
-export function learn(name, strokes) {
-  var split = apart(strokes);
-  TEMPLATES.push({ name: name, dot: split.dot === "_" ? "_" : "", cloud: cloud(split.dot === "_" ? split.body : strokes) });
-}
+var LIMITS = { worst: 0.55, ways: 0.05, pairs: 0.012, slant: 0.015 };
 
 /** How unlikely a sign is after `prev`; 0 when nothing is known. */
 function unlikely(name, prev) {
@@ -276,4 +272,5 @@ export function command(s, ms, screenW, screenH) {
     left[0] < 0 && Math.abs(left[1]) < -left[0] * 0.4 && -left[0] > down[1] * 0.4 ? "enter" : null;
 }
 
+/** For the tests, which draw them. */
 export { T as DRAWINGS };

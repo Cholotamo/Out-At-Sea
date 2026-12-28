@@ -46,6 +46,7 @@ src/
     oilBottle.js              Oil bottle size & spawn, its pouring place and tipping, filling time
     compass.js                Compass size & spawn, where north is, when its lid opens, how its needle swings
     book.js                   A page in lines of the picture, how a book opens and sways, turning pages, its two-finger & wheel thresholds
+    pen.js                    Pen size & spawn, how it leans on the page, timings and sizes of writing
     peek.js                   Peeking over the rail: how far, from which gaze, how fast
     sit.js                    Sitting on the chair: where, how it moves, what ends it, the player's weight
     magnets.js                Special-interaction pairs: spots, reach, strength and grip
@@ -102,6 +103,7 @@ src/
     shadowCasters.js          Bakes fixed parts and each moving object into shared shadow-only shapes at boot
     pixelFont.js              The 5x7 font a page is written in
     bookPages.js              The picture of each page: its text laid out dot for dot, and its number
+    penTrail.js               The faint trail under the finger while a letter is drawn (#penTrail)
     glsl.js                   Shared shader snippets: Bayer dots, stepped dither, depth packing
     retroPass.js              Fullscreen nearest-neighbour upscale + 15-bit posterise + dithering
     textures.js               Procedural canvas textures and shared PS1 materials
@@ -117,7 +119,7 @@ src/
     superstructure.js         Wheelhouse, deckhouse trim & roof, funnel, mast/flag/rigging, gear, fenders
     interactables.js          Constrained jointed fixtures (fore hatch, cabin door), chain, fairleads (static trim under boatWorldParts)
     figure.js                 The NPC, a plain mannequin: thirteen limbs, each an ordinary free prop with `prop.whole`, `prop.figure` and `prop.limb`; builds nothing without `?figure=1`
-    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, notebook, lighter, oil bottle, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
+    props.js                  Dynamic physics props (bucket, crate, 5-box wrench, cabin chair, mug, can, notebook, pen, lighter, oil bottle, pillow, lantern & its hook) with size-aware minDepth, calm-sea/rolling friction, buoyancy & CCD/rim flags
 
   player/
     silhouette.js             cameraTiltQuat(), cameraOrientationQuat(), playerFeetY(), playerFeetWorld(), syncCameraAndShadow()
@@ -172,6 +174,10 @@ src/
     clutch.js                 Grab modes (window-wipe first / table-wipe / rotate; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
     heldUp.js                 Held up: things that come before the eyes when pulled in (`tuning.heldUp`), and turn to face them
     reading.js                Reading: the notebook opens held up, comes square before the eyes on whole lines, its pages turn and fall; what ends it
+    writing.js                Writing: the text at the pen, strokes and when a letter is finished, keys typed
+    letters.js                Which letter some strokes make, and the strokes that are no letters
+    letterPairs.js            How likely each letter is after another
+    penOnPage.js              Where the pen is seen while it can write: its point is the text cursor
     cues.js                   3D mode cue shape, sized to the held object, DOM grab reticles, in-reach pulse highlight
     orders.js                 A lone tap on the figure with empty hands: come here, and again: stay
     use.js                    Use: a lone tap (or F) on a held object that has a function of its own
@@ -183,7 +189,7 @@ src/
     pointerEvents.js          Stage pointerdown/move/up/cancel dispatch, two-finger swipe deltas, breakout hook
     joystick.js               Floating joystick (#joystickZone bounds both touchdown and leash), delayed reveal, tap pass-through, selection guards
     touchRecovery.js         Releases touches whose lift was lost (checked against TouchEvent.touches; all on blur/hide)
-    bookInput.js              The screen while a book is read: page corners, shutting and pocketing by two fingers or the wheel; everything else off
+    bookInput.js              The screen while a book is read: page corners, shutting and pocketing by two fingers or the wheel, letters drawn with the pen; everything else off
 ```
 
 ## State Ownership
@@ -196,7 +202,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | `src/state/scene.js` | `sceneState` | Three.js renderer/scene/`boatRoot`/`boat`/`boatWorldParts`/camera/RT, lights, shadow map, retro pass, `water`, `waterMat`, `deckMesh`, `flagGroup`, `playerFigure`, lamp uniforms/map/cameras, `shadowQuality`, `lightShafts`, `shaftDust`, cues, `textures`, `materials` |
 | `src/state/boat.js` | `boatState` | `pos`, `quat`, `prevPos`, `currPos`, `prevQuat`, `currQuat`, `renderPos`, `renderQuat`, `linVel`, `angVel`, `waveTime`, `seaCalm`, `manualPoseLock`, `inPhysicsStep`, `roll`, `pitch`, `yaw`, `buoyancyPoints`, `propPrevDeckVy` |
 | `src/state/player.js` | `player` | `x`, `z`, `yaw`, `pitch`, `vx`, `vz`, `knockVx`, `knockVz`, `walking`, `bobPhase`, `stride`, `bobAmp`, `bobTimer`, `bobY`, `peek`, `sit`, `figure`, `feetY` (set each frame from `standingLevelY()`; boat-local coordinates; transformed via `playerFeetWorld()`) |
-| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `magnets`, `lantern`, `lighter`, `oilBottle`, `compass`, `notebook`, `grabOccluders`, `HULL_STATIONS` |
+| `src/state/world.js` | `worldState` | `colliders`, `props`, `constrainedInteractables`, `figure`, `magnets`, `lantern`, `lighter`, `oilBottle`, `compass`, `notebook`, `pen`, `grabOccluders`, `HULL_STATIONS` |
 | `src/state/physics.js` | `physicsState` | `ready`, `world`, `boatBody`, `playerBody`, `acc`, `eventQueue`, `colliderMeta` (plus `GROUPS_*` bitmasks incl. `GROUPS_PROP_RIM`) |
 | `src/state/hands.js` | `handState` | `hands`, `activeHand`, `pockets`, `pocketAnims`, `pocketScaleLastT`, `pocketRetrieveGuardUntil`, `grabCooldownUntil`, `wheelDepthGuardUntil` |
 | `src/state/input.js` | `inputState` | `keys`, `locked`, `startOverlay`, `lookPointer`, `lookLast`, `downPos`, `dragged`, `tapPointers`, `touchPointers`, `twoTouch`, `pairTapCandidate`, `pairTapSeq`, `joyTouches`, `joyPointer`, `lastTap`, `desktopGrabPointer`, `desktopGrabHold`, `grabPointerIds`, `wheelRetrieval`, `joystickZone`, `joystick`, `joyKnob`, `joyOrigin`, `joyRevealed`, `joyRevealTimer`, `joyResetPosTimer`, `joyVec`, `joyFadeTimer` |
@@ -227,7 +233,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 8. `syncCameraAndShadow()` (honest eye height + 35% yaw-invariant partial boat roll/pitch follow; 0% under `seaCalm`)
 9. `updateAudio(dt)` (ticks MP3 crossfade loops, updates spatial ambience, roll-reactive lap swell, footsteps, pocket rustles & latch clicks, hull creaks, footstep knocks, world/continuous bus gains, drag/roll/hinge loops & cabin/door filters, refreshes `?audioDebug=1` telemetry)
 10. `poseActivePocketAnims()` (re-anchors scrubbing items to the interpolated boat pose)
-11. `syncPropMeshes()`, `updateReading(dt)` (moves the notebook before the eyes while read), then `updatePlayerFigure(dt)` (its hands go where held objects now are); with `?body=1`, `aimBodyView(dt)` before the shadows and `drawBodyView()` after the normal view is on the screen
+11. `syncPropMeshes()`, `updateReading(dt)` (moves the notebook before the eyes while read), `updatePen(dt)` (the pen onto its page), then `updatePlayerFigure(dt)` (its hands go where held objects now are); with `?body=1`, `aimBodyView(dt)` before the shadows and `drawBodyView()` after the normal view is on the screen
 12. `updateGrabCue()`
 13. Flag sway (unless `reducedMotion`)
 14. `updateLightShafts()` (dust drift), `updateLampLight()` (lamp place, flicker), then `renderShadowMap()` (sun, then the lantern's sides)
@@ -256,6 +262,7 @@ All mutable cross-module state lives on plain exported objects in `src/state/`:
 | Oil bottle (`worldState.oilBottle`; `prop.tip` turns the grip servo's upright hold over). Filling never lights the lantern, lighting never fills it | `src/physics/pour.js`, `src/render/oilStream.js`, `src/config/oilBottle.js`, `src/physics/handPhysics.js` |
 | Compass (`worldState.compass`) and holding up (`tuning.heldUp`: `from` which depth, `slack`, `below` the middle of the view, m; `hold.heldUp`, `hold.turnedUp`) | `src/interaction/heldUp.js`, `src/physics/compass.js`, `src/config/compass.js`, `src/physics/handPhysics.js`, `src/world/props.js` |
 | Reading (`worldState.notebook`: `reading`, `up`, `lid`, `spread`, `pages`, `turning`). Its body stays held up in the hand; only what is drawn is moved. The picture's width is always even, or a page would not lie dot for dot on it | `src/interaction/reading.js`, `src/input/bookInput.js`, `src/world/notebook.js`, `src/render/bookPages.js`, `src/render/renderer.js`, `src/config/book.js`, [design notes](docs/book-design.md) |
+| Writing (`worldState.pen`: `page`, `at`, `caps`, `strokes`; the text is `worldState.notebook.pages`). Only with the notebook read and the pen in the other hand. Only capital shapes are known | `src/interaction/writing.js`, `src/interaction/letters.js`, `src/interaction/penOnPage.js`, `src/input/bookInput.js`, `src/input/keyboard.js`, `src/config/pen.js` |
 | Peeking over the rail (`player.peek`: `x`, `y`, `z` eyes from upright, `by` 0..1, `over` the gaze came across the sea; `hold.outboard`, `hold.beyond`). Feet and solid body stay | `src/player/peek.js`, `src/config/peek.js`, `src/world/hull.js` (`bulwarkAlong()`, `bulwarkAt()`, `insideBulwark()`, `railTopNear()`), `src/player/silhouette.js`, `src/interaction/grab.js` (`eyePos()`), `src/physics/handPhysics.js`, `src/player/movement.js`, `src/player/figure/`, [design notes](docs/peek-design.md) |
 | Peeking into a drawer (`player.peek.drawer`: the same, `into` its row or null, `full` where the eyes go; `hold.lean` where they were as something was taken). `bodyPeek()` is whichever the body bends for | `src/player/drawerPeek.js`, `src/config/peek.js` (`DRAWER_PEEK`), `src/physics/handPhysics.js`, [design notes](docs/peek-design.md) |
 | Sitting on the chair (`player.sit`: `phase`, `by` how far down it is meant to be, `low` how far it is, `x`/`y`/`z` eyes from upright, `chair`, `want` where it is being moved). The chair's Use. While `want` is set, `stepSeat()` moves it instead of the hand; seated it is a loose prop with the player's weight on it. The player's figure follows `sit` too (`face`: the way its hips and feet stay). Lost overboard, the chair is set straight down in its place, partly under the table (`tuning.startsUnder`). `releaseGrace` keeps the body and the chair out of each other's way until clear; the table stays solid (`bodyRadius()`) | `src/player/sit.js`, `src/physics/seat.js`, `src/config/sit.js`, `src/interaction/use.js`, `src/player/movement.js`, `src/player/silhouette.js`, `src/player/figure/`, `src/interaction/grab.js`, `src/audio/playerSounds.js`, [design notes](docs/sitting-design.md) |

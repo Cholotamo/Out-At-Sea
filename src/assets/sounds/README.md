@@ -1,9 +1,9 @@
 # Sounds
 
-All 66 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 67 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (63 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
+- All other folders (64 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -47,6 +47,7 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | **Slice 5**: the deck and cabin, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
 | `cloth_rustle_01.mp3` | Clothing movement | one-shot | **Slice 5**: when a tool goes into or comes out of a pocket (out pitched higher), and on sitting down and standing up; sitting down also plays the hull's deck knock, pitched up, for the chair's wood. Keep quiet. |
 | `page_turn_01..03.mp3` | A page of the notebook | one-shot variants, 0.6-0.75 s | `playerSounds.js`, `playBookSound()`: turned, falling back (softer), and slower as the book opens. Shut, it thumps like a dropped one (`notifyBookShut`). Cut from freesound.org 513779 (CC0), at 0.10, 4.50 and 8.35 s. |
+| `pen_writing.mp3` | The pen on the page | loop, 6 s | `continuous.js`, voice `write`: louder the faster the finger draws. Cut from freesound.org 337087 (CC0), from 0.6 s. |
 
 ## props/
 
