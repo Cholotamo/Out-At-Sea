@@ -17,6 +17,7 @@
     "test:pillow": "node tests/pillow.mjs",
     "test:figure": "node tests/figure.mjs",
     "test:body": "node tests/playerFigure.mjs",
+    "test:postures": "node tests/postures.mjs",
     "test:edge": "node tests/figureEdge.mjs",
     "test:small": "node tests/smallProps.mjs",
     "test:bodyview": "node tests/bodyView.mjs",
