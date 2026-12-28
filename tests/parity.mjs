@@ -41,6 +41,43 @@ function auditBuiltHtml() {
   console.log(`[PASS] Static HTML audit (${Buffer.byteLength(html, 'utf8')} bytes, 3 inline classic scripts)`);
 }
 
+// What agents read: files the docs name exist, every source file says what it is, and what is read first stays short.
+function auditDocs() {
+  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: repoRoot, encoding: 'utf8' })
+    .split('\n').filter((f) => f && fs.existsSync(path.join(repoRoot, f)));
+  const read = (f) => fs.readFileSync(path.join(repoRoot, f), 'utf8');
+  const exists = (...p) => fs.existsSync(path.join(repoRoot, ...p));
+  const wrong = [];
+  let named = 0;
+  for (const doc of files.filter((f) => f.endsWith('.md'))) {
+    const text = read(doc), here = path.dirname(doc);
+    for (const [, to] of text.matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
+      if (/^https?:/.test(to)) continue;
+      named++;
+      if (!exists(here, to)) wrong.push(`${doc}: link to ${to}`);
+    }
+    // `folder/file.js` in backticks, from the root, from src/, or beside the doc. A bare `file.js` may be any file of that name.
+    for (const [, to] of text.matchAll(/`(?:\.\/)?([\w-]+(?:\/[\w.-]+)*\.(?:js|mjs|md|json|css|html))`/g)) {
+      named++;
+      const found = to.includes('/') ? exists(to) || exists('src', to) || exists(here, to)
+        : files.some((f) => path.basename(f) === to);
+      if (!found) wrong.push(`${doc}: ${to}`);
+    }
+  }
+  for (const f of files.filter((f) => /^(src|tests|tools)\/.*\.m?js$/.test(f))) {
+    const text = read(f);
+    if (f.startsWith('src/') && !text.slice(0, 400).includes('@module')) wrong.push(`${f}: no @module header`);
+    for (const [, to] of text.matchAll(/\b(docs\/[\w-]+\.md)\b/g)) if (!exists(to)) wrong.push(`${f}: ${to}`);
+  }
+  for (const [f, most] of [['AGENTS.md', 9000], ['ARCHITECTURE.md', 14000]]) {
+    const size = Buffer.byteLength(read(f));
+    if (size > most) wrong.push(`${f} is ${size} bytes, over ${most}: move what only some tasks need to its own home (AGENTS.md, Documentation)`);
+  }
+  assert.ok(named > 100, `only ${named} files named in the docs: is this check still looking?`);
+  assert.deepEqual(wrong, [], 'docs that would mislead whoever reads them');
+  console.log(`[PASS] Docs: ${named} files and links named all exist, every source file has a header`);
+}
+
 // The version on the start screen goes up whenever the built game changes.
 // Compared with the last commit or, just after committing, the one before.
 function auditVersion() {
@@ -381,6 +418,7 @@ async function waitForHttp(url, timeoutMs = 15000) {
 async function main() {
   assert.ok(fs.existsSync(builtHtmlPath), 'built index.html missing');
 
+  auditDocs();
   auditBuiltHtml();
   auditVersion();
 
