@@ -226,24 +226,21 @@ async function run() {
 
     const pass = (name) => console.log(`[PASS] ${name}`);
 
-    // 1. Symmetric pinch/spread classifies immediately (< 50ms) as "pinch"
+    // 1. Symmetric pinch/spread classifies as "pinch" within the very same finger move, with no time in between
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
       const hold = h.resetSceneHold('wrench', 'rotate', 0.85);
       const d0 = hold.depthTarget;
-      const t0 = performance.now();
       const pair = h.startTouchPair([150, 320], [240, 320]);
       // Spread apart by 24px (12px each) immediately
       h.movePairTo(pair, 138, 320, 252, 320);
-      const dt = performance.now() - t0;
       const tt = t.getTwoTouch();
       if (!tt || tt.mode !== 'pinch') throw new Error(`expected pinch immediately, got ${JSON.stringify(tt)}`);
-      if (dt >= 50) throw new Error(`expected <50ms classification, took ${dt}ms`);
       if (!(hold.depthTarget < d0)) throw new Error(`expected spread to pull depth closer: ${d0} -> ${hold.depthTarget}`);
       h.endPair(pair);
     });
-    pass('1. Symmetric pinch/spread classifies immediately (<50ms)');
+    pass('1. Symmetric pinch/spread classifies immediately');
 
     // 2. Asymmetric 1-finger-planted axial pinch/spread classifies as "pinch"
     await page.evaluate(async () => {
@@ -276,20 +273,17 @@ async function run() {
     });
     pass('3. 1-finger-planted perpendicular drag stays undecided');
 
-    // 4. 2-finger parallel drag classifies immediately as "clutch" across rotate/window/table
+    // 4. 2-finger parallel drag classifies as "clutch" across rotate/window/table, the first with no time in between
     await page.evaluate(async () => {
       const h = window.__touchTestHelpers;
       const t = window.__littleTugTest;
       // Rotate mode
       const holdR = h.resetSceneHold('wrench', 'rotate', 0.85);
       const dR0 = holdR.depthTarget;
-      const t0 = performance.now();
       let pair = h.startTouchPair([150, 300], [230, 300]);
-      await h.movePairSteps(pair, 174, 300, 254, 300, 4, 4);
-      const dt = performance.now() - t0;
+      for (let i = 1; i <= 4; i++) h.movePairTo(pair, 150 + 6 * i, 300, 230 + 6 * i, 300);
       let tt = t.getTwoTouch();
       if (!tt || tt.mode !== 'clutch') throw new Error(`expected clutch in rotate, got ${JSON.stringify(tt)}`);
-      if (dt >= 50) throw new Error(`expected <50ms clutch entry, took ${dt}ms`);
       if (!holdR.clutchEngaged || !holdR.rotating) throw new Error('expected clutchEngaged & rotating');
       if (Math.abs(holdR.depthTarget - dR0) > 1e-6) throw new Error('rotate clutch must not change depth');
       h.endPair(pair);

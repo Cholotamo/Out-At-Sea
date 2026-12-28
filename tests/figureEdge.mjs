@@ -198,7 +198,7 @@ try {
     assert.ok(r.hand < 20, `hands do not jump, ${said}`);
     assert.ok(r.leg < 1.21, `legs do not stretch, ${said}`);
     assert.ok(r.wall < 0.02, `free arms and elbows stay out of walls, ${said}`);
-    assert.ok(r.hip < 0.3, `the pocket is on the hip, ${said}`);
+    assert.ok(r.hip < 0.27, `the pocket is on the hip, ${said}`);
     assert.ok(r.eye < 1.75, `no taller than it is, ${said}`);
   }
   const r = (n) => { assert.ok(results[n], n); return results[n]; };

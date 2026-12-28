@@ -1,7 +1,7 @@
 /**
  * Automated Playwright regression suite verifying the cabin door's intent-based
  * directional shoulder push, passive swing/auto-latch blocking, latch/detent
- * breaking, and crate barricade honesty against the built ./index.html?test=1.
+ * breaking, crate barricade honesty and the shut latch against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -335,6 +335,16 @@ async function run() {
         cratePos: { x: ct.x, y: ct.y, z: ct.z },
       };
 
+      // Scenario 8: The latch: left a little ajar it draws itself shut, and a light knock does not open it.
+      resetCrate();
+      setPlayer(0, 9, 0);
+      setDoor(5 * DEG, 0);
+      stepFrames(120);
+      out.s8 = { ajar: t.jointAngle(door), most: 0 };
+      setDoor(0, 1);
+      stepFrames(120, () => { out.s8.most = Math.max(out.s8.most, t.jointAngle(door)); });
+      out.s8.end = t.jointAngle(door);
+
       resetCrate();
       return out;
     });
@@ -386,6 +396,12 @@ async function run() {
     // Assert Scenario 7
     assert.ok(results.s7.endTheta < 0.35, `S7: crate barricade failed (door opened to ${(results.s7.endTheta / DEG).toFixed(2)}°)`);
     console.log(`[PASS] S7 crate barricade holds (end=${(results.s7.endTheta / DEG).toFixed(2)}°, crateZ=${results.s7.cratePos.z.toFixed(3)})`);
+
+    // Assert Scenario 8
+    const s8 = results.s8, said8 = `(ajar 5° ends ${(s8.ajar / DEG).toFixed(2)}°, knocked to ${(s8.most / DEG).toFixed(1)}°, ends ${(s8.end / DEG).toFixed(2)}°)`;
+    assert.ok(Math.abs(s8.ajar) < 0.005, `S8: left ajar, it does not draw itself shut ${said8}`);
+    assert.ok(s8.most < 0.16 && Math.abs(s8.end) < 0.005, `S8: a light knock opens it ${said8}`);
+    console.log(`[PASS] S8 the latch draws it shut and holds it ${said8}`);
 
     assert.deepEqual(pageErrors, [], `pageErrors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `consoleErrors: ${consoleErrors.join('; ')}`);

@@ -204,7 +204,10 @@ belly. Ours looks first, so that it does not kick itself overboard.
   second after the tap.
 - **Known, not solved: a limb may twitch for good** (0.2 to 0.35 m/s) as it lies in a heap after being hauled up. It depends on
   the moment it is dropped and on what else is aboard, however far off: 1 of 24 drops in v0.33.0 (3 with the mug taken out),
-  4 in v0.34.0 (2 with the new pen taken out). At the one moment `npm run test:figure` drops it, v0.34.0 mostly twitches, so that test fails there.
+  4 in v0.34.0 (2 with the new pen taken out). `npm run test:figure` drops it at
+  one moment only, so it passes or fails there by chance.
+- **`npm run test:figure` is parked while the NPC is paused** (agreed 2026-12-28): not run, not kept passing. Such small changes flip its checks (v0.37.1
+  fails at "holds what aches"), and it stops at the first failure. Taking the NPC up again starts with letting every group report.
 
 ## Pain (agreed 2026-12-25)
 

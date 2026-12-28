@@ -121,14 +121,15 @@ async function run() {
       for (let i = 0; i < 100; i++) { s = await state(); if (ok(s)) return s; await page.waitForTimeout(50); }
       assert.fail(`${what}: ${JSON.stringify(s)}`);
     };
-    const s0 = await state();
-    await page.keyboard.down('w');
-    await until('W walks', (s) => Math.hypot(s.x - s0.x, s.z - s0.z) > 0.15);
-    await page.keyboard.up('w');
-    const s1 = await state();
-    await page.keyboard.down('ArrowDown');
-    await until('arrows walk', (s) => Math.hypot(s.x - s1.x, s.z - s1.z) > 0.15);
-    await page.keyboard.up('ArrowDown');
+    // Each key its own way, on the open deck: ahead is -z, starboard +x.
+    for (const [key, dx, dz] of [['w', 0, -1], ['s', 0, 1], ['a', -1, 0], ['d', 1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1], ['ArrowLeft', -1, 0], ['ArrowRight', 1, 0]]) {
+      await page.evaluate(() => { const t = window.__littleTugTest; Object.assign(t.player, { x: 0, z: 7, vx: 0, vz: 0, yaw: 0 }); t.updatePlayer(0); });
+      const s0 = await state();
+      await page.keyboard.down(key);
+      const s = await until(`${key} walks`, (q) => Math.hypot(q.x - s0.x, q.z - s0.z) > 0.15);
+      await page.keyboard.up(key);
+      assert.ok((s.x - s0.x) * dx + (s.z - s0.z) * dz > 0.13, `${key} walks its own way ${JSON.stringify([s.x - s0.x, s.z - s0.z])}`);
+    }
 
     await look(); await page.waitForTimeout(150);
     await page.mouse.move(640, 360);

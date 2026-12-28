@@ -84,7 +84,7 @@ npm run test:oil # Playwright oil bottle checks: rolling, pull, tipping, filling
 npm run test:lighter # Playwright lantern oil, use gesture & lighter checks: burning down, tap/F, lighting, pull, sea
 npm run test:drawers # Playwright drawer checks: slide, latch, stop, slam, walking shut, jams, swell, notebook, sounds, leaning over one
 npm run test:pillow  # Playwright pillow checks: limp hold, spring back, bedding, hard throws, floating & return
-npm run test:figure  # Playwright NPC checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, hit reactions & falling, holding where it hurts and aches, no arm behind its back, hard landings, getting up, wriggling loose, coming when tapped, walking as recorded
+npm run test:figure  # PARKED while the NPC is paused, some checks fail by chance. Playwright NPC checks: lying still, limb grabs, dragging, hauling, shoving, over the rail & return, door, resting pose, standing, knocks & staggering, hit reactions & falling, holding where it hurts and aches, no arm behind its back, hard landings, getting up, wriggling loose, coming when tapped, walking as recorded
 npm run test:magnets # Playwright special-interaction checks: chair wedged against the cabin door
 npm run test:body    # Playwright checks of the player's own shadow figure: footfalls, treads, turning, looking down, holding, grabbing, pocketing, throwing
 npm run test:postures # Playwright checks of every place an animation takes, in every posture: the pocket on the hip, compass, book, pen and lighter before the eyes and the face with the arm bent like an arm, hands and things clear of face and trunk, no leaps (`-- table` for all numbers)

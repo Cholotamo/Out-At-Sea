@@ -168,9 +168,11 @@ try {
     let was = S.camera.fov; o.jump = 0; k.run(900, () => { o.jump = Math.max(o.jump, Math.abs(S.camera.fov - was)); was = S.camera.fov; });
     o.plain = now(); k.pinch(-200, 90); k.run(900); o.shut = now();
     // Right in front of a wall there is less room.
-    k.drop(); k.stand(1.0, 1.5, k.S, 0); k.give('notebook', 1, 0.3); k.stick(0, 1); k.run(1200); k.stick(0, 0); k.run(200); k.pinch(120, 300); k.run(900); o.wall = now();
-    { const c = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => g.localToWorld(new k.V(x * 0.1, 0, 0.07 + z * 0.14 - 0.14))), from = S.camera.position;   // nothing before it
-      o.hidden = c.filter((p) => { const d = p.clone().sub(from), n = d.length(), hit = t.clearance && t.clearance(from, d.normalize(), n); return hit && hit < n; }).length; }
+    k.drop(); k.stand(1.0, 2.0, k.S, 0); k.give('notebook', 1, 0.3); k.stick(0, 1); k.run(1200); k.stick(0, 0); k.run(200); k.pinch(120, 300); k.run(900); o.wall = now();
+    { S.scene.updateMatrixWorld(true); const ray = new THREE.Raycaster(); ray.layers.mask = S.camera.layers.mask; const from = S.camera.position, mine = (q) => { for (; q; q = q.parent) if (!q.visible || q === g || q === S.playerFigure) return true; return false; };   // nothing drawn before it
+      o.hidden = []; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) {
+        const p = g.localToWorld(new k.V(x * 0.1, 0, z * 0.14)), d = p.clone().sub(from), far = d.length(); ray.set(from, d.normalize());
+        const hit = ray.intersectObjects(S.scene.children, true).find((h) => h.object.isMesh && !h.object.material.transparent && !mine(h.object)); o.hidden.push([hit && hit.distance, far]); } }
     // Bent down to a drawer, its own face is far below the camera.
     const d = k.fixture('middle drawer'); k.drop(); k.stand(0.62, d.joint.anchor.z, k.S, -0.75); k.run(200);
     { let hit = null; for (let y = -0.95; y < 0.95 && !hit; y += 0.02) for (let x = -0.3; x < 0.3 && !hit; x += 0.05) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; } t.grabProp(hit, 'touch', -1); }
@@ -210,7 +212,7 @@ try {
   check(open(c.keys) && c.keys.z < 0.02 && c.keys.yaw === 0 && c.keys.muted && c.keys.hand === 1 && c.turned === 1, 'PC: the keys are off, the mouse turns pages', [c.keys, c.turned]);
   check(!c.shut.reading && c.shut.held && c.walks > 0.2 && open(c.again) && c.pocketed.pocket === 1, 'PC: scrolling back shuts it, a second scroll in pockets it', [c.shut, c.walks, c.again, c.pocketed]);
   check(open(d.plain) && Math.abs(d.plain.far - 0.35) < 0.02 && d.plain.fov < 40 && d.jump < 6 && Math.abs(d.shut.fov - 72) < 1e-6 && d.plain.face > 0.3 && d.plain.face < 0.42 && d.plain.arm < 0.65, 'the view closes in, so that it is held a natural way off; and opens again', [d.plain, d.jump, d.shut]);
-  check(open(d.wall) && d.wall.far < 0.33 && d.wall.far > 0.13 && !d.hidden, 'at a wall it is held nearer, never in the wall', [d.wall, d.hidden]);
+  check(open(d.wall) && d.wall.far < 0.33 && d.wall.far > 0.13 && d.hidden.every(([wall, page]) => wall > page) && d.hidden.some(([wall]) => wall < 0.6), 'at a wall it is held nearer, never in the wall', [d.wall, d.hidden]);
   check(open(d.drawer) && d.drawer.both === 2 && d.drawer.apart > 0.3 && Math.abs(d.drawer.face - 0.36) < 0.05 && d.drawer.ahead > 0.9 && d.drawer.arm < 0.75 && d.drawn.by > 0.3 && d.drawn.back === 0, 'bent down to a drawer, the body has it before its own face, and only the body', [d.drawer, d.drawn]);
   check(Object.values(d.peek).every((q) => q.by > 0.95 && q.apart < 0.08) && d.peek.notebook.face > 0.27 && d.peek.compass.face > 0.17, 'peeking into a drawer, the camera is at its face, and what it holds is well before it', d.peek);
   check(!errors.length, 'no errors', errors);

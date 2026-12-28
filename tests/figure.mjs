@@ -1,4 +1,8 @@
 /**
+ * PARKED with the NPC (docs/figure-design.md): not run while it is paused, and not kept passing. How it falls and gets up
+ * is chaotic, so small changes elsewhere in the game flip some checks, and the first that fails hides those after it.
+ * Taking the NPC up again starts here: let every group run and report, then see which failures are real.
+ *
  * Automated Playwright suite for the figure: limp, it lies still and whole on a
  * calm or rolling deck, either hand holds any limb at the exact spot, one hand
  * drags it and two haul it up and over the rail, the torso stops

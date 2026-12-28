@@ -394,6 +394,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.ok(batchB.farBow.lastDistMul < batchB.nearStbd.lastDistMul * 0.75, `${label}: far bow impact rolls off distance (${batchB.farBow.lastDistMul} vs ${batchB.nearStbd.lastDistMul})`);
   assert.equal(batchB.crossDeck.lastMuffled, true, `${label}: deck impact from shut cabin is muffled`);
   assert.ok(batchB.crossDeck.lastCutoffHz <= 900, `${label}: cross-door shut cutoff <= 900Hz (${batchB.crossDeck.lastCutoffHz})`);
+  // Each blow differs a little by chance; what is left once the distance is taken out.
+  const loud = (q) => q.lastGain / q.lastDistMul;
+  assert.ok(loud(batchB.crossDeck) < loud(batchB.insideSame) * 0.6, `${label}: and quieter through the shut door (${loud(batchB.crossDeck)} vs ${loud(batchB.insideSame)})`);
   assert.equal(batchB.insideSame.lastMuffled, false, `${label}: impact inside same cabin stays unmuffled`);
 
   await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });

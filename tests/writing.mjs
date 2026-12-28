@@ -7,7 +7,19 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { installClock, installKit } from './stressKit.js';
-import { DRAWINGS } from '../src/interaction/letters.js';
+import { DRAWINGS, recognise } from '../src/interaction/letters.js';
+
+// Written by hand, a little crooked, and not taken from the game's own shapes as `k.write` is: a shape under a wrong name shows here.
+const BY_HAND = {
+  A: [[[45, 3], [30, 50], [8, 96]], [[45, 3], [62, 48], [84, 99]], [[22, 63], [70, 60]]], C: [[[78, 18], [55, 4], [28, 12], [10, 38], [12, 68], [32, 92], [58, 96], [80, 82]]],
+  E: [[[10, 2], [12, 97]], [[10, 3], [66, 1]], [[12, 50], [55, 47]], [[12, 97], [68, 95]]], F: [[[12, 4], [10, 99]], [[12, 4], [68, 2]], [[11, 46], [56, 45]]],
+  H: [[[8, 3], [10, 97]], [[72, 1], [70, 98]], [[9, 52], [71, 48]]], K: [[[10, 2], [11, 98]], [[68, 4], [12, 52], [72, 97]]], L: [[[12, 2], [11, 96], [66, 98]]],
+  M: [[[6, 97], [14, 3], [46, 58], [80, 2], [90, 98]]], N: [[[9, 98], [10, 3], [70, 96], [72, 2]]], O: [[[45, 3], [15, 18], [5, 50], [18, 85], [48, 98], [78, 80], [88, 48], [74, 14], [45, 3]]],
+  S: [[[72, 14], [48, 2], [18, 14], [20, 38], [48, 50], [74, 64], [72, 88], [44, 98], [12, 86]]], T: [[[4, 3], [82, 5]], [[43, 4], [45, 98]]], U: [[[8, 2], [9, 66], [28, 94], [54, 94], [72, 68], [74, 3]]],
+  V: [[[6, 3], [40, 97], [76, 2]]], W: [[[3, 3], [24, 96], [46, 34], [68, 97], [92, 2]]], X: [[[8, 3], [72, 97]], [[73, 2], [6, 98]]], Z: [[[8, 4], [74, 3], [7, 96], [77, 97]]],
+};
+/** As a finger draws it: points close together, on a screen 415 high. */
+const drawn = (strokes) => strokes.map((s) => s.flatMap((p, i) => (i ? [1, 2, 3, 4, 5].map((k) => [s[i - 1][0] + (p[0] - s[i - 1][0]) * k / 5, s[i - 1][1] + (p[1] - s[i - 1][1]) * k / 5]) : [p])).map(([x, y]) => [300 + x * 1.6, 120 + y * 1.6]));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -147,6 +159,7 @@ try {
 
   check(a.pen[1] && a.book[1] && a.both[0] && a.both[1], 'pen and notebook are taken out of the drawer by finger, one in each hand', a);
   check(a.reading && a.up === 1, 'pulled in, the book opens and the pen comes to the page', a);
+  is(Object.values(BY_HAND).map((s) => String(recognise(drawn(s), 415).ch).toUpperCase()).join(''), Object.keys(BY_HAND).join(''), 'letters written by hand are read as what they are');
   is(a.words, ['the quick brown fox', ''], 'words are drawn letter by letter');
   check(a.off < 0.02 && b.off < 0.02 && c.off < 0.02, "the figure's hand is on the pen all along, either hand", [a.off, b.off, c.off]);
   check(!a.lost.length && a.leap < 0.12 && !a.bad, 'nothing leaps or is lost', a);
