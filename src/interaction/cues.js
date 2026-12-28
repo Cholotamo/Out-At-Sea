@@ -23,7 +23,7 @@ import {
   interactableCenter,
   modeCueAlpha
 } from "./handHelpers.js";
-import { eyePos, floorReachAllowed, lookDir, pickProp } from "./grab.js";
+import { eyePos, floorReachAllowed, itemFirst, lookDir, pickProp } from "./grab.js";
 import { reading } from "./reading.js";
 
 export function initModeCue() {
@@ -176,7 +176,7 @@ export function updateGrabCue() {
   // The pre-grab pulse lives while a hand is free to
   // take the thing; both hands full, nothing pulses.
   if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
-    centrePick = pickProp(0, 0);
+    centrePick = itemFirst(pickProp(0, 0), 0, 0, runtimeState.lastInputTouch ? "touch" : "desktop");
     if (centrePick && !holdForProp(centrePick.prop) &&
         !(centrePick.prop.twoHanded && anyHeld())) {
       cueProp = centrePick.prop;

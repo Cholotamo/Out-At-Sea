@@ -205,6 +205,9 @@ Later: the galley counter's cupboards (hinged doors), then the bunk's drawers.
     carried like that, never the fingers' (v0.26.1): carried too, a swipe threw it about at
     seven times its speed out in front. Close up a swipe also moves it less (`wipeScale()`),
     and it turns after the eye by only half.
+- **Things before the drawer (agreed 2026-12-28, v0.34.1):** a tap inside an open drawer takes the thing nearest the finger, within
+  90 px (a click: 45). The drawer is taken by its front. In px, not as bigger boxes round the things: from where you stand a box
+  big enough for a finger would cover its neighbours and the front.
 - **Notebook:** it opens held up, its pages turn, and the pen beside it writes in it: [book-design.md](book-design.md).
 - **Glass sound:** glass never breaks. Rolling is a low body with soft tinks. A tink for the oil bottle on anything, and for
   anything hard on a porthole or the door window; soft things thump; the lantern keeps

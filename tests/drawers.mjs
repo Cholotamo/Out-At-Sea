@@ -227,6 +227,25 @@ try {
     const hold = (name) => { fresh(mid, 0.35); const p = h.prop(name), q = t.eyePos().addScaledVector(t.lookDir(), 0.6); h.place(p, q.x, q.y, q.z); t.grabProp({ prop: p, point: q.clone(), dist: 0.6 }, 'touch', 1);
       h.step(20); aim(mid); const v = by(); return { v, held: !!t.holdForProp(p), pair: !!t.holdList()[0].pairPartner }; };
     out.mug = hold('mug'); out.crate = hold('crate');
+
+    // A tap beside a thing in it takes that thing, not the drawer again: px right of and below it on the screen.
+    const pen = h.prop('pen');
+    h.drop(); ['crate', 'mug'].forEach((q) => t.respawnProp(h.prop(q)));
+    const beside = (dx, dy, how = 'touch', p = pen) => {
+      t.camera.updateMatrixWorld(); const v = p.group.position.clone().project(t.camera), x = v.x + dx * 2 / innerWidth, y = v.y - dy * 2 / innerHeight;
+      t.tryGrabAt(x, y, how, how === 'touch'); const got = t.holdList().map((q) => q.prop.name); return got.join('+');
+    };
+    const ready = () => { fresh(mid, 0.35); [pen, h.book].forEach((p) => t.respawnProp(p)); h.step(20); aim(mid); by(); };
+    ready(); out.beside = [beside(-30, -20)]; ready(); out.beside.push(beside(0, -45)); ready(); out.beside.push(beside(-25, 0, 'desktop'));
+    // By its front, and with nothing in it, it is still the drawer.
+    ready(); h.stand(0.75, 3.2, -Math.PI / 2, -0.5); out.front = h.take(mid); h.drop();
+    { ready(); const p = h.front(mid, 0.03, 0), v = new pen.group.position.constructor(p.x, p.y, p.z).project(t.camera); t.tryGrabAt(v.x, v.y, 'touch', true); out.frontTap = t.holdList().map((q) => q.prop.name).join('+'); }
+    // Held by one hand already, a tap well beside the thing is not about it.
+    { t.camera.updateMatrixWorld(); const v = pen.group.position.clone().project(t.camera), x = v.x - 60 / innerWidth, y = v.y + 40 / innerHeight;
+      const q = t.pickAtTap(x, y); out.whileHeld = q && t.itemFirst(q.pick, x, y, 'touch').prop.name; }
+    ready(); h.place(pen, 0, h.FLOOR + 0.1, 0.5); h.place(h.book, 0, h.FLOOR + 0.1, 1); h.step(10);
+    { const p = h.at(mid), v = new pen.group.position.constructor(p.x + 0.2, p.y - 0.05, p.z).project(t.camera); t.tryGrabAt(v.x, v.y, 'touch', true); out.emptied = t.holdList().map((q) => q.prop.name).join('+'); }
+    h.drop();
     return out;
   });
   const nj = JSON.stringify(n);
@@ -236,6 +255,9 @@ try {
   assert.ok(n.took === 'middle drawer' && n.grab.held && n.grab.by < 0.02 && n.grab.least > 0.33, `taking hold of it ends the lean and leaves it open ${nj}`);
   assert.ok(n.mug.held && n.mug.v > 0.98 && n.crate.held && n.crate.pair && n.crate.v === 0, `with a mug, not with a crate ${nj}`);
   console.log('[PASS] Peeking into an open drawer');
+  const items = JSON.stringify([n.beside, n.front, n.frontTap, n.whileHeld, n.emptied]);
+  assert.deepEqual([n.beside, n.front, n.frontTap, n.whileHeld, n.emptied], [['pen', 'pen', 'pen'], 'middle drawer', 'middle drawer', 'middle drawer', 'middle drawer'], items);
+  console.log('[PASS] A tap beside a thing in it takes the thing; its front and an empty one, the drawer');
 
   const loud = await open('?test=1', true);
   const s = await loud.evaluate(async () => {

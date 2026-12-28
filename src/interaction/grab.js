@@ -1,7 +1,7 @@
 /**
  * @module interaction/grab
  * Line-of-sight picking, boat-mesh occlusion, floor reach exception, oblong
- * touch-assist picking, one-handed & two-handed grab/release lifecycle.
+ * touch-assist picking, things before the drawer they lie in, one-handed & two-handed grab/release lifecycle.
  */
 
 import { THREE } from "../lib/three.js";
@@ -14,6 +14,7 @@ import {
   FLOOR_REACH,
   FLOOR_REACH_HORIZ,
   GRAB_REACH,
+  ITEM_FIRST,
   OBLONG_RX,
   OBLONG_RY
 } from "../config/interaction.js";
@@ -31,7 +32,7 @@ import { sittingOn } from "../player/sit.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
-import { DRAWER_DEPTH } from "../config/drawers.js";
+import { DRAWER, DRAWER_DEPTH } from "../config/drawers.js";
 import { jointAngle, openBand, slides } from "../physics/jointForces.js";
 import {
   activeHeld,
@@ -551,6 +552,44 @@ export function pickAtTap(ndcX, ndcY, ringPx) {
   }
   return best ? { pick: best, exact: false } : null;
 }
+var _ray = new THREE.Ray(), _into = new THREE.Matrix4(), _near = new THREE.Vector3(), _spot = new THREE.Vector3();
+/** Where on `prop` is nearest to the tap, seen on the screen: { px, x, y } in screen px and NDC. */
+function nearestSeen(prop, ndcX, ndcY) {
+  var half = prop.tuning.pushHalf || { x: 0.05, y: 0.05, z: 0.05 };
+  raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
+  prop.group.updateMatrixWorld();
+  _ray.copy(raycaster.ray).applyMatrix4(_into.copy(prop.group.matrixWorld).invert());
+  _near.set(0, 0, 0);
+  for (var i = 0; i < 6; i++) {   // to and fro between the ray and its box, ever closer
+    _ray.closestPointToPoint(_near, _spot);
+    _near.set(Math.max(-half.x, Math.min(half.x, _spot.x)), Math.max(-half.y, Math.min(half.y, _spot.y)),
+      Math.max(-half.z, Math.min(half.z, _spot.z)));
+  }
+  _near.multiplyScalar(0.9).applyMatrix4(prop.group.matrixWorld).project(sceneState.camera);
+  return { x: _near.x, y: _near.y,
+    px: Math.hypot((_near.x - ndcX) * window.innerWidth / 2, (_near.y - ndcY) * window.innerHeight / 2) };
+}
+/** Picking things up comes before taking the drawer they lie in: given a pick of an open drawer, the
+ * thing in it nearest the tap, if a finger could have meant it; else the pick itself. Its front, and
+ * a drawer that is held already, stay the drawer's unless the tap all but touches the thing. */
+export function itemFirst(pick, ndcX, ndcY, mode) {
+  if (!pick || pick.prop.preset !== "drawer" || !freeHandSide(handState.activeHand)) return pick;
+  var drawer = pick.prop.group, reach = ITEM_FIRST[mode], best = null;
+  drawer.updateMatrixWorld();
+  var onFront = drawer.worldToLocal(_spot.copy(pick.point)).x < DRAWER.front / 2 + 0.001;
+  var most = onFront || holdForProp(pick.prop) ? reach.front : reach.inside;
+  if (!most) return pick;
+  worldState.props.forEach(function (prop) {
+    if (!prop.body || prop.pocketedSide || holdForProp(prop) || prop.twoHanded) return;
+    var at = drawer.worldToLocal(_spot.copy(prop.group.position));
+    if (at.x < 0 || at.x > DRAWER.depth + DRAWER.front || Math.abs(at.y) > DRAWER.height || Math.abs(at.z) > DRAWER.width / 2) return;
+    var near = nearestSeen(prop, ndcX, ndcY);
+    if (near.px > most) return;
+    var seen = pickProp(near.x, near.y);   // not what the front hides
+    if (seen && seen.prop === prop) { most = near.px; best = seen; }
+  });
+  return best || pick;
+}
 export function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
   if (performance.now() < handState.grabCooldownUntil) return false;
   if (!freeHandSide(handState.activeHand)) return false;   // both full
@@ -559,6 +598,7 @@ export function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
   // A held item is never a grab target: no steal, no
   // re-grip. (Double-tapping it releases it instead —
   // that path reads the tap itself, in handleDoubleTap.)
+  pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
   if (pick && holdForProp(pick.prop)) pick = null;
   if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
   if (!pick) return false;

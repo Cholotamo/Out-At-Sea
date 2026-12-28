@@ -39,7 +39,7 @@ import {
   pocketAnimatingHold,
   setActiveHand
 } from "../interaction/handHelpers.js";
-import { grabProp, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
+import { grabProp, itemFirst, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
 import { usableAt, useHeld } from "../interaction/use.js";
 import { isPocketInAbortSettle, tryPocketRetrieve } from "../interaction/pocket.js";
@@ -241,6 +241,7 @@ export function handleDoubleTap(x, y) {
   var ndcY = -(y / window.innerHeight) * 2 + 1;
   var found = pickAtTap(ndcX, ndcY);
   if (found) {
+    found.pick = itemFirst(found.pick, ndcX, ndcY, "touch");
     var hold = holdForProp(found.pick.prop);
     if (hold) {
       if (hold.mode !== "touch") return;

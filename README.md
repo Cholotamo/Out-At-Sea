@@ -11,6 +11,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Joystick: walk
 - Drag: look
 - Double-tap an object: grab that exact point
+- Double-tap inside an open drawer: grab the thing nearest your finger. The drawer itself is taken by its front
 - Double-tap a held item: release that hand
 - Tap the chair while holding it: sit down on it, at the table if it stands close to it and faces it. Move the stick to stand up
 - Tap the lit lantern while holding it: put it out

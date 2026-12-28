@@ -60,6 +60,10 @@ export var JOINT_THROW_CHECK_S = 0.1;       // by when the free edge must have m
 export var JOINT_THROW_MIN_TRAVEL = 0.05;   // ...this far, m
 export var JOINT_THROW_STOP_TRAVEL = 0.01;  // m, enough if it ran into its own stop (a slam)
 
+/* Things in an open drawer come before the drawer (`itemFirst`): how far from one, in
+   screen px, a tap (or a click) still takes it, on the drawer's inside and on its front. */
+export var ITEM_FIRST = { touch: { inside: 90, front: 16 }, desktop: { inside: 45, front: 0 } };
+
 export var OBLONG_RX = 0.78;
 export var OBLONG_RY = 0.42;   // NDC radii
 

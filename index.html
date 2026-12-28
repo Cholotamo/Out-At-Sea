@@ -414,7 +414,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.34.0</div>
+      <div class="version" id="version">v0.34.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5556,6 +5556,7 @@ three/build/three.module.js:
   var JOINT_THROW_CHECK_S = 0.1;
   var JOINT_THROW_MIN_TRAVEL = 0.05;
   var JOINT_THROW_STOP_TRAVEL = 0.01;
+  var ITEM_FIRST = { touch: { inside: 90, front: 16 }, desktop: { inside: 45, front: 0 } };
   var OBLONG_RX = 0.78;
   var OBLONG_RY = 0.42;
   var ROTATE_SENS_TOUCH = 5e-3;
@@ -12818,7 +12819,7 @@ three/build/three.module.js:
   }
   var DOWN$3 = { x: 0, y: -1, z: 0 }, UP$d = new THREE.Vector3(0, 1, 0);
   var _q$c = new THREE.Quaternion(), _v$c = new THREE.Vector3(), _up$1 = new THREE.Vector3();
-  var _ray = null;
+  var _ray$1 = null;
   function bodyTurn(prop, out) {
     var r = prop.body.rotation();
     return out.set(r.x, r.y, r.z, r.w).multiply(prop.limb.hang);
@@ -12859,10 +12860,10 @@ three/build/three.module.js:
     return clearance(from, DOWN$3, reach2);
   }
   function clearance(from, dir, reach2) {
-    _ray = _ray || new globalThis.RAPIER.Ray(from, dir);
-    _ray.origin = from;
-    _ray.dir = dir;
-    var hit = physicsState.world.castRay(_ray, reach2, true, void 0, void 0, void 0, void 0, isSolid);
+    _ray$1 = _ray$1 || new globalThis.RAPIER.Ray(from, dir);
+    _ray$1.origin = from;
+    _ray$1.dir = dir;
+    var hit = physicsState.world.castRay(_ray$1, reach2, true, void 0, void 0, void 0, void 0, isSolid);
     return hit ? hit.timeOfImpact : Infinity;
   }
   function isSolid(collider) {
@@ -16022,6 +16023,7 @@ three/build/three.module.js:
     var ndcY = -(y / window.innerHeight) * 2 + 1;
     var found = pickAtTap(ndcX, ndcY);
     if (found) {
+      found.pick = itemFirst(found.pick, ndcX, ndcY, "touch");
       var hold = holdForProp(found.pick.prop);
       if (hold) {
         if (hold.mode !== "touch") return;
@@ -19551,11 +19553,55 @@ three/build/three.module.js:
     }
     return best ? { pick: best, exact: false } : null;
   }
+  var _ray = new THREE.Ray(), _into = new THREE.Matrix4(), _near = new THREE.Vector3(), _spot = new THREE.Vector3();
+  function nearestSeen(prop, ndcX, ndcY) {
+    var half = prop.tuning.pushHalf || { x: 0.05, y: 0.05, z: 0.05 };
+    raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
+    prop.group.updateMatrixWorld();
+    _ray.copy(raycaster.ray).applyMatrix4(_into.copy(prop.group.matrixWorld).invert());
+    _near.set(0, 0, 0);
+    for (var i = 0; i < 6; i++) {
+      _ray.closestPointToPoint(_near, _spot);
+      _near.set(
+        Math.max(-half.x, Math.min(half.x, _spot.x)),
+        Math.max(-half.y, Math.min(half.y, _spot.y)),
+        Math.max(-half.z, Math.min(half.z, _spot.z))
+      );
+    }
+    _near.multiplyScalar(0.9).applyMatrix4(prop.group.matrixWorld).project(sceneState.camera);
+    return {
+      x: _near.x,
+      y: _near.y,
+      px: Math.hypot((_near.x - ndcX) * window.innerWidth / 2, (_near.y - ndcY) * window.innerHeight / 2)
+    };
+  }
+  function itemFirst(pick, ndcX, ndcY, mode) {
+    if (!pick || pick.prop.preset !== "drawer" || !freeHandSide(handState.activeHand)) return pick;
+    var drawer = pick.prop.group, reach2 = ITEM_FIRST[mode], best = null;
+    drawer.updateMatrixWorld();
+    var onFront = drawer.worldToLocal(_spot.copy(pick.point)).x < DRAWER.front / 2 + 1e-3;
+    var most = onFront || holdForProp(pick.prop) ? reach2.front : reach2.inside;
+    if (!most) return pick;
+    worldState.props.forEach(function(prop) {
+      if (!prop.body || prop.pocketedSide || holdForProp(prop) || prop.twoHanded) return;
+      var at = drawer.worldToLocal(_spot.copy(prop.group.position));
+      if (at.x < 0 || at.x > DRAWER.depth + DRAWER.front || Math.abs(at.y) > DRAWER.height || Math.abs(at.z) > DRAWER.width / 2) return;
+      var near = nearestSeen(prop, ndcX, ndcY);
+      if (near.px > most) return;
+      var seen = pickProp(near.x, near.y);
+      if (seen && seen.prop === prop) {
+        most = near.px;
+        best = seen;
+      }
+    });
+    return best || pick;
+  }
   function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
     if (performance.now() < handState.grabCooldownUntil) return false;
     if (!freeHandSide(handState.activeHand)) return false;
     var found = forgiving ? pickAtTap(ndcX, ndcY) : null;
     var pick = found ? found.pick : pickProp(ndcX, ndcY);
+    pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
     if (pick && holdForProp(pick.prop)) pick = null;
     if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
     if (!pick) return false;
@@ -22311,7 +22357,7 @@ three/build/three.module.js:
   function updateGrabCue() {
     var cueProp = null, centrePick = null;
     if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
-      centrePick = pickProp(0, 0);
+      centrePick = itemFirst(pickProp(0, 0), 0, 0, runtimeState.lastInputTouch ? "touch" : "desktop");
       if (centrePick && !holdForProp(centrePick.prop) && !(centrePick.prop.twoHanded && anyHeld())) {
         cueProp = centrePick.prop;
       }
@@ -26959,6 +27005,7 @@ three/build/three.module.js:
         setActiveHand,
         handSideForTapX,
         tryGrabAt,
+        itemFirst,
         pickProp,
         floorReachAllowed,
         playerFeetY,

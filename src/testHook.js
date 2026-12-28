@@ -67,6 +67,7 @@ import {
   grabProp,
   inOblong,
   lookDir,
+  itemFirst,
   oblongPick,
   pickAtTap,
   pickProp,
@@ -197,7 +198,7 @@ export function installTestHook() {
       getActiveHand: function () { return handState.activeHand; },
       setActiveHand: setActiveHand,
       handSideForTapX: handSideForTapX,
-      tryGrabAt: tryGrabAt, pickProp: pickProp,
+      tryGrabAt: tryGrabAt, itemFirst: itemFirst, pickProp: pickProp,
       floorReachAllowed: floorReachAllowed,
       playerFeetY: playerFeetY,
       setPlayerFeetY: function (y) {
