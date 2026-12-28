@@ -13,8 +13,9 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 
 ## While reading
 
-- **The screen belongs to the book.** No walking, looking, grabbing or using. Two fingers are always the pull or push, and cancel a
-  letter half drawn.
+- **The screen belongs to the book.** No walking, looking, grabbing or using. Two fingers never draw: pinched or
+  spread they are the push or pull, dragged they move the pen, whichever comes first, until lifted. They cancel a letter half drawn;
+  one already drawn is typed.
 - **The world goes on.** You sway, slide and are shoved, and hear everything. The book is carried with the head, so the swell never
   spoils a letter. A book knocked from the hand, or a chair tipping over, ends reading; what is written stays.
 - **The other hand keeps what it holds:** the lantern, to read by, or the pen. Take the pen before opening the book. If that is too
@@ -38,8 +39,9 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - **The pen is the text cursor.** Its tip rests where the next letter goes. While a letter is drawn it copies the finger in miniature
   there, with a quiet scratching, and a faint trail shows under the finger. Recognised, the trail goes, the letter stands typed, and the pen moves along.
 - **The hand never leaves the pen.** The hand of the player's figure is on it as on anything held, wherever the pen goes.
-- **Moving the pen:** a tap in the text puts it there, on either page. Or hold still for about a third of a second, then slide: along
-  for signs, up and down for lines. No selecting, copying or undo.
+- **Moving the pen** (2026-12-28): drag with two fingers, along for signs, up and down for lines; or tap in the text to put it there, on
+  either page. Holding still and then sliding was tried first. No selecting, copying or undo.
+- **Capitals locked:** two fingers tapped twice, and again to end it. The page marks the place while it is on.
 - The pen leans towards you, over the lines below and not over what is written. No pen: no cursor and no writing.
 - **The best guess is nearly always typed** (2026-12-28; first agreed was nothing when in doubt, which felt rough). Only what looks
   like no letter at all fades.
@@ -63,7 +65,7 @@ One quick stroke, and never in the middle of a letter, which keeps the bars of T
 | --- | --- |
 | Long and straight to the left | Backspace |
 | Long and straight to the right | Space |
-| Long and straight up | The next letter is a capital; again takes it back |
+| Long and straight up | The next letter is a capital; again takes it back. With capitals locked, a small one |
 | Two spaces in a row | Full stop and a space |
 | Down and then left with a sharp corner, as on an Enter key | New line |
 

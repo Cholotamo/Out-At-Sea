@@ -19,7 +19,7 @@ var SAMPLE = "Tuesday. Woke before the sun and heard rain on the wheelhouse. Swe
   "I made coffee on the little stove and it slid off the table, as always.\n\nBy 10 it had cleared. " +
   "Oiled the lantern, fixed the drawer that sticks. Saw 3 gulls and a seal! Where do they sleep?\n\n" +
   "Tomorrow I'll look at the anchor chain.";
-var text = "", at = 0, capital = false;      // at: where in the text the pen is
+var text = "", at = 0, capital = false, caps = false;      // at: where in the text the pen is
 
 /* ---------- the page ---------- */
 function letter(g, ch, x, y) {      // draws if g; gives the width
@@ -64,7 +64,8 @@ Page.prototype.draw = function (str, mini, where) {
   g.fillStyle = "#b8a883"; g.fillRect(this.left ? PW - 1 : 0, 0, 1, PH);
   g.fillStyle = "#26303c";
   var spots = layText(g, str), at = spots[where || 0];
-  if (where != null && capital) {      // a little roof over the place: a capital comes next
+  if (where != null && caps) g.fillRect(at.x, at.y - 1, 3, 1);      // underlined while the lock is on
+  if (where != null && capital !== caps) {      // a little roof over the place: a capital comes next
     g.fillRect(at.x, at.y - 2, 1, 1); g.fillRect(at.x + 1, at.y - 3, 1, 1); g.fillRect(at.x + 2, at.y - 2, 1, 1);
   }
   if (mini) mini.forEach(function (p) { g.fillRect(Math.round(at.x + p[0]), Math.round(at.y + p[1]), 1, 1); });
@@ -187,11 +188,11 @@ function put(str, instead) {      // at the pen, in place of the last `instead` 
 function type(ch) {
   var before = text.slice(0, at);
   if (/[a-z]/.test(ch) && /[A-Za-z],$/.test(before)) put("'", 1);
-  put(capital ? ch.toUpperCase() : ch);
+  put(capital !== caps ? ch.toUpperCase() : ch);
   capital = false;
 }
 
-/* The pen moved through the text: a tap to jump, or hold still and then slide. */
+/* The pen moved through the text: a tap to jump, or two fingers dragged. */
 function jumpTo(p) {
   var W = sceneState.rt.width;
   var x = (p[0] / innerWidth - 0.5) * W - shift[0], y = (p[1] / innerHeight - 0.5) * RT_H + shift[1] + PH / 2;
@@ -207,14 +208,42 @@ function nearest(x, y) {
   });
   return best;
 }
-var hold = 0, slide = null;
-function beginSlide() {
-  if (!current || strokes.length) return;
-  slide = { id: current.id, x: finger[0], y: finger[1] };
+/* Two fingers: dragged along they move the pen, tapped twice they lock capitals,
+   pinched or spread they push the book off or pull it in. Whichever comes first, it stays that. */
+var touches = {}, pair = null, slide = null, lastPairTap = 0;
+function pairNow() {
+  var a = touches[pair.a], b = touches[pair.b];
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.hypot(a[0] - b[0], a[1] - b[1]) };
+}
+function beginPair(id) {
+  var other = Object.keys(touches).filter(function (k) { return k !== String(id); })[0];
   current = null; finger = null;
-  if (navigator.vibrate) navigator.vibrate(12);
-  say("\u2194", "moving the pen");
+  finish();                              // a letter already drawn is typed, not lost
+  pair = { a: other, b: String(id), t: performance.now(), mode: null };
+  pair.from = pairNow();
   drawTrail(); redraw();
+}
+function movePair() {
+  var n = pairNow(), f = pair.from, moved = Math.hypot(n.x - f.x, n.y - f.y), wider = n.apart - f.apart;
+  if (!pair.mode) {
+    if (moved > 14 && moved > Math.abs(wider) * 0.7) {
+      pair.mode = "slide"; slide = { x: f.x, y: f.y };
+      say("\u2194", "moving the pen");
+    } else if (Math.abs(wider) > 45) pair.mode = wider > 0 ? "spread" : "pinch";
+  }
+  if (pair.mode === "slide") slideTo(n.x, n.y);
+}
+function endPair() {
+  var mode = pair.mode, now = performance.now(), quick = now - pair.t < 300;
+  pair = null; slide = null;
+  if (mode === "slide") say("");
+  else if (mode === "spread") say("Spread", "in the game: into the pocket");
+  else if (mode === "pinch") say("Pinch", "in the game: shuts the book");
+  else if (quick && now - lastPairTap < 450) {
+    caps = !caps; capital = false; lastPairTap = 0;
+    say(caps ? "\u21ea" : "abc", caps ? "capitals locked" : "capitals off");
+    redraw();
+  } else if (quick) lastPairTap = now;
 }
 function slideTo(x, y) {
   var across = 13, down = 30, was = at;
@@ -241,12 +270,16 @@ function finish() {
   say(r.ch || "?", info);
   drawTrail(); redraw();
 }
-function cancel() { clearTimeout(timer); clearTimeout(hold); slide = null; strokes = []; current = null; finger = null; drawTrail(); redraw(); }
+function cancel() { clearTimeout(timer); strokes = []; current = null; finger = null; drawTrail(); redraw(); }
 
 root.addEventListener("pointerdown", function (e) {
   if (!ui.open || e.target.tagName === "BUTTON") return;
   e.preventDefault();
-  if (current || slide) { cancel(); return; }      // two fingers are never a letter
+  touches[e.pointerId] = [e.clientX, e.clientY];
+  try { root.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
+  var down = Object.keys(touches).length;
+  if (down === 2 && !pair && !ui.practice) beginPair(e.pointerId);
+  if (down > 1) { if (ui.practice) cancel(); return; }      // two fingers are never a letter
   var p = [e.clientX, e.clientY];
   if (strokes.length) {
     var b = boxOf(strokes), gap = Math.max(p[0] - b.x1, b.x0 - p[0]);
@@ -254,24 +287,21 @@ root.addEventListener("pointerdown", function (e) {
   }
   clearTimeout(timer);
   current = [p]; current.id = e.pointerId; startAt = performance.now(); finger = p;
-  clearTimeout(hold);
-  if (!strokes.length && !ui.practice) hold = setTimeout(beginSlide, 350);
-  try { root.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
 });
 root.addEventListener("pointermove", function (e) {
-  if (slide && e.pointerId === slide.id) { slideTo(e.clientX, e.clientY); return; }
+  if (touches[e.pointerId]) touches[e.pointerId] = [e.clientX, e.clientY];
+  if (pair) { movePair(); return; }
   if (!current || e.pointerId !== current.id) return;
   (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (c) {
     var l = current[current.length - 1];
     if (Math.hypot(c.clientX - l[0], c.clientY - l[1]) >= 1.5) current.push([c.clientX, c.clientY]);
   });
   finger = [e.clientX, e.clientY];
-  if (Math.hypot(e.clientX - current[0][0], e.clientY - current[0][1]) > 8) clearTimeout(hold);
   drawTrail(); redraw();
 });
 function up(e) {
-  clearTimeout(hold);
-  if (slide && e.pointerId === slide.id) { slide = null; say(""); return; }
+  delete touches[e.pointerId];
+  if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) { endPair(); return; }
   if (!current || e.pointerId !== current.id) return;
   if (e.type === "pointercancel") return cancel();
   var s = current; current = null; finger = null;
@@ -290,7 +320,7 @@ function up(e) {
     else if (cmd === "enter") put("\n");
     else if (/[A-Za-z0-9'] $/.test(text.slice(0, at))) put(". ", 1);
     else put(" ");
-    say({ back: "\u2190", space: "space", enter: "\u21b5", capital: capital ? "\u21e7" : "no capital" }[cmd]);
+    say({ back: "\u2190", space: "space", enter: "\u21b5", capital: capital !== caps ? "\u21e7" : "no capital" }[cmd]);
     drawTrail(); redraw();
     return;
   }
@@ -300,6 +330,7 @@ function up(e) {
 }
 root.addEventListener("pointerup", up);
 root.addEventListener("pointercancel", up);
+document.addEventListener("visibilitychange", function () { touches = {}; pair = slide = null; cancel(); });
 
 /* ---------- practice: says what to write, and keeps every drawing ---------- */
 var HINT = { "0": "zero, dash through it", "1": "one, with its tip", q: "with a flick at the foot", ",": "a small tick" };
@@ -361,7 +392,7 @@ function buttons() {
   add("Text: " + SIZES[ui.size], function () { ui.size = (ui.size + 1) % 2; });
   add("Sway: " + SWAYS[ui.sway], function () { ui.sway = (ui.sway + 1) % 3; });
   add("Wait: " + WAITS[ui.wait] / 1000 + " s", function () { ui.wait = (ui.wait + 1) % 3; });
-  add("Clear page", function () { text = ""; at = 0; capital = false; say(""); });
+  add("Clear page", function () { text = ""; at = 0; capital = caps = false; say(""); });
   add("Practice", function () {
     results = [];
     ui.practice = []; before = [];
