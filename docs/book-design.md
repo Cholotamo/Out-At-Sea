@@ -48,12 +48,11 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 
 ### Letters
 
-- **Capital or small form, any size: both give the small letter** (2026-12-28). A capital is asked for by a stroke of its own, below.
-  First agreed was by shape, and by size for look-alikes; telling D from d and C from c as well made recognition rough.
-- **A bare upright line is l.** I with its two bars, or i with its dot, is i.
+- **Only capitals are drawn, at any size, and typed small** (2026-12-28), unless a capital is asked for, below. First agreed was by
+  shape, and by size for look-alikes, and then either form; with a gesture for capitals the small forms only added look-alikes.
+- **I** is a bare upright line, or one with its two bars.
 - **Numbers** are told apart by their details: 1 with its diagonal tip, 0 with a dash through the middle, 5 with a
-  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back, 9 with a straight leg. **q** needs a flick
-  at its foot, or it is that 9.
+  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back.
 - **The sign before it settles what looks alike:** which letters go together in English, and numbers after numbers.
 - **Symbols:** comma, `?` and `!`. A comma with a letter straight after it turns into an apostrophe. No hyphen.
 
@@ -67,7 +66,7 @@ the bar of a T or E begun first. Drawn straight after a letter, it is a swipe if
 | --- | --- |
 | Along, to the left | Backspace |
 | Along, to the right | Space |
-| Quick, long and straight up | The next letter is a capital; again takes it back. With capitals locked, a small one |
+| A line up (an I is drawn down) | The next letter is a capital; again takes it back. With capitals locked, a small one |
 | Two spaces in a row | Full stop and a space |
 | Down and then left with a sharp corner, as on an Enter key | New line |
 

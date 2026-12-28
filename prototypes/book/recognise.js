@@ -3,7 +3,7 @@
  * A drawing and every template are fitted into the same box and laid over each
  * other; the closest wins, by place and by direction of the line. The order and
  * direction of the strokes, and drawing a line twice, make no difference.
- * Capital or small does not matter: either form gives the small letter.
+ * Only capital forms are known; whether a letter is typed small or capital is asked for by a gesture.
  */
 import { PAIRS } from "./pairs.js";
 
@@ -21,57 +21,41 @@ function ring(cx, cy, rx, ry) { return arc(cx, cy, rx, ry, 0, 360); }
 var STEM = [[0, 0], [0, 1]];
 var T = [
   ["A", [[.5, 0], [0, 1]], [[.5, 0], [1, 1]], [[.2, .62], [.8, .62]]],
-  ["a", ring(.45, .5, .45, .5), [[.9, 0], [.9, 1]]],
-  ["a", [[.08, .15]].concat(arc(.45, .25, .4, .25, -150, 0), [[.85, 1]]), arc(.45, .72, .42, .28, 0, -360)],
   ["B", STEM, [[0, 0]].concat(arc(.4, .24, .42, .24, -90, 90), [[0, .48]]), [[0, .48]].concat(arc(.45, .74, .5, .26, -90, 90), [[0, 1]])],
-  ["b", STEM, ring(.32, .7, .32, .3)],
-  ["c", arc(.5, .5, .5, .5, -45, -315)],
-  ["c", arc(.6, .5, .6, .5, -80, -280)],
+  ["C", arc(.5, .5, .5, .5, -45, -315)],
+  ["C", arc(.6, .5, .6, .5, -80, -280)],
   ["D", STEM, [[0, 0]].concat(arc(.25, .5, .5, .5, -90, 90), [[0, 1]])],
-  ["d", [[.64, 0], [.64, 1]], ring(.32, .7, .32, .3)],
   ["E", STEM, [[0, 0], [.65, 0]], [[0, .5], [.55, .5]], [[0, 1], [.65, 1]]],
-  ["e", [[.04, .5], [1, .5]].concat(arc(.5, .5, .5, .5, 0, -315))],
-  ["e", [[.1, .62], [.9, .35]].concat(arc(.5, .5, .45, .5, -20, -315))],
   ["F", STEM, [[0, 0], [.65, 0]], [[0, .48], [.55, .48]]],
-  ["f", arc(.55, .2, .25, .2, -20, -180).concat([[.3, 1]]), [[0, .42], [.65, .42]]],
   ["G", arc(.5, .5, .5, .5, -45, -350).concat([[1, .55], [.55, .55]])],
   ["G", arc(.5, .5, .5, .5, -45, -320), [[.55, .55], [.95, .55], [.95, 1]]],
-  ["g", ring(.32, .3, .32, .3), [[.64, 0], [.64, .75]].concat(arc(.34, .75, .3, .25, 0, 160))],
   ["H", STEM, [[.7, 0], [.7, 1]], [[0, .5], [.7, .5]]],
-  ["h", STEM, [[0, .7]].concat(arc(.3, .65, .3, .22, -180, 0), [[.6, 1]])],
   ["I", [[.35, 0], [.35, 1]], [[0, 0], [.7, 0]], [[0, 1], [.7, 1]]],
   ["J", [[.6, 0], [.6, .75]].concat(arc(.3, .75, .3, .25, 0, 170))],
   ["J", [[.6, 0], [.6, .75]].concat(arc(.3, .75, .3, .25, 0, 170)), [[.25, 0], [.95, 0]]],
-  ["k", STEM, [[.62, 0], [0, .55]], [[.1, .47], [.65, 1]]],
-  ["k", STEM, [[.5, .35], [0, .7]], [[.12, .62], [.55, 1]]],
-  ["l", [[0, 0], [0, 1], [.6, 1]]],
+  ["K", STEM, [[.62, 0], [0, .55]], [[.1, .47], [.65, 1]]],
+  ["K", STEM, [[.5, .35], [0, .7]], [[.12, .62], [.55, 1]]],
+  ["L", [[0, 0], [0, 1], [.6, 1]]],
   ["M", [[0, 1], [0, 0], [.5, .65], [1, 0], [1, 1]]],
   ["M", [[0, 1], [.18, 0], [.5, .8], [.82, 0], [1, 1]]],
-  ["m", STEM, [[0, .4]].concat(arc(.25, .32, .25, .32, -180, 0), [[.5, 1]]), [[.5, .4]].concat(arc(.75, .32, .25, .32, -180, 0), [[1, 1]])],
   ["N", [[0, 1], [0, 0], [.7, 1], [.7, 0]]],
-  ["n", STEM, [[0, .4]].concat(arc(.4, .38, .4, .38, -180, 0), [[.8, 1]])],
-  ["o", ring(.5, .5, .48, .5)],
-  ["p", STEM, [[0, 0]].concat(arc(.3, .27, .35, .27, -90, 90), [[0, .54]])],
-  ["p", STEM, ring(.32, .3, .32, .3)],
+  ["O", ring(.5, .5, .48, .5)],
+  ["P", STEM, [[0, 0]].concat(arc(.3, .27, .35, .27, -90, 90), [[0, .54]])],
+  ["P", STEM, ring(.32, .3, .32, .3)],
   ["Q", ring(.5, .48, .48, .48), [[.6, .65], [1, 1]]],
-  ["q", ring(.32, .3, .32, .3), [[.64, 0], [.64, 1], [.95, .8]]],
   ["R", STEM, [[0, 0]].concat(arc(.3, .25, .35, .25, -90, 90), [[0, .5]]), [[.2, .5], [.68, 1]]],
-  ["r", STEM, [[0, .4]].concat(arc(.35, .35, .35, .33, -180, -40))],
-  ["s", arc(.4, .25, .38, .25, -30, -270).concat(arc(.4, .75, .4, .25, -90, 150))],
+  ["S", arc(.4, .25, .38, .25, -30, -270).concat(arc(.4, .75, .4, .25, -90, 150))],
   ["T", [[0, 0], [.8, 0]], [[.4, 0], [.4, 1]]],
-  ["t", [[.35, 0], [.35, 1]], [[0, .3], [.7, .3]]],
-  ["t", [[.3, 0], [.3, .8]].concat(arc(.5, .8, .2, .2, 180, 40)), [[0, .3], [.65, .3]]],
-  ["u", [[0, 0], [0, .6]].concat(arc(.4, .6, .4, .4, 180, 0), [[.8, 0]])],
-  ["u", [[0, 0], [0, .6]].concat(arc(.4, .6, .4, .4, 180, 0), [[.8, 0], [.8, 1]])],
-  ["v", [[0, 0], [.42, 1], [.84, 0]]],
-  ["w", [[0, 0], [.25, 1], [.5, .2], [.75, 1], [1, 0]]],
-  ["w", [[0, 0]].concat(arc(.25, .65, .25, .35, 180, 0), [[.5, .25]], arc(.75, .65, .25, .35, 180, 0), [[1, 0]])],
-  ["x", [[0, 0], [.8, 1]], [[.8, 0], [0, 1]]],
-  ["y", [[0, 0], [.4, .5]], [[.8, 0], [.4, .5], [.4, 1]]],
-  ["y", [[0, 0], [.38, .58]], [[.76, 0], [.12, 1]]],
-  ["y", [[0, 0], [0, .3]].concat(arc(.33, .3, .33, .27, 180, 0)), [[.66, 0], [.66, .78]].concat(arc(.36, .78, .3, .22, 0, 150))],
-  ["z", [[0, 0], [.8, 0], [0, 1], [.8, 1]]],
-  ["z", [[0, 0], [.8, 0], [0, 1], [.8, 1]], [[.15, .5], [.65, .5]]],
+  ["T", [[0, .22], [.8, .22]], [[.4, 0], [.4, 1]]],      // crossed too low
+  ["U", [[0, 0], [0, .6]].concat(arc(.4, .6, .4, .4, 180, 0), [[.8, 0]])],
+  ["V", [[0, 0], [.42, 1], [.84, 0]]],
+  ["W", [[0, 0], [.25, 1], [.5, .2], [.75, 1], [1, 0]]],
+  ["W", [[0, 0]].concat(arc(.25, .65, .25, .35, 180, 0), [[.5, .25]], arc(.75, .65, .25, .35, 180, 0), [[1, 0]])],
+  ["X", [[0, 0], [.8, 1]], [[.8, 0], [0, 1]]],
+  ["Y", [[0, 0], [.4, .5]], [[.8, 0], [.4, .5], [.4, 1]]],
+  ["Y", [[0, 0], [.38, .58]], [[.76, 0], [.12, 1]]],
+  ["Z", [[0, 0], [.8, 0], [0, 1], [.8, 1]]],
+  ["Z", [[0, 0], [.8, 0], [0, 1], [.8, 1]], [[.15, .5], [.65, .5]]],
   ["0", ring(.35, .5, .35, .5), [[.02, .5], [.68, .5]]],
   ["0", ring(.35, .5, .35, .5), [[.6, .15], [.1, .85]]],
   ["1", [[0, .28], [.3, 0], [.3, 1]]],
@@ -90,25 +74,15 @@ var T = [
   ["8", arc(.35, .25, .3, .25, -30, -270).concat(arc(.35, .75, .35, .25, -90, 270), arc(.35, .25, .3, .25, 90, -30))],
   ["9", ring(.32, .3, .32, .3), [[.64, .1], [.64, 1]]],
   ["9", ring(.32, .3, .32, .3), [[.64, .1], [.5, 1]]],
-  ["i^", [[0, 0], [0, 1]]],
-  ["j^", [[.5, 0], [.5, .75]].concat(arc(.25, .75, .25, .25, 0, 160))],
   ["!_", [[0, 0], [0, 1]]],
   ["?_", arc(.35, .3, .35, .3, -170, 60).concat([[.35, .75], [.35, 1]])],
-  ["l", [[0, 0], [0, 1]]],
-  ["l", [[0, 0], [0, .8]].concat(arc(.2, .8, .2, .2, 180, 40))],
-  ["a", arc(.45, .5, .45, .5, -40, -330).concat([[.88, 0], [.88, 1]])],
-  ["b", [[0, 0], [0, 1]].concat(arc(.32, .7, .32, .3, 180, 500))],
-  ["f", STEM, [[0, 0], [.65, 0]], [[0, .35], [.5, .35]]],
-  ["e", arc(.5, .25, .4, .25, -30, -270).concat(arc(.5, .75, .45, .25, -90, -330))],
-  ["g", arc(.5, .5, .5, .5, -45, -360).concat([[.6, .5]])],
-  ["g", arc(.32, .3, .32, .3, -40, -330).concat([[.64, 0], [.64, .75]], arc(.34, .75, .3, .25, 0, 160))],
-  ["k", [[.62, 0], [0, .5], [.65, 1]], STEM],
-  ["m", [[0, 1], [0, .1]].concat(arc(.25, .35, .25, .35, -180, 0), [[.5, 1]], arc(.75, .35, .25, .35, -180, 0), [[1, 1]])],
-  ["n", [[0, 1], [0, .3]].concat(arc(.4, .4, .4, .4, -180, 0), [[.8, 1]])],
-  ["r", [[0, 0], [0, 1], [0, .4]].concat(arc(.35, .4, .35, .36, -180, -30))],
-  ["s", [[.75, .05], [.1, .25], [.7, .7], [0, .97]]],
-  ["w", [[0, 0], [.25, 1], [.5, 0], [.75, 1], [1, 0]]],
-  ["x", [[0, 0], [.6, 1]], [[.6, 0], [0, 1]]],
+  ["I", [[0, 0], [0, 1]]],
+  ["L", [[0, 0], [0, .8]].concat(arc(.2, .8, .2, .2, 180, 40))],
+  ["E", arc(.5, .25, .4, .25, -30, -270).concat(arc(.5, .75, .45, .25, -90, -330))],
+  ["K", [[.62, 0], [0, .5], [.65, 1]], STEM],
+  ["S", [[.75, .05], [.1, .25], [.7, .7], [0, .97]]],
+  ["W", [[0, 0], [.25, 1], [.5, 0], [.75, 1], [1, 0]]],
+  ["X", [[0, 0], [.6, 1]], [[.6, 0], [0, 1]]],
   ["-", [[0, 0], [1, 0]]]
 ];
 
@@ -199,7 +173,7 @@ export var LIMITS = { worst: 0.55, ways: 0.05, pairs: 0.012, slant: 0.015 };
 /** From practice: this player's own way of writing it, until the page is reloaded. */
 export function learn(name, strokes) {
   var split = apart(strokes);
-  TEMPLATES.push({ name: name, dot: split.dot, cloud: cloud(split.body) });
+  TEMPLATES.push({ name: name, dot: split.dot === "_" ? "_" : "", cloud: cloud(split.dot === "_" ? split.body : strokes) });
 }
 
 /** How unlikely a sign is after `prev`; 0 when nothing is known. */
@@ -216,7 +190,7 @@ function leaned(strokes, by) {
   return strokes.map(function (s) { return s.map(function (p) { return [p[0] + p[1] * by, p[1]]; }); });
 }
 
-/** A dot above or below the rest is what tells i, j, ! and ?. */
+/** A dot below the rest is what tells ! and ?; one over a line makes it an i all the same. */
 function apart(strokes) {
   var all = boxOf(strokes), big = Math.max(all.w, all.h), dot = "", body = strokes;
   if (strokes.length > 1) {
@@ -248,6 +222,7 @@ export function recognise(strokes, screenH, prev) {
     if (box.w > box.h * 2) return { ch: null, why: "a bare line", list: [], size: size };
     if (dot) return { ch: dot === "^" ? "i" : "!", why: "", list: [], size: size };
   }
+  if (dot === "^") { dot = ""; body = strokes; }
   var clouds = [0, -0.25, 0.25].map(function (by) { return { cloud: cloud(leaned(body, by)), extra: by ? LIMITS.slant : 0 }; });
   var byName = {};
   TEMPLATES.forEach(function (t) {
@@ -277,11 +252,16 @@ export function sideways(s, screenH) {
   var b = boxOf([s]), dx = s[s.length - 1][0] - s[0][0];
   return b.w > screenH * 0.11 && b.w > b.h * 2.2 && straight(s) > 0.82 ? (dx < 0 ? "back" : "space") : null;
 }
+/** A lone line that is no letter: "back", "space", or drawn upwards "capital"; an I is drawn down. */
+export function loneLine(s, screenH) {
+  var b = boxOf([s]), up = s[0][1] - s[s.length - 1][1];
+  return up > screenH * 0.15 && b.h > b.w * 2.5 && straight(s) > 0.88 ? "capital" : sideways(s, screenH);
+}
 /** A single stroke that is no letter for certain: "back", "space", "enter", "capital" or null. */
 export function command(s, ms, screenW, screenH) {
   var a = s[0], b = s[s.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
   if (Math.abs(dx) > screenW * 0.35) { var way = sideways(s, screenH); if (way) return way; }
-  if (ms < 450 && -dy > screenH * 0.32 && Math.abs(dx) < -dy * 0.3 && straight(s) > 0.92) return "capital";
+  if (-dy > screenH * 0.5 && loneLine(s, screenH) === "capital") return "capital";
   if (ms > 900 || dx > -screenH * 0.12 || dy < screenH * 0.12) return null;
   var far = 0, at = 0, len = Math.hypot(dx, dy);
   s.forEach(function (p, i) {

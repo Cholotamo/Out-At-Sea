@@ -10,7 +10,7 @@ import { runtimeState } from "../../src/state/runtime.js";
 import { RT_H } from "../../src/config/boat.js";
 import { psxMaterial } from "../../src/render/ps1Material.js";
 import { glyph } from "./font.js";
-import { boxOf, command, learn, recognise, sideways } from "./recognise.js";
+import { boxOf, command, learn, loneLine, recognise, sideways } from "./recognise.js";
 
 var PW = 148, PH = 212, MARGIN = 9, BOOK_H = 0.2;      // a page in pixels of the 240 lines; its height in metres
 var SIZES = ["Small", "Large"], SWAYS = ["Soft", "Off", "With tilt"], WAITS = [500, 700, 350];
@@ -262,7 +262,7 @@ function finish() {
   clearTimeout(timer); timer = 0;
   if (!strokes.length) return;
   var done = strokes; strokes = [];
-  var way = done.length === 1 && sideways(done[0], innerHeight);      // nothing was added to it, so it is no T or E
+  var way = done.length === 1 && loneLine(done[0], innerHeight);      // nothing was added to it, so it is no T or E
   if (way) { obey(way, done[0]); return; }
   var prev = ui.practice ? before[results.length] : text[at - 1] || " ", then = null, last = done[done.length - 1];
   var t0 = performance.now(), r = recognise(done, innerHeight, prev), ms = performance.now() - t0;
@@ -271,7 +271,10 @@ function finish() {
   // A swipe right after a letter is taken for its last line, unless the letter is clearly better without.
   if (done.length > 1 && (way = sideways(last, innerHeight))) {
     var rest = done.slice(0, -1), b = boxOf(rest), alone = recognise(rest, innerHeight, prev);
-    if (alone.ch && boxOf([last]).w > 0.8 * Math.max(b.w, b.h) && cost(alone) + 0.05 < cost(r)) { r = alone; done = rest; then = way; }
+    var l = boxOf([last]), mid = (b.x0 + b.x1) / 2, y = (l.y0 + l.y1) / 2;
+    // Across an upright, above its middle and no wider than that is tall: a T, not an I and a space.
+    var crossed = alone.ch === "i" && b.w < b.h * 0.3 && l.x0 < mid && l.x1 > mid && y < b.y0 + b.h * 0.5 && l.w < b.h * 1.2;
+    if (!crossed && alone.ch && l.w > 0.8 * Math.max(b.w, b.h) && cost(alone) + 0.05 < cost(r)) { r = alone; done = rest; then = way; }
   }
   if (ui.practice) { answer(r, done, info); if (then && ui.practice) obey(then, last); return; }
   if (r.ch) type(r.ch);
@@ -340,7 +343,7 @@ function up(e) {
   }
   if (cmd) { obey(cmd, s); return; }
   strokes.push(s);
-  timer = setTimeout(finish, strokes.length === 1 && sideways(s, innerHeight) ? 300 : WAITS[ui.wait]);
+  timer = setTimeout(finish, strokes.length === 1 && loneLine(s, innerHeight) ? 300 : WAITS[ui.wait]);
   drawTrail(); redraw();
 }
 root.addEventListener("pointerup", up);
@@ -348,14 +351,14 @@ root.addEventListener("pointercancel", up);
 document.addEventListener("visibilitychange", function () { touches = {}; pair = slide = null; cancel(); });
 
 /* ---------- practice: says what to write, and keeps every drawing ---------- */
-var HINT = { "0": "zero, dash through it", "1": "one, with its tip", q: "with a flick at the foot", ",": "a small tick" };
+var HINT = { "0": "zero, dash through it", "1": "one, with its tip", ",": "a small tick" };
 // Letters come as words, so that the one before counts as it does in writing.
 var SENTENCE = "pack my box with five dozen liquor jugs", before = [];
 var results = [], nextUp = 0;
 function ask() {
   if (!ui.practice.length) { stop(); return; }
-  var c = ui.practice[0], kind = /^[a-z]$/.test(c) ? "small or capital form" : "";
-  document.getElementById("pSay").textContent = "Write " + c;
+  var c = ui.practice[0], kind = /^[a-z]$/.test(c) ? "capital form" : "";
+  document.getElementById("pSay").textContent = "Write " + (c.length === 1 ? c.toUpperCase() : c);
   document.getElementById("pInfo").textContent = [HINT[c] || kind, ui.practice.length + " to go"].filter(Boolean).join("\n") +
     (results.length ? "\n\nLast: " + results[results.length - 1].want + " read as " + (results[results.length - 1].got || "nothing") : "");
 }
@@ -377,7 +380,7 @@ function stop() {
   buttons();
 }
 function copy() {
-  var out = JSON.stringify({ v: 2, w: innerWidth, results: results });
+  var out = JSON.stringify({ v: 3, w: innerWidth, results: results });
   function byHand() {
     var a = document.createElement("textarea");
     a.value = out; document.body.appendChild(a); a.select();
