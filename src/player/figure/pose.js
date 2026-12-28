@@ -7,7 +7,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
-import { EYE } from "../../config/boat.js";
+import { EYE, NECK_TO_EYES } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { PEEK } from "../../config/peek.js";
 import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
@@ -26,7 +26,7 @@ var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
 var _q = new Q(), _p = new V(), _v = new V(), _w = new V(), _m = new THREE.Matrix4();
 
 // Lengths, from the joints in config/figure.js.
-export var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
+export var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32];
 export var UPPER_ARM = 0.29, FOREARM = 0.34,   // to the middle of the hand
    THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, BALL = 0.11, HEEL = 0.07;
 
@@ -183,7 +183,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   L.pelvis.at.set(0, 0, 0);
   L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
   L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-  var shift = new V(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
+  var shift = new V(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(L.head.turn).add(L.head.at).negate();
   shift.y += EYE + player.bobY;
   shift.add(peekWorld());
 

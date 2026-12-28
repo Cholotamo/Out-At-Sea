@@ -414,7 +414,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.34.1</div>
+      <div class="version" id="version">v0.35.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5200,6 +5200,7 @@ three/build/three.module.js:
   var DECK_Y = 1.12;
   var DECK_WORLD_Y = DECK_Y * BOAT_SCALE;
   var EYE = 1.65;
+  var NECK_TO_EYES = { up: 0.14, ahead: 0.09 }, NECK_BACK = 0.5;
   var RADIUS$1 = 0.3;
   var WALK = 2.025;
   var START = { x: 1.4 * BOAT_SCALE, z: 6.3 * BOAT_SCALE, yaw: 0.18, pitch: 0 };
@@ -10296,6 +10297,18 @@ three/build/three.module.js:
     if (slides(item)) torque += slideFriction(item, omega, torque);
     addJointEffort(item, torque);
   }
+  function neckSwing() {
+    var a = player.pitch * (player.pitch > 0 ? NECK_BACK : 1), c = Math.cos(a), s = Math.sin(a);
+    return { ahead: NECK_TO_EYES.ahead * c - NECK_TO_EYES.up * s - NECK_TO_EYES.ahead, up: NECK_TO_EYES.up * c + NECK_TO_EYES.ahead * s - NECK_TO_EYES.up };
+  }
+  function neckNow() {
+    var n = neckSwing(), share = (1 - Math.max(0, Math.min(1, player.peek.by))) * (1 - player.peek.drawer.by);
+    return { ahead: n.ahead * share, up: n.up * share };
+  }
+  function neckAboard(n) {
+    var yaw = player.yaw - boatState.yaw;
+    return { x: -Math.sin(yaw) * n.ahead, y: n.up, z: -Math.cos(yaw) * n.ahead };
+  }
   var MAGNETS = [{
     name: "chair wedge",
     // The loose object: its spot (own space, metres from its middle), here the
@@ -12089,10 +12102,11 @@ three/build/three.module.js:
   }
   function rowWanted(k) {
     if (Math.abs(player.feetY - CABIN_FLOOR_Y) > 0.1 || handsForbid$1()) return -1;
-    var eye = { x: player.x, y: player.feetY + EYE, z: player.z }, was = k.into;
+    var n = neckAboard(neckSwing()), eye = { x: player.x + n.x, y: player.feetY + EYE + n.y, z: player.z + n.z }, was = k.into;
     var row = rowSeen(eye, 0);
     if (was !== null) {
-      var there = rowSeen({ x: eye.x + k.x, y: eye.y + k.y, z: eye.z + k.z }, DRAWER_PEEK.slack);
+      var now = neckAboard(neckNow());
+      var there = rowSeen({ x: player.x + now.x + k.x, y: player.feetY + EYE + now.y + k.y, z: player.z + now.z + k.z }, DRAWER_PEEK.slack);
       var yaw = player.yaw - boatState.yaw, facing = -Math.sin(yaw) * k.rail.x - Math.cos(yaw) * k.rail.z;
       if (facing > DRAWER_PEEK.facing && (there === was || row < 0 && rowSeen(eye, DRAWER_PEEK.slack) === was)) row = was;
     }
@@ -12126,7 +12140,7 @@ three/build/three.module.js:
       turn2 = Math.atan2(-k.rail.x, -k.rail.z) + boatState.yaw - player.yaw;
       turn2 = Math.atan2(Math.sin(turn2), Math.cos(turn2)) * k.by;
     }
-    return { x: k.x, y: k.y, z: k.z, turn: turn2 };
+    return { x: k.x, y: k.y, z: k.z, turn: turn2, neck: neckNow() };
   }
   function hasRapier() {
     return typeof globalThis.RAPIER !== "undefined";
@@ -17105,7 +17119,7 @@ three/build/three.module.js:
     up = Math.min(offVertMax, up);
     down = Math.min(-offVertMin, down);
     down = Math.max(down, Math.abs(Math.min(drift.vert, 0)));
-    var centreH = EYE - sitDrop() + player.peek.y + player.peek.drawer.y + depth * sinP;
+    var centreH = EYE - sitDrop() + player.peek.y + player.peek.drawer.y + neckNow().up + depth * sinP;
     up = Math.min(up, Math.max(
       MANIP_CEIL_MIN_UP,
       ceilH - centreH
@@ -19874,8 +19888,9 @@ three/build/three.module.js:
     }
     var from = eyePos();
     if (hold.prop.kind === "constrained") {
-      var now = player.peek.drawer, then = hold.lean;
-      from.add(boatLocalToWorldDir({ x: then.x - now.x, y: then.y - now.y, z: then.z - now.z }));
+      var now = player.peek.drawer, then = hold.lean, swung = neckNow();
+      var neck = neckAboard({ ahead: then.neck.ahead - swung.ahead, up: then.neck.up - swung.up });
+      from.add(boatLocalToWorldDir({ x: then.x - now.x + neck.x, y: then.y - now.y + neck.y, z: then.z - now.z + neck.z }));
     }
     var target = from.addScaledVector(lookDir(), reach2).addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level).addScaledVector(camRight, effLat).addScaledVector(camUp, effVert);
     if (hold.pairPartner && hold.pairCentreLocal) {
@@ -22031,8 +22046,8 @@ three/build/three.module.js:
     return 1 - (1 - PEEK.walk) * k.by * (1 - clamp01(-(x * k.rail.x + z * k.rail.z)));
   }
   function peekWorld() {
-    var k = player.peek, d = k.drawer, s = player.sit;
-    return boatLocalToWorldDir({ x: k.x + d.x + s.x, y: k.y + d.y - sitDrop(), z: k.z + d.z + s.z });
+    var k = player.peek, d = k.drawer, s = player.sit, n = neckAboard(neckNow());
+    return boatLocalToWorldDir({ x: k.x + d.x + s.x + n.x, y: k.y + d.y - sitDrop() + n.y, z: k.z + d.z + s.z + n.z });
   }
   function bodyPeek() {
     return player.peek.drawer.by ? player.peek.drawer : player.peek;
@@ -25439,7 +25454,7 @@ three/build/three.module.js:
   var V$2 = THREE.Vector3, Q = THREE.Quaternion;
   var UP$1 = new V$2(0, 1, 0), RIGHT = new V$2(1, 0, 0);
   var _q = new Q(), _p$1 = new V$2(), _v = new V$2(), _w = new V$2(), _m$1 = new THREE.Matrix4();
-  var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32], HEAD = 0.14, EYES = [0.01, -0.06];
+  var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32];
   var UPPER_ARM = 0.29, FOREARM = 0.34, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, HEEL = 0.07;
   function newPose() {
     var limbs = {}, turns = {};
@@ -25584,7 +25599,7 @@ three/build/three.module.js:
     L.pelvis.at.set(0, 0, 0);
     L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
     L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-    var shift = new V$2(0, HEAD + EYES[0], EYES[1]).applyQuaternion(L.head.turn).add(L.head.at).negate();
+    var shift = new V$2(0, NECK_TO_EYES.up, -0.09).applyQuaternion(L.head.turn).add(L.head.at).negate();
     shift.y += EYE + player.bobY;
     shift.add(peekWorld());
     [L.pelvis, L.chest, L.head].forEach(function(limb) {

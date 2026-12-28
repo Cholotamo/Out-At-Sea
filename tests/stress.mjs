@@ -158,6 +158,7 @@ const CASES = [
         k.takeChair(...SIDES[side]); k.give(n, -1); k.watch(n);
         const tapped = k.seat(), phase = k.P.sit.phase;
         k.stick(0, -1); k.run(900); k.stick(0, 0); k.run(600);
+        k.P.pitch = 0;   // looking down lowers the eyes too
         o[`${side}, ${n}`] = { tapped, phase, up: k.eyes().y - k.P.feetY, ...k.report() };
         k.drop();
         k.t.respawnProp(k.prop(n)); k.stand(-0.5, 3, 0);

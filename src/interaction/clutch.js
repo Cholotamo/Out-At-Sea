@@ -47,6 +47,7 @@ import {
   wakeModeCue
 } from "./handHelpers.js";
 import { isDragged } from "../physics/dragHold.js";
+import { neckNow } from "../player/neck.js";
 import { sitDrop } from "../player/sit.js";
 import { handDrift } from "../physics/handPhysics.js";
 import { eyePos, lookDir } from "./grab.js";
@@ -151,7 +152,7 @@ export function manipulationLimits(hold) {
   // at level look, but when you look up past it —
   // lifting the hatch — it leaves a small allowance
   // instead of dragging the target back down.
-  var centreH = EYE - sitDrop() + player.peek.y + player.peek.drawer.y + depth * sinP;
+  var centreH = EYE - sitDrop() + player.peek.y + player.peek.drawer.y + neckNow().up + depth * sinP;
   up = Math.min(up, Math.max(MANIP_CEIL_MIN_UP,
     ceilH - centreH));
   down = Math.min(down, Math.max(0, centreH - MANIP_FLOOR_H + 2 * player.peek.by));   // no deck outside the rail

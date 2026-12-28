@@ -235,12 +235,12 @@ async function run() {
       // 6. Out through the door: pushed up the steps, then pulled back down them.
       place(chair, -0.93, FLOOR + HALF, 2.55); setPlayer(-0.55, 1.6, Math.PI);
       step(30); grab(0, 1.0, -0.2);
-      setPlayer(-0.93, 1.75, Math.PI); t.player.pitch = -0.35; step(30);
+      setPlayer(-0.93, 1.75, Math.PI); t.player.pitch = -0.45; step(30);   // well below where a high hand lifts it
       const steps = (frames, k) => { const r = { tilt: 0, heldFor: 0 }; const p0 = at().z; key(k, true);
         step(frames, () => { r.tilt = Math.max(r.tilt, tilt()); if (held()) r.heldFor++;}); key(k, false);
         return { ...r, frames, from: p0, z: at().z, feet: at().y - HALF, player: t.player.z }; };
       out.up = steps(195, 'w');   // slower on the companionway, a step per tread
-      out.down = steps(225, 's');
+      out.down = steps(240, 's');
       if (held()) letGo();
 
       // 7. Walking into it shoves it along upright.

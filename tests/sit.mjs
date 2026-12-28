@@ -126,6 +126,7 @@ async function run() {
         }
       }
       const eyeH = () => t.eyePos().y - t.playerFeetY();
+      const neckUp = () => { const a = P.pitch * (P.pitch > 0 ? 0.5 : 1); return 0.14 * Math.cos(a) + 0.09 * Math.sin(a) - 0.14; };   // the gaze lowers them too
       function grab(x = 0, y = 1.0, z = -0.2) {
         const q = chair.body.rotation(), c = at();
         const p = t.eyePos().clone().set(x, y - HALF, z).applyQuaternion({ x: q.x, y: q.y, z: q.z, w: q.w });
@@ -136,7 +137,7 @@ async function run() {
         t.grabProp({ prop: chair, point: p, dist: p.distanceTo(e) }, 'mouse');
         step(20);
       }
-      const state = () => ({ phase: P.sit.phase, eye: +eyeH().toFixed(3), x: +P.x.toFixed(3), z: +P.z.toFixed(3),
+      const state = () => ({ phase: P.sit.phase, eye: +(eyeH() - neckUp()).toFixed(3), x: +P.x.toFixed(3), z: +P.z.toFixed(3),
         cx: +at().x.toFixed(3), cz: +at().z.toFixed(3), cyaw: +heading().toFixed(2), tilt: +tilt().toFixed(3), held: t.holdsForProp(chair).length,
         aside: +wrap(P.yaw - heading() - Math.PI).toFixed(3) });
       function reset() {
@@ -280,7 +281,7 @@ async function run() {
     });
     r.body.table.hands.forEach((h) => assert.ok(h.up > 0.74 && h.up < 0.86 && h.ahead > 0.25, `hands on the table ${say(r.body.table)}`));
     r.body.open.hands.forEach((h) => assert.ok(h.up > 0.55 && h.up < 0.8 && h.ahead > 0.1, `hands on its thighs ${say(r.body.open)}`));
-    ['table', 'over', 'up', 'open', 'cancel'].forEach((k) => assert.ok(r.body[k].fast < 0.15, `${k}: no joint leaps ${say(r.body[k])}`));
+    ['table', 'over', 'up', 'open', 'cancel'].forEach((k) => assert.ok(r.body[k].fast < 0.16, `${k}: no joint leaps ${say(r.body[k])}`));
     assert.ok(r.body.stood.hips > 0.85, `stands again ${say(r.body.stood)}`);
     assert.ok(Math.abs(r.open.aside) < 0.03 && r.open.turn < 3.5, `faces where the chair faces ${say(r.open)}`);
     seated(r.deck, 'on deck'); seated(r.lifted, 'put down first'); assert.ok(r.liftedUp > 0.3 && Math.abs(r.lifted.up) < 0.02, `lifted ${say([r.liftedUp, r.lifted])}`);

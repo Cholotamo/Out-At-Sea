@@ -228,6 +228,13 @@ try {
       h.step(20); aim(mid); const v = by(); return { v, held: !!t.holdForProp(p), pair: !!t.holdList()[0].pairPartner }; };
     out.mug = hold('mug'); out.crate = hold('crate');
 
+    // Held, looking up and down does no more to it than turning the view does: the swing of the neck is left out.
+    fresh(mid, 0.2); h.stand(0.75, 3.2, -Math.PI / 2, -0.5); h.take(mid); h.step(40);
+    { const hold = t.holdList()[0], from = () => t.computeHandTarget(hold).addScaledVector(t.lookDir(), -hold.reach), was = from(), p0 = l.pitch, a = h.out(mid);
+      out.nod = { moved: 0, off: 0 };
+      for (const p of [p0 + 0.6, p0 - 0.3, p0]) { l.pitch = p; out.nod.moved = Math.max(out.nod.moved, from().distanceTo(was)); h.step(40); }
+      out.nod.off = Math.abs(h.out(mid) - a); h.drop(); }
+
     // A tap beside a thing in it takes that thing, not the drawer again: px right of and below it on the screen.
     const pen = h.prop('pen');
     h.drop(); ['crate', 'mug'].forEach((q) => t.respawnProp(h.prop(q)));
@@ -255,6 +262,7 @@ try {
   assert.ok(n.took === 'middle drawer' && n.grab.held && n.grab.by < 0.02 && n.grab.least > 0.33, `taking hold of it ends the lean and leaves it open ${nj}`);
   assert.ok(n.mug.held && n.mug.v > 0.98 && n.crate.held && n.crate.pair && n.crate.v === 0, `with a mug, not with a crate ${nj}`);
   console.log('[PASS] Peeking into an open drawer');
+  assert.ok(n.nod.moved < 1e-6 && n.nod.off < 0.01, `looking up and down, the swing of the neck does not pull at it ${JSON.stringify(n.nod)}`);
   const items = JSON.stringify([n.beside, n.front, n.frontTap, n.whileHeld, n.emptied]);
   assert.deepEqual([n.beside, n.front, n.frontTap, n.whileHeld, n.emptied], [['pen', 'pen', 'pen'], 'middle drawer', 'middle drawer', 'middle drawer', 'middle drawer'], items);
   console.log('[PASS] A tap beside a thing in it takes the thing; its front and an empty one, the drawer');

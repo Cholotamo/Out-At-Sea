@@ -18,6 +18,9 @@ export var BOAT_SCALE = 1.5;
 export var DECK_Y = 1.12;          // local deck height above the water
 export var DECK_WORLD_Y = DECK_Y * BOAT_SCALE;
 export var EYE = 1.65;
+/* The eyes from the joint of the neck, on the player's figure (its painted eyes) and so for the camera, which swings
+   round that joint looking up and down (player/neck.js). Looking up, the back bends for the other share. */
+export var NECK_TO_EYES = { up: 0.14, ahead: 0.09 }, NECK_BACK = 0.5;
 export var RADIUS = 0.3;           // player collision radius
 export var WALK = 2.025;           // m/s — a small deck, no sprinting (was 2.7, cut 25%)
 // Spawn on the aft deck (world units), looking forward past the

@@ -84,6 +84,7 @@ try {
       t.updatePlayer(1 / 60); t.updateHandDepth(1 / 60); t.stepPhysics(1 / 60, x, z);
       t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(1 / 60);
     };
+    const neckUp = () => 0.14 * Math.cos(l.pitch) + 0.09 * Math.sin(l.pitch) - 0.14;   // looking down
     const hold = (name, pitch, depth, at, walk) => {
       const q = t.props.find((p) => p.name === name);
       put(1.4, 8.4, 0); l.pitch = pitch; live();
@@ -96,7 +97,7 @@ try {
       for (let i = 0; i < 90; i++) {
         if (walk && i > 40) { t.input.joyVec.z = 1; t.input.joyVec.mag = 1; }
         live();
-        o.eye = Math.max(o.eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - l.bobY));
+        o.eye = Math.max(o.eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - neckUp() - l.bobY));
         if (i > 20) t.holdsForProp(q).forEach((k) => {
           const hand = F.hands.all.find((a) => a.side === k.handSide), spot = hand.spot.clone();
           o.apart = spot.distanceTo(k.local);
@@ -113,6 +114,12 @@ try {
       o.swings = !F.hands.all[0].grip && F.hands.crouch < 0.01;
       return o;
     };
+    // The camera is where its painted eyes are, and swings round its neck with the gaze alone.
+    out.gaze = [0, -0.35, -0.7, -1.2, -1.45, 0.7, 1.45].map((p) => {
+      put(1.4, 8.4, 0); l.pitch = p; for (let i = 0; i < 40; i++) live();
+      const feet = S.playerFigure.position, L = F.pose.limbs.head, eyes = new THREE.Vector3(0, 0.14, -0.09).applyQuaternion(L.turn).add(L.at).add(feet);
+      return { p, off: eyes.distanceTo(S.camera.position), up: S.camera.position.y - feet.y - 1.65 - l.bobY, ahead: Math.hypot(S.camera.position.x - feet.x, S.camera.position.z - feet.z) };
+    });
     out.hold = {
       near: hold('bucket', -0.3, 0.6, [0, 0.4, 0]), low: hold('bucket', -0.95, 1.1, [0, 0.4, 0]),
       pair: hold('crate', -0.4, 0.8, [0.275, 0.1, 0]), walk: hold('bucket', -0.3, 0.7, [0.25, 0, 0], true)
@@ -133,7 +140,7 @@ try {
     };
     const head = () => F.pose.limbs.head.at.y, A = out.act = {};
     let h = take(0, -0.65), low = 9, lowAt = 0; const stood = head(); let eye = 0;
-    A.dipFast = act(70, (i) => { if (head() < low) { low = head(); lowAt = i; } eye = Math.max(eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - l.bobY)); });
+    A.dipFast = act(70, (i) => { if (head() < low) { low = head(); lowAt = i; } eye = Math.max(eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - neckUp() - l.bobY)); });
     A.dip = stood - low; A.lowAt = lowAt; A.left = head() - low; A.eye = eye; A.caught = right.at.distanceTo(right.grip);
     h.depth = h.depthTarget = 0.45; l.pitch = -0.3; act(40, () => {});
     const clock = performance.now(); let now = clock; performance.now = () => now;
@@ -213,6 +220,10 @@ try {
   const A = r.act, said = JSON.stringify(A);
   assert.ok(A.dip > 0.3 && A.lowAt < 33 && A.left > 0.7 * A.dip && A.caught < 0.01, `down for it and up again ${said}`);
   assert.ok(A.eye < 1e-6, `first person does not dip ${said}`);
+  const gaze = JSON.stringify(r.gaze), at = (p) => r.gaze.find((g) => g.p === p);
+  assert.ok(Math.abs(at(0).up) < 1e-6 && at(0).ahead < 1e-6 && at(0).off < 0.001, `level, the camera is over the feet and at its eyes ${gaze}`);
+  assert.ok(at(-0.7).off < 0.02 && at(-1.2).off < 0.08 && r.gaze.every((g) => g.off < 0.11), `and near them, however it looks ${gaze}`);
+  assert.ok(at(-1.2).up < -0.15 && at(-1.2).up > -0.2 && at(-1.2).ahead > 0.06 && r.gaze.every((g) => g.ahead < 0.13), `down, it swings ahead and lower ${gaze}`);
   assert.ok(A.follow < 0.02 && A.gone <= 1 && A.empty, `into the pocket with it, and back empty ${said}`);
   assert.ok(A.hip < 0.2 && A.small < 0.4, `the pocket is on its hip ${said}`);
   assert.ok(A.took && A.back, `out of the pocket again ${said}`);

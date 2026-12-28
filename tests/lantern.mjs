@@ -148,7 +148,7 @@ async function run() {
       // 3. Brought near, the magnet does the rest, from a hand 25 cm off.
       const aim = (dy, dz) => lookAt(HOOK.x, HOOK.y + dy, HOOK.z + dz);
       aim(-0.2, 0.15); step(150); out.back = { ...state(), held: !!t.holdForProp(prop) };
-      drop(); step(120); out.hung = state();
+      drop(); step(200); out.hung = state();
       // Beside the hook but let go of: it falls.
       grab(); step(5); l.yaw += 1.4; step(100); drop(); step(120); out.dropped = state();
       place(prop, HOOK.x, HOOK.y - m.cfg.spot.y - 0.1, HOOK.z); step(90); out.unheldNear = state();

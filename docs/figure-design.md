@@ -341,6 +341,14 @@ Agreed:
   empty hands on the cap, or over an open drawer, empty arms hanging ([peek-design.md](peek-design.md)).
 - **What is let go of over your own body** still passes through you until you are clear of it, as before.
 - **Its outline** was the NPC's mannequin; since v0.21.0 it has the player's own look (last section).
+- **The camera hangs on the neck, not on the body** (agreed 2026-12-28, v0.35.0, `player/neck.js`). It is where the painted
+  eyes are and swings round the neck joint looking up and down: 40° down about 7 cm ahead and 9 lower, 69° down 7 and 17.
+  Level, nothing changed. Before, it turned on the spot, 3 cm inside the head, and up to 25 cm above it looking down.
+  - Hanging it on the animated head was turned down: grabbing a low drawer would drop the view 70 cm, every lean would sway
+    it, and the body follows what is held, which follows the camera. Camera movement stays deliberate.
+  - Looking up, only half of it: the back bends for the rest, or the eyes would go into the wall behind.
+  - In a peek the bending back moves the eyes instead. A held door or drawer does not notice it.
+  - Still to come: zooming in on a book held 35 cm away, and, bent over, holding things before its own face.
 - **`?body=1`, the body view** (agreed 2026-12-26), for testing only: a small picture at the bottom right shows the body
   where it really stands, with what it holds. It replaced a copy standing a few steps ahead, which held and leaned on nothing.
   - Its camera follows you but keeps its direction over the boat when you turn, or the angle just chosen would be lost.

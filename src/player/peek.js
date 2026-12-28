@@ -6,7 +6,7 @@
  *
  * `player.peek` holds where the eyes are from where they would be upright (boat-local `x`, `y`, `z`),
  * `by` (0..1) how much of a full peek that is, `tip` how far the figure bends, `toes` how far its feet tip up and `rail` which rail.
- * Everything that starts from the eyes adds `peekWorld()`; the feet and the solid body stay put.
+ * Everything that starts from the eyes adds `peekWorld()`, which has the swing of the neck in it too (player/neck.js); the feet and the solid body stay put.
  */
 
 import { EYE } from "../config/boat.js";
@@ -18,6 +18,7 @@ import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTop
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { sitDrop, sittingOn } from "./sit.js";
 import { updateDrawerPeek } from "./drawerPeek.js";
+import { neckAboard, neckNow } from "./neck.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
 
@@ -99,10 +100,10 @@ export function peekWalkFactor(x, z) {
   return 1 - (1 - P.walk) * k.by * (1 - clamp01(-(x * k.rail.x + z * k.rail.z)));
 }
 
-/** Where the eyes are from where they would be upright, peeking or sitting, in world directions. */
+/** Where the eyes are from where they would be upright and looking level: neck, peeking and sitting, in world directions. */
 export function peekWorld() {
-  var k = player.peek, d = k.drawer, s = player.sit;
-  return boatLocalToWorldDir({ x: k.x + d.x + s.x, y: k.y + d.y - sitDrop(), z: k.z + d.z + s.z });
+  var k = player.peek, d = k.drawer, s = player.sit, n = neckAboard(neckNow());
+  return boatLocalToWorldDir({ x: k.x + d.x + s.x + n.x, y: k.y + d.y - sitDrop() + n.y, z: k.z + d.z + s.z + n.z });
 }
 /** The peek the body bends for: into a drawer, or over the rail. They are never near each other. */
 export function bodyPeek() { return player.peek.drawer.by ? player.peek.drawer : player.peek; }
