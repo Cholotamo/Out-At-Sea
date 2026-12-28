@@ -12,6 +12,10 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - It opens where it was left.
 - Out of the pocket it comes open too, as the compass does. (built so in v0.33.0)
 - Held lower it is carried like a tool, by its middle, its cover tipped towards you.
+- **The view zooms in** (asked for 2026-12-28, v0.36.0). The book is small: to fill the view it was held 16 cm from the
+  eyes, which had the body hold it in its face. Now it is 35 cm off, and in the same third of a second as it opens the
+  view narrows from 72 to 33 degrees. The page looks the same; the room round it looks about 2.4 times nearer. With a wall
+  or table close ahead it is held nearer and zoomed less. Reduced motion: no zoom, held as close as before.
 
 ## While reading
 

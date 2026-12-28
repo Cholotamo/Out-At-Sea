@@ -1,0 +1,78 @@
+/**
+ * @module player/figure/nearFace
+ * What is held close is held before the face of the player's figure, not before the camera (docs/figure-design.md).
+ * Mostly those are the same; but bent over a drawer the figure's head is far below the camera, and a book read
+ * then went through it. Only the body's hand, its shadow and the body view see it there: the first-person view,
+ * and the thing itself, stay as they are.
+ */
+
+import { THREE } from "../../lib/three.js";
+import { NECK_TO_EYES } from "../../config/boat.js";
+import { PLAYER_FIGURE as P } from "../../config/figure.js";
+import { player } from "../../state/player.js";
+import { worldState } from "../../state/world.js";
+import { bodyPeek } from "../peek.js";
+import { cameraOrientationQuat, playerFeetWorld } from "../silhouette.js";
+import { eyePos } from "../../interaction/grab.js";
+import { holdForProp, pocketAnimForProp } from "../../interaction/handHelpers.js";
+import { smooth } from "./steps.js";
+
+var V = THREE.Vector3, Q = THREE.Quaternion;
+var _look = new THREE.Euler(0, 0, 0, "YXZ"), _q = new Q(), _p = new V();
+/** From the camera to the figure's face: how far, and turned how. As it was last posed. */
+var off = new V(), turn = new Q();
+
+/** `head`: the limb, from the feet, in world directions. */
+export function noteFace(head) {
+  off.set(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(head.turn).add(head.at).add(playerFeetWorld()).sub(eyePos());
+  off.y -= player.bobY;
+  // The tilt of the boat in the view is no turn of the head: left out of both.
+  var view = _q.setFromEuler(_look.set(player.pitch, player.yaw, 0, "YXZ")), tilt = cameraOrientationQuat().multiply(view.clone().invert());
+  turn.copy(tilt).multiply(head.turn).multiply(view.invert()).multiply(tilt.invert());
+}
+
+function close(prop) {
+  var hold = prop.body && holdForProp(prop);
+  if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide || pocketAnimForProp(prop) || bodyPeek().by) return 0;
+  return smooth((P.faceFar - prop.group.position.distanceTo(eyePos())) / (P.faceFar - P.faceNear)) *
+    smooth((off.length() - P.faceOff[0]) / (P.faceOff[1] - P.faceOff[0]));
+}
+/** The light in the room comes from where it really is. */
+function lamp() { return worldState.lantern && worldState.lantern.prop; }
+
+/** Where the body holds this: `at` and `turn` to be filled in. False: right where it is. */
+function bodyPlace(prop, at, turned) {
+  var by = close(prop), pen = worldState.pen;
+  if (pen && prop === pen.prop && pen.up) by += (close(worldState.notebook.prop) - by) * smooth(pen.up);   // it stays on the page
+  if (!by) return false;
+  var eye = eyePos();
+  eye.y += player.bobY;
+  at.copy(prop.group.position).sub(eye).applyQuaternion(turn).add(eye).add(off);
+  at.lerp(prop.group.position, 1 - by);
+  turned.copy(turn).multiply(prop.group.quaternion).slerp(prop.group.quaternion, 1 - by);
+  return true;
+}
+
+/** A point of a prop, in its own space, in the world as the body has it. */
+export function heldPoint(prop, local, out) {
+  var held = bodyPlace(prop, _p, _q);
+  return out.copy(local).multiply(prop.group.scale).applyQuaternion(held ? _q : prop.group.quaternion).add(held ? _p : prop.group.position);
+}
+
+/** Draw the scene as the body has it: its shadows, and the body view. */
+export function drawAsHeld(draw) {
+  var moved = [];
+  [handItem(-1), handItem(1)].forEach(function (prop) {
+    var at = new V(), turned = new Q(), group = prop && prop.group;
+    if (!prop || !bodyPlace(prop, at, turned)) return;
+    moved.push({ group: group, at: at, turned: turned, wasAt: group.position.clone(), was: group.quaternion.clone() });
+  });
+  moved.forEach(function (m) { m.group.position.copy(m.at); m.group.quaternion.copy(m.turned); });
+  try { draw(); } finally {
+    moved.forEach(function (m) { m.group.position.copy(m.wasAt); m.group.quaternion.copy(m.was); m.group.updateMatrixWorld(true); });
+  }
+}
+function handItem(side) {
+  var hand = player.figure && player.figure.hands.all.find(function (h) { return h.side === side; });
+  return hand && hand.hold && hand.hold.prop;
+}

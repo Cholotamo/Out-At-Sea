@@ -16,6 +16,9 @@ export var READING = {
   settle: 0.08,          // right up this long before it opens
   upTime: 0.35,          // to come square before the eyes, and back
   lidTime: 0.4,          // to open or shut
+  // The view zooms in on it, so that it can be held as far off as a book is: m from the eyes, less where a wall or
+  // table leaves less room (`spare` from that). It follows a change of room of `slack` or more.
+  away: 0.35, spare: 0.03, slack: 0.015, zoomTime: 0.35, zoomEase: 6,
   lowered: 0.55,         // m from the eyes once shut
   swayMost: 4,           // lines it moves in the view with the boat, at most
   sway: 1.6              // lines per degree of roll or pitch

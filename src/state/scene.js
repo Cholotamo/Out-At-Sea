@@ -50,6 +50,7 @@ export var sceneState = {
   shaftDust: null,
 
   bodyCamera: null,     // the body view's camera while it is drawn (player/bodyView.js)
+  viewFov: 72,          // degrees, up and down: the first-person view when not zoomed in on a book (interaction/reading.js)
 
   modeCue: null,
   modeCueParts: null,

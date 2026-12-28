@@ -16,8 +16,9 @@ import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
 import { bodyPeek, capElbow, capUnder, peekWorld } from "../peek.js";
-import { armMost, findGrips, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
+import { armMost, findGrips, followFace, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { possibleElbow, swingElbow } from "./joints.js";
+import { noteFace } from "./nearFace.js";
 import { clearOfRail, overTheEdge } from "./rail.js";
 import { bow, clearOfWalls, smooth, wrap } from "./steps.js";
 
@@ -233,6 +234,8 @@ export function poseBody(pose, steps, hands, feet, dt) {
   L.pelvis.at.add(rise);
   L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
   L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+  noteFace(L.head);
+  followFace(hands, feet);
 
   steps.feet.forEach(function (foot, i) {
     var side = foot.side > 0 ? "right " : "left ";

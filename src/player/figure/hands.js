@@ -12,6 +12,7 @@ import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
 import { alongRail, bodyPeek, capOver, capPoint, capRest, capWithin } from "../peek.js";
+import { heldPoint } from "./nearFace.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
 var V = THREE.Vector3;
@@ -50,7 +51,7 @@ function changed(hand) {
 }
 var _p = new V();
 function gripOf(spot, prop, feet, out) {
-  return out.copy(spot).multiply(prop.group.scale).applyQuaternion(prop.group.quaternion).add(prop.group.position).sub(feet);
+  return heldPoint(prop, spot, out).sub(feet);
 }
 
 /** What is in this hand, up to the moment it has gone all the way into the pocket. */
@@ -105,6 +106,11 @@ export function findGrips(hands, shoulder, feet, dt) {
 }
 var _dir = new V();
 function throwDir(hand) { return _dir.copy(hand.thrown.dir).applyAxisAngle(UP, player.yaw); }
+
+/** Its head is where it will be this frame: what is held near the face goes along. */
+export function followFace(hands, feet) {
+  hands.all.forEach(function (hand) { if (hand.grip && hand.hold) gripOf(hand.spot, hand.hold.prop, feet, hand.grip); });
+}
 
 /** How the body helps the hands along. `shoulder(side)`: where it would be without that. */
 export function leanToGrips(hands, shoulder, dt) {

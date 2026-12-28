@@ -47,7 +47,7 @@ async function boot(viewport, hasTouch = true) {
 }
 
 try {
-  const pages = await Promise.all([boot({ width: 900, height: 415 }), boot({ width: 901, height: 417 }), boot({ width: 1000, height: 700 }, false)]);
+  const pages = await Promise.all([boot({ width: 900, height: 415 }), boot({ width: 901, height: 417 }), boot({ width: 1000, height: 700 }, false), boot({ width: 900, height: 415 })]);
 
   /* ----- With fingers ----- */
   const jobs = [pages[0].evaluate(() => {
@@ -153,9 +153,33 @@ try {
     wheel(-100, 2); k.run(700); o.shut = k.state(); key('w', 400); o.walks = Math.abs(P.z - z);
     wheel(100, 5); k.run(900); o.again = k.state(); wheel(100, 8); k.run(700); o.pocketed = k.state();
     return o;
+  }),
+
+  /* ----- The view closes in on it, and the body holds it ----- */
+  pages[3].evaluate(() => {
+    const k = window.kit, t = k.t, b = k.book, P = k.P, S = t.sceneState, o = {}, O = new k.V(), g = b.prop.group;
+    const L = P.figure.pose.limbs, face = () => new k.V(0, 0.14, -0.09).applyQuaternion(L.head.turn).add(L.head.at).add(S.playerFigure.position);
+    const now = () => {
+      const f = face(), at = t.heldPoint(b.prop, O, new k.V()), look = new k.V(0, 0, -1).applyQuaternion(L.head.turn), h = P.figure.hands.all.find((q) => q.hold && q.hold.prop === b.prop);
+      return { ...k.state(), fov: S.camera.fov, far: g.position.distanceTo(S.camera.position), apart: f.distanceTo(S.camera.position), face: f.distanceTo(at), ahead: at.clone().sub(f).normalize().dot(look),
+        arm: h && h.at.distanceTo(h.shoulder), moved: at.distanceTo(g.position) };
+    };
+    k.stand(0.1, 2.4, 0, -0.25); k.give('notebook', 1); k.pinch(120, 300);
+    let was = S.camera.fov; o.jump = 0; k.run(900, () => { o.jump = Math.max(o.jump, Math.abs(S.camera.fov - was)); was = S.camera.fov; });
+    o.plain = now(); k.pinch(-200, 90); k.run(900); o.shut = now();
+    // Right in front of a wall there is less room.
+    k.drop(); k.stand(1.0, 1.5, k.S, 0); k.give('notebook', 1, 0.3); k.stick(0, 1); k.run(1200); k.stick(0, 0); k.run(200); k.pinch(120, 300); k.run(900); o.wall = now();
+    { const c = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => g.localToWorld(new k.V(x * 0.1, 0, 0.07 + z * 0.14 - 0.14))), from = S.camera.position;   // nothing before it
+      o.hidden = c.filter((p) => { const d = p.clone().sub(from), n = d.length(), hit = t.clearance && t.clearance(from, d.normalize(), n); return hit && hit < n; }).length; }
+    // Bent down to a drawer, its own face is far below the camera.
+    const d = k.fixture('middle drawer'); k.drop(); k.stand(0.62, d.joint.anchor.z, k.S, -0.75); k.run(200);
+    { let hit = null; for (let y = -0.95; y < 0.95 && !hit; y += 0.02) for (let x = -0.3; x < 0.3 && !hit; x += 0.05) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; } t.grabProp(hit, 'touch', -1); }
+    k.run(500); k.give('notebook', 1); k.pinch(120, 300); k.run(1000); o.drawer = { ...now(), both: t.holdList().length };
+    const p0 = g.position.clone(); let mid = null; t.drawAsHeld(() => { mid = g.position.clone(); }); o.drawn = { by: mid.distanceTo(p0), back: g.position.distanceTo(p0) };
+    return o;
   })];
-  const [a, b, c] = await Promise.all(jobs);
-  if (process.argv.includes('-v')) console.log(say(a), '\n', say(b), '\n', say(c));
+  const [a, b, c, d] = await Promise.all(jobs);
+  if (process.argv.includes('-v')) console.log(say(a), '\n', say(b), '\n', say(c), '\n', say(d));
   const open = (s) => s.reading && s.held && s.up === 1 && s.lid === 1 && !s.pocket;
   check(a.carried.lid === 0 && !a.carried.reading && open(a.open) && open(a.lifted), 'one long pull opens it and stops there', a);
   check(a.leap < 0.06, `it comes up without a leap (${a.leap.toFixed(3)} m in a frame)`, a.leap);
@@ -166,7 +190,7 @@ try {
   check(open(a.little) && !a.shut.reading && a.shut.held && a.shut.lid === 0 && Math.abs(a.shut.away - 0.55) < 0.1 && a.shut.leap < 0.06, 'one clear pinch shuts and lowers it, never throws it', [a.little, a.shut]);
   check(a.looks > 0.3 && a.walks > 0.3, 'then looking and walking are back', [a.looks, a.walks]);
   check(open(a.again) && a.again.spread === 4 && a.again.text === 'Still here' && a.same.opened && !a.same.reading && a.same.held, 'it opens where it was left; the fingers that opened it can shut it', [a.again, a.same]);
-  check(open(b.left) && !b.half.reading && open(b.undone) && b.undone.spread === 3 && b.pocketed.pocket === -1 && b.zone !== 'none' && open(b.out) && b.leap < 0.08, 'a second pull pockets it, undone it opens again, and out of the pocket too', [b.left, b.half, b.undone, b.pocketed, b.out, b.leap]);
+  check(open(b.left) && !b.half.reading && open(b.undone) && b.undone.spread === 3 && b.pocketed.pocket === -1 && b.zone !== 'none' && open(b.out) && b.leap < 0.1, 'a second pull pockets it, undone it opens again, and out of the pocket too', [b.left, b.half, b.undone, b.pocketed, b.out, b.leap]);
   check(b.full.mug === 1 && open(b.full) && open(b.both) && b.both.lantern, 'a full pocket leaves it open; the other hand keeps what it holds', [b.full, b.both]);
   check(b.dots.even && b.dots.off < 0.3 && Math.abs(b.dots.tall - 212) < 0.02 && Math.abs(b.dots.wide - 148) < 0.3 && b.dots.shifts > 2 && b.dots.up === 1, 'dot for dot on the picture, while the boat rocks it', b.dots);
   check(!b.knocked.reading && !b.knocked.held && b.knocked.zone !== 'none' && b.home.text === 'Dry' && b.home.y > 1.3, 'knocked away, reading is over; the writing stays', [b.knocked, b.home]);
@@ -175,6 +199,9 @@ try {
   check(c.taken.held && open(c.open) && open(c.released), 'PC: scrolling opens it, and the button can be let go', [c.taken, c.open, c.released]);
   check(open(c.keys) && c.keys.z < 0.02 && c.keys.yaw === 0 && c.keys.muted && c.keys.hand === 1 && c.turned === 1, 'PC: the keys are off, the mouse turns pages', [c.keys, c.turned]);
   check(!c.shut.reading && c.shut.held && c.walks > 0.2 && open(c.again) && c.pocketed.pocket === 1, 'PC: scrolling back shuts it, a second scroll in pockets it', [c.shut, c.walks, c.again, c.pocketed]);
+  check(open(d.plain) && Math.abs(d.plain.far - 0.35) < 0.02 && d.plain.fov < 40 && d.jump < 6 && Math.abs(d.shut.fov - 72) < 1e-6 && d.plain.face > 0.3 && d.plain.face < 0.42 && d.plain.arm < 0.65, 'the view closes in, so that it is held a natural way off; and opens again', [d.plain, d.jump, d.shut]);
+  check(open(d.wall) && d.wall.far < 0.33 && d.wall.far > 0.13 && !d.hidden, 'at a wall it is held nearer, never in the wall', [d.wall, d.hidden]);
+  check(open(d.drawer) && d.drawer.both === 2 && d.drawer.apart > 0.3 && Math.abs(d.drawer.face - 0.36) < 0.05 && d.drawer.ahead > 0.9 && d.drawer.arm < 0.75 && d.drawn.by > 0.3 && d.drawn.back === 0, 'bent down to a drawer, the body has it before its own face, and only the body', [d.drawer, d.drawn]);
   check(!errors.length, 'no errors', errors);
 } finally {
   await browser.close();

@@ -359,6 +359,8 @@ export var PLAYER_FIGURE = {
   dipTime: 0.16, riseTime: 0.38, dipShare: 0.75, quickRate: 16,
   // After a throw the arm goes on out, `throwArm` metres long, then back; the body leans after it.
   throwOut: 0.12, throwBack: 0.5, throwArm: 0.62, throwLean: 0.24, throwBody: 0.45,
+  faceNear: 0.4, faceFar: 0.75,   // m from the eyes: held this close it is all before the figure's own face, or none of it
+  faceOff: [0.15, 0.32],  // but not for a head swaying this little off the camera; wholly from this far off
   headRoom: 0.2, braceAhead: 0.22, braceBack: 0.05,
   armClear: 0.05,        // a free hand, and any elbow, keeps this far from walls
   airStretch: 1.04,      // a foot in the air comes along once its leg is this long

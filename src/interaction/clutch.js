@@ -124,7 +124,7 @@ export function manipulationLimits(hold) {
   var offVertMax = constrained ? CONSTRAINED_OFFSET_VERT_MAX : OFFSET_VERT_MAX;
   var ceilH = constrained ? CONSTRAINED_MANIP_CEIL_H : MANIP_CEIL_H;
   var depth = clampDepth(hold.depth, hold.prop);
-  var tanV = Math.tan(sceneState.camera.fov * Math.PI / 360);
+  var tanV = Math.tan(sceneState.viewFov * Math.PI / 360)   /* not zoomed in on a book */;
   var tanH = tanV * sceneState.camera.aspect;
   var lat = Math.min(offLatMax, depth * Math.min(
     tanH * MANIP_VIEW_MARGIN, MANIP_LAT_TAN_MAX));

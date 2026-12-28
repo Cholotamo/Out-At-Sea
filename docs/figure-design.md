@@ -348,7 +348,10 @@ Agreed:
     it, and the body follows what is held, which follows the camera. Camera movement stays deliberate.
   - Looking up, only half of it: the back bends for the rest, or the eyes would go into the wall behind.
   - In a peek the bending back moves the eyes instead. A held door or drawer does not notice it.
-  - Still to come: zooming in on a book held 35 cm away, and, bent over, holding things before its own face.
+- **What is held close is before its own face, not before the camera** (agreed 2026-12-28, v0.36.0, `nearFace.js`). Holding a
+  low drawer its head is up to 90 cm from the camera, which stays up, and a book read then went through it. Only the hand,
+  the shadow and the body view have it there, so its shadow can be half a metre from where the thing really is.
+  Not the lantern: the light would leave its shadow. Carried further off (from 75 cm), all is where it really is.
 - **`?body=1`, the body view** (agreed 2026-12-26), for testing only: a small picture at the bottom right shows the body
   where it really stands, with what it holds. It replaced a copy standing a few steps ahead, which held and leaned on nothing.
   - Its camera follows you but keeps its direction over the boat when you turn, or the angle just chosen would be lost.

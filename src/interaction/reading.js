@@ -26,7 +26,8 @@ import { bendPage } from "../world/notebook.js";
 import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
 import { miniature, writingHold } from "./writing.js";
-import { eyePos } from "./grab.js";
+import { cameraOrientationQuat } from "../player/silhouette.js";
+import { eyePos, lookDir } from "./grab.js";
 import { holdForProp, holdList, holdMinDepth, pocketAnimForProp } from "./handHelpers.js";
 
 var LAST = PAGE.count / 2 - 1;
@@ -160,6 +161,36 @@ function showPages(book) {
 var _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _at = new THREE.Vector3();
 var _turn = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
+/** How far from the eye it is drawn so that a line of the page is a line of the picture. */
+function pageDistance(fov) { return LINE * RT_H / 2 / Math.tan(fov * Math.PI / 360); }
+/** How far ahead there is room for it, open, up to where it is held best. */
+function roomAhead() {
+  var eye = eyePos(), dir = lookDir(), q = cameraOrientationQuat(), held = holdList().map(function (h) { return h.prop; });
+  openBook = openBook || new globalThis.RAPIER.Cuboid(NOTEBOOK.w, NOTEBOOK.d / 2, 0.005);
+  var hit = physicsState.world.castShape(eye, q, dir, openBook, 0, READING.away + READING.spare, true, undefined, undefined, undefined,
+    physicsState.playerBody, function (collider) {
+      var meta = physicsState.colliderMeta.get(collider.handle);
+      return !!meta && held.indexOf(meta.prop) < 0;
+    });
+  return Math.min(READING.away, hit ? hit.time_of_impact - READING.spare : Infinity);
+}
+var openBook = null;
+/** The view closes in on the book as it opens, and back. With reduced motion it does not. */
+function zoom(book, dt) {
+  var cam = sceneState.camera, wide = sceneState.viewFov, least = pageDistance(wide);
+  var on = book.reading && !runtimeState.reducedMotion;
+  book.zoom = Math.max(0, Math.min(1, (book.zoom || 0) + (on ? dt : -dt) / READING.zoomTime));
+  if (on) {
+    var room = Math.max(least, roomAhead());
+    if (!book.away) book.away = book.awayTo = room;
+    if (Math.abs(room - book.awayTo) > READING.slack || room === least || room === READING.away) book.awayTo = room;
+    book.away += (book.awayTo - book.away) * (1 - Math.exp(-dt * READING.zoomEase * (book.awayTo < book.away ? 3 : 1)));
+  } else if (!book.zoom) book.away = 0;
+  var away = book.zoom ? least + (book.away - least) * smooth(book.zoom) : least;
+  var fov = book.zoom ? 2 * Math.atan(LINE * RT_H / 2 / away) * 180 / Math.PI : wide;
+  if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+}
+
 /** How far to move it in the view, whole lines, right and up. */
 function swayNow(book, dt) {
   var most = READING.swayMost, by = READING.sway * 180 / Math.PI;
@@ -181,7 +212,7 @@ function poseBeforeEyes(book, by) {
   cam.matrixWorld.extractBasis(_z, _x, _y);   // right, up, back to the eye
   _turn.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
   // So far off that a line of the page is a line of the picture. The spine is in the middle.
-  var away = LINE * RT_H / 2 / Math.tan(cam.fov * Math.PI / 360);
+  var away = pageDistance(cam.fov);
   _at.setFromMatrixPosition(cam.matrixWorld).addScaledVector(_y, -away)
     .addScaledVector(_z, NOTEBOOK.w / 2 + book.shift.x * LINE).addScaledVector(_x, book.shift.y * LINE);
   group.position.lerp(_at, by);
@@ -207,6 +238,7 @@ export function updateReading(dt) {
   if (book.prop.pocketedSide || pocketAnimForProp(book.prop)) book.up = 0;
   stepSheets(book, dt);
   swayNow(book, dt);
+  zoom(book, dt);
   if (book.up > 0) poseBeforeEyes(book, smooth(book.up));
   var lid = smooth(book.lid);
   book.left.rotation.x = Math.PI * (1 - lid);
