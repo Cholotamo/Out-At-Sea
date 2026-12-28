@@ -64,7 +64,7 @@ assets inlined as classic scripts — no CDN, works via `file://` and GitHub Pag
 npm install
 npm run dev          # local Vite dev server
 npm run build        # rebuild self-contained ./index.html
-npm run test:parity  # Playwright build, offline file://, smoke, version & API check
+npm run test:parity  # Playwright build, offline file://, dev server, smoke & version check
 npm run test:menu    # Playwright start menu checks: screens by key and touch, every PC control on the Controls screen tried
 npm run test:character # Playwright character checks: the model fits, textures swap, turning, tilting turning & zooming zooming on the Character screen, one shadow draw
 npm run test:boat    # Playwright buoyancy, swell, sea-legs, wet-deck, rolling bucket & overboard checks

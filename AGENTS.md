@@ -9,14 +9,13 @@ boot order, and mechanic-to-file index.
 - **Always edit files under `src/`.**
 - **Never manually edit:**
   - `./index.html` (generated build artifact — always produced by `npm run build`)
-  - `./checkpoint/index.html` (frozen pre-refactor baseline for diffs and parity tests)
   - `./vendor/` (extracted Three.js r186 and Rapier3D bundles)
 
 ## Required Commands
 
 - `npm run dev` — start local Vite dev server serving `src/` (with `/vendor/*` middleware)
 - `npm run build` — build the self-contained single-file `./index.html` at the repo root
-- `npm run test:parity` — run the Playwright parity and smoke test suite against `checkpoint/index.html`, built `./index.html` (HTTP and `file://`), and Vite dev
+- `npm run test:parity` — run the Playwright parity and smoke test suite against built `./index.html` (HTTP and `file://`) and Vite dev
 
 Before finishing any code change, run `npm run build` and `npm run test:parity`.
 

@@ -2,7 +2,6 @@
  * @module config/boat
  * Tugboat scale, player physical dimensions, spawn pose, camera limits,
  * retro render-target resolution, shadow-map bounds, and head-bob constants.
- * Copied verbatim from `checkpoint/index.html`.
  */
 
 /* ================= Tug scale + player constants =================

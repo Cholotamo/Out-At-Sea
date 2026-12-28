@@ -49,13 +49,12 @@ import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js
 import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
-import { applyPropBodyPush, playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
+import { playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
 import { computeHandTarget, handDrift, updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
   freeHandSide,
-  handSideForTapX,
   holdForProp,
   holdList,
   holdsForProp,
@@ -64,12 +63,10 @@ import {
 } from "./interaction/handHelpers.js";
 import {
   eyePos,
-  floorReachAllowed,
   grabProp,
   inOblong,
   lookDir,
   itemFirst,
-  oblongPick,
   pickAtTap,
   pickProp,
   releaseGrab,
@@ -97,7 +94,6 @@ import {
 } from "./interaction/clutch.js";
 import { updateReading } from "./interaction/reading.js";
 import { updateGrabCue } from "./interaction/cues.js";
-import { handleDoubleTap, pairDoubleTapAction } from "./input/touchGestures.js";
 import { startPlay } from "./startFlow.js";
 import {
   getAudioSnapshot,
@@ -107,10 +103,7 @@ import {
   notifyWaterSplash,
   resetCreakCooldowns,
   resetImpactState,
-  setAudioMuted,
   stopAllContinuousVoices,
-  toggleAudioMute,
-  triggerBoatCreak,
   updateAudio
 } from "./audio/index.js";
 
@@ -128,7 +121,6 @@ export function installTestHook() {
       holdForProp: holdForProp, holdList: holdList,
       holdsForProp: holdsForProp,
       freeHandSide: freeHandSide,
-      handleDoubleTap: handleDoubleTap,
       pickAtTap: pickAtTap,
       physicsReady: function () { return physicsState.ready; },
       jointAngle: jointAngle, jointOmega: jointOmega,
@@ -198,14 +190,8 @@ export function installTestHook() {
       cycleClutchMode: cycleClutchMode,
       getActiveHand: function () { return handState.activeHand; },
       setActiveHand: setActiveHand,
-      handSideForTapX: handSideForTapX,
       tryGrabAt: tryGrabAt, itemFirst: itemFirst, pickProp: pickProp,
-      floorReachAllowed: floorReachAllowed,
       playerFeetY: playerFeetY,
-      setPlayerFeetY: function (y) {
-        player.feetY = y;
-        syncCameraAndShadow();
-      },
       playerFeetWorld: playerFeetWorld,
       magnets: worldState.magnets,
       lantern: worldState.lantern,
@@ -245,8 +231,7 @@ export function installTestHook() {
         floorHoriz: FLOOR_REACH_HORIZ,
         depthMin: DEPTH_MIN, depthMax: DEPTH_MAX
       },
-      oblongPick: oblongPick, inOblong: inOblong,
-      pairDoubleTapAction: pairDoubleTapAction,
+      inOblong: inOblong,
       computeHandTarget: computeHandTarget,
       manipulationLimits: manipulationLimits,
       clampOffsets: clampOffsets,
@@ -257,7 +242,6 @@ export function installTestHook() {
       startPlay: startPlay,
       movePlayerBy: movePlayerBy, updatePlayer: updatePlayer,
       playerPropContact: playerPropContact,
-      applyPropBodyPush: applyPropBodyPush,
       propPushTier: propPushTier,
       propPushWeight: propPushWeight,
       stepPhysics: stepPhysics,
@@ -265,10 +249,7 @@ export function installTestHook() {
       eyePos: eyePos, lookDir: lookDir,
       getAudioState: getAudioSnapshot,
       getAudioBuffer: function (key) { return audioState.buffers[key] || null; },
-      setAudioMuted: setAudioMuted,
-      toggleAudioMute: toggleAudioMute,
       updateAudio: updateAudio,
-      triggerBoatCreak: triggerBoatCreak,
       notifyDeckPropLanding: notifyDeckPropLanding,
       resetCreakCooldowns: resetCreakCooldowns,
       notifyPropImpact: notifyPropImpact,

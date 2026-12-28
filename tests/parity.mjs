@@ -1,7 +1,7 @@
 /**
- * Automated parity & smoke test suite comparing `checkpoint/index.html?test=1`
- * against the refactored single-file `./index.html?test=1` (over HTTP and
- * `file://`), plus a Vite dev server smoke check.
+ * Automated smoke test suite: the built single-file `./index.html?test=1` follows the
+ * single-file and version rules and plays the same over HTTP, from `file://` without
+ * any network, and from the Vite dev server.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -14,7 +14,8 @@ import { chromium } from 'playwright-core';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtHtmlPath = path.join(repoRoot, 'index.html');
-const checkpointHtmlPath = path.join(repoRoot, 'checkpoint', 'index.html');
+// Walls and furniture that block a grab (Hard Invariant 3): fewer means some were built too late.
+const LEAST_OCCLUDERS = 360;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -179,7 +180,6 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     const findProp = (name) => t.props.find((p) => p.name === name);
     const findCon = (name) => t.constrained.find((c) => c.name === name);
 
-    const apiKeys = Object.keys(t).sort();
     const initial = {
       player: {
         x: round(t.player.x),
@@ -321,7 +321,6 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     t.releaseGrab(true);
 
     return {
-      apiKeys,
       initial,
       afterMove,
       afterClamp,
@@ -380,7 +379,6 @@ async function waitForHttp(url, timeoutMs = 15000) {
 }
 
 async function main() {
-  assert.ok(fs.existsSync(checkpointHtmlPath), 'checkpoint/index.html missing');
   assert.ok(fs.existsSync(builtHtmlPath), 'built index.html missing');
 
   auditBuiltHtml();
@@ -392,20 +390,13 @@ async function main() {
   let viteProc = null;
 
   try {
-    // 1. HTTP parity: checkpoint vs built index.html
-    const cpRun = await runScenarioSuite(browser, `${origin}/checkpoint/index.html?test=1`, { allowOrigin: origin });
-    assertCleanRun(cpRun, 'checkpoint (HTTP)');
+    // 1. Built index.html over HTTP
     const builtRun = await runScenarioSuite(browser, `${origin}/index.html?test=1`, { allowOrigin: origin });
     assertCleanRun(builtRun, 'built index.html (HTTP)');
 
-    const assertApiSuperset = (actualKeys, expectedKeys, label) => {
-      const actualSet = new Set(actualKeys);
-      const missing = expectedKeys.filter((k) => !actualSet.has(k));
-      assert.deepEqual(missing, [], `${label}: missing checkpoint API keys: ${missing.join(', ')}`);
-    };
     const assertBehavioralRun = (res, label) => {
       assert.ok(Number.isFinite(res.initial.player.x) && Number.isFinite(res.initial.player.z), `${label}: invalid initial player`);
-      assert.ok(res.initial.grabOccluderCount >= cpRun.result.initial.grabOccluderCount, `${label}: grabOccluderCount regressed (${res.initial.grabOccluderCount} < ${cpRun.result.initial.grabOccluderCount})`);
+      assert.ok(res.initial.grabOccluderCount >= LEAST_OCCLUDERS, `${label}: only ${res.initial.grabOccluderCount} grab occluders`);
       assert.equal(res.afterMove.z < res.initial.player.z, true, `${label}: movePlayerBy did not advance fore`);
       assert.ok(res.afterClamp.x > res.initial.player.x && res.afterClamp.x < 4.0, `${label}: bulwark clamp failed (x=${res.afterClamp.x})`);
       assert.equal(res.wrenchHoldState.ok, true, `${label}: wrench grab failed`);
@@ -440,8 +431,6 @@ async function main() {
       depthMax: 0.95,
     };
 
-    assertApiSuperset(builtRun.result.apiKeys, cpRun.result.apiKeys, 'built index.html (HTTP)');
-    console.log(`[PASS] API key superset (${builtRun.result.apiKeys.length} keys >= ${cpRun.result.apiKeys.length} checkpoint keys)`);
     assertBehavioralRun(builtRun.result, 'built index.html (HTTP)');
     compareApprox(builtRun.result.initial.reachLimits, expectedReachLimits, 'built reachLimits', 1e-4);
     console.log('[PASS] HTTP behavioral smoke (move/clamp, 1H grab/step, clutch, pocket/retrieve, throw, 2H crate, fore hatch)');
@@ -450,7 +439,6 @@ async function main() {
     const fileUrl = pathToFileURL(builtHtmlPath).href + '?test=1';
     const fileRun = await runScenarioSuite(browser, fileUrl, { disallowAllNetwork: true });
     assertCleanRun(fileRun, 'built index.html (file://)');
-    assertApiSuperset(fileRun.result.apiKeys, cpRun.result.apiKeys, 'built index.html (file://)');
     assertBehavioralRun(fileRun.result, 'built index.html (file://)');
     compareApprox(fileRun.result.initial.reachLimits, expectedReachLimits, 'file:// reachLimits', 1e-4);
     console.log('[PASS] file:// offline boot & smoke (0 network requests, 0 errors)');
@@ -466,7 +454,6 @@ async function main() {
     await waitForHttp(`${viteOrigin}/`);
     const devRun = await runScenarioSuite(browser, `${viteOrigin}/?test=1`, { allowOrigin: viteOrigin });
     assertCleanRun(devRun, 'Vite dev server');
-    assertApiSuperset(devRun.result.apiKeys, cpRun.result.apiKeys, 'Vite dev server');
     assertBehavioralRun(devRun.result, 'Vite dev server');
     compareApprox(devRun.result.initial.reachLimits, expectedReachLimits, 'Vite dev reachLimits', 1e-4);
     console.log(`[PASS] Vite dev server smoke (${viteOrigin}/?test=1)`);

@@ -4,8 +4,6 @@
  * carry-yaw stabilization, touch gesture (parallel-drag clutch & breakout),
  * prop weight-tier and player impact-knockback tuning, speed-gated CCD
  * thresholds, and joystick tuning constants.
- * Based on `checkpoint/index.html`, plus floating joystick, two-touch breakout,
- * and carry-yaw stabilization constants.
  */
 
 export var PHYS_DT = 1 / 60;

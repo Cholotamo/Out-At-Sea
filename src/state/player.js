@@ -2,7 +2,6 @@
  * @module state/player
  * Live first-person player pose, horizontal velocity, impact knockback
  * velocity, head-bob phase, and supporting surface height.
- * Based on `checkpoint/index.html`, plus impact knockback fields.
  */
 
 import { THREE } from "../lib/three.js";

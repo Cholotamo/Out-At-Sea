@@ -414,7 +414,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.37.1</div>
+      <div class="version" id="version">v0.37.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -19309,7 +19309,7 @@ three/build/three.module.js:
         if (!inOblong(gx, gy)) continue;
         var pick = pickProp(gx, gy);
         if (!pick) continue;
-        if (excludeHeld && holdForProp(pick.prop)) continue;
+        if (holdForProp(pick.prop)) continue;
         if (pick.prop.twoHanded && anyHeld()) continue;
         var sx = (gx - ndcX) / OBLONG_RX;
         var sy = (gy - ndcY) / OBLONG_RY;
@@ -19399,7 +19399,7 @@ three/build/three.module.js:
     var pick = found ? found.pick : pickProp(ndcX, ndcY);
     pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
     if (pick && holdForProp(pick.prop)) pick = null;
-    if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
+    if (!pick && forgiving) pick = oblongPick(ndcX, ndcY);
     if (!pick) return false;
     var preferred = handState.activeHand;
     if (tapClientX != null) {
@@ -27082,7 +27082,6 @@ three/build/three.module.js:
         holdList,
         holdsForProp,
         freeHandSide,
-        handleDoubleTap,
         pickAtTap,
         physicsReady: function() {
           return physicsState.ready;
@@ -27160,16 +27159,10 @@ three/build/three.module.js:
           return handState.activeHand;
         },
         setActiveHand,
-        handSideForTapX,
         tryGrabAt,
         itemFirst,
         pickProp,
-        floorReachAllowed,
         playerFeetY,
-        setPlayerFeetY: function(y) {
-          player.feetY = y;
-          syncCameraAndShadow();
-        },
         playerFeetWorld,
         magnets: worldState.magnets,
         lantern: worldState.lantern,
@@ -27216,9 +27209,7 @@ three/build/three.module.js:
           depthMin: DEPTH_MIN,
           depthMax: DEPTH_MAX
         },
-        oblongPick,
         inOblong,
-        pairDoubleTapAction,
         computeHandTarget,
         manipulationLimits,
         clampOffsets,
@@ -27231,7 +27222,6 @@ three/build/three.module.js:
         movePlayerBy,
         updatePlayer,
         playerPropContact,
-        applyPropBodyPush,
         propPushTier,
         propPushWeight,
         stepPhysics,
@@ -27242,10 +27232,7 @@ three/build/three.module.js:
         getAudioBuffer: function(key) {
           return audioState.buffers[key] || null;
         },
-        setAudioMuted,
-        toggleAudioMute,
         updateAudio,
-        triggerBoatCreak,
         notifyDeckPropLanding,
         resetCreakCooldowns,
         notifyPropImpact,

@@ -41,7 +41,7 @@ drawer/stove/lantern. No hull/below-deck expansion this slice.
 - Cabin door behaviour unchanged (latch, barricade, body-push).
 - Ambience muffling zone must grow from vestibule to whole cabin.
 - Single-file classic build, zero external requests. Never hand-edit
-  index.html, checkpoint/, vendor/.
+  index.html, vendor/.
 
 ## Slices
 1. **Built.** Shell: remove vestibule walls, cabin interior walls/floor/ceiling,

@@ -14,12 +14,10 @@ Three.js r186 and Rapier3D (WASM inlined).
   with CSS, Three.js, Rapier3D (+ WASM), and app JS inlined as classic `<script>`
   tags (no `type="module"`, no CDN, zero external requests). Works directly via
   `file://`, GitHub Pages from `main:/`, and Muse app Space.
-- **Frozen baseline:** `checkpoint/index.html` is the untouched pre-refactor
-  single-file game kept for diffs and automated Playwright parity tests.
 - **The figure's recordings:** `tools/figureMotion.mjs`, with `tools/motion.mjs`, turns
   motion-capture recordings into `src/assets/motion/figure.json` (never edit it by hand).
 - **Search hygiene:** `.ignore` and `.rgignore` exclude `./index.html`,
-  `checkpoint/`, `vendor/`, `node_modules/`, and `package-lock.json` so search
+  `vendor/`, `node_modules/`, and `package-lock.json` so search
   tools stay fast and focused on `src/`.
 
 ## Directory Map
