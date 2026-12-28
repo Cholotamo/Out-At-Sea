@@ -10,7 +10,7 @@ import { runtimeState } from "../../src/state/runtime.js";
 import { RT_H } from "../../src/config/boat.js";
 import { psxMaterial } from "../../src/render/ps1Material.js";
 import { glyph } from "./font.js";
-import { boxOf, command, learn, recognise } from "./recognise.js";
+import { boxOf, command, learn, recognise, sideways } from "./recognise.js";
 
 var PW = 148, PH = 212, MARGIN = 9, BOOK_H = 0.2;      // a page in pixels of the 240 lines; its height in metres
 var SIZES = ["Small", "Large"], SWAYS = ["Soft", "Off", "With tilt"], WAITS = [500, 700, 350];
@@ -257,17 +257,26 @@ function slideTo(x, y) {
   }
   if (at !== was) redraw();
 }
+function cost(r) { return r.list.length ? r.list[0][1] : r.ch ? 0 : 9; }
 function finish() {
   clearTimeout(timer); timer = 0;
   if (!strokes.length) return;
   var done = strokes; strokes = [];
-  var t0 = performance.now(), r = recognise(done, innerHeight,
-    ui.practice ? before[results.length] : text[at - 1] || " "), ms = performance.now() - t0;
+  var way = done.length === 1 && sideways(done[0], innerHeight);      // nothing was added to it, so it is no T or E
+  if (way) { obey(way, done[0]); return; }
+  var prev = ui.practice ? before[results.length] : text[at - 1] || " ", then = null, last = done[done.length - 1];
+  var t0 = performance.now(), r = recognise(done, innerHeight, prev), ms = performance.now() - t0;
   var info = r.why + (r.list.length ? "\n" + r.list.map(function (l) { return l[0] + " " + l[1].toFixed(2); }).join("  ") : "") +
     "\nheight " + Math.round(r.size * 100) + "%, " + ms.toFixed(0) + " ms";
-  if (ui.practice) return answer(r, done, info);
+  // A swipe right after a letter is taken for its last line, unless the letter is clearly better without.
+  if (done.length > 1 && (way = sideways(last, innerHeight))) {
+    var rest = done.slice(0, -1), b = boxOf(rest), alone = recognise(rest, innerHeight, prev);
+    if (alone.ch && boxOf([last]).w > 0.8 * Math.max(b.w, b.h) && cost(alone) + 0.05 < cost(r)) { r = alone; done = rest; then = way; }
+  }
+  if (ui.practice) { answer(r, done, info); if (then && ui.practice) obey(then, last); return; }
   if (r.ch) type(r.ch);
   say(r.ch || "?", info);
+  if (then) { obey(then, last); return; }
   drawTrail(); redraw();
 }
 function cancel() { clearTimeout(timer); strokes = []; current = null; finger = null; drawTrail(); redraw(); }
@@ -299,6 +308,16 @@ root.addEventListener("pointermove", function (e) {
   finger = [e.clientX, e.clientY];
   drawTrail(); redraw();
 });
+function obey(cmd, s) {
+  if (ui.practice) { answer({ ch: { back: "backspace", space: "space", enter: "new line", capital: "capital (swipe up)" }[cmd] }, [s], ""); return; }
+  if (cmd === "back") { if (at) put("", 1); capital = false; }
+  else if (cmd === "capital") capital = !capital;
+  else if (cmd === "enter") put("\n");
+  else if (/[A-Za-z0-9'] $/.test(text.slice(0, at))) put(". ", 1);
+  else put(" ");
+  say({ back: "\u2190", space: "space", enter: "\u21b5", capital: capital !== caps ? "\u21e7" : "no capital" }[cmd]);
+  drawTrail(); redraw();
+}
 function up(e) {
   delete touches[e.pointerId];
   if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) { endPair(); return; }
@@ -312,20 +331,16 @@ function up(e) {
     return;
   }
   if (s.length === 1) s.push([s[0][0] + 1, s[0][1] + 1]);
-  var cmd = strokes.length ? null : command(s, performance.now() - startAt, innerWidth, innerHeight);
-  if (cmd) {
-    if (ui.practice) { answer({ ch: { back: "backspace", space: "space", enter: "new line", capital: "capital (swipe up)" }[cmd] }, [s], ""); return; }
-    if (cmd === "back") { if (at) put("", 1); capital = false; }
-    else if (cmd === "capital") capital = !capital;
-    else if (cmd === "enter") put("\n");
-    else if (/[A-Za-z0-9'] $/.test(text.slice(0, at))) put(". ", 1);
-    else put(" ");
-    say({ back: "\u2190", space: "space", enter: "\u21b5", capital: capital !== caps ? "\u21e7" : "no capital" }[cmd]);
-    drawTrail(); redraw();
-    return;
+  var size = Math.max(box.w, box.h), before = strokes.length ? boxOf(strokes) : null;
+  var cmd = command(s, performance.now() - startAt, innerWidth, innerHeight);
+  if (before) {      // right after a letter: only a swipe much larger than it is not part of it
+    if (!cmd && size > innerWidth * 0.17) cmd = sideways(s, innerHeight);
+    if (size < 1.5 * Math.max(before.w, before.h)) cmd = null;
+    if (cmd) finish();
   }
+  if (cmd) { obey(cmd, s); return; }
   strokes.push(s);
-  timer = setTimeout(finish, WAITS[ui.wait]);
+  timer = setTimeout(finish, strokes.length === 1 && sideways(s, innerHeight) ? 300 : WAITS[ui.wait]);
   drawTrail(); redraw();
 }
 root.addEventListener("pointerup", up);

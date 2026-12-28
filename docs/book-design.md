@@ -59,13 +59,15 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 
 ### Strokes that are no letters
 
-One quick stroke, and never in the middle of a letter, which keeps the bars of T, E and H safe.
+One stroke each. **A line along is a space or backspace however short, slow or bowed** (2026-12-28; it first had to be long, quick and
+straight, and was mostly missed): nothing else is only that. A very long one counts at once; a shorter one after 0.3 s, as it may be
+the bar of a T or E begun first. Drawn straight after a letter, it is a swipe if the letter makes clearly more sense without it.
 
 | Stroke | Does |
 | --- | --- |
-| Long and straight to the left | Backspace |
-| Long and straight to the right | Space |
-| Long and straight up | The next letter is a capital; again takes it back. With capitals locked, a small one |
+| Along, to the left | Backspace |
+| Along, to the right | Space |
+| Quick, long and straight up | The next letter is a capital; again takes it back. With capitals locked, a small one |
 | Two spaces in a row | Full stop and a space |
 | Down and then left with a sharp corner, as on an Enter key | New line |
 

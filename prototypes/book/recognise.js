@@ -272,13 +272,16 @@ function straight(s) {
   var a = s[0], b = s[s.length - 1];
   return Math.hypot(b[0] - a[0], b[1] - a[1]) / (pathLength(s) || 1);
 }
-/** A quick single stroke that is no letter: "back", "space", "enter", "capital" or null. */
+/** "back" or "space" for a line along, however slow, short or bowed; else null. No letter is only that. */
+export function sideways(s, screenH) {
+  var b = boxOf([s]), dx = s[s.length - 1][0] - s[0][0];
+  return b.w > screenH * 0.11 && b.w > b.h * 2.2 && straight(s) > 0.82 ? (dx < 0 ? "back" : "space") : null;
+}
+/** A single stroke that is no letter for certain: "back", "space", "enter", "capital" or null. */
 export function command(s, ms, screenW, screenH) {
   var a = s[0], b = s[s.length - 1], dx = b[0] - a[0], dy = b[1] - a[1];
-  if (ms < 450 && Math.abs(dx) > screenW * 0.28 && Math.abs(dy) < Math.abs(dx) * 0.27 && straight(s) > 0.94) {
-    return dx < 0 ? "back" : "space";
-  }
-  if (ms < 350 && -dy > screenH * 0.35 && Math.abs(dx) < -dy * 0.25 && straight(s) > 0.94) return "capital";
+  if (Math.abs(dx) > screenW * 0.35) { var way = sideways(s, screenH); if (way) return way; }
+  if (ms < 450 && -dy > screenH * 0.32 && Math.abs(dx) < -dy * 0.3 && straight(s) > 0.92) return "capital";
   if (ms > 900 || dx > -screenH * 0.12 || dy < screenH * 0.12) return null;
   var far = 0, at = 0, len = Math.hypot(dx, dy);
   s.forEach(function (p, i) {
