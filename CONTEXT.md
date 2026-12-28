@@ -146,7 +146,7 @@ Having a book held up and open, so that the fingers work its pages and no longer
 _Avoid_: Book mode, reading mode, inspect
 
 **Writing**:
-Putting letters in the notebook, by reading it with the pen in the other hand. A letter is drawn anywhere, then goes, and stands typed at the text cursor.
+Putting letters in the notebook, by reading it with the pen in the other hand. A letter is drawn anywhere, then goes, and stands typed at the tip of the pen, which rests where a text cursor would be.
 _Avoid_: Drawing, typing, inking
 
 **Notebook**:
