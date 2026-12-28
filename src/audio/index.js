@@ -4,7 +4,7 @@
  * surroundings; Slice 2: roll-reactive boat creaks, deck knocks & lap swell;
  * Slice 3: material impacts, door/hatch slams & water splashes; Slice 4:
  * continuous prop drag, bucket roll & hinge creaks; Slice 5: footsteps, pocket
- * rustles & latch clicks; opt-in `?audioDebug=1`
+ * rustles & latch clicks; gulls; cues, which events use to change the ambient sounds; opt-in `?audioDebug=1`
  * tuner).
  */
 
@@ -41,6 +41,8 @@ import {
   startImpacts,
   updateImpacts
 } from "./impacts.js";
+import { endAmbienceCue, startAmbienceCue, updateAmbienceCues } from "./ambienceCues.js";
+import { startGullCall, startGulls, updateGulls } from "./gulls.js";
 import {
   startContinuous,
   stopAllContinuousVoices,
@@ -50,6 +52,9 @@ import { playBookSound, startPlayerSounds, updatePlayerSounds } from "./playerSo
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
 export {
+  startAmbienceCue,
+  endAmbienceCue,
+  startGullCall,
   notifyDeckPropLanding,
   notifyJointSlam,
   notifyCompassLid,
@@ -82,6 +87,7 @@ export function startAudioOnPlay() {
   unlockAndStartAudio(function (ctx) {
     startSurroundings(ctx);
     startBoatCreaks(ctx);
+    startGulls(ctx);
     startImpacts(ctx);
     startContinuous(ctx);
     startPlayerSounds();
@@ -89,9 +95,11 @@ export function startAudioOnPlay() {
 }
 
 export function updateAudio(dt) {
+  updateAmbienceCues(dt);
   updateSurroundings(dt);
   updatePlayerSounds(dt);
   updateBoatCreaks(dt);
+  updateGulls(dt);
   updateImpacts(dt);
   updateContinuous(dt);
   updateAudioDebugPanel();
@@ -103,6 +111,7 @@ export function getAudioSnapshot() {
   var imp = audioState.impacts;
   var cont = audioState.continuous;
   var ps = audioState.player;
+  var gulls = audioState.gulls;
   var voicesOut = {};
   var vIds = Object.keys(cont.voices);
   for (var i = 0; i < vIds.length; i++) {
@@ -140,11 +149,23 @@ export function getAudioSnapshot() {
       engineGain: audioTuning.engineGain,
       waterLapScale: audioTuning.waterLapScale,
       boatCreaksGain: audioTuning.boatCreaksGain,
+      gullGain: audioTuning.gullGain,
       worldImpactsGain: audioTuning.worldImpactsGain,
       worldContinuousGain: audioTuning.worldContinuousGain,
       playerGain: audioTuning.playerGain,
       masterCutoffHz: audioTuning.masterCutoffHz,
       cabinShutCutoffHz: audioTuning.cabinShutCutoffHz
+    },
+    gullBuffersReady: gulls.buffersReady,
+    ambience: JSON.parse(JSON.stringify(audioState.ambience)),
+    gulls: {
+      x: gulls.x,
+      z: gulls.z,
+      pan: gulls.pan,
+      gain: gulls.gain,
+      queue: gulls.queue.slice(),
+      wait: gulls.wait,
+      counts: Object.assign({}, gulls.counts)
     },
     creaks: {
       lastType: c.lastType,
@@ -199,6 +220,7 @@ export function getAudioSnapshot() {
       lookDown: m.lookDown,
       outdoorCutoffHz: m.outdoorCutoffHz,
       masterCutoffHz: m.masterCutoffHz,
+      outdoorLevel: m.outdoorLevel,
       mainGain: m.mainGain,
       waterLapGain: m.waterLapGain,
       waterLapPan: m.waterLapPan,

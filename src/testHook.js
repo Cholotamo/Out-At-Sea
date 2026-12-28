@@ -96,6 +96,7 @@ import { updateReading } from "./interaction/reading.js";
 import { updateGrabCue } from "./interaction/cues.js";
 import { startPlay } from "./startFlow.js";
 import {
+  endAmbienceCue,
   getAudioSnapshot,
   notifyDeckPropLanding,
   notifyJointSlam,
@@ -104,6 +105,8 @@ import {
   resetCreakCooldowns,
   resetImpactState,
   stopAllContinuousVoices,
+  startAmbienceCue,
+  startGullCall,
   updateAudio
 } from "./audio/index.js";
 
@@ -250,6 +253,9 @@ export function installTestHook() {
       getAudioState: getAudioSnapshot,
       getAudioBuffer: function (key) { return audioState.buffers[key] || null; },
       updateAudio: updateAudio,
+      startAmbienceCue: startAmbienceCue,
+      endAmbienceCue: endAmbienceCue,
+      startGullCall: startGullCall,
       notifyDeckPropLanding: notifyDeckPropLanding,
       resetCreakCooldowns: resetCreakCooldowns,
       notifyPropImpact: notifyPropImpact,

@@ -249,6 +249,14 @@ _Avoid_: Clothing movement, cloth noise
 The sound of a door, hatch or drawer latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
 _Avoid_: Door click, lock sound
 
+**Ambient sound**:
+One of the five that belong to the place and not to anything the player does: the harbour, the engine, the water against the hull, the hull's creaks as it rocks, and the gulls. A knock on the deck is not one.
+_Avoid_: Background sound, bed
+
+**Cue**:
+What an event asks of the ambient sounds for as long as it lasts, such as a storm wanting no gulls and louder water. Several can be on at once, and a sound any of them turns off is off.
+_Avoid_: Hold, override, audio state
+
 **Cry**:
 One short sound from a gull, half a second or so. Some are full, some soft; a soft one is never heard alone.
 _Avoid_: Squawk, seagull sound

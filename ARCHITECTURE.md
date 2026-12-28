@@ -109,6 +109,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |
 | Footsteps, rustles, latches, pages | `audio/playerSounds.js` | sounds README |
 | Ambience, muffling, hull creaks | `audio/surroundings.js`, `audio/boatCreaks.js` | sounds README |
+| Gulls; events changing the ambient sounds | `audio/gulls.js`; `audio/ambienceCues.js`, `config/audio.js` (`GULL_*`, `AMBIENCE_*`) | ambience-design |
 | Mixer, decoding, `?audioDebug=1` | `audio/engine.js`, `config/audio.js`, `audio/debugPanel.js` | sounds README |
 | Light shafts, dust | `world/lightShafts.js`, `config/lightShafts.js` | cabin-design |
 | Shaders, water, sun shadow, retro pass | `render/ps1Material.js`, `render/glsl.js`, `render/retroPass.js`, `world/hull.js` | |

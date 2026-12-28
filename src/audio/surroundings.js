@@ -58,6 +58,7 @@ import { worldState } from "../state/world.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { jointAngle } from "../physics/jointForces.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
+import { ambienceLevel } from "./ambienceCues.js";
 import {
   computeBoatLocalPan,
   createCrossfadeLoop,
@@ -277,13 +278,13 @@ export function computeSurroundingsMix() {
   );
   var calmMul = boatState.seaCalm ? WATER_LAP_CALM_MUL : 1.0;
 
-  var mainGain = Math.max(0, audioTuning.mainGain * mainEncMul);
+  var mainGain = Math.max(0, audioTuning.mainGain * mainEncMul * ambienceLevel("harbour"));
   var lapBase = AMBIENCE_WATER_LAP_BASE_GAIN +
     (AMBIENCE_WATER_LAP_RAIL_GAIN - AMBIENCE_WATER_LAP_BASE_GAIN) * railFactor;
   var waterLapGain = Math.max(0,
     lapBase * audioTuning.waterLapScale *
     (1 + WATER_LAP_LOOK_DOWN_BOOST * lookDown) *
-    calmMul * waterLapRollMul * lapEncMul);
+    calmMul * waterLapRollMul * lapEncMul * ambienceLevel("water"));
 
   // 3. Engine: midship falloff, gentle pan, cabin warmth & open-door leak.
   var distEng = Math.hypot(px - ENGINE_POS.x, pz - ENGINE_POS.z);
@@ -298,7 +299,7 @@ export function computeSurroundingsMix() {
   var doorLeak = doorOpen * (1 - insideFactor) *
     smooth01(1 - distDoor / ENGINE_DOOR_LEAK_RADIUS_M);
   var engineGain = Math.max(0,
-    audioTuning.engineGain *
+    audioTuning.engineGain * ambienceLevel("engine") *
     (engDistMul + ENGINE_CABIN_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak));
 
   m.insideFactor = insideFactor;
@@ -308,6 +309,7 @@ export function computeSurroundingsMix() {
   m.lookDown = lookDown;
   m.outdoorCutoffHz = outdoorCutoffHz;
   m.masterCutoffHz = audioTuning.masterCutoffHz;
+  m.outdoorLevel = mainEncMul;
   m.mainGain = mainGain;
   m.waterLapGain = waterLapGain;
   m.waterLapPan = waterLapPan;

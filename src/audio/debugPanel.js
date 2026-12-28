@@ -8,6 +8,8 @@
 import { audioTuning, resetAudioTuning } from "../config/audio.js";
 import { audioState } from "../state/audio.js";
 import { toggleAudioMute } from "./engine.js";
+import { endAmbienceCue, startAmbienceCue } from "./ambienceCues.js";
+import { startGullCall } from "./gulls.js";
 import { triggerBoatCreak } from "./boatCreaks.js";
 
 var _panel = null;
@@ -28,12 +30,38 @@ var SLIDERS = [
   { key: "engineGain", label: "Engine", min: 0, max: 1.5, step: 0.01, fmt: function (v) { return v.toFixed(2); } },
   { key: "waterLapScale", label: "Lap x", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "boatCreaksGain", label: "Creaks", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
+  { key: "gullGain", label: "Gulls", min: 0, max: 3.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "worldImpactsGain", label: "Impacts", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "worldContinuousGain", label: "Drag/Roll", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "playerGain", label: "Player", min: 0, max: 2.0, step: 0.02, fmt: function (v) { return v.toFixed(2); } },
   { key: "masterCutoffHz", label: "Master LP", min: 2000, max: 12000, step: 50, fmt: function (v) { return Math.round(v) + "Hz"; } },
   { key: "cabinShutCutoffHz", label: "Shut LP", min: 300, max: 3000, step: 25, fmt: function (v) { return Math.round(v) + "Hz"; } }
 ];
+
+// Each switch is a cue of its own, as an event would start it: off, normal, more.
+var SWITCHES = [
+  { id: "harbour", more: 2 },
+  { id: "engine", more: 2 },
+  { id: "water", more: 2 },
+  { id: "creaks", more: 4 },
+  { id: "gulls", more: 4 }
+];
+var SWITCH_STATES = ["normal", "off", "more"];
+var _switchRefs = [];
+
+function setSwitch(ref, state) {
+  ref.state = state;
+  var name = "debug " + ref.spec.id;
+  if (state === "normal") {
+    endAmbienceCue(name);
+  } else {
+    var amounts = {};
+    amounts[ref.spec.id] = state === "off" ? 0 : ref.spec.more;
+    startAmbienceCue(name, amounts);
+  }
+  ref.button.textContent = ref.spec.id.toUpperCase() + ": " +
+    (state === "more" ? "x" + ref.spec.more : state.toUpperCase());
+}
 
 function stopPanelEvent(e) {
   e.stopPropagation();
@@ -55,6 +83,7 @@ function formatTuningJson() {
     engineGain: Number(audioTuning.engineGain.toFixed(3)),
     waterLapScale: Number(audioTuning.waterLapScale.toFixed(3)),
     boatCreaksGain: Number(audioTuning.boatCreaksGain.toFixed(3)),
+    gullGain: Number(audioTuning.gullGain.toFixed(3)),
     worldImpactsGain: Number(audioTuning.worldImpactsGain.toFixed(3)),
     worldContinuousGain: Number(audioTuning.worldContinuousGain.toFixed(3)),
     playerGain: Number(audioTuning.playerGain.toFixed(3)),
@@ -134,6 +163,49 @@ export function initAudioDebugPanel() {
   _body = document.createElement("div");
   _body.className = "ad-body";
 
+  var previewRow = document.createElement("div");
+  previewRow.className = "ad-actions";
+  [
+    { label: "WEAK", type: "weak" },
+    { label: "STRONG", type: "strong" },
+    { label: "KNOCK", type: "impact" }
+  ].forEach(function (item) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ad-btn";
+    b.dataset.creak = item.type;
+    b.textContent = item.label;
+    b.addEventListener("click", function () {
+      triggerBoatCreak(item.type, { force: true });
+    });
+    previewRow.appendChild(b);
+  });
+  var gullBtn = document.createElement("button");
+  gullBtn.type = "button";
+  gullBtn.className = "ad-btn";
+  gullBtn.dataset.gull = "1";
+  gullBtn.textContent = "GULL";
+  gullBtn.addEventListener("click", startGullCall);
+  previewRow.appendChild(gullBtn);
+  _body.appendChild(previewRow);
+
+  var switchRow = document.createElement("div");
+  switchRow.className = "ad-actions ad-switches";
+  _switchRefs = SWITCHES.map(function (spec) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "ad-btn";
+    b.dataset.ambience = spec.id;
+    var ref = { spec: spec, button: b, state: "normal" };
+    b.addEventListener("click", function () {
+      setSwitch(ref, SWITCH_STATES[(SWITCH_STATES.indexOf(ref.state) + 1) % SWITCH_STATES.length]);
+    });
+    setSwitch(ref, "normal");
+    switchRow.appendChild(b);
+    return ref;
+  });
+  _body.appendChild(switchRow);
+
   _sliderRefs = [];
   for (var i = 0; i < SLIDERS.length; i++) {
     (function (spec) {
@@ -178,24 +250,6 @@ export function initAudioDebugPanel() {
   _telemetry.textContent = "ctx:idle";
   _body.appendChild(_telemetry);
 
-  var previewRow = document.createElement("div");
-  previewRow.className = "ad-actions";
-  [
-    { label: "WEAK", type: "weak" },
-    { label: "STRONG", type: "strong" },
-    { label: "KNOCK", type: "impact" }
-  ].forEach(function (item) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "ad-btn";
-    b.dataset.creak = item.type;
-    b.textContent = item.label;
-    b.addEventListener("click", function () {
-      triggerBoatCreak(item.type, { force: true });
-    });
-    previewRow.appendChild(b);
-  });
-  _body.appendChild(previewRow);
 
   var actions = document.createElement("div");
   actions.className = "ad-actions";
@@ -214,6 +268,7 @@ export function initAudioDebugPanel() {
   resetBtn.addEventListener("click", function () {
     resetAudioTuning();
     syncSlidersFromTuning();
+    _switchRefs.forEach(function (ref) { setSwitch(ref, "normal"); });
     if (_copyWrap) _copyWrap.hidden = true;
   });
   actions.appendChild(resetBtn);
@@ -248,7 +303,7 @@ export function updateAudioDebugPanel() {
   var lastImp = imp.lastLabel ? (imp.lastLabel + " " + imp.lastStrength.toFixed(2)) : "-";
   var contSummary = audioState.continuous.activeSummary || "-";
   _telemetry.textContent =
-    ctxState + " d:" + audioState.decodedCount + "/45" +
+    ctxState + " d:" + audioState.decodedCount +
     " | enc:" + m.enclosure.toFixed(2) +
     " dr:" + doorDeg + "\u00b0" +
     " | lp:" + Math.round(m.outdoorCutoffHz) +
@@ -261,7 +316,8 @@ export function updateAudioDebugPanel() {
     "\nimp:" + lastImp +
     " cont:" + contSummary +
     "\nstep:" + audioState.player.counts.step +
-    " latch:" + audioState.player.counts.latch;
+    " latch:" + audioState.player.counts.latch +
+    " gull:" + (audioState.gulls.queue.length ? "calling" : Math.ceil(audioState.gulls.wait) + "s");
   if (_muteBtn) {
     _muteBtn.textContent = audioState.muted ? "UNMUTE" : "MUTE";
   }

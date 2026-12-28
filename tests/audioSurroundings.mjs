@@ -4,7 +4,8 @@
  * & unlock, rail proximity/panning, yaw inversion, look-down boost, cabin
  * cabin & hinged door muffling, engine door-leak, seaCalm softening,
  * M mute toggle, roll-reactive creaks, material impacts/slams/splashes,
- * continuous drag/roll/hinge loops, footsteps/rustles/latch, and the opt-in ?audioDebug=1 tuner panel.
+ * continuous drag/roll/hinge loops, footsteps/rustles/latch, cues and gulls,
+ * and the opt-in ?audioDebug=1 tuner panel.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -128,13 +129,13 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 60 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 67 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 60;
+        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 67;
     },
     null,
     { timeout: 25000 }
@@ -142,7 +143,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 60, `${label}: expected 60 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 67, `${label}: expected 67 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
   // 3. Evaluate Slice 1 + Slice 2 checks.
@@ -856,7 +857,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=60, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=67, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -884,7 +885,7 @@ async function runDebugPanelTest(browser, url) {
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.decodedCount === 60;
+        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 67;
     },
     null,
     { timeout: 25000 }
@@ -926,10 +927,172 @@ async function runDebugPanelTest(browser, url) {
   assert.ok(creakCounts.weak >= 1 && creakCounts.strong >= 1 && creakCounts.impact >= 1,
     `debug preview buttons should trigger all 3 creaks (${JSON.stringify(creakCounts)})`);
 
+  const switched = await page.evaluate(() => {
+    const amount = () => window.__littleTugTest.getAudioState().ambience.sounds.gulls.target;
+    const b = document.querySelector('#audioDebug button[data-ambience="gulls"]');
+    const seen = [amount()];
+    for (let i = 0; i < 3; i++) { b.click(); seen.push(amount()); }
+    document.querySelector('#audioDebug button[data-gull]').click();
+    return { seen, calls: window.__littleTugTest.getAudioState().gulls.counts.call };
+  });
+  assert.deepEqual(switched.seen, [1, 0, 4, 1], 'the gulls switch goes normal, off, more, normal');
+  assert.ok(switched.calls >= 1, 'GULL plays a call');
+
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (60/60 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (67/67 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
+}
+
+// Cues and gulls: what an event can do to the ambient sounds, and that it is heard at the speakers.
+async function runAmbienceTest(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message || String(err)));
+  await page.addInitScript(() => {
+    // Listen to whatever the game sends to the speakers.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to === this.context.destination) {
+        const ear = this.context.createAnalyser();
+        ear.fftSize = 32768;
+        connect.call(this, ear);
+        window.__loudness = () => {
+          const d = new Float32Array(ear.fftSize);
+          ear.getFloatTimeDomainData(d);
+          return Math.sqrt(d.reduce((s, x) => s + x * x, 0) / d.length);
+        };
+      }
+      return connect.call(this, to, ...rest);
+    };
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+  await page.waitForFunction(() => window.__littleTugTest?.physicsReady(), null, { timeout: 15000 });
+  await page.click('#startBtn');
+  await page.waitForFunction(() => {
+    const a = window.__littleTugTest.getAudioState();
+    return a.buffersReady && a.boatBuffersReady && a.gullBuffersReady && a.ctxState === 'running';
+  }, null, { timeout: 25000 });
+
+  const r = await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    const run = (sec, dt = 0.1) => { for (let i = 0; i < Math.round(sec / dt); i++) t.updateAudio(dt); };
+    const at = (id) => t.getAudioState().ambience.sounds[id];
+    const calls = () => t.getAudioState().gulls.counts.call;
+    const out = { firstWait: t.getAudioState().gulls.wait };
+    t.player.x = 0; t.player.z = 7; t.player.yaw = 0;
+    run(1);
+    const normal = t.getAudioState().metrics;
+
+    // Two events at once: off wins until both are over, whichever ends first.
+    t.startAmbienceCue('storm', { gulls: 0, water: 2, engine: 0 }, { fade: 10 });
+    run(5);
+    out.waterHalf = at('water').level;
+    run(6);
+    out.stormy = t.getAudioState().metrics;
+    t.startAmbienceCue('night', { gulls: 0, water: 0.5 });
+    run(4);
+    out.waterBoth = at('water').level;
+    t.endAmbienceCue('storm', { fade: 0 });
+    run(0.1);
+    out.engineBack = at('engine').level;
+    let before = calls();
+    run(600);
+    out.callsAtNight = calls() - before;
+    out.forcedAtNight = t.startGullCall();
+    t.endAmbienceCue('night');
+    run(0.1);
+    out.backWait = t.getAudioState().gulls.wait;
+    run(4);
+    out.restored = t.getAudioState().metrics.waterLapGain / normal.waterLapGain;
+    t.startAmbienceCue('a', { gulls: 3 }); t.startAmbienceCue('b', { gulls: 3 });
+    out.capped = at('gulls').target;
+    t.endAmbienceCue('b');
+    before = calls(); run(3600); out.flockPerHour = calls() - before;
+    t.endAmbienceCue('a');
+    before = calls(); run(3600); out.perHour = calls() - before;
+
+    // What calls are made of.
+    out.shapes = [];
+    for (let i = 0; i < 300; i++) { t.startGullCall(); out.shapes.push(t.getAudioState().gulls.queue); }
+
+    // Silenced mid-call: the rest is dropped.
+    while (t.getAudioState().gulls.queue.length < 4) t.startGullCall();
+    t.updateAudio(0.01);
+    out.leftBefore = t.getAudioState().gulls.queue.length;
+    t.startAmbienceCue('hush', { gulls: 0 });
+    t.updateAudio(0.01);
+    out.leftAfter = t.getAudioState().gulls.queue.length;
+    t.endAmbienceCue('hush');
+
+    // Turning round swaps the ears.
+    do { t.startGullCall(); } while (Math.abs(t.getAudioState().gulls.pan) < 0.4);
+    out.pan = t.getAudioState().gulls.pan;
+    out.gainOut = t.getAudioState().gulls.gain;
+    t.player.yaw = Math.PI;
+    t.updateAudio(0.01);
+    out.panTurned = t.getAudioState().gulls.pan;
+    t.player.x = -0.6; t.player.z = 1.5;   // in the cabin, door shut
+    t.updateAudio(0.01); t.updateAudio(0.01);
+    out.gainIn = t.getAudioState().gulls.gain;
+    out.enclosure = t.getAudioState().metrics.enclosure;
+    t.player.x = 0; t.player.z = 7; t.player.yaw = 0;
+
+    // Knocks answer the player, so cues leave them alone; a wrong name does no harm.
+    t.startAmbienceCue('all off', { harbour: 0, engine: 0, water: 0, creaks: 0, gulls: 0, wind: 2 }, { fade: 0 });
+    run(0.2);
+    const knocks = t.getAudioState().creaks.counts.impact;
+    t.notifyDeckPropLanding({ mass: 10 }, 10, 0, 0, { force: true });
+    out.knocked = t.getAudioState().creaks.counts.impact - knocks;
+    t.resetCreakCooldowns();
+    const rocked = t.getAudioState().creaks.counts;
+    t.boatState.roll = 0.09;
+    t.updateAudio(0.1);
+    const rockedAfter = t.getAudioState().creaks.counts;
+    out.rockedOff = rockedAfter.weak + rockedAfter.strong - rocked.weak - rocked.strong;
+    return out;
+  });
+
+  assert.ok(r.firstWait > 5 && r.firstWait <= 40, `first call within 40 s (${r.firstWait})`);
+  assert.ok(Math.abs(r.waterHalf - 1.5) < 0.05, `a 10 s fade is half way after 5 s (${r.waterHalf})`);
+  assert.equal(r.stormy.engineGain, 0, 'engine off');
+  assert.equal(r.waterBoth, 1, 'water x2 and x0.5 make normal');
+  assert.equal(r.engineBack, 1, 'fade 0 is at once');
+  assert.equal(r.callsAtNight, 0, 'no gulls while one event still has them off');
+  assert.equal(r.forcedAtNight, false, 'nor on demand');
+  assert.ok(r.backWait > 4 && r.backWait <= 20, `gulls back after 5 to 20 s (${r.backWait})`);
+  assert.ok(Math.abs(r.restored - 1) < 0.35, `water back to normal (${r.restored})`);
+  assert.equal(r.capped, 4, 'amounts stop at 4');
+  assert.ok(r.perHour >= 24 && r.perHour <= 60, `45 to 150 s between calls (${r.perHour} an hour)`);
+  assert.ok(r.flockPerHour > r.perHour * 2, `three times as often (${r.flockPerHour} against ${r.perHour})`);
+  for (const s of r.shapes) {
+    assert.ok(s.length >= 1 && s.length <= 4 && s[0] === 'full' && !s.join().includes('soft,soft'), `call: ${s}`);
+  }
+  assert.equal(new Set(r.shapes.map((s) => s.length)).size, 4, 'calls of one to four cries');
+  assert.equal(r.leftBefore, 3, 'one cry of four heard');
+  assert.equal(r.leftAfter, 0, 'the rest dropped');
+  assert.ok(Math.abs(r.pan + r.panTurned) < 0.05, `turned round, the other ear (${r.pan}, ${r.panTurned})`);
+  assert.ok(r.enclosure > 0.9 && r.gainIn < r.gainOut * 0.4, `muffled in the cabin (${r.gainIn} of ${r.gainOut})`);
+  assert.equal(r.knocked, 1, 'knocks are not ambient sounds');
+  assert.equal(r.rockedOff, 0, 'no rocking creak while off');
+
+  // At the speakers: nothing with everything off, then a gull.
+  await page.waitForTimeout(8000);
+  const quiet = await page.evaluate(() => window.__loudness());
+  await page.evaluate(() => {
+    const t = window.__littleTugTest;
+    t.startAmbienceCue('all off', { harbour: 0, engine: 0, water: 0, creaks: 0 }, { fade: 0 });
+    t.updateAudio(0.01);
+    t.startGullCall();
+  });
+  await page.waitForTimeout(500);
+  const gull = await page.evaluate(() => window.__loudness());
+  assert.ok(quiet < 1e-4, `silence with every ambient sound off (${quiet})`);
+  assert.ok(gull > 1e-3, `a gull is heard (${gull})`);
+  assert.deepEqual(errors, [], `ambience pageErrors: ${errors.join('; ')}`);
+  await context.close();
+  console.log(`[PASS] cues and gulls (${r.perHour} calls an hour, x3: ${r.flockPerHour}, gull ${(20 * Math.log10(gull)).toFixed(0)} dB)`);
 }
 
 async function main() {
@@ -965,6 +1128,7 @@ async function main() {
     });
 
     await runDebugPanelTest(browser, `${origin}/index.html?test=1&audioDebug=1`);
+    await runAmbienceTest(browser, `${origin}/index.html?test=1`);
     console.log('\nALL AUDIO SURROUNDINGS CHECKS PASSED!');
   } finally {
     if (viteProc && !viteProc.killed) {

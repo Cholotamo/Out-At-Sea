@@ -30,6 +30,7 @@
  * @property {number} lookDown
  * @property {number} outdoorCutoffHz
  * @property {number} masterCutoffHz
+ * @property {number} outdoorLevel - what the cabin leaves of the loudness of things outside
  * @property {number} mainGain
  * @property {number} waterLapGain
  * @property {number} waterLapPan
@@ -91,6 +92,35 @@ export var audioState = {
     main: null,
     engine: null,
     waterLap: null
+  },
+  // Cues by name, and for each ambient sound the amount they add up to (`target`), where its fade
+  // has got to (`level`) and how fast it moves (`perSec`). See audio/ambienceCues.js.
+  ambience: {
+    cues: Object.create(null),
+    sounds: {
+      harbour: { level: 1, target: 1, perSec: 0 },
+      engine: { level: 1, target: 1, perSec: 0 },
+      water: { level: 1, target: 1, perSec: 0 },
+      creaks: { level: 1, target: 1, perSec: 0 },
+      gulls: { level: 1, target: 1, perSec: 0 }
+    }
+  },
+  // The bird of the last or present call: where it is (boat space), its loudness and pitch, the
+  // cries still to come, how it reaches the player (`pan`, `gain`), and the seconds to the next cry and the next call.
+  gulls: {
+    decodePromise: null,
+    buffersReady: false,
+    x: 0,
+    z: 0,
+    loudness: 0,
+    pitch: 1,
+    pan: 0,
+    gain: 0,
+    queue: [],
+    nextCry: 0,
+    wait: 0,
+    off: false,
+    counts: { call: 0, full: 0, soft: 0 }
   },
   creaks: {
     activeUntil: 0,
@@ -175,6 +205,7 @@ export var audioState = {
     lookDown: 0,
     outdoorCutoffHz: 16000,
     masterCutoffHz: 6500,
+    outdoorLevel: 1,
     mainGain: 0,
     waterLapGain: 0,
     waterLapPan: 0,

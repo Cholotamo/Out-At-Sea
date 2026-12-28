@@ -1,9 +1,9 @@
 # Sounds
 
-All 67 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 74 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (64 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
+- All other folders (71 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -20,6 +20,16 @@ randomly, never the same variant twice in a row, vary pitch/volume slightly.
 | `ambience_main_loop.mp3` | Harbour ambience bed | loop, ~65 s | The main bed (mean -31.5 dB, peak -11.8 dB). Start quiet under everything; muffled inside the cabin. |
 | `ambience_engine_loop.mp3` | Engine/idling machinery bed | loop, ~73 s | Midship deckhouse/funnel bed (mean -37.7 dB, peak -19.2 dB), warmer inside the cabin and leaking out the open door. |
 | `water_lap_loop.mp3` | Water lapping against hull | loop, ~134 s | Spatial near rails (mean -34.4 dB, peak -8.4 dB): louder & panned near hull edges, subtle look-down boost, softer under `seaCalm`. |
+
+## gulls/
+
+Cut (2026-12-28) from freesound.org 683400, `seagull1.mp3` by Joker313 (CC0), with its hum below
+500 Hz taken out. Played by `gulls.js`; what a cry and a call are: `CONTEXT.md`.
+
+| File | Event | Type | Notes |
+| --- | --- | --- | --- |
+| `gull_cry_01..05.mp3` | A full cry | one-shot variants, 0.4-0.6 s | mean about `-15 dB`. From 0.13, 1.01, 2.13, 3.07 and 3.93 s. `_02` is the longest and breaks in two at its end. |
+| `gull_cry_soft_01..02.mp3` | A soft cry | one-shot variants, 0.4 s | mean about `-22 dB`. From 2.68 and 3.57 s. Only ever after a full one. |
 
 ## boat/
 

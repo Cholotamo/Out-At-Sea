@@ -54,6 +54,7 @@ import { audioState } from "../state/audio.js";
 import { boatState } from "../state/boat.js";
 import { handState } from "../state/hands.js";
 import { player } from "../state/player.js";
+import { ambienceRate } from "./ambienceCues.js";
 import {
   computeBoatLocalPan,
   loadBuffer,
@@ -268,6 +269,13 @@ export function updateBoatCreaks(dt) {
   var absRoll = Math.abs(boatState.roll);
   var absRate = Math.abs(m.rollRate);
   c.peakRollRate = Math.max(absRate, c.peakRollRate * Math.exp(-safeDt / 1.8));
+
+  // A cue can make rocking creaks rarer or more frequent (their wait runs slower or faster) or
+  // stop them. Knocks answer something that happened, so no cue touches those.
+  var often = ambienceRate("creaks");
+  c.weakCooldownUntil -= safeDt * (often - 1);
+  c.strongCooldownUntil -= safeDt * (often - 1);
+  if (often <= 0) return;
 
   var nowSec = ctx.currentTime;
   if (nowSec < c.activeUntil) return;

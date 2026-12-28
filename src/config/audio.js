@@ -131,6 +131,26 @@ export var CREAK_IMPACT_PAN_MAX = 0.55;
 export var CREAK_PROP_GAIN_MIN = 0.36;
 export var CREAK_PROP_GAIN_MAX = 0.88;
 
+/* ================= Ambience cues (audio/ambienceCues.js) ================= */
+export var AMBIENCE_FADE_SEC = 3;        // unless the cue says otherwise
+export var AMBIENCE_AMOUNT_MAX = 4;      // however many cues ask for more
+
+/* ================= Gulls (audio/gulls.js) =================
+   gull_cry_01..05.mp3 are about -15 dB mean, gull_cry_soft_01..02.mp3 about -22 dB. */
+export var GULL_GAIN = 1.0;
+export var GULL_FIRST_WAIT_SEC = [15, 40];
+export var GULL_WAIT_SEC = [45, 150];    // from the end of a call to the next
+export var GULL_BACK_WAIT_SEC = [5, 20]; // after being turned off
+export var GULL_CRY_COUNT_ODDS = [0.2, 0.3, 0.3, 0.2];   // of 1, 2, 3 and 4 cries
+export var GULL_CRY_GAP_SEC = [0.06, 0.5];
+export var GULL_SOFT_CHANCE = 0.4;       // that a soft cry follows a full one
+export var GULL_PITCH = [0.92, 1.05];    // of a bird,
+export var GULL_PITCH_JITTER = 0.015;    // and between its cries
+export var GULL_DIST_M = 80;             // only for its direction; how far it sounds is below
+export var GULL_MAX_PAN = 0.7;
+export var GULL_NEAR = { gain: 0.15, cutoffHz: 5000 };
+export var GULL_FAR = { gain: 0.05, cutoffHz: 2200 };
+
 /* ================= Slice 3: impacts, slams & splashes =================
    Loudness-calibrated from volumedetect (mean / peak):
    - crate_impact_01..03.mp3:     -20.6/-19.5/-18.8 dB | -0.4/-2.4/-0.4 dB
@@ -381,6 +401,7 @@ export var audioTuning = {
   engineGain: AMBIENCE_ENGINE_GAIN,
   waterLapScale: 1.0,
   boatCreaksGain: BOAT_CREAKS_GAIN,
+  gullGain: GULL_GAIN,
   worldImpactsGain: WORLD_IMPACTS_GAIN,
   worldContinuousGain: WORLD_CONTINUOUS_GAIN,
   playerGain: PLAYER_SOUNDS_GAIN,
@@ -394,6 +415,7 @@ export function resetAudioTuning() {
   audioTuning.engineGain = AMBIENCE_ENGINE_GAIN;
   audioTuning.waterLapScale = 1.0;
   audioTuning.boatCreaksGain = BOAT_CREAKS_GAIN;
+  audioTuning.gullGain = GULL_GAIN;
   audioTuning.worldImpactsGain = WORLD_IMPACTS_GAIN;
   audioTuning.worldContinuousGain = WORLD_CONTINUOUS_GAIN;
   audioTuning.playerGain = PLAYER_SOUNDS_GAIN;
