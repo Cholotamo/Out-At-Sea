@@ -12,7 +12,7 @@ over something.
 - **The rail: over the sea or down at your feet?** You lean out only when your gaze came down across the sea to the
   rail. If it was already on the deck, you stay upright, also when you then walk up or turn to the rail. To see
   your feet after leaning out: look up or step back, then down again.
-- **Drawers (slice 2, simplified 2026-12-27):** the middle of the view on the inside of a drawer that is pulled right
+- **Drawers (simplified 2026-12-27):** the middle of the view on the inside of a drawer that is pulled right
   out, from close by, in front or beside it. Its front, the case top and the floor beside it do nothing. It starts at 90% open
   and lasts until it is less than 60% open, so that a little sliding in the swell does not matter.
 - **Not round corners.** Looking at a door frame does not say whether you want to see past it.
@@ -23,7 +23,7 @@ over something.
 - **The bow** (1.5 m): up on your toes, chin over the rail; a bit more of the near water. In between, in between.
 - **The stern** as at the bow, its rail being as high. Until v0.28.0 you could not get within a metre of it.
 - **Not right over the stem,** where the forestay would be in your face. A step to either side it works.
-- **In a drawer (slice 2)** one lean, forward and down, from the hips and without crouching; further down for a lower
+- **In a drawer** one lean, forward and down, from the hips and without crouching; further down for a lower
   drawer. First agreed were two, over the front and low in under the case, but measured, one shows nearly all of the floor.
 
 ## How it feels
@@ -54,10 +54,7 @@ over something.
   the other, each staying put in between.
 - **The solid body stays upright** at the feet, or it would snag on the rail and push drawers shut.
 
-## Slices
-
-1. The rail: view, hands and figure together.
-2. The drawers.
+## Where not
 
 Nothing else gets it (decided 2026-12-27): the fore hatch, the bunk, the table and the cupboards do not need it.
 

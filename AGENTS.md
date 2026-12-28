@@ -1,8 +1,14 @@
 # AGENTS.md
 
-Rules for AI agents and contributors working in **Out-At-Sea**.
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the directory map, state ownership,
-boot order, and mechanic-to-file index.
+Rules for AI agents and contributors working in **Out-At-Sea**. This file is all you need to start;
+the rest is read when the task calls for it.
+
+## Finding Code
+
+1. Search the table in [ARCHITECTURE.md](ARCHITECTURE.md): `grep -i pocket ARCHITECTURE.md` gives the files and the design note.
+2. Read the header of those files: `grep -A8 '@module' src/interaction/pocket.js`. Fields of shared state are described in `src/state/`.
+
+Boot order and the order within a frame are sections of ARCHITECTURE.md, for when you add a step to either.
 
 ## Source of Truth
 
@@ -52,19 +58,50 @@ The start screen shows the version, so the person testing knows which build they
 
 ## Design Notes
 
-Read the matching note before changing these areas; each records agreed decisions.
+What was agreed with the user, and what was tried and turned down. Read the one note for what you are changing, before changing it:
 
-- `docs/special-interactions.md`: objects acting on other objects, and why hold styles are left alone
-- `docs/cabin-design.md`: the cabin and its build slices
-- `docs/figure-design.md`: the NPC (active ragdoll), paused and only aboard with `?figure=1`, and the player's figure, which casts the player's shadow
-- `docs/peek-design.md`: leaning out over the rail and over open drawers by gaze alone
-- `docs/sitting-design.md`: sitting on the chair, at the table and in the open
-- `docs/book-design.md`: reading and writing: the notebook, the pen, and how letters are drawn
-- `docs/stress-cases.md`: several systems at once: what fluid means, the known failures, and how they are reported
-- `docs/performance.md`: speed, merged shadows, and what must never be merged
+| Changing | Read in `docs/` |
+| --- | --- |
+| The player's body or shadow, arms, a pose, the pocket, the camera's place, walking, the Character screen | `player-figure.md` (start: Adding a pose or action) |
+| The cabin room, steps, furniture, chair, light shafts, pillow, mug, can | `cabin-design.md` |
+| Drawers, use, lantern, lighter, oil, compass, glass sounds | `drawers-design.md` |
+| Notebook, pages, pen, letters | `book-design.md` |
+| Leaning over the rail or a drawer | `peek-design.md` |
+| Sitting down, seated, standing up | `sitting-design.md` |
+| One object acting on another, magnets, throwing doors, hold styles | `special-interactions.md` |
+| Anything drawn, shadows, speed | `performance.md` |
+| Two systems at once, or a fault that needs both | `stress-cases.md`: its rules and results, then only the case you need |
+| The NPC (`?figure=1`), paused | `npc.md`, only when asked to work on it |
+| Planning something new | `later.md` |
+
+Naming something, in code or to the user: look the word up in `CONTEXT.md` (`grep -A3 -i peek CONTEXT.md`).
+Sounds: `src/assets/sounds/README.md`. Character textures: `src/assets/character/README.md`.
+
+## Which Tests
+
+`npm run test:<name>`; besides parity, run those of what you changed. Each test file says at its top what it checks.
+
+| Changed | Tests |
+| --- | --- |
+| Player's body, arms, pocket, camera | `body`, `edge`, `postures`, `stress`, `pocket`, `bodyview`, `character` |
+| Holding, grab modes, throwing | `manip`, `carry`, `pocket`, `postures` |
+| Touch, joystick, menu | `touch`, `joystick`, `recovery`, `menu`, `stress` |
+| An object | the one named after it: `chair`, `pillow`, `small`, `lantern`, `lighter`, `oil`, `compass`, `drawers`, `door`; `magnets` |
+| Reading, writing | `book`, `writing` |
+| Sitting, peeking | `sit`, `peek`, `stress` |
+| Boat, collisions, pushing | `boat`, `tunnel`, `push`, `cabin` |
+| Shadows, drawing, sound | `shadows`, `lantern`, `audio` |
+
+`test:figure` is parked with the NPC.
 
 ## Documentation
 
-When changing files, state fields on `src/state/*`, boot order, or gameplay
-mechanics, update the relevant contextual docs (`ARCHITECTURE.md`, `README.md`, `CONTEXT.md` for terms,
-`src/assets/sounds/README.md` for sounds, and affected module header comments) in the same change.
+Each fact has one home. Put it there in the same change, and point to it from elsewhere instead of repeating it:
+
+- What a file does, its fields and settings: its header comment, or `src/state/`.
+- Where a mechanic lives: one short row in `ARCHITECTURE.md`.
+- What was agreed, why, and what was turned down: the design note. Replace what no longer holds; finished build steps go.
+- A word of ours: `CONTEXT.md`. Controls and address options: `README.md`. A sound file: the sounds README.
+
+`npm run test:parity` checks that files named in the docs exist, that every source file has a header, and that this file and
+`ARCHITECTURE.md` stay short.

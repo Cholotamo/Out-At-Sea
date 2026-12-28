@@ -72,7 +72,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
   the rail (`overTheRail()`), but the pocket waits for it at the plain place in front of the eyes
   (`pocketReadyAtHip()`), where it never comes.
 - **Fixed:** the pocket waits for the thing where the hand really takes it (`handPlace()`).
-- **Later (v0.32.3):** the arm folded backwards on the way to the pocket; see [the figure](figure-design.md). And about one
+- **Later (v0.32.3):** the arm folded backwards on the way to the pocket; see [the player's figure](player-figure.md). And about one
   time in five the mug was still refused at the bow: the high rail held it 1 cm too far off. That no longer counts (`besideRail()`).
 
 ### S3. Lean out with something held close, and come back

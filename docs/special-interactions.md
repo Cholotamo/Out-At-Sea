@@ -16,8 +16,7 @@ Design notes. Status: **chair and door built, phone verdict good (2026-12-24).**
 - **Nothing existing moves in.** Pocketing, the door and hatch latches, and
   bedding sounds stay as they are.
 - **Each special interaction says**: which object, which spot it fits, when it
-  takes hold, what it does, and what releases it. Next user: the lantern on
-  its roof hook (cabin slice 3c).
+  takes hold, what it does, and what releases it. How to: Adding another, below.
 
 ## First one: chair wedged against the cabin door
 
@@ -87,7 +86,7 @@ the target, ask how much of the tool the target has (`handOff()`, `drawAt()`), d
 (`drawTo()`), turn it by `prop.tip`, and act only once it is settled in place. Keep to one
 fixed, visible place on the target: pouring anywhere round the lantern felt wrong.
 
-**When a third held tool comes** (likely the can opener, [cabin-design.md](cabin-design.md)),
+**When a third held tool comes** (likely the can opener, [later.md](later.md)),
 make that shared part general first, as its own change with no difference in feel:
 
 - Move `handOff()`, `drawAt()`, `drawTo()` and `DRAW` out of the lantern's files into their own.

@@ -3,6 +3,8 @@
  * The figure: its limbs and joints, measured standing upright in metres from the
  * floor between its feet, facing -z like the player, its eyes at the player's
  * eye height (EYE, 1.65). One list drives what is drawn, collided and jointed.
+ *
+ * `FIGURE_*` is the NPC; `PLAYER_FIGURE` the player's own body.
  */
 
 import { DECK_WORLD_Y } from "./boat.js";

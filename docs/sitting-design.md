@@ -1,6 +1,6 @@
 # Sitting
 
-Agreed 2026-12-27. Status: **done: slice 1 (v0.31.0) and slice 2 (v0.32.0), both accepted.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-27. Status: **done and accepted (v0.31.0, v0.32.0).** Words are defined in [CONTEXT.md](../CONTEXT.md).
 Numbers are starting points, to be tuned on the phone.
 
 ## What brings it on
@@ -63,11 +63,6 @@ One fluid motion of about 2 s, not a chain of separate steps:
 Sounds the game already has: the scrape, a soft wooden creak or knock as the weight lands, a rustle. New recordings
 only if those disappoint on the phone.
 
-## Slices
-
-1. Sitting down, seated, standing up, cancelling. **Built (v0.31.0).**
-2. The player's figure sits too, in its shadow and in the body view. **Built (v0.32.0).**
-
 ## Learned while building
 
 - **The eyes follow on a spring, the motion only says how far down they should be.** That is why it can turn round
@@ -80,7 +75,7 @@ only if those disappoint on the phone.
   20 cm too far.
 - **A stick held since before the tap does not count** until it has been let go, or walking up and tapping would call it off.
 
-## The figure, seated (slice 2)
+## The figure, seated
 
 - It follows `player.sit` alone, so it turns round halfway along with the player, with no motion of its own to undo.
 - **Hips are put on the seat, not hung from the eyes** as when standing; the trunk bends as far as brings the head near

@@ -1,7 +1,7 @@
 /**
  * @module config/lantern
  * The cabin lantern: size, roof hook, light, and the dithered edge every shadow
- * shares (see docs/cabin-design.md). Metres, boat-local where it is a place.
+ * shares (see docs/drawers-design.md). Metres, boat-local where it is a place.
  */
 
 import { CABIN_CEILING_Y } from "./cabin.js";

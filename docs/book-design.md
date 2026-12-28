@@ -1,6 +1,6 @@
 # Books: reading and writing
 
-Agreed 2026-12-28. Status: **slice 1, the throwaway test, accepted 2026-12-28; slice 2, reading (v0.33.0), too. Slice 3, the pen and writing, built in v0.34.0; phone verdict pending.**
+Agreed 2026-12-28, built and accepted (v0.33.0 to v0.34.1).
 
 The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
 
@@ -30,7 +30,7 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 
 ## The pages
 
-- **Drawn at 240 lines like everything else,** in a pixel font, square to the eye. Slice 1 tests whether that can be read.
+- **Drawn at 240 lines like everything else,** in a pixel font, square to the eye. That can be read, also in the swell.
 - **Two pages side by side,** for a phone held sideways. Held upright they are cut off at the sides; nothing is done about it, and
   nobody is told to turn the phone.
 - **40 pages, each a sheet of its own.** Text put in the middle never moves another page. A full left page goes on at the top of the
@@ -103,12 +103,8 @@ the keyboard, each key just itself (two spaces are two spaces), and the arrow ke
 Nothing is saved yet: a reload empties the notebook. The text is plain data per page, so that saving can be added. Lost overboard, the
 notebook comes back dry with its writing. A phone call loses only the unfinished letter.
 
-## Slices
+## Trying it out
 
-A phone check after each.
-
-1. A throwaway test: can text be read at 240 lines in the swell, and is handwriting understood? Both yes. Its last version is in commit f3d7679, `prototypes/book/`; it could also collect a player's own handwriting (Practice), if letters ever have to be learnt again.
-2. Reading: open, turn, shut, pocket, be interrupted.
-3. The pen and writing, and typing on PC.
+A throwaway test came first: is the text readable, and is handwriting understood? Both yes. Its last version is in commit f3d7679, `prototypes/book/`; it could also collect a player's own handwriting (Practice), if letters ever have to be learnt again.
 
 Later: saving, and printed books (a logbook, a manual), which read the same but cannot be written in.

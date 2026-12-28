@@ -7,6 +7,8 @@
  * `player.peek` holds where the eyes are from where they would be upright (boat-local `x`, `y`, `z`),
  * `by` (0..1) how much of a full peek that is, `tip` how far the figure bends, `toes` how far its feet tip up and `rail` which rail.
  * Everything that starts from the eyes adds `peekWorld()`, which has the swing of the neck in it too (player/neck.js); the feet and the solid body stay put.
+ *
+ * On a hold: `outboard` and `beyond`, held out over the rail; `lean`, where the eyes were as something was taken.
  */
 
 import { EYE } from "../config/boat.js";

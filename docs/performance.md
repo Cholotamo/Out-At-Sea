@@ -3,7 +3,7 @@
 Agreed 2026-12-24. Runs well on an iPhone 18 Pro Max at v0.4.0, before this work.
 
 - **The picture never changes for speed.** Only the automatic shadow quality steps
-  (`docs/cabin-design.md`, Lantern) may lower anything, and only while the game is slow.
+  (`docs/drawers-design.md`, Lantern) may lower anything, and only while the game is slow.
 - **Shadows are merged.** The number of separate draws is what costs a phone, and
   shadows need only shape. The fixed boat casts from a few shared blocks, and each
   door, hatch and loose thing from one shape that moves with it.

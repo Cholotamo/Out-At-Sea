@@ -1,6 +1,6 @@
 /**
  * Turns motion-capture recordings (BVH, from the CMU database; see
- * docs/figure-design.md for the source and its terms) into poses of the figure:
+ * docs/npc.md for the source and its terms) into poses of the figure:
  * where its hips are and how each of its thirteen limbs is turned.
  *
  * The recordings start with a T-pose, which is the common reference: how far a

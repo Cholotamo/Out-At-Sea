@@ -4,6 +4,8 @@
  * the shafts and one point cloud for the dust; everything live happens in the
  * shaders, which read the same sun direction and shadow map as the sun patches,
  * so a shaft always meets its patch and is cut off by whatever blocks the sun.
+ *
+ * Hands reach through them: `userData.intangible` keeps a mesh out of `grabOccluders`.
  */
 
 import { THREE } from "../lib/three.js";

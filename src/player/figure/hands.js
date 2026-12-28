@@ -3,6 +3,9 @@
  * Where the hands of the player's figure go, and how far its body leans, turns and crouches to get
  * them there. It only follows: a held object is wherever physics and the player's reach have it, and
  * the figure makes do. Positions are world directions from the floor point the player stands at.
+ *
+ * A throw marks its hold `thrown` for the follow-through; until pocketing has finished, the hand stays with
+ * `pocketAnims[side].hold`. Leaning stops at colliders not marked `low`.
  */
 
 import { THREE } from "../../lib/three.js";

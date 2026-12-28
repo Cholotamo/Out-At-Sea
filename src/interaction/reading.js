@@ -6,6 +6,10 @@
  * stays in the hand all along, held up like the compass (interaction/heldUp.js):
  * only what is seen of it is moved, onto whole lines of the picture, so that text
  * can be read. With the pen in the other hand: interaction/writing.js.
+ *
+ * The view zooms in on the book (`notebook.zoom`, `notebook.away`; `sceneState.viewFov` is the view without it), held 35 cm off,
+ * nearer where a wall or table is in the way, so that a line of the page stays a line of the picture. Not with reduced
+ * motion. The picture's width is always even, or a page would not lie dot for dot on it.
  */
 
 import { THREE } from "../lib/three.js";

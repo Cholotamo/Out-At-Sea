@@ -2,6 +2,10 @@
  * @module physics/seat
  * The chair as something to sit on (docs/sitting-design.md): where it stands, where it fits, the hands and legs that
  * move it, and the player's weight on it. When to do what is up to player/sit.js.
+ *
+ * While `player.sit.want` is set, stepSeat() moves the chair instead of the hand; seated, it is a loose prop with the player's
+ * weight on it. `releaseGrace` keeps the body and the chair out of each other's way until clear; the table stays solid
+ * (`bodyRadius()`). Lost overboard, it is set straight down in its place, partly under the table (`tuning.startsUnder`).
  */
 
 import { THREE } from "../lib/three.js";

@@ -1,5 +1,5 @@
 /**
- * PARKED with the NPC (docs/figure-design.md): not run while it is paused, and not kept passing. How it falls and gets up
+ * PARKED with the NPC (docs/npc.md): not run while it is paused, and not kept passing. How it falls and gets up
  * is chaotic, so small changes elsewhere in the game flip some checks, and the first that fails hides those after it.
  * Taking the NPC up again starts here: let every group run and report, then see which failures are real.
  *
@@ -476,7 +476,7 @@ async function run() {
       out.twice = { order: F.order, held: t.holdList().length };
       tapAt('chest'); await wait(700); out.full = F.order; drop();
       // Walking as recorded: no stumbling, no foot sliding while it bears weight, a real stride, arms against legs.
-      // About one walk in twelve has a foot skid once (docs/figure-design.md), so a second try is allowed.
+      // About one walk in twelve has a foot skid once (docs/npc.md), so a second try is allowed.
       for (let tries = 0; tries < 2 && !(tries && out.gait.slide < 0.1); tries++) {
       stand(['left upper arm', 'right upper arm'], 0.4); at(-0.2, 10.6, 0, 0); until(() => F.braced, 1200); step(120);
       const g = out.gait = { stagger: 0, slide: 0, stride: 0, swing: 0, steps: 0 }; let bears = 0;
@@ -584,7 +584,7 @@ async function run() {
     assert.ok(!r.knocked.braced && r.again, JSON.stringify([r.knocked, r.again]));
     for (const [k, l] of Object.entries(r.lying)) assert.ok(l.up && l.took < 7 && l.stagger < 2, `gets up from its ${k} ${JSON.stringify(l)}`);
     assert.deepEqual([r.lying.back.how, r.lying.front.how], ['back', 'front'], 'the recording that fits how it lies');
-    // On its feet in time; by the hatch it may still trip over the edge and get up again (docs/figure-design.md).
+    // On its feet in time; by the hatch it may still trip over the edge and get up again (docs/npc.md).
     for (const [k, l] of Object.entries(r.loose)) assert.ok(l.took < 24.9 && l.wriggled && !l.wet, `wriggles off the ${k} ${JSON.stringify(l)}`);
     assert.ok(!r.roof.wriggled && r.roof.y > 3.5, `stays on the roof ${JSON.stringify(r.roof)}`);
     assert.ok(r.rail.up && r.rail.wriggled && !r.rail.wet, `in from the rail ${JSON.stringify(r.rail)}`);

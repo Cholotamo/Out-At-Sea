@@ -1,7 +1,7 @@
 /**
  * @module player/neck
  * The eyes sit in front of the neck and above it, so looking up and down swings them round it, as in a real head
- * (docs/figure-design.md): down, they go forward and lower. Only the gaze does this, never what the body is doing.
+ * (docs/player-figure.md): down, they go forward and lower. Only the gaze does this, never what the body is doing.
  * Looking level, they are where they are measured from: EYE above the feet, right over them.
  */
 

@@ -6,6 +6,8 @@
  *
  * Turning to you is only part of being pulled in. Rotated once it is up, it stays
  * as it was turned until it has been lowered.
+ *
+ * `tuning.heldUp`: `from` which depth, `slack`, `below` the middle of the view (m). On the hold: `heldUp`, `turnedUp`.
  */
 
 import { THREE } from "../lib/three.js";

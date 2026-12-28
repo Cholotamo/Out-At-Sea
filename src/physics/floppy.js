@@ -4,6 +4,9 @@
  * skin. Code that moves bodies goes over `partsOf(prop)`: the pieces of a floppy
  * object, or the prop itself, which has the same fields. `prop.body` is the
  * piece in the hand, and the middle one the rest of the time.
+ *
+ * Weight, limpness and colour can change while running: the colliders' mass (with `prop.mass`), each hinge's
+ * `configureMotorPosition` and `cueMats[0]`.
  */
 
 import { THREE } from "../lib/three.js";

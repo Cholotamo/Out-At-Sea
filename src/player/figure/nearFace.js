@@ -1,6 +1,6 @@
 /**
  * @module player/figure/nearFace
- * What is held close is held before the face of the player's figure, not before the camera (docs/figure-design.md).
+ * What is held close is held before the face of the player's figure, not before the camera (docs/player-figure.md).
  * Mostly those are the same; but bent over a drawer the figure's head is far below the camera, and a book read
  * then went through it. Only the body's hand, its shadow and the body view see it there: the first-person view,
  * and the thing itself, stay as they are.

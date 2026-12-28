@@ -1,5 +1,5 @@
 /**
- * Every place an animation takes, in every posture of the body (docs/figure-design.md): pocketing and taking out, a compass,
+ * Every place an animation takes, in every posture of the body (docs/player-figure.md): pocketing and taking out, a compass,
  * book, pen or lighter held close, carrying everything aboard, and throwing, with either hand; standing, looking down and up, peeking into and holding each drawer, a low thing in the other
  * hand, seated, and over the rail. And the ways between them, and two things at once: wiping, hand to hand, lighting and filling a lantern. Against the built ./index.html?test=1, on a clock of its own.
  * `npm run test:postures`; `-- pocket` or `-- peek` for some of them, `-- motion` for the ways between, `-- table` for all numbers, `-- both` for everything in both hands.
@@ -198,7 +198,7 @@ const armBad = ([out, up, back, hand], across = LIMITS.across) => out < Math.min
 /** On the way, in m; `across`: an upper arm further across the chest than its hand. */
 const MOVING = { across: -0.2, behind: 3, trunk: 5, head: 0.13, arm: 1, face: 0.08, cross: 3, elbow: 0.2, hand: 0.2 };
 /**
- * Known and left as they are (docs/figure-design.md): only seen in the shadow. `but` is how far each may go: clearly worse, it fails.
+ * Known and left as they are (docs/player-figure.md): only seen in the shadow. `but` is how far each may go: clearly worse, it fails.
  */
 const KNOWN = [
   { what: /lighting the lantern in the other hand|filling the lantern in the other hand/, but: { cross: 260 }, why: 'the arms may pass through each other', is: (r) => r.cross > MOVING.cross },

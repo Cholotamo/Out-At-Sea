@@ -1,7 +1,7 @@
 /**
  * @module player/figure
  * The player's figure: the player's own body, seen only by the shadow it casts. It is posed anew every
- * frame from what the player does, has no physics, and moves nothing else (docs/figure-design.md).
+ * frame from what the player does, has no physics, and moves nothing else (docs/player-figure.md).
  * Its shape is a character model (character/), one mesh, so its shadow is one
  * draw. `?body=1` also shows it, only to the body view's camera (player/bodyView.js), for testing.
  *

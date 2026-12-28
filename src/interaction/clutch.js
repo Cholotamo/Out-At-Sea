@@ -3,6 +3,8 @@
  * Rotate / window-wipe / table-wipe clutch modes, soft manipulation bounds,
  * viewport & deck/ceiling offset clamping, player-yaw-space gripped-tool
  * clutch accumulation, and capped torque rotation spring.
+ *
+ * The player's word for these is grab mode (CONTEXT.md); "clutch" is from an older gesture.
  */
 
 import { THREE } from "../lib/three.js";

@@ -1,7 +1,7 @@
 /**
  * @module player/figure/places
  * Places on the body of the player's figure, in the world, for whatever an animation moves to or from it
- * (docs/figure-design.md). They go along as it bends, turns, crouches or sits; one taken from the camera or the
+ * (docs/player-figure.md). They go along as it bends, turns, crouches or sits; one taken from the camera or the
  * floor under the player does not. As it was last posed: a frame old for what moves before it does.
  */
 
