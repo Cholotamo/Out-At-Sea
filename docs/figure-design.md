@@ -347,7 +347,7 @@ Agreed:
   - Hanging it on the animated head was turned down: grabbing a low drawer would drop the view 70 cm, every lean would sway
     it, and the body follows what is held, which follows the camera. Camera movement stays deliberate.
   - Looking up, only half of it: the back bends for the rest, or the eyes would go into the wall behind.
-  - In a peek the bending back moves the eyes instead. A held door or drawer does not notice it.
+  - Over the rail the bending back moves the eyes instead; over a drawer they still go down with the nod. A held door or drawer does not notice it.
 - **What is held close is before its own face, not before the camera** (agreed 2026-12-28, v0.36.0, `nearFace.js`). Holding a
   low drawer its head is up to 90 cm from the camera, which stays up, and a book read then went through it. Only the hand,
   the shadow and the body view have it there, so its shadow can be half a metre from where the thing really is.

@@ -14,10 +14,11 @@ export function neckSwing() {
   var a = player.pitch * (player.pitch > 0 ? NECK_BACK : 1), c = Math.cos(a), s = Math.sin(a);
   return { ahead: N.ahead * c - N.up * s - N.ahead, up: N.up * c + N.ahead * s - N.up };
 }
-/** The same now. Peeking, the bending back takes the eyes where they go instead. */
+/** The same now. Peeking, the bending back takes the eyes where they go instead; but over a drawer the head still nods,
+ * and they go down with it. */
 export function neckNow() {
-  var n = neckSwing(), share = (1 - Math.max(0, Math.min(1, player.peek.by))) * (1 - player.peek.drawer.by);
-  return { ahead: n.ahead * share, up: n.up * share };
+  var n = neckSwing(), share = 1 - Math.max(0, Math.min(1, player.peek.by));
+  return { ahead: n.ahead * share * (1 - player.peek.drawer.by), up: n.up * share };
 }
 /** Such a swing in boat-local directions. */
 export function neckAboard(n) {

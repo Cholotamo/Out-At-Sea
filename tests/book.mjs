@@ -175,6 +175,16 @@ try {
     const d = k.fixture('middle drawer'); k.drop(); k.stand(0.62, d.joint.anchor.z, k.S, -0.75); k.run(200);
     { let hit = null; for (let y = -0.95; y < 0.95 && !hit; y += 0.02) for (let x = -0.3; x < 0.3 && !hit; x += 0.05) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; } t.grabProp(hit, 'touch', -1); }
     k.run(500); k.give('notebook', 1); k.pinch(120, 300); k.run(1000); o.drawer = { ...now(), both: t.holdList().length };
+    // Peeking into it, the camera nods along with the head.
+    o.peek = {}; for (const n of ['notebook', 'compass']) {
+      k.drop(); ['notebook', 'compass'].forEach((q) => t.respawnProp(k.prop(q))); k.stand(0.75, d.joint.anchor.z, k.S, -0.2);
+      const a = d.joint.anchor; d.latchEngaged = false; d.body.setTranslation({ x: a.x - 0.35, y: a.y, z: a.z }, true); d.body.setLinvel({ x: 0, y: 0, z: 0 }, true); k.run(200);
+      k.give(n, 1); k.run(700, (u) => { P.pitch = -0.2 - 0.95 * u; }); k.pinch(120, 300); k.run(1000);
+      const f = face(); o.peek[n] = { by: P.peek.drawer.by, apart: f.distanceTo(S.camera.position), face: f.distanceTo(t.heldPoint(k.prop(n), O, new k.V())) };
+    }
+    k.drop(); k.stand(0.62, d.joint.anchor.z, k.S, -0.75); k.run(200);
+    { let hit = null; for (let y = -0.95; y < 0.95 && !hit; y += 0.02) for (let x = -0.3; x < 0.3 && !hit; x += 0.05) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; } t.grabProp(hit, 'touch', -1); }
+    k.run(500); k.give('notebook', 1); k.pinch(120, 300); k.run(1000);
     const p0 = g.position.clone(); let mid = null; t.drawAsHeld(() => { mid = g.position.clone(); }); o.drawn = { by: mid.distanceTo(p0), back: g.position.distanceTo(p0) };
     return o;
   })];
@@ -202,6 +212,7 @@ try {
   check(open(d.plain) && Math.abs(d.plain.far - 0.35) < 0.02 && d.plain.fov < 40 && d.jump < 6 && Math.abs(d.shut.fov - 72) < 1e-6 && d.plain.face > 0.3 && d.plain.face < 0.42 && d.plain.arm < 0.65, 'the view closes in, so that it is held a natural way off; and opens again', [d.plain, d.jump, d.shut]);
   check(open(d.wall) && d.wall.far < 0.33 && d.wall.far > 0.13 && !d.hidden, 'at a wall it is held nearer, never in the wall', [d.wall, d.hidden]);
   check(open(d.drawer) && d.drawer.both === 2 && d.drawer.apart > 0.3 && Math.abs(d.drawer.face - 0.36) < 0.05 && d.drawer.ahead > 0.9 && d.drawer.arm < 0.75 && d.drawn.by > 0.3 && d.drawn.back === 0, 'bent down to a drawer, the body has it before its own face, and only the body', [d.drawer, d.drawn]);
+  check(Object.values(d.peek).every((q) => q.by > 0.95 && q.apart < 0.08) && d.peek.notebook.face > 0.27 && d.peek.compass.face > 0.17, 'peeking into a drawer, the camera is at its face, and what it holds is well before it', d.peek);
   check(!errors.length, 'no errors', errors);
 } finally {
   await browser.close();

@@ -32,6 +32,9 @@ over something.
   slower and still works.
 - Along the rail you walk at half speed, still leaning out. Walking away is not slowed.
 
+- **Over a drawer the eyes also go down with the nod of the head** (2026-12-28, v0.36.1), up to 17 cm further, as they do standing.
+  Without it the figure's face was 20 cm under the camera, and a compass or book held close was nearly in it.
+
 ## Hands and body
 
 - **What you hold comes along,** the crate too. Reach is measured from the eyes, wherever they are. A held thing
