@@ -240,7 +240,7 @@ const CASES = [
     },
     judge: (r) => Object.entries(r).flatMap(([n, o]) => [
       [o.into === o.side && o.out && o.phase === 'seated', `${n}: goes in, comes out again, still seated ${say([o.into, o.out, o.phase])}`],
-      [Math.abs(o.y - o.hips) < 0.08 && o.aside * o.side > 0.1, `${n}: at the hip (${o.hips.toFixed(2)} m up), on its own side: ${say([o.y, o.aside])}`],
+      [Math.abs(o.y - o.hips) < 0.12 && o.aside * o.side > 0.1, `${n}: at the hip (${o.hips.toFixed(2)} m up), on its own side: ${say([o.y, o.aside])}`],
       ...fluid(o).map(([ok, why]) => [ok, `${n}: ${why}`])]) },
 
   { id: 'S12', name: 'Pocket something at full walk',

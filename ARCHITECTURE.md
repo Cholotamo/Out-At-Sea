@@ -131,6 +131,8 @@ src/
     bodyView.js               The body view (`?body=1`): a second, small picture of the figure, its camera and its own touches & mouse
     figure/                   (`rail.js`: its trunk and arms on the rail, not in it; `joints.js`: elbows only where a shoulder allows) The player's figure: posed each frame, seen only as the player's shadow (or in the body view)
       steps.js                Its feet, landing on the footfalls of `player.bobPhase` and on the treads, or stepping round while standing; which way the hips face
+      places.js               Places on its body, in the world, for what moves to or from it: the pocket on its hips
+      nearFace.js             What is held close, before its own face: for its hand, the shadows and the body view
       hands.js                What each hand holds and where (`tuning.handSpots`), how the body turns, leans and crouches for it, going down for what is taken, and following a throw through
       pose.js                 All limbs round those feet: eyes at the camera (seated, hips on the seat), arms swinging or on what is held, legs reaching the feet
       index.js                Its character model as one mesh for the shadow passes; `buildPlayerFigure()`, `updatePlayerFigure()`
@@ -170,7 +172,7 @@ src/
   interaction/
     handHelpers.js            Dual-hand queries, prop-aware depth bounds, freeHandSide(), setActiveHand(), pair sync, mode cues
     grab.js                   Ray picking, boat-local hatch cutout occlusion, floor reach, oblong assist, smooth far-grab reel-in, grab/release
-    pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the figure's hip, seated too; leaning out, things pass just over it), critically-damped spring anims, live tracking, interruptible aborts, retrieval
+    pocket.js                 Hip-pocket anchoring (`POCKET_AT`, on the hips of the player's figure however it stands or sits; leaning out, things pass just over it), critically-damped spring anims, live tracking, interruptible aborts, retrieval
     throw.js                  Pull-close full-range high-speed throw detector, boat-velocity-inheriting launcher, scroll/pinch depth target
     clutch.js                 Grab modes (window-wipe first / table-wipe / rotate; "clutch" in the code, after an older gesture), player-yaw-space tool turning, free vs constrained soft bounds, torque
     heldUp.js                 Held up: things that come before the eyes when pulled in (`tuning.heldUp`), and turn to face them

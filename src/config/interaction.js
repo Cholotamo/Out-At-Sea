@@ -22,11 +22,9 @@ export var DEPTH_MAX = 0.95;            // compact max carried depth for free pr
 export var CONSTRAINED_DEPTH_MIN = 0.55;
 export var CONSTRAINED_DEPTH_MAX = 1.5;
 
-// The hip pocket, from the floor under the player: `up`, out to its `side`, `ahead`. Things come over its
-// mouth (`over` above it) and shrink to `small` on the way in.
-export var POCKET_AT = { up: 0.92, side: 0.17, ahead: -0.05, over: 0.24, small: 0.35,
-  bowBack: 0.25,     // how far behind that when bowed to look straight down
-  seated: 0.62 };    // its height on a chair, instead of `up`
+// The hip pocket, from the middle of the hips of the player's figure: out to its `side`, `up` and `back`. Things come
+// over its mouth (that far `over`, `out` and `before` it) and shrink to `small` on the way in.
+export var POCKET_AT = { side: 0.17, up: -0.08, back: -0.1, over: 0.24, out: 0.05, before: 0.06, small: 0.35 };
 export var POCKET_OVERSHOOT = 0.55;       // m past the clamp to commit (~100px spread)
 export var POCKET_DWELL_MS = 200;         // at the clamp before commit seals
 export var POCKET_GAP_MS = 1200;          // pause restarts the dwell

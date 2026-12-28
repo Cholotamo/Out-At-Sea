@@ -103,7 +103,7 @@ try {
           o.apart = spot.distanceTo(k.local);
           const fore = F.pose.limbs[(k.handSide > 0 ? 'right' : 'left') + ' forearm'];
           const palm = new THREE.Vector3(0, -0.34 * fore.long, 0).applyQuaternion(fore.turn).add(fore.at).add(S.playerFigure.position);
-          o.off = Math.max(o.off, palm.distanceTo(q.group.localToWorld(spot)));
+          o.off = Math.max(o.off, palm.distanceTo(t.heldPoint(q, spot, new THREE.Vector3())));   // where the body holds it
         });
       }
       t.input.joyVec.z = t.input.joyVec.mag = 0;

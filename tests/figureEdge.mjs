@@ -94,8 +94,8 @@ function setup(rough) {
         m.back.push({ where, side, deep, kept: t.holdList().includes(h), far: V(at.x, at.y, at.z).distanceTo(t.eyePos()), size: h.prop.group.scale.x });
       }));
     },
-    // The pocket goes by the player's feet, which the boat carries about: the thing keeps to the player, not to the
-    // sea. Played by the game's own frame loop, for it has to be placed again after the boat has moved (`lag`).
+    // The pocket goes by the figure's hips, and those by the player's feet, which the boat carries about: the thing keeps to
+    // the player, not to the sea, but for the little the hips sway. Played by the game's own frame loop, for it has to be placed again after the boat has moved (`lag`).
     'held halfway into the pocket in the normal swell': () => {
       t.setSeaCalm(false); go(2.6, 9, 0, -0.3);
       const h = take('wrench', 0.45), least = t.reachLimits.depthMin;
@@ -210,7 +210,7 @@ try {
   const sway = r('held halfway into the pocket in the normal swell');
   assert.equal(sway.halfway, 480, 'it waits halfway');
   assert.ok(sway.feet > 0.1, `the boat carries the player about (${sway.feet})`);
-  assert.ok(sway.drift < 0.005 && sway.follow < 0.001 && sway.lag < 1e-6, `it keeps to the player, not a frame late, and the hand to it (${JSON.stringify(sway)})`);
+  assert.ok(sway.drift < 0.03 && sway.follow < 0.001 && sway.lag < 0.002, `it keeps to the player, not a frame late, and the hand to it (${JSON.stringify(sway)})`);
   assert.equal(r('a held thing put back where it belongs').held, 0);
   assert.equal(r('the crate in both hands, thrown').hands, 2);
   assert.equal(r('the chair and the pillow').held, 2);

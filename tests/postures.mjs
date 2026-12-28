@@ -32,7 +32,7 @@ function installPostures() {
     postures['holding, ' + r] = () => {
       const d = k.fixture(r); let hit = null; k.stand(0.62, d.joint.anchor.z, k.S, -0.75);
       for (const a of [-0.75, -1.1]) { P.pitch = a; k.run(30); for (let y = -0.95; y < 0.95 && !hit; y += 0.03) for (let x = -0.3; x < 0.3 && !hit; x += 0.1) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; } if (hit) break; }
-      if (hit) t.grabProp(hit, 'touch', -1); k.run(700);
+      if (!hit) throw new Error('no drawer to hold'); t.grabProp(hit, 'touch', -1); k.run(700);
     };
   }
   postures['a low bucket in the other hand'] = () => { k.stand(0.1, 2.4, 0, -0.95); k.give('bucket', -1, 1.2); k.run(500); };

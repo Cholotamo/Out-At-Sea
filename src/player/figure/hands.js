@@ -21,11 +21,11 @@ var UP = new V(0, 1, 0);
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
  * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, still coming off the rail; `capped`: it rested there a frame ago; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `pole`: which way its elbow points, from the chest, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
- * `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
+ * `fromHip`: it came out of the pocket; `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
   return { side: side, hold: null, spot: new V(), grip: null, onThigh: false, cap: null,
     t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(), lift: new V(), capped: false,
-    shoulder: new V(), goal: null, took: new V(), since: 9, on: P.handOn, thrown: null };
+    shoulder: new V(), goal: null, took: new V(), since: 9, fromHip: false, on: P.handOn, thrown: null };
 }
 /** `reach`: how far the shoulders go for it, turned with the view; `turn`: chest; `rise`: how
  * far above them it is; `tip`, `crouch`, `hips`: what comes of it. */
@@ -74,13 +74,15 @@ export function findGrips(hands, shoulder, feet, dt) {
       var dir = thrown.dir.clone().applyAxisAngle(UP, -player.yaw);
       if (dir.z < 0.2) hand.thrown = { by: thrown.strength, dir: dir };   // not a door flung open towards it
     }
-    hand.hold = hold;
+    hand.hold = hold; hand.fromHip = false;
     if (!hold) return;
     chooseSpot(hand, hold, hold.pairPartner && all[1 - i].hold === hold.pairPartner ? all[1 - i].spotOf : null);
     gripOf(hand.spot, hold.prop, feet, hand.took).applyAxisAngle(UP, -player.yaw);
     hand.since = 0;
     var anim = handState.pocketAnims[hand.side];
-    hand.on = anim && anim.dir === "out" ? P.handPocket : P.handOn;   // it hangs right by the pocket
+    // It hangs right by the pocket; bent over, further off.
+    hand.on = !(anim && anim.dir === "out") ? P.handOn : Math.min(P.handOn, Math.max(P.handPocket,
+      gripOf(hand.spot, hold.prop, feet, _p).distanceTo(hand.at) * P.handPocketFar));
   });
   all.forEach(function (hand) {
     hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V()) : null;
@@ -95,7 +97,11 @@ export function findGrips(hands, shoulder, feet, dt) {
     }
   }
   all.forEach(function (hand) {
-    if (hand.grip) {
+    var pocketing = handState.pocketAnims[hand.side];
+    // Its pocket is on the body: that never bends for it, or it would run after its own hip.
+    if (pocketing) { hand.goal = null; hand.fromHip = pocketing.dir === "out"; }
+    else if (hand.grip && hand.fromHip) hand.goal = (hand.goal || new V()).copy(hand.grip);
+    else if (hand.grip) {
       // Down to where the thing was, then up along with it: it is in the hand long before that.
       hand.goal = (hand.goal || new V()).copy(hand.took).applyAxisAngle(UP, player.yaw)
         .lerp(hand.grip, 1 - P.dipShare * (1 - smooth((hand.since - P.dipTime) / P.riseTime)));

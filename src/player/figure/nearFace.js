@@ -32,9 +32,11 @@ export function noteFace(head) {
 }
 
 function close(prop) {
-  var hold = prop.body && holdForProp(prop);
-  if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide || pocketAnimForProp(prop) || bodyPeek().by) return 0;
-  return smooth((P.faceFar - prop.group.position.distanceTo(eyePos())) / (P.faceFar - P.faceNear)) *
+  var anim = prop.body && pocketAnimForProp(prop), hold = anim ? anim.hold : prop.body && holdForProp(prop);
+  if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim || bodyPeek().by) return 0;
+  // The pocket is where it really is: on the way there it goes over to that.
+  var out = anim ? smooth(1 - anim.shownP) : 1;
+  return out * smooth((P.faceFar - prop.group.position.distanceTo(eyePos())) / (P.faceFar - P.faceNear)) *
     smooth((off.length() - P.faceOff[0]) / (P.faceOff[1] - P.faceOff[0]));
 }
 /** The light in the room comes from where it really is. */

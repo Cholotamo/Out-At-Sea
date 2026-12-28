@@ -151,6 +151,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 - **Failure:** it vanishes beside the ribs.
 - **Measured:** fails. The pocket stays 0.92 m above the floor; the seated hips are at 0.62 m. It only looks wrong.
 - **Fixed:** the pocket sits on the figure's hip there too, and faces the way the seat does.
+- **Later (v0.37.0):** it is on the hip in every posture, by belonging to the hips. Every other posture: `npm run test:postures`.
 
 ### S12. Pocket something at full walk
 - **Setup:** open deck, wrench or mug pulled in close.

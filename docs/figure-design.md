@@ -348,6 +348,19 @@ Agreed:
     it, and the body follows what is held, which follows the camera. Camera movement stays deliberate.
   - Looking up, only half of it: the back bends for the rest, or the eyes would go into the wall behind.
   - Over the rail the bending back moves the eyes instead; over a drawer they still go down with the nod. A held door or drawer does not notice it.
+- **Every place an animation goes to belongs to something, and is measured from that** (agreed 2026-12-28, v0.37.0; `npm run test:postures`).
+  A place taken from the camera, or from the floor under the player, only fits someone standing upright.
+
+  | Place | Belongs to |
+  | --- | --- |
+  | The pocket, and the way in and out | its hips (`places.js`) |
+  | What is held close, for its hand and shadow | its face (`nearFace.js`) |
+  | Carrying, throwing, what can be reached | the camera: that is how the player aims |
+  | Doors, drawers, the rail, the page under the pen, the fuse | that thing |
+
+- **There is one pocket, on its hip** (v0.37.0), in first person as well. It used to be at a fixed height under the camera: 25 cm off
+  the hip peeking into a drawer, up to 49 holding one. The body never bends towards its own pocket, or it would run after it.
+  On the way there a thing held before its face goes over to where it really is. An empty hand that hangs further from the pocket takes longer to reach it.
 - **What is held close is before its own face, not before the camera** (agreed 2026-12-28, v0.36.0, `nearFace.js`). Holding a
   low drawer its head is up to 90 cm from the camera, which stays up, and a book read then went through it. Only the hand,
   the shadow and the body view have it there, so its shadow can be half a metre from where the thing really is.

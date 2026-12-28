@@ -24,7 +24,6 @@ import {
   POCKET_START_OFF_TAU
 } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
-import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
@@ -41,7 +40,7 @@ import {
   pocketAnimForProp
 } from "./handHelpers.js";
 import { makeHold } from "./grab.js";
-import { bow } from "../player/figure/steps.js";
+import { alongHips, onHips } from "../player/figure/places.js";
 import { endClutch } from "./clutch.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
@@ -53,25 +52,14 @@ export function pocketForward() {
   return new THREE.Vector3(
     -Math.sin(player.yaw), 0, -Math.cos(player.yaw));
 }
-// Where the pocket is: on that hip, where the player's figure has it
-// too. Bowing to look straight down takes the hips back under the head.
-// Seated they are lower, and face the way the seat does.
+// Where the pocket is: on that hip of the player's figure, wherever that is as it bends, crouches or sits.
 export function pocketAnchorWorld(side) {
-  var feet = playerFeetWorld(), sit = player.sit, low = sit.low;
-  var turn = low ? sit.face + boatState.yaw - player.yaw : 0;
-  turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * low;
-  var up = new THREE.Vector3(0, 1, 0);
-  return new THREE.Vector3(feet.x, feet.y + POCKET_AT.up + (POCKET_AT.seated - POCKET_AT.up) * low, feet.z)
-    .addScaledVector(pocketRight().applyAxisAngle(up, turn), side * POCKET_AT.side)
-    .addScaledVector(pocketForward().applyAxisAngle(up, turn), POCKET_AT.ahead - POCKET_AT.bowBack * bow());
+  return onHips(new THREE.Vector3(side * POCKET_AT.side, POCKET_AT.up, POCKET_AT.back), new THREE.Vector3());
 }
 // Just over its mouth.
 function pocketMouthWorld(side) {
-  var at = pocketAnchorWorld(side)
-    .addScaledVector(pocketRight(), side * 0.05)
-    .addScaledVector(pocketForward(), 0.06);
-  at.y += POCKET_AT.over;
-  return at;
+  return onHips(new THREE.Vector3(side * (POCKET_AT.side + POCKET_AT.out), POCKET_AT.up + POCKET_AT.over,
+    POCKET_AT.back - POCKET_AT.before), new THREE.Vector3());
 }
 // Where the hand has a thing just before it goes in or after it comes out.
 // Leaning out, the hand itself is over the rail or in the wood of it: it is
@@ -133,17 +121,13 @@ function stepCritSpring(x, v, target, omega, dt) {
   return { x: nx, v: nv };
 }
 // The pose inside the pocket: a gripped tool dips
-// naturally head-down with +Z aligned to +pocketRight()
+// naturally head-down with +Z aligned to the right of the hips
 // so there is no ~180° twist around the shaft during
 // the slide; anything else keeps the pose it has.
 export function pocketPoseQuat(prop, side, fallback) {
   if (!prop.grip) return fallback.clone();
-  var fwd = pocketForward();
-  var right = pocketRight();
-  var xAxis = fwd.clone().multiplyScalar(0.28)
-    .add(new THREE.Vector3(0, -0.95, 0))
-    .addScaledVector(right, -side * 0.10)
-    .normalize();
+  var fwd = alongHips(new THREE.Vector3(0, 0, -1), new THREE.Vector3());
+  var xAxis = alongHips(new THREE.Vector3(-side * 0.10, -0.95, -0.28), new THREE.Vector3()).normalize();
   var zAxis = new THREE.Vector3().crossVectors(xAxis, fwd).normalize();
   var yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
   return new THREE.Quaternion().setFromRotationMatrix(

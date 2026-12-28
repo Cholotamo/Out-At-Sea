@@ -5,7 +5,7 @@
  * Its shape is a character model (character/), one mesh, so its shadow is one
  * draw. `?body=1` also shows it, only to the body view's camera (player/bodyView.js), for testing.
  *
- * Files in here use only the ones before them: steps (feet and hips), nearFace (what is held close, before
+ * Files in here use only the ones before them: steps (feet and hips), places (on its body, for others), nearFace (what is held close, before
  * its own face), hands (what they hold, and leaning for it), rail and joints (what stops its trunk and arms), pose (all limbs), index.
  */
 

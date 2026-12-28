@@ -348,7 +348,7 @@ export var PLAYER_FIGURE = {
   // Holding. Arms are comfortable up to `armEasy` metres; beyond, the shoulder turns, the body tips and
   // crouches as far as it may, a foot goes ahead, and the arm stretches for what is still left.
   spotNear: 0.24,        // a natural spot this close to where it was taken gets the hand
-  handOn: 0.16, handPocket: 0.05, handFar: 0.1, handOff: 0.45, uncross: 0.12,
+  handOn: 0.16, handPocket: 0.05, handPocketFar: 0.2, handFar: 0.1, handOff: 0.45, uncross: 0.12,
   armEasy: 0.58, armMost: 1.75, armMeets: 1.2, shoulderTurn: 0.45, turnTowards: 0.35, leanRate: 14, elbowRate: 12,
   elbowHeld: [0.4, -0.8, 0.6],       // the way the elbow points of an arm holding something, from the chest: aside, up, back
   rollIn: 1.6, rollOut: 1.15,           // rad an upper arm rolls about its length at most, forearm inwards and outwards (player/figure/joints.js)
@@ -360,7 +360,7 @@ export var PLAYER_FIGURE = {
   // After a throw the arm goes on out, `throwArm` metres long, then back; the body leans after it.
   throwOut: 0.12, throwBack: 0.5, throwArm: 0.62, throwLean: 0.24, throwBody: 0.45,
   faceNear: 0.4, faceFar: 0.75,   // m from the eyes: held this close it is all before the figure's own face, or none of it
-  faceOff: [0.15, 0.32],  // but not for a head swaying this little off the camera; wholly from this far off
+  faceOff: [0.06, 0.16],  // but not for a head swaying this little off the camera; wholly from this far off
   headRoom: 0.2, braceAhead: 0.22, braceBack: 0.05,
   armClear: 0.05,        // a free hand, and any elbow, keeps this far from walls
   airStretch: 1.04,      // a foot in the air comes along once its leg is this long
