@@ -133,6 +133,11 @@ function restSeated(side, thigh) {
   return boatLocalToWorldDir({ x: -s * T.ahead + c * side * T.aside, y: T.up, z: -c * T.ahead - s * side * T.aside });
 }
 
+/** How far a hand is up close before the face, 0..1: from its shoulder, in the chest's own directions. */
+function handUp(from) {
+  return smooth((from.y - P.elbowUpFrom) / (P.elbowUpBy - P.elbowUpFrom)) * smooth((P.elbowUpFar - from.length()) / (P.elbowUpFar - P.elbowUpNear));
+}
+
 /** Pose every limb for this frame. `feet`: where the player stands, in the world. */
 export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
@@ -271,7 +276,10 @@ export function poseBody(pose, steps, hands, feet, dt) {
     at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
     if (hand.cap) capElbow(elbow, foot.side).applyAxisAngle(UP, square);
     // From the chest, not the world: bent over, straight down would be in front of it.
-    else if (hand.grip) elbow.set(P.elbowHeld[0] * foot.side, P.elbowHeld[1], P.elbowHeld[2]).applyQuaternion(L.chest.turn)
+    else if (hand.grip) elbow.set(P.elbowHeld[0] * foot.side, P.elbowHeld[1], P.elbowHeld[2])
+      // Up before the face that is the way away from the hand: what is left of it would be across the chest, or behind.
+      .lerp(_v.set(P.elbowUp[0] * foot.side, P.elbowUp[1], P.elbowUp[2]), handUp(_w.copy(at).sub(upper.at).applyQuaternion(toChest)))
+      .applyQuaternion(L.chest.turn)
       // Reaching out over the rail the elbow comes up and out to its side.
       .lerp(_p.set(P.elbowOver[0] * foot.side, P.elbowOver[1], 0).applyAxisAngle(UP, square), overTheEdge(upper.at, at));
     var top = upper.at.clone(), end = at.clone(), share = 1 - Math.exp(-dt * P.elbowRate * (hand.cap ? 4 : 1));

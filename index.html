@@ -414,7 +414,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.37.0</div>
+      <div class="version" id="version">v0.37.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -12691,6 +12691,12 @@ three/build/three.module.js:
     elbowRate: 12,
     elbowHeld: [0.4, -0.8, 0.6],
     // the way the elbow points of an arm holding something, from the chest: aside, up, back
+    elbowUp: [0.6, -0.6, -0.4],
+    // and with the hand up close before the face: this far over the shoulder, and this near it, m
+    elbowUpFrom: -0.05,
+    elbowUpBy: 0.12,
+    elbowUpNear: 0.5,
+    elbowUpFar: 0.62,
     rollIn: 1.6,
     rollPlanted: 0.4,
     // that much more for an arm leaning on the rail: the body turns over it
@@ -25685,6 +25691,9 @@ three/build/three.module.js:
     if (!sit.plan.table) return new V$2(0, -THIGH * PLAYER_FIGURE.sitThigh, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at);
     return boatLocalToWorldDir({ x: -s * T2.ahead + c * side2 * T2.aside, y: T2.up, z: -c * T2.ahead - s * side2 * T2.aside });
   }
+  function handUp(from) {
+    return smooth$1((from.y - PLAYER_FIGURE.elbowUpFrom) / (PLAYER_FIGURE.elbowUpBy - PLAYER_FIGURE.elbowUpFrom)) * smooth$1((PLAYER_FIGURE.elbowUpFar - from.length()) / (PLAYER_FIGURE.elbowUpFar - PLAYER_FIGURE.elbowUpNear));
+  }
   function poseBody(pose, steps, hands, feet, dt) {
     recorded(pose, steps, dt);
     var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view2 = player.yaw;
@@ -25814,7 +25823,7 @@ three/build/three.module.js:
       var sea = new V$2(0, 0, -1).applyAxisAngle(UP$1, square);
       at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
       if (hand.cap) capElbow(elbow, foot2.side).applyAxisAngle(UP$1, square);
-      else if (hand.grip) elbow.set(PLAYER_FIGURE.elbowHeld[0] * foot2.side, PLAYER_FIGURE.elbowHeld[1], PLAYER_FIGURE.elbowHeld[2]).applyQuaternion(L.chest.turn).lerp(_p$1.set(PLAYER_FIGURE.elbowOver[0] * foot2.side, PLAYER_FIGURE.elbowOver[1], 0).applyAxisAngle(UP$1, square), overTheEdge(upper.at, at));
+      else if (hand.grip) elbow.set(PLAYER_FIGURE.elbowHeld[0] * foot2.side, PLAYER_FIGURE.elbowHeld[1], PLAYER_FIGURE.elbowHeld[2]).lerp(_v.set(PLAYER_FIGURE.elbowUp[0] * foot2.side, PLAYER_FIGURE.elbowUp[1], PLAYER_FIGURE.elbowUp[2]), handUp(_w.copy(at).sub(upper.at).applyQuaternion(toChest))).applyQuaternion(L.chest.turn).lerp(_p$1.set(PLAYER_FIGURE.elbowOver[0] * foot2.side, PLAYER_FIGURE.elbowOver[1], 0).applyAxisAngle(UP$1, square), overTheEdge(upper.at, at));
       var top = upper.at.clone(), end = at.clone(), share = 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate * (hand.cap ? 4 : 1));
       hand.pole.applyQuaternion(L.chest.turn);
       if (hand.capped && !hand.cap) hand.pole.copy(hand.elbow).sub(top);

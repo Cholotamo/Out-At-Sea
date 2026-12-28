@@ -358,6 +358,9 @@ Agreed:
   | Carrying, throwing, what can be reached | the camera: that is how the player aims |
   | Doors, drawers, the rail, the page under the pen, the fuse | that thing |
 
+- **With its hand up before its face the elbow goes out and forward, not back** (v0.37.1, `elbowUp`). An elbow that wants down and
+  back is right for carrying, but up there that is the way away from the hand: what was left of it put the upper arm across the
+  chest and, looking up with the compass, behind its neck. Compass, book, pen and lighter are tested in every posture (`npm run test:postures`).
 - **There is one pocket, on its hip** (v0.37.0), in first person as well. It used to be at a fixed height under the camera: 25 cm off
   the hip peeking into a drawer, up to 49 holding one. The body never bends towards its own pocket, or it would run after it.
   On the way there a thing held before its face goes over to where it really is. An empty hand that hangs further from the pocket takes longer to reach it.

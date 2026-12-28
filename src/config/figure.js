@@ -351,6 +351,8 @@ export var PLAYER_FIGURE = {
   handOn: 0.16, handPocket: 0.05, handPocketFar: 0.2, handFar: 0.1, handOff: 0.45, uncross: 0.12,
   armEasy: 0.58, armMost: 1.75, armMeets: 1.2, shoulderTurn: 0.45, turnTowards: 0.35, leanRate: 14, elbowRate: 12,
   elbowHeld: [0.4, -0.8, 0.6],       // the way the elbow points of an arm holding something, from the chest: aside, up, back
+  elbowUp: [0.6, -0.6, -0.4],        // and with the hand up close before the face: this far over the shoulder, and this near it, m
+  elbowUpFrom: -0.05, elbowUpBy: 0.12, elbowUpNear: 0.5, elbowUpFar: 0.62,
   rollIn: 1.6, rollOut: 1.15,           // rad an upper arm rolls about its length at most, forearm inwards and outwards (player/figure/joints.js)
   rollPlanted: 0.4,      // that much more for an arm leaning on the rail: the body turns over it
   elbowSpin: 20,         // rad/s an elbow swings round the line from shoulder to hand at most
