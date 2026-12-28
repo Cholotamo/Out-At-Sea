@@ -49,7 +49,7 @@ export var DRAWER_SHUT_KEEP = 0.75;
 export var DRAWER_SHUT_WAIT_S = 0.6;       // first a slam tumbles it about
 
 /* ================= Notebook (loose prop) =================
-   A closed pocket book, lying flat: x across, y thick, z tall. */
+   A closed pocket book, lying flat, its cover up: x tall (+x is the top), y thick, z across. */
 export var NOTEBOOK = { w: 0.14, h: 0.022, d: 0.2, mass: 0.28 };
 /** In the middle drawer, from the middle of its floor. */
-export var NOTEBOOK_SPAWN = { drawer: "middle drawer", x: -0.06, z: 0.12, yaw: 1.75 };
+export var NOTEBOOK_SPAWN = { drawer: "middle drawer", x: -0.06, z: 0.12, yaw: 1.75 + Math.PI / 2 };

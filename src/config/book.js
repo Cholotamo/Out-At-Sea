@@ -1,0 +1,38 @@
+/**
+ * @module config/book
+ * Books held up and read (interaction/reading.js, docs/book-design.md). A page is
+ * measured in lines, of the 240 the picture is drawn at: held up, one dot of the
+ * page is one dot of the picture. Seconds and metres otherwise.
+ */
+
+import { NOTEBOOK } from "./drawers.js";
+
+/** `rim`: how much taller the cover is than the page, above and below, in lines. Lying behind, it shows less. */
+export var PAGE = { w: 148, h: 212, rim: 10, margin: 9, line: 10, count: 40 };
+/** Metres to a line. */
+export var LINE = NOTEBOOK.d / (PAGE.h + 2 * PAGE.rim);
+
+export var READING = {
+  settle: 0.08,          // right up this long before it opens
+  upTime: 0.35,          // to come square before the eyes, and back
+  lidTime: 0.4,          // to open or shut
+  lowered: 0.55,         // m from the eyes once shut
+  swayMost: 4,           // lines it moves in the view with the boat, at most
+  sway: 1.6              // lines per degree of roll or pitch
+};
+
+/** Two fingers, in screen px. The wheel's push: one notch is about 100. */
+export var BOOK_PINCH = { shut: 36, pocket: 24, drag: 14, wheelShut: 90, wheelRest: 300 };
+
+/** Turning a page by a bottom outer corner. Lines and lines/s; `fall`: page widths of arc a second, and per second. */
+export var PAGE_TURN = {
+  cornerW: 56, cornerH: 52, beyond: 45,   // where a finger takes hold: that far in, up, and outside the page
+  lift: 0.05,                             // of the way over, as soon as it is touched
+  follow: 0.035,                          // s behind the finger
+  flick: 240, flickLeast: 8,
+  fall: 2.2, fallGain: 9, fallMost: 5,
+  bend: 0.9, lag: 0.5, skew: 0.2,         // led by the corner, trailing as it falls, the corner ahead of the rest
+  shade: 0.24,                            // darker by this when it stands on edge
+  height: 0.45,                           // it stands up only this much, not into the eye
+  inAir: 4                                // pages falling at once
+};

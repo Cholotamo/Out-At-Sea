@@ -20,6 +20,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 ## Rules for this list
 
 - **Failures are reported first.** No new gestures, and no special case for one combination: a fix goes where the cause is.
+- Reading the notebook, with a hand full, seated, in the swell, knocked away or half way into the pocket: `npm run test:book`.
 - S1 to S12 are tested by `npm run test:stress` (`-- S3 S6` for some of them): the real main loop, with fingers on
   a phone-sized screen. It is not part of `test:parity`.
 - **What makes sense for a real person in an awkward spot is accepted,** even where it breaks a rule above.

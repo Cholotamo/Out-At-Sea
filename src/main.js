@@ -32,6 +32,7 @@ import { updatePlayer } from "./player/movement.js";
 import { syncBoatVisual } from "./physics/boatPhysics.js";
 import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
 import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
+import { updateReading } from "./interaction/reading.js";
 import { updateOilStream } from "./render/oilStream.js";
 import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
@@ -76,6 +77,7 @@ function animate() {
     updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
+    updateReading(dt);
     updatePlayerFigure(dt);
     aimBodyView(dt);
     updateGrabCue();

@@ -94,6 +94,10 @@ body:not(.touch) .touch-only, body.touch .desktop-only { display: none; }
 body.touch.playing #joystickZone,
 body.touch.playing #joystick { display: block; }
 
+/* While a book is read the whole screen is the book's. */
+body.reading #joystickZone, body.reading #joystick { display: none !important; }
+body.reading #stage { cursor: default; }
+
 /* ---------- Start menu ---------- */
 .overlay {
   position: fixed; inset: 0; z-index: 10;

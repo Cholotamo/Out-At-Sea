@@ -24,6 +24,7 @@ import {
   modeCueAlpha
 } from "./handHelpers.js";
 import { eyePos, floorReachAllowed, lookDir, pickProp } from "./grab.js";
+import { reading } from "./reading.js";
 
 export function initModeCue() {
   sceneState.modeCue = new THREE.Group();
@@ -147,7 +148,7 @@ export function updateGrabReticles() {
   [-1, 1].forEach(function (side) {
     var el = sceneState.grabReticles[side];
     var hold = handState.hands[side];
-    if (!hold) { el.className = "grabReticle"; return; }
+    if (!hold || reading()) { el.className = "grabReticle"; return; }
     // Rendered grab point: the held prop's interpolated
     // group transform applied to the grab's local point,
     // so the reticle rides the surface exactly as drawn,
@@ -174,7 +175,7 @@ export function updateGrabCue() {
   var cueProp = null, centrePick = null;
   // The pre-grab pulse lives while a hand is free to
   // take the thing; both hands full, nothing pulses.
-  if (physicsState.ready && runtimeState.started && freeHandSide(handState.activeHand)) {
+  if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
     centrePick = pickProp(0, 0);
     if (centrePick && !holdForProp(centrePick.prop) &&
         !(centrePick.prop.twoHanded && anyHeld())) {

@@ -93,6 +93,7 @@ import {
   endClutch,
   manipulationLimits
 } from "./interaction/clutch.js";
+import { updateReading } from "./interaction/reading.js";
 import { updateGrabCue } from "./interaction/cues.js";
 import { handleDoubleTap, pairDoubleTapAction } from "./input/touchGestures.js";
 import { startPlay } from "./startFlow.js";
@@ -212,6 +213,7 @@ export function installTestHook() {
       compass: worldState.compass,
       poseCompass: poseCompass,
       updateHeldTargetVelocity: updateHeldTargetVelocity,
+      notebook: worldState.notebook, updateReading: updateReading,
       updateLighterFlame: updateLighterFlame,
       colliders: worldState.colliders,
       sceneState: sceneState,

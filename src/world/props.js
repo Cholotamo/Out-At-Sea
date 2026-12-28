@@ -24,6 +24,7 @@ import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { DRAWER, DRAWER_NAMES, NOTEBOOK, NOTEBOOK_SPAWN, drawerAt } from "../config/drawers.js";
 import { DRAWER_FLOOR } from "./drawers.js";
+import { buildNotebookModel } from "./notebook.js";
 import { box, mergeGeos, part } from "./buildHelpers.js";
 
 export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
@@ -207,35 +208,24 @@ function buildCan() {
     })).restAngDamp = 0.3;   // settles after a good roll
 }
 
-// A closed pocket book: two boards and a spine round a block of pages. Its
-// thickness is local y, so it lies flat as it starts.
+// A pocket book. Pulled right in it is held up, and opens to be read: interaction/reading.js.
 function buildNotebook() {
-  var N = NOTEBOOK, board = 0.0025;
-  var coverMat = psxMaterial({ color: 0x37503f });
-  var pageMat = psxMaterial({ color: 0xe6dcc0 });
-  var bandMat = psxMaterial({ color: 0x8c3b2a });
-  var g = new THREE.Group();
-  function slab(w, h, d, x, y, z) {
-    return [new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeTranslation(x, y, z)];
-  }
-  part(g, mergeGeos([
-    slab(N.w, board, N.d, 0, N.h / 2 - board / 2, 0),
-    slab(N.w, board, N.d, 0, -N.h / 2 + board / 2, 0),
-    slab(board * 2, N.h - board, N.d, -N.w / 2 + board, 0, 0)
-  ]), coverMat, 0, 0, 0);
-  part(g, mergeGeos([slab(N.w - 0.009, N.h - 2 * board, N.d - 0.01, -0.001, 0, 0)]), pageMat, 0, 0, 0);
-  // An elastic keeps it shut.
-  part(g, mergeGeos([slab(0.007, N.h + 0.0016, N.d + 0.0016, N.w * 0.32, 0, 0)]), bandMat, 0, 0, 0);
+  var N = NOTEBOOK, g = new THREE.Group(), mats = buildNotebookModel(g);
   var S = NOTEBOOK_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
-  registerProp("notebook", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + N.h / 2 + 0.001, at.z + S.z), S.yaw, N.mass, [coverMat, pageMat, bandMat], {
+  worldState.notebook.prop = registerProp("notebook", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
+    at.y + DRAWER_FLOOR + N.h / 2 + 0.001, at.z + S.z), S.yaw, N.mass, mats, {
     sound: "book", pocketable: true, startsIn: S.drawer,
-    gravityComp: 0.4, handForceMul: 1, torqueMul: 0.06, throwMul: 1.0,
+    // Taken by the middle, like the compass, with its cover tipped towards you.
+    holdClass: "gripped-tool", minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.02, as: 0.6 },
+    grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.6, servoKd: 0.06, servoCap: 3,
+      headPitch: 0.6, pitchFollow: 0, outward: 0, roll: 0 },
+    handSpots: [new THREE.Vector3(-N.d * 0.3, 0, N.w * 0.4)],
+    gravityComp: 1, handForceMul: 1, torqueMul: 0.06, throwMul: 1.0,
     walkLoad: 0.01, heldAngDamp: 4,
     boundRadius: 0.14, releaseLinCap: 10, releaseAngCap: 12,
-    colliders: [{ half: { x: N.w / 2, y: N.h / 2, z: N.d / 2 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
+    colliders: [{ half: { x: N.d / 2, y: N.h / 2, z: N.w / 2 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
     colliderFriction: 0.5, colliderRestitution: 0.05,
-    pushHalf: { x: N.w / 2, y: N.h / 2, z: N.d / 2 },
+    pushHalf: { x: N.d / 2, y: N.h / 2, z: N.w / 2 },
     pushMu: 0.5, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.88, pushHeight: 0.02,
     buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.01, eqDraft: 0.02, linDrag: 3.8, angDrag: 4.2 }
   });

@@ -23,6 +23,7 @@ import { boatLocalToWorldDir } from "../physics/boatPhysics.js";
 import { besideRail } from "../player/peek.js";
 import { endClutch } from "./clutch.js";
 import { abortPocketScrub } from "./pocket.js";
+import { reading } from "./reading.js";
 
 // Is this hold mid pocket scrub/settle? Clutch,
 // throw, release and hand-passing all wait until
@@ -77,6 +78,7 @@ export function pocketReadyAtHip(hold) {
   if (hold.depth > minD + POCKET_DEPTH_EPS) {
     return false;
   }
+  if (hold.prop === worldState.notebook.prop) return reading();   // it opens first: the pull stops there
   var grab = hold.local.clone()
     .applyQuaternion(hold.prop.group.quaternion)
     .add(hold.prop.group.position);

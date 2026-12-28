@@ -1,6 +1,6 @@
 # Books: reading and writing
 
-Agreed 2026-12-28. Status: **design agreed; slice 1, a throwaway test, is on the phone. Reading at 240 lines is fine; recognition was too rough and is being made more lenient.** Words are defined in [CONTEXT.md](../CONTEXT.md).
+Agreed 2026-12-28. Status: **slice 1, the throwaway test, accepted 2026-12-28. Slice 2, reading, built in v0.33.0; phone verdict pending. Next: the pen and writing.** Words are defined in [CONTEXT.md](../CONTEXT.md).
 
 The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
 
@@ -10,6 +10,8 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
   into the pocket: lift the fingers and spread again for that.
 - **One clear pinch** shuts it and lowers it, and the usual gestures are back.
 - It opens where it was left.
+- Out of the pocket it comes open too, as the compass does. (built so in v0.33.0)
+- Held lower it is carried like a tool, by its middle, its cover tipped towards you.
 
 ## While reading
 
@@ -31,6 +33,12 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
   right one; when that is full the pen stops until the page is turned.
 - **Turning:** a finger on a bottom outer corner lifts the page and bends it along. Let go past halfway, or flicked, it falls over;
   otherwise back. Right is forward, left is back. A stroke begun on a corner is never a letter. Works with the other hand full or empty.
+
+- **Riffling:** up to four pages can be in the air at once, and one still falling can be caught again.
+- Each page has its number in the bottom outer corner, so that a blank book shows where you are.
+- The page that turns is a little darker while it stands on edge, or it could not be told from the one below.
+- It stays square and on whole lines of the picture, and moves by up to four of them with the boat. That is what keeps
+  letters clean: a page on half lines, or at a slant, breaks them up.
 
 ## Writing
 
@@ -76,7 +84,7 @@ A small thing for the pocket, in the middle drawer beside the notebook. It never
 
 ## On PC
 
-Scrolling opens, shuts and pockets, as for the compass. Corners are dragged with the mouse. With the pen in the other hand you type on
+Scrolling opens, shuts and pockets, as for the compass. Once open it stays in the hand without the mouse button, also after it is shut. Corners are dragged with the mouse. With the pen in the other hand you type on
 the keyboard. While reading, keys do nothing else: M does not mute, WASD does not walk.
 
 ## Kept or not

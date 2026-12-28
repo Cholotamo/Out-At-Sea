@@ -36,6 +36,7 @@ import {
   notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
+  notifyBookShut,
   resetImpactState,
   startImpacts,
   updateImpacts
@@ -45,7 +46,7 @@ import {
   stopAllContinuousVoices,
   updateContinuous
 } from "./continuous.js";
-import { startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
+import { playBookSound, startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
 export {
@@ -57,6 +58,8 @@ export {
   notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
+  notifyBookShut,
+  playBookSound,
   resetCreakCooldowns,
   resetImpactState,
   setAudioMuted,

@@ -22,6 +22,8 @@ import {
 } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import { applyClutchDrag } from "../interaction/clutch.js";
+import { reading } from "../interaction/reading.js";
+import { bookWheel } from "./bookInput.js";
 
 export function requestLock() {
   if (runtimeState.coarsePointer) return;
@@ -42,7 +44,7 @@ export function initMouse() {
     inputState.locked = document.pointerLockElement === sceneState.renderer.domElement;
   });
   document.addEventListener("mousemove", function (e) {
-    if (!inputState.locked || !runtimeState.started) return;
+    if (!inputState.locked || !runtimeState.started || reading()) return;
     // R clutch engaged: the mouse drags the prop in the
     // current mode, not the camera. Releasing R hands look
     // straight back — pointer lock movement is relative,
@@ -77,6 +79,11 @@ export function initMouse() {
   });
 
   window.addEventListener("wheel", function (e) {
+    if (reading()) {
+      e.preventDefault();
+      bookWheel(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1))));
+      return;
+    }
     var wheelHold = activeHeld();
     if (!wheelHold) {
       // Empty active hand: scroll out to start

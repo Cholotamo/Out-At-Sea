@@ -19,7 +19,12 @@ export function installClock() {
     return clock.next;
   };
   window.clearTimeout = (id) => { if (!clock.timers.delete(id)) clear(id); };
-  clock.start = () => new Promise((done) => { clock.t = real(); clock.on = true; later(done, 200); });
+  // Not before the game's loop has come over to this clock, however busy the machine: else no frame would ever run.
+  clock.start = () => new Promise((done) => {
+    clock.t = real(); clock.on = true;
+    const wait = () => (clock.frames.length ? done() : later(wait, 20));
+    later(wait, 200);
+  });
   clock.frame = () => {
     clock.t += 1000 / 60;
     [...clock.timers].sort((a, b) => a[1].at - b[1].at).forEach(([id, v]) => { if (v.at <= clock.t && clock.timers.delete(id)) v.f(); });

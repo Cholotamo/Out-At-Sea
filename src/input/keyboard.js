@@ -10,6 +10,7 @@ import { inputState } from "../state/input.js";
 import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { abortPocketScrub } from "../interaction/pocket.js";
+import { reading } from "../interaction/reading.js";
 import { useHeld } from "../interaction/use.js";
 import { menuKey } from "../startFlow.js";
 import { toggleAudioMute } from "../audio/index.js";
@@ -17,6 +18,10 @@ import { toggleAudioMute } from "../audio/index.js";
 export function initKeyboard() {
   window.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
+    if (reading()) {   // the keys are the book's too; the browser's own shortcuts still work
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+      return;
+    }
     // In the menu these keys scroll the controls and press buttons.
     if (runtimeState.started && ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].indexOf(k) !== -1) e.preventDefault();
     inputState.keys[k] = true;

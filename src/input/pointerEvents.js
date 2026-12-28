@@ -22,6 +22,7 @@ import {
 } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import { applyClutchDrag, endClutch } from "../interaction/clutch.js";
+import { bookDown, bookMove, bookUp } from "./bookInput.js";
 import { clampPitch, requestLock } from "./mouse.js";
 import {
   beginPairTapCandidate,
@@ -30,6 +31,7 @@ import {
   endPairTapSuppression,
   gestureHold,
   inJoystickZone,
+  newTwoTouch,
   nonZoneTouchIds,
   noteTap,
   pairTapFingerUp,
@@ -41,6 +43,7 @@ import {
 
 var CLICK_MS = 220;
 export function endStagePointer(e, cancelled) {
+  if (bookUp(e, cancelled)) return;
   var wasMultiTouch = e.pointerType === "touch" &&
     nonZoneTouchIds().length > 1;
   var tap = inputState.tapPointers[e.pointerId];
@@ -136,6 +139,7 @@ export function endStagePointer(e, cancelled) {
 
 export function initPointerEvents() {
   sceneState.stage.addEventListener("pointerdown", function (e) {
+    if (bookDown(e)) return;
     if (e.pointerType === "touch") {
       document.body.classList.add("touch");
       runtimeState.lastInputTouch = true;
@@ -185,42 +189,7 @@ export function initPointerEvents() {
         if (runtimeState.started && !inputState.twoTouch && ids.length === 2) {
           var pa = inputState.touchPointers[ids[0]], pb = inputState.touchPointers[ids[1]];
           if (!pa.zone && !pb.zone) {
-            var now = performance.now();
-            var startDist = Math.hypot(pa.x - pb.x, pa.y - pb.y);
-            var startMidX = (pa.x + pb.x) / 2;
-            var startMidY = (pa.y + pb.y) / 2;
-            var initSample = {
-              t: now,
-              ax: pa.x, ay: pa.y,
-              bx: pb.x, by: pb.y,
-              dist: startDist,
-              midX: startMidX, midY: startMidY
-            };
-            inputState.twoTouch = {
-              a: ids[0], b: ids[1],
-              startA: { x: pa.x, y: pa.y },
-              startB: { x: pb.x, y: pb.y },
-              startMid: { x: startMidX, y: startMidY },
-              lastMid: { x: startMidX, y: startMidY },
-              startDist: startDist, lastDist: startDist,
-              mode: null, hasClassified: false,
-              holdRef: activeHeld(),
-              // Retrieval arms only when the gesture
-              // starts with the active hand empty and
-              // its pocket full: a gesture that
-              // pockets mid-way can never run on into
-              // pulling the thing straight back out.
-              // If the active hand is holding, the
-              // pinch binds to that held thing instead
-              // and never reaches into a pocket.
-              retrievalArmed: !activeHeld() &&
-                !!handState.pockets[handState.activeHand],
-              retrieval: { travel: 0, lastT: 0 },
-              formedT: now,
-              stillAnchor: initSample,
-              motionWindow: [initSample],
-              samples: [{ t: now, dist: startDist }]
-            };
+            inputState.twoTouch = newTwoTouch(ids[0], ids[1], activeHeld());
             inputState.dragged = true;   // look resumes rebased, never jumps
             beginPairTapCandidate(ids[0], ids[1], pa, pb, false);
           } else {
@@ -288,6 +257,7 @@ export function initPointerEvents() {
     try { sceneState.stage.setPointerCapture(e.pointerId); } catch (err) {}
   });
   sceneState.stage.addEventListener("pointermove", function (e) {
+    if (bookMove(e)) return;
     var tap = inputState.tapPointers[e.pointerId];
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 18) tap.moved = true;
     var tp = inputState.touchPointers[e.pointerId];

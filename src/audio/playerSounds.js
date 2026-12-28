@@ -3,6 +3,7 @@
  * Slice 5 player one-shots routed into `audioState.buses.playerBus` (terms in
  * CONTEXT.md):
  *   - `footsteps_wood_01..03.mp3`  footfalls, on deck and in the cabin
+ *   - `page_turn_01..03.mp3`      the notebook opened, its pages turned
  *   - `cloth_rustle_01.mp3`        a tool going into or out of a pocket, sitting down, standing up
  *   - `door_latch_click.mp3`       two clicks in one file: unlatch, then latch
  *
@@ -16,6 +17,9 @@
 import stepWood01Url from "../assets/sounds/player/footsteps_wood_01.mp3";
 import stepWood02Url from "../assets/sounds/player/footsteps_wood_02.mp3";
 import stepWood03Url from "../assets/sounds/player/footsteps_wood_03.mp3";
+import page01Url from "../assets/sounds/player/page_turn_01.mp3";
+import page02Url from "../assets/sounds/player/page_turn_02.mp3";
+import page03Url from "../assets/sounds/player/page_turn_03.mp3";
 import clothUrl from "../assets/sounds/player/cloth_rustle_01.mp3";
 import latchUrl from "../assets/sounds/door-hatch/door_latch_click.mp3";
 import { WALK } from "../config/boat.js";
@@ -44,6 +48,7 @@ import {
   RUSTLE_RMS,
   SIT_CREAK_GAIN,
   SIT_CREAK_RATE,
+  BOOK_SOUNDS,
   audioTuning
 } from "../config/audio.js";
 import { audioState } from "../state/audio.js";
@@ -60,6 +65,7 @@ var CLIPS = {
     urls: [stepWood01Url, stepWood02Url, stepWood03Url]
   },
   cloth: { keys: ["cloth_rustle"], urls: [clothUrl] },
+  page: { keys: ["page_turn_1", "page_turn_2", "page_turn_3"], urls: [page01Url, page02Url, page03Url] },
   latch: { keys: ["door_latch"], urls: [latchUrl] }
 };
 var SIDES = [-1, 1];
@@ -135,6 +141,14 @@ function playClip(bufferKey, clipKey, rmsLevel, opts) {
     pitchJitter: 0.05,
     gainJitter: 0.10
   });
+}
+
+/** `kind`: "open", "turn" a page or let it "drop" back. Shutting it is a thump (impacts.js). */
+export function playBookSound(kind) {
+  var ps = audioState.player, sound = BOOK_SOUNDS[kind];
+  if (!audioState.started || !audioState.playerBuffersReady) return;
+  var key = CLIPS.page.keys[pickVariant("page", CLIPS.page.keys)];
+  if (playClip(key, key, sound.level, { rate: sound.rate, pan: 0 })) ps.counts.page += 1;
 }
 
 function playFootstep(speed) {

@@ -65,6 +65,7 @@ import {
   IMPACT_BOOK_KNOCK_MUL,
   IMPACT_BOOK_KNOCK_RATE,
   IMPACT_BOOK_MUL,
+  BOOK_SHUT,
   IMPACT_BOOK_RATE,
   IMPACT_CHAIR_MUL,
   IMPACT_CHAIR_RATE,
@@ -589,6 +590,13 @@ export function notifyCompassLid(strength, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
     { rate: COMPASS_LID.pitch, label: "compassLid" });
+}
+
+/** The notebook shut in the hand: the thump it makes when it lands, soft. */
+export function notifyBookShut(localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("thump", BOOK_SHUT, computeImpactSpatial(localX, localZ, { localY: localY }),
+    { rate: IMPACT_BOOK_RATE, layerMul: IMPACT_BOOK_MUL, label: "bookShut" });
 }
 
 /** One soft tink of a bottle rolling. */

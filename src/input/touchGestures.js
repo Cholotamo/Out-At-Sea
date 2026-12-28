@@ -68,6 +68,35 @@ export function nonZoneTouchIds() {
     return !inputState.touchPointers[id].zone;
   });
 }
+/** A gesture of two stage fingers, undecided yet. `hold`: what the active hand holds, or null. */
+export function newTwoTouch(a, b, hold) {
+  var pa = inputState.touchPointers[a], pb = inputState.touchPointers[b];
+  var sample = makeMotionSample(pa, pb, performance.now());
+  return {
+    a: a, b: b,
+    startA: { x: pa.x, y: pa.y },
+    startB: { x: pb.x, y: pb.y },
+    startMid: { x: sample.midX, y: sample.midY },
+    lastMid: { x: sample.midX, y: sample.midY },
+    startDist: sample.dist, lastDist: sample.dist,
+    mode: null, hasClassified: false,
+    holdRef: hold,
+    // Retrieval arms only when the gesture
+    // starts with the active hand empty and
+    // its pocket full: a gesture that
+    // pockets mid-way can never run on into
+    // pulling the thing straight back out.
+    // If the active hand is holding, the
+    // pinch binds to that held thing instead
+    // and never reaches into a pocket.
+    retrievalArmed: !hold && !!handState.pockets[handState.activeHand],
+    retrieval: { travel: 0, lastT: 0 },
+    formedT: sample.t,
+    stillAnchor: sample,
+    motionWindow: [sample],
+    samples: [{ t: sample.t, dist: sample.dist }]
+  };
+}
 /* Pair-tap candidate lifecycle, shared by the three
    ways a pair can form: both fingers on the stage
    (the usual case, twoTouch suspends look), one

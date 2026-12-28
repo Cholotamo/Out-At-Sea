@@ -44,7 +44,8 @@ function onResize() {
   sceneState.camera.aspect = w / h;
   sceneState.camera.fov = sceneState.camera.aspect < 0.8 ? 78 : sceneState.camera.aspect < 1.2 ? 75 : 72;
   sceneState.camera.updateProjectionMatrix();
-  var rtW = Math.max(96, Math.min(640, Math.round(RT_H * sceneState.camera.aspect)));
+  // Even, so that the middle of the view lies between two dots: a page before the eyes needs that (interaction/reading.js).
+  var rtW = 2 * Math.round(Math.max(96, Math.min(640, RT_H * sceneState.camera.aspect)) / 2);
   sceneState.rt.setSize(rtW, RT_H);
   sceneState.SNAP.set(rtW / 2, RT_H / 2);
   sceneState.finalUniforms.uRtSize.value.set(rtW, RT_H);

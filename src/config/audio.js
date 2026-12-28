@@ -345,6 +345,11 @@ export var FOOTSTEP_CARRY_BOOST = 0.25;
 export var FOOTSTEP_CARRY_RATE_DROP = 0.06;
 
 export var RUSTLE_RMS = 0.028;
+/** The notebook in your hands (page_turn_01..03.mp3): how loud its loudest moment is, how fast. */
+export var BOOK_SOUNDS = {
+  open: { level: 0.03, rate: 0.82 }, turn: { level: 0.036, rate: 1 }, drop: { level: 0.018, rate: 1.12 }
+};
+export var BOOK_SHUT = 0.25;   // strength of its thump, shut in the hand
 export var RUSTLE_IN_RATE = 0.94;
 export var RUSTLE_OUT_RATE = 1.08;
 // Sitting down on the chair: its wood under the weight, a deck knock pitched up, with a rustle.
