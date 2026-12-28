@@ -249,6 +249,14 @@ _Avoid_: Clothing movement, cloth noise
 The sound of a door, hatch or drawer latch letting go or catching. It is distinct from a slam, which is the panel itself striking its frame.
 _Avoid_: Door click, lock sound
 
+**Cry**:
+One short sound from a gull, half a second or so. Some are full, some soft; a soft one is never heard alone.
+_Avoid_: Squawk, seagull sound
+
+**Call**:
+A few cries in a row from one unseen gull, all from the same place out over the water, followed by a long silence.
+_Avoid_: Gull loop, chirp
+
 ### Touch controls
 
 **Touch area**:
