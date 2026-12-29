@@ -15,8 +15,7 @@ import { PEEK as P } from "../config/peek.js";
 import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
-import { bulwarkAlong, bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
-import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
+import { bulwarkAlong, bulwarkAt, CAP_HALF } from "../world/hull.js";
 import { sittingOn } from "./sit.js";
 import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
@@ -102,51 +101,3 @@ export function peekWalkFactor(x, z) {
 
 /** The peek the body bends for: into a drawer, or over the rail. They are never near each other. */
 export function bodyPeek() { return player.peek.drawer.by ? player.peek.drawer : player.peek; }
-
-/** How far aside it looks along the rail: -1 left .. 1 right. */
-function lookAside() {
-  var yaw = player.yaw - boatState.yaw, rail = player.peek.rail;
-  return Math.sin(yaw) * rail.z - Math.cos(yaw) * rail.x;
-}
-/** Whether the arm on this side hangs over the outer edge: leaning right out and looking the other way. `was`: it does already. */
-export function capOver(side, was) {
-  var k = player.peek;
-  return k.by > (was ? 0.7 : 0.85) && k.rail.high < 0.5 && -side * lookAside() > (was ? P.overFrom / 2 : P.overFrom);
-}
-/** Where along the rail (its `s`) an empty hand of the figure belongs on the cap, or null when it does not rest.
- * Of the same place counted once more round, the one nearest `near`. `over`: see capOver. */
-export function capRest(side, near, over) {
-  var k = player.peek, round = bulwarkRound();
-  if (k.by < P.restFrom) return null;
-  // Clear of the middle of the body, to that side of the way it faces the sea; wider, further out. Looking
-  // aside, the one on that side reaches along on the cap, and the other, over the edge, grabs along that way too.
-  var s = k.rail.s + side * (over ? P.overAlong
-    : P.restAside + P.restWider * k.by * (1 - k.rail.high) + P.restAlong * Math.max(0, side * lookAside()));
-  return s + Math.round((near - s) / round) * round;
-}
-/** That place on the cap in the world: the further out the body leans, the nearer its outer edge. `over` 0..1: round
- * that edge, against the outside of it. */
-export function capPoint(s, over) {
-  var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - P.restEdge) * k.by * (1 - k.rail.high), u = over || 0, h = smooth(u);
-  out += (CAP_HALF + P.overOut - out) * h + P.overRound * Math.sin(Math.PI * u);
-  return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03 - P.overDown * h + P.overRound / 2 * Math.sin(Math.PI * u), z: at.z + at.nz * out });
-}
-/** How high the elbow of a hand on the cap must be, from the feet: over the cap, and past its outer edge ever lower. */
-export function capUnder(at) {
-  var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
-  var past = -CAP_HALF - insideBulwark(p.x, p.z);
-  return at.y + railTopNear(p.x, p.z) + P.elbowOver - p.y - 2 * Math.max(0, past);
-}
-/** Which way that elbow would rather point, seen facing the rail: inboard, a little outwards, and down onto the cap. */
-export function capElbow(out, side) { return out.set(P.elbow.aside * side, P.elbow.up, P.elbow.back); }
-/** Where the player is along the way the rail runs, m. */
-export function alongRail() { return player.z * player.peek.rail.x - player.x * player.peek.rail.z; }
-/** A hand's place `s` on the cap, brought back towards the body until `far(s)` says it is near enough. */
-export function capWithin(s, far) {
-  if (!far(s)) return s;
-  var round = bulwarkRound(), near = player.peek.rail.s;
-  near += Math.round((s - near) / round) * round;
-  if (far(near)) return s;   // still on its way there
-  for (var n = 0; n < 6; n++) { var mid = (s + near) / 2; if (far(mid)) s = mid; else near = mid; }
-  return near;
-}

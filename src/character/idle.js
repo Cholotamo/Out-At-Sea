@@ -6,7 +6,8 @@
 
 import { THREE } from "../lib/three.js";
 import { addLoop, LOOPS, ORDER } from "../figure/recordings.js";
-import { FOREARM, HIP, newPose, reach, SHIN, SHOULDER, THIGH, UPPER_ARM, NECK, WAIST } from "../player/figure/pose.js";
+import { FOREARM, HIP, NECK, reach, SHIN, SHOULDER, THIGH, UPPER_ARM, WAIST } from "../player/figure/limbs.js";
+import { newPose } from "../player/figure/pose.js";
 import { JOINT_Y } from "./model.js";
 
 var V = THREE.Vector3;

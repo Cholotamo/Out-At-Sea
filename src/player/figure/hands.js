@@ -1,7 +1,7 @@
 /**
  * @module player/figure/hands
- * Where the hands of the player's figure go, and how far its body leans, turns and crouches to get
- * them there. It only follows: a held object is wherever physics and the player's reach have it, and
+ * What the hands of the player's figure hold, and how far its body leans, turns and crouches to get
+ * them there; the arms themselves are arm.js. It only follows: a held object is wherever physics and the player's reach have it, and
  * the figure makes do. Positions are world directions from the floor point the player stands at.
  *
  * A throw marks its hold `thrown` for the follow-through; until pocketing has finished, the hand stays with
@@ -10,11 +10,10 @@
 
 import { THREE } from "../../lib/three.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
-import { PEEK as C } from "../../config/peek.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
 import { player } from "../../state/player.js";
-import { alongRail, bodyPeek, capOver, capPoint, capRest, capWithin } from "../peek.js";
+import { bodyPeek } from "../peek.js";
 import { heldPoint } from "./nearFace.js";
 import { leanBlocked, smooth, wrap } from "./steps.js";
 
@@ -48,7 +47,8 @@ function chooseSpot(hand, hold, taken) {
   hand.spotOf = best;
   hand.spot.copy(best || hold.local);
 }
-function changed(hand) {
+/** The hand does something else from now on: it moves over from where it is. */
+export function changed(hand) {
   hand.t = 0;
   hand.from.copy(hand.at).sub(hand.shoulder).applyAxisAngle(UP, -player.yaw);   // keeps to the body while it moves off
 }
@@ -114,7 +114,7 @@ export function findGrips(hands, shoulder, feet, dt) {
   });
 }
 var _dir = new V();
-function throwDir(hand) { return _dir.copy(hand.thrown.dir).applyAxisAngle(UP, player.yaw); }
+export function throwDir(hand) { return _dir.copy(hand.thrown.dir).applyAxisAngle(UP, player.yaw); }
 
 /** Its head is where it will be this frame: what is held near the face goes along. */
 export function followFace(hands, feet) {
@@ -173,86 +173,4 @@ export function leanToGrips(hands, shoulder, dt) {
   // At the end of its reach the other foot goes ahead, unless that is only for a moment.
   if (side) hands.brace.side = -side;
   hands.brace.by = smooth((flat + hands.crouch - 0.14) / 0.25) * steady;
-}
-
-/** In a crouch for what the other hand holds, a free hand leans on its thigh; and seated, there or on the table.
- * `thigh`: where that would be. */
-export function restOnThigh(hands, hand, thigh, walk) {
-  var busy = hands.all.some(function (other) { return other.hold; });
-  var on = !hand.hold && (player.sit.phase && player.sit.by > P.sitHands ||
-    busy && walk < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14));
-  if (on !== hand.onThigh) { if (!hand.hold) changed(hand); hand.onThigh = on; }
-  if (on) hand.grip = (hand.grip || new V()).copy(thigh);
-}
-
-/** Peeking, an empty hand rests on the rail's cap; a full one never does. Along the rail the hands
- * go one after the other, each staying where it is in between. */
-export function restOnCap(hands, hand, feet, dt) {
-  var cap = hand.cap, was = !!cap && cap.over;
-  // Over the edge and back it goes in one move with a step along, without waiting for the other hand.
-  var over = cap && cap.t >= 0 ? was : capOver(hand.side, was);
-  var want = hand.hold ? null : capRest(hand.side, cap ? cap.s : 0, over);
-  if (want === null) {
-    if (cap) { if (!hand.hold) changed(hand); hand.cap = null; }
-    return;
-  }
-  // Where the arm really reaches.
-  want = capWithin(want, function (s) { return capPoint(s, over ? 1 : 0).sub(feet).distanceTo(hand.shoulder) > C.restReach; });
-  if (!cap) { changed(hand); cap = hand.cap = { s: want, want: want, walked: alongRail(), over: false, hang: 0, speed: 0, from: 0, t: -1, time: C.handTime }; }
-  // How fast the body goes along the rail; a hand lands ahead by that. A turn of the head is no reason to.
-  var walked = alongRail();
-  if (dt > 0) cap.speed += (Math.max(-3, Math.min(3, (walked - cap.walked) / dt)) - cap.speed) * (1 - Math.exp(-dt * 12));
-  cap.walked = walked;
-  cap.want = want; cap.over = over;
-  cap.hang = Math.max(0, Math.min(1, cap.hang + (over ? dt : -dt) / C.overTime));
-  var up = 0;
-  if (cap.t < 0) {
-    var off = Math.abs(want - cap.s), other = hands.all[hand.side > 0 ? 1 : 0].cap;
-    // The one further off goes first.
-    if (over !== was || off > C.handOff && !(other && (other.t >= 0 || Math.abs(other.want - other.s) > off + 0.02))) {
-      cap.t = 0; cap.from = cap.s;
-      cap.time = C.handTime * (1 + C.handLong * Math.max(0, off - 0.2));
-    }
-  }
-  if (cap.t >= 0) {
-    cap.t += dt / cap.time;
-    var ahead = Math.max(-C.handOff, Math.min(C.handOff, cap.speed * C.handTime * 0.6)), u = Math.min(1, cap.t);
-    cap.s = cap.from + (want + ahead - cap.from) * smooth(u);
-    up = C.handLift * Math.sin(Math.PI * u);
-    if (u >= 1) cap.t = -1;
-  }
-  hand.grip = (hand.grip || new V()).copy(capPoint(cap.s, cap.hang)).sub(feet);
-  hand.grip.y += up;
-}
-
-/** Where the hand is now: `swinging` when free, else on its grip, moving over in between. Null: just swing. */
-export function placeHand(hand, swinging, shoulder) {
-  hand.shoulder.copy(shoulder);
-  if (hand.thrown && !hand.grip) {
-    if (hand.t < P.throwOut + P.throwBack) return followThrough(hand, swinging, shoulder);
-    hand.thrown = null;
-  }
-  // Further away, it takes a little longer, and meets what comes flying.
-  var far = hand.hold ? Math.max(0, Math.min(1, hand.took.length() - 1.4)) : 0;
-  var u = smooth(hand.t / (hand.hold ? hand.on + P.handFar * far : P.handOff));
-  if (!hand.grip && u >= 1) { hand.at.copy(swinging); return null; }
-  _p.copy(hand.from).applyAxisAngle(UP, player.yaw).add(shoulder);
-  hand.at.copy(_p.lerp(hand.grip || swinging, u));
-  return hand.at;
-}
-/** Out along the throw to the arm's full length, then down across the body and back to its side. */
-function followThrough(hand, swinging, shoulder) {
-  var out = new V().copy(shoulder).addScaledVector(throwDir(hand), P.throwArm);
-  if (hand.t < P.throwOut) {
-    var u = hand.t / P.throwOut;
-    _p.copy(hand.from).applyAxisAngle(UP, player.yaw).add(shoulder);
-    return hand.at.copy(_p.lerp(out, u * (2 - u)));   // as fast as the throw, then slower
-  }
-  var down = new V(-hand.side * 0.12, 0.98, -0.34).applyAxisAngle(UP, player.yaw), w = smooth((hand.t - P.throwOut) / P.throwBack);
-  return hand.at.copy(out.lerp(down, w).lerp(down.lerp(swinging, w), w));
-}
-/** How long this arm may get, in arm lengths. What is still on its way to the hand is met, not run after. */
-export function armMost(hand) {
-  var coming = hand.hold && hand.hold.prop.kind === "free" ? 1 - smooth((hand.since - 0.3) / 0.3) : 0;
-  return P.armMost + (P.armMeets - P.armMost) * coming;
 }

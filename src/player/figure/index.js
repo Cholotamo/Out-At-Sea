@@ -6,7 +6,8 @@
  * draw. `?body=1` also shows it, only to the body view's camera (player/bodyView.js), for testing.
  *
  * Files in here use only the ones before them: steps (feet and hips), places (on its body, for others), nearFace (what is held close, before
- * its own face), hands (what they hold, and leaning for it), rail and joints (what stops its trunk and arms), pose (all limbs), index.
+ * its own face), hands (what they hold, and leaning for it), limbs (lengths and reaching), walls, rail and joints (what stops its
+ * trunk and arms), capHand (an arm on the ship's rail), arm (any arm), pose (all limbs), index.
  */
 
 import { THREE } from "../../lib/three.js";

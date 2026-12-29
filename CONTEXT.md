@@ -64,7 +64,7 @@ Where the player sees and reaches from. The neck, a peek and sitting move them; 
 _Avoid_: Head (the figure's limb), view position
 
 **Player's figure**:
-The player's own body. In play it is never seen itself, only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
+The player's own body. In play it is never seen itself, only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player or the view. What is held minds it in two places only: leaning over the rail, a thing stays within reach of its shoulder, and a pocket is on its hip.
 _Avoid_: Shadow body, silhouette, avatar
 
 **Character model**:

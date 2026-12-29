@@ -6,6 +6,8 @@
  * single parts of one here. `updatePlayer` and `updateHandDepth` are left for the parked `tests/figure.mjs`.
  */
 
+import { poseArm } from "./player/figure/arm.js";
+import { newHands } from "./player/figure/hands.js";
 import { orderFigure } from "./physics/figure/index.js";
 import {
   DEPTH_MAX,
@@ -144,6 +146,7 @@ export function installTestHook() {
             inputState.twoTouch.holdRef.prop.name : null
         } : null;
       },
+      figureArm: { newHands: newHands, poseArm: poseArm },   // to try an arm by itself (tests/arms.mjs)
       pocketHeld: pocketHeld,
       retrievePocket: retrievePocket,
       tryPocketRetrieve: tryPocketRetrieve,

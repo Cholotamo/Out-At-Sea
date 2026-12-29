@@ -6,12 +6,13 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
 
 ## Adding a pose or action
 
-- Say only where the hand goes (`hand.grip` in `hands.js`). The elbow then follows by itself, within what a
-  shoulder allows and out of walls. Setting an arm's angles directly skips all that.
-- If the elbow should point some way of its own, give that **from the chest**, not the world (`elbowHeld` is an example).
+- All of an arm is in `arm.js`: say where the hand goes (`hand.grip`), as `restOnThigh()` does. The elbow then follows by itself,
+  within what a shoulder allows and out of walls. Setting an arm's angles directly skips all that.
+- If the elbow should point some way of its own, say so in `elbowWish()`, **from the chest**, not the world (`elbowHeld` is an example).
+- `npm run test:arms` tries thousands of places for a hand around the body in each posture: look there first whether a new one is asking for trouble.
 - Only elbows are looked after. Knees, neck, wrists and spine have no such limit: look at them with `?body=1`.
 - Add a case to `tests/stress.mjs`. Both arms are checked in it by themselves, but only in what the cases play.
-- Where a hand goes belongs to something: see the next section. Run `npm run test:postures`, `test:stress`, `test:body` and `test:edge`.
+- Where a hand goes belongs to something: see the next section. Run `npm run test:arms`, `test:postures`, `test:stress`, `test:body` and `test:edge`.
 
 ## Places, the pocket and the face
 

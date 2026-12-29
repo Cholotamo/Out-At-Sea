@@ -96,7 +96,8 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Peeking over the rail; into a drawer | `player/peek.js`; `player/drawerPeek.js`; `config/peek.js` | peek-design |
 | The rail's outline, what keeps you aboard | `world/hull.js` (`keepInside()`, `insideBulwark()`, `bulwarkAt()`) | |
 | Sitting | `player/sit.js`, `physics/seat.js`, `config/sit.js` | sitting-design |
-| Player's figure: arms, body, feet, shadow | `player/figure/`, `config/figure.js` (`PLAYER_FIGURE`) | player-figure |
+| Player's figure: body, feet, shadow | `player/figure/`, `config/figure.js` (`PLAYER_FIGURE`) | player-figure |
+| Its arms: any pose; on the rail; what a shoulder allows | `player/figure/arm.js`; `capHand.js`; `joints.js` | player-figure |
 | Its look, the Character screen | `character/`, `assets/character/README.md` | player-figure |
 | Body view (`?body=1`) | `player/bodyView.js` | player-figure |
 | NPC (`?figure=1`) | `physics/figure/`, `world/figure.js`, `interaction/orders.js`, `config/figure.js` (`FIGURE_*`) | npc |

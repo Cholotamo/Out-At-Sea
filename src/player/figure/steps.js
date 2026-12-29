@@ -67,23 +67,6 @@ export function leanBlocked(dx, dz) {
   });
 }
 
-/** Move a point (boat-local, from the player) out of any wall, to the side the player is on. True if it was in one. */
-export function clearOfWalls(at) {
-  var x = player.x + at.x, z = player.z + at.z, c = P.armClear, moved = false;
-  worldState.colliders.forEach(function (w) {
-    if (w.low) return;
-    var x0 = w.minX - c, x1 = w.maxX + c, z0 = w.minZ - c, z1 = w.maxZ + c;
-    if (x <= x0 || x >= x1 || z <= z0 || z >= z1) return;
-    var dx = player.x < x0 ? x0 - x : player.x > x1 ? x1 - x : Infinity;
-    var dz = player.z < z0 ? z0 - z : player.z > z1 ? z1 - z : Infinity;
-    if (dx === Infinity && dz === Infinity) return;
-    if (Math.abs(dx) < Math.abs(dz)) x += dx; else z += dz;
-    moved = true;
-  });
-  at.x = x - player.x; at.z = z - player.z;
-  return moved;
-}
-
 var _to = new THREE.Vector3();
 /** Where this foot belongs with the body standing still, looking along `yaw`. */
 function home(foot, yaw) {

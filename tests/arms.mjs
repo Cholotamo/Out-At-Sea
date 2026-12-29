@@ -1,0 +1,109 @@
+/**
+ * One arm of the player's figure by itself, in thousands of places its hand might be: a grid around the body in front and
+ * to the side, for either arm; from every place to the next; letting go in each of them; and hanging loose under a chest
+ * bent and turned as far as it goes. It shows where a new pose would be asking for trouble, before there is one.
+ * What is wrong today is listed as known, and must not get worse. An arm goes by the chest alone, except near a rail (there, what
+ * is let go of ends on the cap): so four postures will do.
+ * Against the built ./index.html?test=1. `npm run test:arms`; `-- table` also lists the worst places.
+ */
+import { launchBrowser, openGame } from './kit.js';
+import { installKit } from './stressKit.js';
+
+const table = process.argv.includes('table');
+const POSTURES = ['upright', 'over the low rail', 'at the bow rail', 'at the stern rail'];
+
+function tryArms(posture) {
+  const k = window.kit, { t, P, V, S } = k, F = P.figure, L = F.pose.limbs, Q = L.chest.turn.constructor, DOWN = new V(0, -1, 0);
+  const nod = (to) => { const from = P.pitch; k.run(700, (u) => { P.pitch = from + (to - from) * u; }); k.run(500); };
+  ({ upright: () => k.stand(0, 7, 0, 0), 'over the low rail': () => { k.stand(3.43, 1, S, 0.1); nod(-1.3); }, 'at the bow rail': () => { k.stand(2.2, -9, S + 0.3, 0.1); nod(-1.3); }, 'at the stern rail': () => { k.stand(0, 10.5, Math.PI, 0.1); nod(-1.3); } })[posture]();
+  // That body, standing still, with an arm of our own.
+  const limbs = {}; for (const n in L) limbs[n] = { at: L[n].at.clone(), turn: L[n].turn.clone(), long: 1 };
+  const chest = limbs.chest, back = chest.turn.clone().invert(), feet = t.playerFeetWorld(), B = P.peek, dt = 1 / 60;
+  const inBoat = (r) => { const o = t.sceneState.boatRoot.localToWorld(new V()), a = t.sceneState.boatRoot.localToWorld(new V(r.x, 0, r.z)).sub(o); return Math.atan2(-a.x, -a.z); };
+  const square = B.by ? inBoat(B.rail) : P.yaw;
+  const local = (p) => p.clone().sub(chest.at).applyQuaternion(back);
+  /** How deep in the trunk a place is, m; as wide and deep as its jacket is drawn. */
+  const depth = (q) => (q.y < -0.075 || q.y > 0.33 ? 0 : Math.max(0, 1 - Math.hypot(q.x / 0.2, q.z / 0.132)) * 0.132);
+  const out = { peek: P.peek.by, n: 0, elbow: 0, arm: 0, deep: 0, roll: 0, rolled: 0, leap: 0, worst: [], moves: 0, leaps: 0, gone: 0, goneIn: 0, goneDeep: 0, hung: 0, hungIn: 0, hungDeep: 0, rolls: [] };
+  for (const side of [1, -1]) {
+    const name = side > 0 ? 'right ' : 'left ', up = limbs[name + 'upper arm'], fore = limbs[name + 'forearm'];
+    const shoulder = new V(0.215 * side, 0.32, 0).applyQuaternion(chest.turn).add(chest.at), all = [];
+    const RIGHT = new V(1, 0, 0), swung = (turn, by) => turn.clone().multiply(new Q().setFromAxisAngle(RIGHT, by));
+    /** As it hangs by itself, a little bent, from a body turned that way. */
+    const hang = (turn) => { up.at.copy(shoulder); up.turn.copy(swung(turn, -0.12)); fore.turn.copy(swung(turn, 0.25)); fore.at.set(0, -0.29, 0).applyQuaternion(up.turn).add(shoulder); };
+    const newArm = () => { const hands = t.figureArm.newHands(), hand = hands.all.find((h) => h.side === side); hand.hold = { prop: { kind: 'constrained' } }; hand.grip = new V(); return { hands, hand }; };
+    const pose = (a, at) => { hang(chest.turn); a.hand.grip.copy(at); t.figureArm.poseArm(a.hands, a.hand, limbs, feet, square, 0, dt); return local(fore.at); };
+    /** One frame with nothing in the hand: it swings as `turn` has it, else with the chest. */
+    const loose = (a, turn) => { hang(turn || chest.turn); t.figureArm.poseArm(a.hands, a.hand, limbs, feet, square, 0, dt); return local(fore.at); };
+    for (let x = -0.3; x < 0.6; x += 0.1) for (let y = -0.35; y < 0.95; y += 0.1) for (let z = -0.6; z < 0.12; z += 0.1) {
+      const q = new V(x * side, y, z), far = q.distanceTo(new V(0.215 * side, 0.32, 0));
+      if (far < 0.2 || far > 0.62 || x < 0.1 && z > -0.25) continue;   // out of reach, or only past its own body
+      if (y < 0.4 && Math.hypot(q.x / 0.25, q.z / 0.18) < 1 || q.distanceTo(new V(0, 0.55, -0.03)) < 0.17) continue;  // in its own body or face
+      all.push({ q, key: [x, y, z].map((v) => Math.round(v * 10)).join(), at: q.clone().applyQuaternion(chest.turn).add(chest.at) });
+    }
+    for (const a of all) {
+      a.arm = newArm(); let e; for (let i = 0; i < 40; i++) e = pose(a.arm, a.at);
+      a.elbow = e.clone(); const h = local(a.arm.hand.at), s = local(shoulder); let arm = 0;
+      for (let i = 4; i < 8; i++) arm = Math.max(arm, depth(s.clone().lerp(e, i / 8)));
+      for (let i = 0; i < 8; i++) arm = Math.max(arm, depth(e.clone().lerp(h, i / 8)));
+      const d = depth(e); out.n++; if (d > 0.02) out.elbow++; if (arm > 0.02) out.arm++; out.deep = Math.max(out.deep, d * 100);
+      const u = e.clone().sub(s).normalize(), f = h.clone().sub(e).normalize(); let roll = 0;
+      if (u.angleTo(f) > 0.5) { f.applyQuaternion(new Q().setFromUnitVectors(DOWN, u).invert()); roll = Math.atan2(-f.x * side, -f.z) * 180 / Math.PI; }
+      const over = Math.max(0, roll - 100, -70 - roll); out.roll = Math.max(out.roll, over); if (over > 1) { out.rolled++; out.rolls.push({ side, over: Math.round(over), hand: a.q.toArray().map((v) => +v.toFixed(2)), elbow: e.toArray().map((v) => +v.toFixed(2)) }); }
+      out.worst.push({ cm: +(arm * 100).toFixed(1), elbow: +(d * 100).toFixed(1), side, hand: a.q.toArray().map((v) => +v.toFixed(2)) });
+    }
+    // From each place to its neighbours, 10 cm in 6 frames.
+    const by = new Map(all.map((a) => [a.key, a]));
+    for (const a of all) for (const step of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+      const b = by.get(a.key.split(',').map((v, i) => +v + step[i]).join()); if (!b) continue;
+      const arm = newArm(); let was; for (let i = 0; i < 25; i++) was = pose(arm, a.at).clone();
+      let most = 0; for (let i = 1; i <= 20; i++) { const e = pose(arm, a.at.clone().lerp(b.at, Math.min(1, i / 6))); most = Math.max(most, e.distanceTo(was)); was = e.clone(); }
+      out.moves++; if (most > 0.1) out.leaps++; out.leap = Math.max(out.leap, most * 100);
+    }
+    // Letting go: from each place down to where it hangs.
+    for (const a of all) {
+      const arm = newArm(); let was; for (let i = 0; i < 25; i++) was = pose(arm, a.at).clone();
+      arm.hand.hold = null; arm.hand.grip = null; arm.hand.t = 0; arm.hand.from.copy(arm.hand.at).sub(arm.hand.shoulder).applyAxisAngle(new V(0, 1, 0), -P.yaw);
+      let deep = 0; for (let i = 0; i < 30; i++) { arm.hand.t += dt; const e = loose(arm); deep = Math.max(deep, depth(e)); out.leap = Math.max(out.leap, e.distanceTo(was) * 100); was = e.clone(); }
+      out.gone++; if (deep > 0.02) out.goneIn++; out.goneDeep = Math.max(out.goneDeep, deep * 100);
+    }
+    // Hanging loose from a chest that is turned and bent: the arms hang by the world, or nearly.
+    const straight = chest.turn.clone(), up1 = new V(0, 1, 0), arm = newArm(); arm.hand.hold = null; arm.hand.grip = null;
+    for (let turn = -0.6; turn < 0.61; turn += 0.1) for (let tip = 0; tip < 1; tip += 0.2) for (let way = -1; way < 1.1; way += 0.5) {
+      chest.turn.setFromAxisAngle(new V(1, 0, 0).applyAxisAngle(up1, P.yaw + way), -tip).multiply(new Q().setFromAxisAngle(up1, turn + P.yaw)); back.copy(chest.turn).invert();
+      shoulder.set(0.215 * side, 0.32, 0).applyQuaternion(chest.turn).add(chest.at);
+      let e; for (let i = 0; i < 20; i++) e = loose(arm, new Q().setFromAxisAngle(up1, P.yaw));
+      const d = depth(e); out.hung++; if (d > 0.02) out.hungIn++; out.hungDeep = Math.max(out.hungDeep, d * 100);
+    }
+    chest.turn.copy(straight); back.copy(straight).invert();
+  }
+  out.worst = out.worst.filter((w) => w.cm > 2).sort((a, b) => b.cm - a.cm).slice(0, 8);
+  return out;
+}
+
+const browser = await launchBrowser(), errors = [], wrong = [];
+const got = await Promise.all(POSTURES.map(async (posture) => {
+  const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
+  await page.evaluate(installKit);
+  return [posture, await page.evaluate(tryArms, posture)];
+}));
+await browser.close();
+const say = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) wrong.push(text); };
+/** Known, as printed below: % in the trunk by more than 2 cm, or cm. */
+const KNOWN = {
+  upright: { arm: 1.9, 'letting go': 6.3, 'then as deep as': 9, hanging: 14.2, 'hanging as deep as': 12, leap: 44 },
+  'over the low rail': { arm: 1.9, 'letting go': 0.7, 'then as deep as': 12, 'hanging as deep as': 1, leap: 13 },
+  'at the bow rail': { arm: 1.9, 'letting go': 1.6, 'then as deep as': 8, hanging: 0.6, 'hanging as deep as': 4, leap: 19 },
+  'at the stern rail': { arm: 1.9, 'letting go': 1.5, 'then as deep as': 4, 'hanging as deep as': 1, leap: 15 },
+};
+for (const [posture, r] of got) {
+  const pct = (n, of) => Math.round(1000 * n / of) / 10, known = KNOWN[posture];
+  const now = { elbow: pct(r.elbow, r.n), arm: pct(r.arm, r.n), rolled: r.rolled, 'letting go': pct(r.goneIn, r.gone), 'then as deep as': Math.round(r.goneDeep), hanging: pct(r.hungIn, r.hung), 'hanging as deep as': Math.round(r.hungDeep) };
+  const worse = Object.keys(now).filter((w) => now[w] > (known[w] || 0) + 0.3);
+  say(r.n > 300 && (posture === 'upright') === !r.peek && !worse.length, `${posture}: ${r.n} places, ${r.gone} times let go, ${r.hung} ways to hang: ${JSON.stringify(now)}${worse.length ? '; worse: ' + worse : ''}`);
+  say(r.leap < known.leap, `${posture}: no elbow leaps in ${r.moves} moves: ${r.leap.toFixed(1)} cm in a frame at most`);
+  if (table) r.rolls.concat(r.worst).forEach((w) => console.log('      ', JSON.stringify(w)));
+}
+say(!errors.length, 'no errors' + (errors.length ? ': ' + errors[0] : ''));
+console.log(wrong.length ? `\n${wrong.length} ARM CHECKS FAILED` : '\nALL ARM CHECKS PASSED');
+process.exit(wrong.length ? 1 : 0);
