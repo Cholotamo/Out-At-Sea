@@ -32,10 +32,12 @@ function drawerBoxes() {
   return {
     front: span(-x0, x0, -D.height / 2, D.height / 2, -D.width / 2, D.width / 2),
     box: [
-      span(x0, x1, low, low + D.wall, -w, w),                                  // floor
+      span(x0, x1 - D.wall, low, low + D.wall, -w, w),                         // floor
       span(x0, x1, low + D.wall, low + D.side, -w, -w + D.wall),               // sides
       span(x0, x1, low + D.wall, low + D.side, w - D.wall, w),
-      span(x1 - D.wall, x1, low + D.wall, low + D.back, -w + D.wall, w - D.wall)   // back
+      // Back: down behind the floor too. From on top of it, the shortest way out for a thin thing flung into it was
+      // down, not back in: it went through, and held the drawer open.
+      span(x1 - D.wall, x1, low, low + D.back, -w + D.wall, w - D.wall)
     ]
   };
 }

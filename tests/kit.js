@@ -27,11 +27,12 @@ async function ready(page, test) {
  * The game, started, on a calm sea and standing still until stepped. In the page `window.game` is what `installGame`
  * makes. `query`: more for the address; `audio`: wait until every sound is loaded; `mode`: how things are held,
  * 'mouse' or 'touch'; `draw`: a frame is drawn too
- * while `game.drawing` is true. `errors` fills with whatever goes wrong on the page.
+ * while `game.drawing` is true. `errors` fills with whatever goes wrong
+ * on the page; several pages can share one.
  */
-export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, mode = 'mouse', ...more } = {}) {
+export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, mode = 'mouse', errors = [], ...more } = {}) {
   const context = await browser.newContext({ viewport, ...more });
-  const page = await context.newPage(), errors = [];
+  const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message || String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((d) => { window.testDraws = d; }, draw);
@@ -130,8 +131,8 @@ export function installGame(mode) {
     t.grabProp({ prop: p, point: q, dist }, mode, side);
     return t.holdForProp(p);
   }
-  /** What a tap on that point would take, once the view is there. */
-  function pickAt(p) { lookAt(p); step(); return t.pickProp(0, 0); }
+  /** What a tap on that point would take, once the view is there. A few looks: each moves the neck, or a lean. */
+  function pickAt(p) { for (let i = 0; i < 3; i++) { lookAt(p); step(); } return t.pickProp(0, 0); }
   const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
   const holds = (p) => t.holdsForProp(p).length;
 

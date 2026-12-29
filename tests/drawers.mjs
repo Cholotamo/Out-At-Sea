@@ -4,79 +4,32 @@
  * things in the way; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
-    '--autoplay-policy=no-user-gesture-required'],
-});
+const browser = await launchBrowser();
 const errors = [];
 async function open(query, audio) {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });   // stepped by hand
-  await page.goto(pageUrl + query);
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
-  await page.evaluate((audio) => {
-    const t = window.__littleTugTest, dt = 1 / 60, FLOOR = 1.33;
-    // Game time, for the parts that read the clock (latch, throw).
-    let clock = performance.now(); performance.now = () => clock;
-    const h = window.h = { t, FLOOR };
-    h.drawer = ['bottom drawer', 'middle drawer', 'top drawer'].map((n) => t.constrained.find((c) => c.name === n));
-    h.prop = (n) => t.props.find((p) => p.name === n);
-    h.book = h.prop('notebook');
+  const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, query, audio, errors });
+  await page.evaluate(() => {
+    const g = window.game, { t } = g, h = window.h = { ...g };
+    h.drawer = ['bottom drawer', 'middle drawer', 'top drawer'].map(g.fixture);
+    h.book = g.prop('notebook');
     h.out = (d) => t.jointAngle(d);
-    h.step = (n, each) => {
-      for (let i = 0; i < n; i++) {
-        clock += 1000 * dt;
-        const x = t.player.x, z = t.player.z;
-        t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, x, z);
-        if (each) each(i);
-      }
-      t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes();
-    };
-    h.stand = (x, z, yaw = -Math.PI / 2, pitch = -0.5) => {
-      Object.assign(t.player, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-      t.updatePlayer(0); t.syncCameraAndShadow();
-    };
-    h.lookAt = (q) => {
-      const e = t.eyePos(), dx = q.x - e.x, dz = q.z - e.z;
-      t.player.yaw = Math.atan2(-dx, -dz); t.player.pitch = Math.atan2(q.y - e.y, Math.hypot(dx, dz));
-      t.syncCameraAndShadow(); t.camera.updateMatrixWorld(); t.sceneState.scene.updateMatrixWorld(true);
-    };
+    h.stand = (x, z, yaw = -Math.PI / 2, pitch = -0.5) => g.stand(x, z, yaw, pitch);
     h.front = (d, dy = 0.06, dz = 0.15) => { const p = d.body.translation(); return { x: p.x - 0.011, y: p.y + dy, z: p.z + dz }; };
-    h.take = (d, dy, dz) => { h.lookAt(h.front(d, dy, dz)); const hit = t.pickProp(0, 0); if (hit) t.grabProp(hit, 'mouse', 1); return hit && hit.prop.name; };
+    h.take = (d, dy, dz) => { const hit = g.pickAt(h.front(d, dy, dz)); if (hit) t.grabProp(hit, 'mouse', 1); return hit && hit.prop.name; };
     h.hold = () => t.getHands()['1'] || t.getHands()['-1'];
-    h.drop = () => { t.holdList().slice().forEach((x) => t.releaseGrab(false, x)); };
     h.slide = (d, m) => {   // straight to a place, at rest
       const p = d.joint.anchor; d.body.setTranslation({ x: p.x - m, y: p.y, z: p.z }, true);
       d.body.setLinvel({ x: 0, y: 0, z: 0 }, true); d.latchEngaged = m < 0.01;
     };
     h.at = (p) => ({ ...p.body.translation() });
-    h.place = (p, x, y, z) => {
-      p.body.setTranslation({ x, y, z }, true); p.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-      p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    };
-    if (!audio) t.startPlay(false);
-  }, !!audio);
-  if (audio) {
-    await page.click('#startBtn');
-    await page.waitForFunction(() => {
-      const a = window.__littleTugTest.getAudioState();
-      return a.impactBuffersReady && a.continuousBuffersReady && a.playerBuffersReady;
-    }, null, { timeout: 25000, polling: 100 });
-  }
+  });
   return page;
 }
 
 try {
-  const page = await open('?test=1');
+  const page = await open('');
   const r = await page.evaluate(() => {
     const h = window.h, t = h.t, out = {};
     t.setSeaCalm(true);
@@ -84,7 +37,7 @@ try {
     out.shut = h.drawer.map(h.out);
     out.bookRest = h.book.body.isSleeping() || Math.hypot(...Object.values(h.book.body.linvel())) < 0.02;
     // Shut, it hides what is in it.
-    h.lookAt(h.at(h.book)); out.hidden = (t.pickProp(0, 0) || { prop: {} }).prop.name;
+    out.hidden = (h.pickAt(h.at(h.book)) || { prop: {} }).prop.name;
 
     // Each: taken where tapped, pulled out to its stop, left there, pushed back by hand.
     out.pull = h.drawer.map((d) => {
@@ -106,8 +59,8 @@ try {
     h.stand(0.75, 3.2); h.take(mid); const inside = h.at(h.book).x - h.at(mid).x;
     t.setHeldDepthTarget(0.3); h.step(80); h.drop(); h.step(30);
     out.carried = Math.abs(h.at(h.book).x - h.at(mid).x - inside);
-    h.stand(0.85, 3.2); h.lookAt(h.at(h.book));
-    const pick = t.pickProp(0, 0); out.bookPick = pick && pick.prop.name;
+    h.stand(0.85, 3.2); 
+    const pick = h.pickAt(h.at(h.book)); out.bookPick = pick && pick.prop.name;
     if (pick) { t.grabProp(pick, 'mouse', 1); t.setHeldDepthTarget(0.5); t.player.pitch = -0.2; h.step(60); }
     out.bookUp = h.at(h.book).y - mid.joint.anchor.y; h.drop();
 
@@ -148,6 +101,17 @@ try {
     out.slamBook = { dx: b.x - mid.joint.anchor.x, dy: b.y - mid.joint.anchor.y,
       v: Math.hypot(...Object.values(h.book.body.linvel())) };
 
+    // The thinnest things, dropped in: not through its floor. Then slammed from right out: not through its back either,
+    // where they would be out of reach, and hold it open.
+    out.thin = ['notebook', 'pen', 'lighter', 'compass'].map((name) => {
+      const p = h.prop(name), a = mid.joint.anchor, inside = () => { const q = h.at(p), m = h.at(mid); return q.x > m.x && q.x < m.x + 0.46 && Math.abs(q.y - m.y) < 0.105; };
+      h.stand(0.75, 3.2); [h.book, h.prop('pen')].forEach((q, i) => h.place(q, 0, h.FLOOR + 0.1, 0.5 + i * 0.3));
+      h.slide(mid, 0.35); h.step(3); h.place(p, a.x - 0.15, a.y + 0.05, a.z - 0.1); h.step(40);
+      const o = { name, dropped: inside() }; h.take(mid); t.throwHeld({ strength: 0.7 }, h.hold()); h.step(120);
+      o.slammed = inside(); o.out = h.out(mid); t.respawnProp(p); return o;
+    });
+    [h.book, h.prop('pen')].forEach((q) => t.respawnProp(q));
+
     // Lost, it comes back into its drawer, wherever that stands.
     out.respawn = [0, 0.35].map((m) => {
       h.slide(mid, m); h.place(h.book, 0, 3, 8); h.step(3); t.respawnProp(h.book); h.step(60);
@@ -184,11 +148,12 @@ try {
   assert.ok(r.slamTook && r.threw && r.slam.fast > 1.5 && r.slam.out < 0.005 && !r.slam.held, `slams ${JSON.stringify(r.slam)}`);
   assert.ok(r.slamBook.dx > 0 && r.slamBook.dx < 0.47 && Math.abs(r.slamBook.dy) < 0.11 && r.slamBook.v < 0.03,
     `what is inside stays in and comes to rest ${JSON.stringify(r.slamBook)}`);
+  r.thin.forEach((o) => assert.ok(o.dropped && o.slammed && Math.abs(o.out) < 0.004, `thin things stay in it, and it stays shut ${JSON.stringify(o)}`));
   r.respawn.forEach((o) => assert.ok(o.dx > 0 && o.dx < 0.46 && Math.abs(o.dy) < 0.11, `comes back into its drawer ${JSON.stringify(o)}`));
   assert.ok(r.swell.every((v) => v < 0.01), `the swell moves none of them (${r.swell})`);
   console.log('[PASS] Slams, keeps and returns its contents, still in the swell');
 
-  const rough = await open('?test=1&roughwaves=1');
+  const rough = await open('&roughwaves=1');
   const w = await rough.evaluate(() => {
     const h = window.h, out = {};
     h.t.setSeaCalm(false); h.stand(0, 0.8); h.slide(h.drawer[0], 0.2); h.slide(h.drawer[1], 0.15);
@@ -201,7 +166,7 @@ try {
   console.log('[PASS] Slides in rough waves, latched ones hold');
 
   // Peeking into an open drawer: by looking into it, with free or small hands, and only when it is pulled right out.
-  const lean = await open('?test=1');
+  const lean = await open('');
   const n = await lean.evaluate(() => {
     const h = window.h, t = h.t, l = t.player, k = l.peek.drawer, out = {}, mid = h.drawer[1];
     const aim = (d, dx = 0.2) => { const p = h.at(d), e = { x: l.x, y: l.feetY + 1.65, z: l.z }; l.yaw = Math.atan2(e.x - p.x - dx, e.z - p.z); l.pitch = Math.atan2(p.y + 0.05 - e.y, Math.hypot(p.x + dx - e.x, p.z - e.z)); };
@@ -229,6 +194,8 @@ try {
     out.mug = hold('mug'); out.crate = hold('crate');
 
     // Held, looking up and down does no more to it than turning the view does: the swing of the neck is left out.
+    // Empty: put at 0.2 at once, it would leave the notebook wedged against its back.
+    h.drop(); ['crate', 'mug'].forEach((q) => t.respawnProp(h.prop(q))); [h.book, h.prop('pen')].forEach((q, i) => h.place(q, 0, h.FLOOR + 0.1, 0.5 + i * 0.3));
     fresh(mid, 0.2); h.stand(0.75, 3.2, -Math.PI / 2, -0.5); h.take(mid); h.step(40);
     { const hold = t.holdList()[0], from = () => t.computeHandTarget(hold).addScaledVector(t.lookDir(), -hold.reach), was = from(), p0 = l.pitch, a = h.out(mid);
       out.nod = { moved: 0, off: 0 };
@@ -237,9 +204,8 @@ try {
 
     // A tap beside a thing in it takes that thing, not the drawer again: px right of and below it on the screen.
     const pen = h.prop('pen');
-    h.drop(); ['crate', 'mug'].forEach((q) => t.respawnProp(h.prop(q)));
     const beside = (dx, dy, how = 'touch', p = pen) => {
-      t.camera.updateMatrixWorld(); const v = p.group.position.clone().project(t.camera), x = v.x + dx * 2 / innerWidth, y = v.y - dy * 2 / innerHeight;
+      const v = p.group.position.clone().project(t.camera), x = v.x + dx * 2 / innerWidth, y = v.y - dy * 2 / innerHeight;
       t.tryGrabAt(x, y, how, how === 'touch'); const got = t.holdList().map((q) => q.prop.name); return got.join('+');
     };
     const ready = () => { fresh(mid, 0.35); [pen, h.book].forEach((p) => t.respawnProp(p)); h.step(20); aim(mid); by(); };
@@ -248,7 +214,7 @@ try {
     ready(); h.stand(0.75, 3.2, -Math.PI / 2, -0.5); out.front = h.take(mid); h.drop();
     { ready(); const p = h.front(mid, 0.03, 0), v = new pen.group.position.constructor(p.x, p.y, p.z).project(t.camera); t.tryGrabAt(v.x, v.y, 'touch', true); out.frontTap = t.holdList().map((q) => q.prop.name).join('+'); }
     // Held by one hand already, a tap well beside the thing is not about it.
-    { t.camera.updateMatrixWorld(); const v = pen.group.position.clone().project(t.camera), x = v.x - 60 / innerWidth, y = v.y + 40 / innerHeight;
+    { const v = pen.group.position.clone().project(t.camera), x = v.x - 60 / innerWidth, y = v.y + 40 / innerHeight;
       const q = t.pickAtTap(x, y); out.whileHeld = q && t.itemFirst(q.pick, x, y, 'touch').prop.name; }
     ready(); h.place(pen, 0, h.FLOOR + 0.1, 0.5); h.place(h.book, 0, h.FLOOR + 0.1, 1); h.step(10);
     { const p = h.at(mid), v = new pen.group.position.constructor(p.x + 0.2, p.y - 0.05, p.z).project(t.camera); t.tryGrabAt(v.x, v.y, 'touch', true); out.emptied = t.holdList().map((q) => q.prop.name).join('+'); }
@@ -267,10 +233,10 @@ try {
   assert.deepEqual([n.beside, n.front, n.frontTap, n.whileHeld, n.emptied], [['pen', 'pen', 'pen'], 'middle drawer', 'middle drawer', 'middle drawer', 'middle drawer'], items);
   console.log('[PASS] A tap beside a thing in it takes the thing; its front and an empty one, the drawer');
 
-  const loud = await open('?test=1', true);
+  const loud = await open('', true);
   const s = await loud.evaluate(async () => {
     const h = window.h, t = h.t, mid = h.drawer[1], out = {};
-    const heard = () => { t.updateAudio(1 / 60); const a = t.getAudioState(); (a.continuous.activeSummary || '').split(',').forEach((x) => labels.add(x)); labels.add(a.impacts.lastLabel); };
+    const heard = () => { const a = t.getAudioState(); (a.continuous.activeSummary || '').split(',').forEach((x) => labels.add(x)); labels.add(a.impacts.lastLabel); };
     let labels = new Set();
     t.setSeaCalm(true); h.stand(0.75, 3.2); h.step(120, heard);
     labels = new Set(); const c0 = { ...t.getAudioState().player.counts }, i0 = { ...t.getAudioState().impacts.counts };
@@ -278,8 +244,8 @@ try {
     out.open = [...labels]; labels = new Set();
     t.throwHeld({ strength: 0.7 }, h.hold()); h.step(90, heard);
     out.shut = [...labels]; labels = new Set();
-    // Steps take no time, but sounds do: the slam's have to be over.
-    await new Promise((done) => setTimeout(done, 700));
+    // Frames take no time, but sounds do: the slam's have to be over.
+    await h.clock.real(700);
     h.place(h.book, 0, h.FLOOR + 0.8, 1.0); h.step(60, heard); out.drop = [...labels];
     const c1 = t.getAudioState().player.counts, i1 = t.getAudioState().impacts.counts;
     out.clicks = [c1.unlatch - c0.unlatch, c1.latch - c0.latch]; out.door = i1.doorSlam - i0.doorSlam;

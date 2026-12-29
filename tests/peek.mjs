@@ -4,48 +4,20 @@
  * things out and back, resting hands, the figure's pose, and grabbing; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const browser = await launchBrowser();
 const errors = [];
 async function open(options) {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 }, ...options });
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });   // stepped by hand
-  await page.goto(pageUrl + '?test=1');
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady(), null, { polling: 50 });
-  await page.click('#startBtn');
+  const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, mode: 'touch', errors, ...options });
   await page.evaluate(() => {
-    const t = window.__littleTugTest, l = t.player, k = l.peek, F = l.figure, dt = 1 / 60;
-    let now = performance.now(); performance.now = () => now;
-    t.setSeaCalm(true);
-    const V = t.eyePos().constructor;
-    const step = (n, each) => {
-      for (let i = 0; i < n; i++) {
-        if (each) each(i, (i + 1) / n);
-        const x = l.x, z = l.z; now += 1000 * dt;
-        t.updatePlayer(dt); t.updateHandDepth(dt); t.updatePocketAnims(now); t.updateHeldTargetVelocity(dt); t.stepPhysics(dt, x, z);
-        t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(dt);
-      }
-    };
+    const { t, V, prop, drop, hand } = window.game, l = t.player, k = l.peek, F = l.figure;
+    /** `each` before the frame, with how far along it is, 0..1. */
+    const step = (n, each) => { for (let i = 0; i < n; i++) { if (each) each(i, (i + 1) / n); window.game.step(); } };
     const joy = (x, z) => Object.assign(t.input.joyVec, { x, z, mag: Math.hypot(x, z) });
-    const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
     const stand = (x, z, yaw, pitch = 0) => { drop(); joy(0, 0); Object.assign(l, { x, z, yaw, pitch, vx: 0, vz: 0 }); step(30); };
     const look = (pitch, n = 30, rest = 60) => { const p = l.pitch; step(n, (i, u) => { l.pitch = p + (pitch - p) * u; }); step(rest); };
-    const prop = (name) => t.props.find((p) => p.name === name);
-    const take = (name, d = 0.7, side = 1) => {
-      const p = prop(name), q = t.eyePos().addScaledVector(t.lookDir(), d);
-      p.body.setTranslation(q, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      t.grabProp({ prop: p, point: q.clone(), dist: d }, 'touch', side); step(60); return p;
-    };
+    const take = (name, d = 0.7, side = 1) => { const p = prop(name); hand(p, d, side); step(60); return p; };
     const S = -Math.PI / 2;   // looking to starboard
     window.kit = { t, l, k, F, V, step, joy, drop, stand, look, prop, take, S };
   });
@@ -119,7 +91,7 @@ try {
         o.back = at(c); o.down = o.back.y - l.feetY; o.set = !H.lifted; drop(); t.respawnProp(c); }
       // Out there only what is within reach of the eyes: not what lies on the deck behind the rail.
       drop(); stand(3.43, 1, S); m = prop('wrench'); m.body.setTranslation({ x: 3.2, y: l.feetY + 0.05, z: 1 }, true); step(60); look(-1.35);
-      const cam = t.camera; cam.updateMatrixWorld(); const v = m.group.position.clone().project(cam); out.deck = { by: k.by, pick: !!t.pickProp(v.x, v.y) && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+      const cam = t.camera, v = m.group.position.clone().project(cam); out.deck = { by: k.by, pick: !!t.pickProp(v.x, v.y) && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
       return out;
     });
   };

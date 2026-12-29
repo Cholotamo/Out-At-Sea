@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.0</div>
+      <div class="version" id="version">v0.38.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5647,6 +5647,8 @@ three/build/three.module.js:
   var PLAYER_IMPACT_COOLDOWN_S = 0.18;
   var PROP_CCD_ON_SPEED = 4.5;
   var PROP_CCD_OFF_SPEED = 3.2;
+  var SMALL_CCD_ON_SPEED = 0.5;
+  var SMALL_CCD_OFF_SPEED = 0.35;
   var PROP_CCD_ON_SPIN = 14;
   var PROP_CCD_OFF_SPIN = 10;
   var handState = {
@@ -19001,7 +19003,8 @@ three/build/three.module.js:
             var cRelSpeed = Math.hypot(relVx, relVy, relVz);
             var cAv = part2.body.angvel();
             var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
-            var wantCcd = part2.ccdEnabled ? cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN : cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN;
+            var small = prop.tuning.pocketable && !holdForProp(prop);
+            var wantCcd = part2.ccdEnabled ? cRelSpeed > (small ? SMALL_CCD_OFF_SPEED : PROP_CCD_OFF_SPEED) || cSpin > PROP_CCD_OFF_SPIN : cRelSpeed >= (small ? SMALL_CCD_ON_SPEED : PROP_CCD_ON_SPEED) || cSpin >= PROP_CCD_ON_SPIN;
             if (prop.whole) wantCcd = false;
             if (wantCcd !== part2.ccdEnabled) {
               part2.body.enableCcd(wantCcd);
@@ -23299,13 +23302,14 @@ three/build/three.module.js:
     return {
       front: span(-x0, x0, -0.21233333333333324 / 2, D.height / 2, -D.width / 2, D.width / 2),
       box: [
-        span(x0, x1, low, low + D.wall, -w, w),
+        span(x0, x1 - D.wall, low, low + D.wall, -w, w),
         // floor
         span(x0, x1, low + D.wall, low + D.side, -w, -w + D.wall),
         // sides
         span(x0, x1, low + D.wall, low + D.side, w - D.wall, w),
-        span(x1 - D.wall, x1, low + D.wall, low + D.back, -w + D.wall, w - D.wall)
-        // back
+        // Back: down behind the floor too. From on top of it, the shortest way out for a thin thing flung into it was
+        // down, not back in: it went through, and held the drawer open.
+        span(x1 - D.wall, x1, low, low + D.back, -w + D.wall, w - D.wall)
       ]
     };
   }

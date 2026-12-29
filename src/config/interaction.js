@@ -171,5 +171,9 @@ export var PLAYER_IMPACT_COOLDOWN_S = 0.18; // s per prop between knockback impu
 // Speed-gated CCD for free dynamic props (boat-relative speed / spin with hysteresis).
 export var PROP_CCD_ON_SPEED = 4.5;         // m/s: enable CCD at or above this boat-relative speed
 export var PROP_CCD_OFF_SPEED = 3.2;        // m/s: disable CCD once slowed below this speed
+// Small loose things pass the middle of a drawer's 12 mm boards in one step at much less, the pen from 0.6 m/s:
+// dropped in they fell through its floor, slammed shut they went through its back and held it open.
+export var SMALL_CCD_ON_SPEED = 0.5;
+export var SMALL_CCD_OFF_SPEED = 0.35;
 export var PROP_CCD_ON_SPIN = 14.0;         // rad/s: enable CCD at or above this angular speed
 export var PROP_CCD_OFF_SPIN = 10.0;        // rad/s: disable CCD once spin falls below this

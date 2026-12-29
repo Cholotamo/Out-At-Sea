@@ -43,7 +43,9 @@ import {
   PROP_CCD_OFF_SPEED,
   PROP_CCD_OFF_SPIN,
   PROP_CCD_ON_SPEED,
-  PROP_CCD_ON_SPIN
+  PROP_CCD_ON_SPIN,
+  SMALL_CCD_OFF_SPEED,
+  SMALL_CCD_ON_SPEED
 } from "../config/interaction.js";
 import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config/sea.js";
 import { showError } from "../state/runtime.js";
@@ -984,9 +986,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           var cRelSpeed = Math.hypot(relVx, relVy, relVz);
           var cAv = part.body.angvel();
           var cSpin = Math.hypot(cAv.x, cAv.y, cAv.z);
+          var small = prop.tuning.pocketable && !holdForProp(prop);
           var wantCcd = part.ccdEnabled
-            ? (cRelSpeed > PROP_CCD_OFF_SPEED || cSpin > PROP_CCD_OFF_SPIN)
-            : (cRelSpeed >= PROP_CCD_ON_SPEED || cSpin >= PROP_CCD_ON_SPIN);
+            ? (cRelSpeed > (small ? SMALL_CCD_OFF_SPEED : PROP_CCD_OFF_SPEED) || cSpin > PROP_CCD_OFF_SPIN)
+            : (cRelSpeed >= (small ? SMALL_CCD_ON_SPEED : PROP_CCD_ON_SPEED) || cSpin >= PROP_CCD_ON_SPIN);
           // It would stop one part short while those jointed to it fly on, and pull the joint apart.
           if (prop.whole) wantCcd = false;
           if (wantCcd !== part.ccdEnabled) {
