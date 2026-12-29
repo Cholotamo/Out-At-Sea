@@ -39,6 +39,9 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   low drawer its head is up to 90 cm from the camera, which stays up, and a book read then went through it. Only the hand,
   the shadow and the body view have it there, so its shadow can be half a metre from where the thing really is.
   Not the lantern: the light would leave its shadow. Carried further off (from 75 cm), all is where it really is.
+  **It goes by what is measured, never by what the body is doing** (agreed 2026-12-29, v0.38.15): how far the head is off the camera, and how far the
+  thing is from the eyes. It used to be off during a peek, down to its last trace: taking hold of a drawer while leaning into it, the body
+  went down for the drawer as the lean faded, and a compass or book sat in the face for a second, then jumped out up to half a metre. A new pose needs nothing here.
 
 ## The camera
 
@@ -147,7 +150,7 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   - The hand does not turn with a thing that is turned in it. That looks fine.
   - The arms may pass through each other while the lantern in the other hand is lit or filled, looking down or up.
   - The crate held overhead stretches one arm to 1.1 m (an arm is 0.63).
-  - Found by the wider test (v0.37.2): coming back over the rail, the hand with the bucket passes 8 cm from the face; looking up
+  - Found by the wider test (v0.37.2): looking up
     while wiping something about or with both hands up close take an arm across the chest; and taking
     out with the left hand, or carrying the lantern in it, while the right holds a low drawer brings it 11 cm from the face.
 

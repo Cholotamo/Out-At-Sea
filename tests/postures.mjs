@@ -22,8 +22,7 @@ function installPostures() {
   const feet = () => S.playerFigure.position, world = (v) => v.clone().add(feet());
   const local = (w, limb) => w.clone().sub(feet()).sub(limb.at).applyQuaternion(limb.turn.clone().invert());
   let side = 1, hand = of(1), now = '';   // the hand that is tried; what a posture holds is in the other
-  const face = () => world(new V(0, 0.14, -0.09).applyQuaternion(L.head.turn).add(L.head.at));
-  const slide = (d, out) => { const a = d.joint.anchor; d.latchEngaged = !out; d.body.setTranslation({ x: a.x - out, y: a.y, z: a.z }, true); d.body.setLinvel({ x: 0, y: 0, z: 0 }, true); };
+  const { face, slide } = k;
   const shut = () => rows.forEach((n) => slide(k.fixture(n), 0));
   const nod = (to, ms = 500) => { const from = P.pitch; k.run(ms, (u) => { P.pitch = from + (to - from) * u; }); k.run(400); };
 
@@ -199,7 +198,6 @@ const KNOWN = [
   { what: /lighting the lantern in the other hand|filling the lantern in the other hand/, but: { cross: 260 }, why: 'the arms may pass through each other', is: (r) => r.cross > MOVING.cross },
   { what: /raising the crate overhead/, but: { arm: 1.2 }, why: 'one arm is stretched', is: (r) => r.arm > MOVING.arm },
   // Found by this test, v0.37.2; not decided yet.
-  { what: /over the rail and back with the bucket/, but: { face: 0.06, head: 0.09 }, why: 'the hand comes back close by the face', is: (r) => r.face < 0.1 },
   { what: /(wiping the .*|compass and mug both up close), looking up/, but: { across: -0.5, behind: 20 }, why: 'an arm goes across the chest, or behind', is: (r) => r.across < MOVING.across || r.behind > MOVING.behind },
   { what: /(take out|carry the lantern): holding, (middle|bottom) drawer, left hand/, but: { face: 9, trunk: 6 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
 ];

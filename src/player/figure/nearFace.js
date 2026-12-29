@@ -2,7 +2,8 @@
  * @module player/figure/nearFace
  * What is held close is held before the face of the player's figure, not before the camera (docs/player-figure.md).
  * Mostly those are the same; but bent over a drawer the figure's head is far below the camera, and a book read
- * then went through it. Only the body's hand, its shadow and the body view see it there: the first-person view,
+ * then went through it. How much it moves goes by what is measured, how far the head is off the camera and how far the thing
+ * is from the eyes, never by what the body is doing: so it holds for any pose, and on the way between two. Only the body's hand, its shadow and the body view see it there: the first-person view,
  * and the thing itself, stay as they are.
  */
 
@@ -11,7 +12,6 @@ import { NECK_TO_EYES } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { player } from "../../state/player.js";
 import { worldState } from "../../state/world.js";
-import { bodyPeek } from "../peek.js";
 import { cameraOrientationQuat, eyePos, viewPos } from "../eyes.js";
 import { playerFeetWorld } from "../silhouette.js";
 import { holdForProp } from "../../interaction/handHelpers.js";
@@ -31,9 +31,10 @@ export function noteFace(head) {
   turn.copy(tilt).multiply(head.turn).multiply(view.invert()).multiply(tilt.invert());
 }
 
+/** How much this is held before its own face, 0..1. */
 function close(prop) {
   var anim = prop.body && pocketAnimForProp(prop), hold = anim ? anim.hold : prop.body && holdForProp(prop);
-  if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim || bodyPeek().by) return 0;
+  if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim) return 0;
   // The pocket is where it really is: on the way there it goes over to that.
   var out = anim ? smooth(1 - anim.shownP) : 1;
   return out * smooth((P.faceFar - prop.group.position.distanceTo(eyePos())) / (P.faceFar - P.faceNear)) *

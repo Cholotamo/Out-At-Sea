@@ -162,6 +162,10 @@ export function installKit() {
   const pocket = (n) => { const q = t.getPockets(); return q[1] === n ? 1 : q[-1] === n ? -1 : 0; };
   const at = (n) => rel((prop(n) || fixture(n)).group.position);
   const eyes = () => rel(t.eyePos());
+  /** The figure's face, in the world. */
+  const face = () => new V(0, 0.14, -0.09).applyQuaternion(L.head.turn).add(L.head.at).add(t.sceneState.playerFigure.position);
+  /** A drawer pulled out by `out` m, or shut. */
+  const slide = (d, out) => { const a = d.joint.anchor; d.latchEngaged = !out; d.body.setTranslation({ x: a.x - out, y: a.y, z: a.z }, true); d.body.setLinvel({ x: 0, y: 0, z: 0 }, true); };
   const toEye = (n) => prop(n).group.position.distanceTo(t.eyePos());
   /** What the watch saw; it ends. */
   const report = () => { const o = { lost: w.lost, eye: w.eye, eyeAt: w.eyeAt, leap: w.leap, leapAt: w.leapAt, arm: w.arm, armAt: w.armAt, elbow: w.elbow, elbowAt: w.elbowAt, bad: w.bad }; w = null; return o; };
@@ -169,5 +173,5 @@ export function installKit() {
   document.body.classList.add('touch');
   t.setSeaCalm(true); t.startPlay(true); run(500);
   window.kit = { t, P, V, S, arm, inChest, W, H, FLOOR, DECK, HALF, clock, prop, fixture, wrap, rel, watch, letGo, phase, run, on, down, move, up, cancelAll, tap, pairTap,
-    hand, pinch, look, stick, spot, use, doubleTap, place, stand, give, drop, takeChair, seat, held, pocket, at, eyes, toEye, report };
+    hand, pinch, look, stick, spot, use, doubleTap, place, stand, give, drop, takeChair, seat, held, pocket, at, eyes, toEye, face, slide, report };
 }

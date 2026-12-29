@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.14</div>
+      <div class="version" id="version">v0.38.15</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -24936,7 +24936,7 @@ three/build/three.module.js:
   }
   function close(prop) {
     var anim = prop.body && pocketAnimForProp(prop), hold = anim ? anim.hold : prop.body && holdForProp(prop);
-    if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim || bodyPeek().by) return 0;
+    if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim) return 0;
     var out = anim ? smooth$1(1 - anim.shownP) : 1;
     return out * smooth$1((PLAYER_FIGURE.faceFar - prop.group.position.distanceTo(eyePos())) / (PLAYER_FIGURE.faceFar - PLAYER_FIGURE.faceNear)) * smooth$1((off.length() - PLAYER_FIGURE.faceOff[0]) / (PLAYER_FIGURE.faceOff[1] - PLAYER_FIGURE.faceOff[0]));
   }

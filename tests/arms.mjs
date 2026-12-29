@@ -2,7 +2,7 @@
  * One arm of the player's figure by itself, in thousands of places its hand might be: a grid around the body in front and
  * to the side, for either arm; from every place to the next; letting go in each of them; and hanging loose under a chest
  * bent and turned as far as it goes. And in the game itself: something held out over the low rail while looking to the other side, and
- * book, pen, compass and mug up close while the head goes down and up. It shows where a new pose would be asking for trouble, before there is one.
+ * book, pen, compass and mug up close while the head goes down and up, and while the body goes from one pose to another. It shows where a new pose would be asking for trouble, before there is one.
  * What is wrong today is listed as known, and must not get worse. An arm goes by the chest alone, except near a rail (there, what
  * is let go of ends on the cap): so four postures will do.
  * Against the built ./index.html?test=1. `npm run test:arms`; `-- table` also lists the worst places.
@@ -106,6 +106,27 @@ function upClose(things) {
   return out;
 }
 
+/** Something held close while the body goes from one pose to another: `where` it leans and what the other hand then takes hold of, and lets go of.
+ * How near it comes to the figure's face, and how far it moves in a frame, seen from its head; m. */
+function betweenPoses([thing, side, where]) {
+  const k = window.kit, { t, P, V, S } = k, L = P.figure.pose.limbs, out = { near: 9, leap: 0 }; let was = null, hit = null;
+  const nod = (to, ms, each) => { const from = P.pitch; k.run(ms, (u) => { P.pitch = from + (to - from) * u; if (each) each(); }); k.run(700, each); };
+  const hold = () => { const h = k.give(thing, side, 0.45); h.depth = h.depthTarget = 0.22; k.run(800); };
+  const look = () => {
+    const at = t.heldPoint(k.prop(thing), new V(), new V()).sub(k.face()); out.near = Math.min(out.near, at.length());
+    at.applyQuaternion(L.head.turn.clone().invert()); if (was) out.leap = Math.max(out.leap, at.distanceTo(was)); was = at;
+  };
+  if (where === 'low rail') { k.stand(3.43, 1, S, -0.2); hold(); nod(-1.3, 400, look); out.lean = P.peek.by; nod(-0.2, 400, look); return { ...out, held: k.held(thing), taken: true }; }
+  if (where === 'bucket') { k.stand(0.1, 2.4, 0, -0.95); hold(); const b = k.prop('bucket'); k.place(b, 0.1 - side * 0.2, 1.5, 1.75); k.run(300); hit = { prop: b, point: b.group.position.clone(), dist: b.group.position.distanceTo(t.eyePos()) }; out.lean = 1; }
+  else {
+    const d = k.fixture(where); k.stand(0.75, d.joint.anchor.z, S, -0.2); k.slide(d, 0.35); k.run(200); P.pitch = -0.75; k.run(300); hold(); nod(-1.2, 500); out.lean = P.peek.drawer.by;
+    for (let y = -0.95; y < 0.95 && !hit; y += 0.03) for (let x = -0.95; x < 0.95 && !hit; x += 0.05) { const q = t.pickProp(x, y); if (q && q.prop === d) hit = q; }
+  }
+  if (hit) t.grabProp(hit, 'touch', -side);
+  k.run(1700, look); out.taken = !!t.getHands()[-side]; t.setActiveHand(-side); t.releaseGrab(false); k.run(1700, look);
+  return { ...out, held: k.held(thing) };
+}
+
 const browser = await launchBrowser(), errors = [], wrong = [];
 const got = await Promise.all(POSTURES.map(async (posture) => {
   const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
@@ -116,6 +137,15 @@ const close = await Promise.all([[['notebook', 1]], [['notebook', -1]], [['pen',
   const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
   await page.evaluate(installKit);
   return [things, await page.evaluate(upClose, things)];
+}));
+const between = await Promise.all([1, -1].map(async (side) => {
+  const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors }), found = [];
+  await page.evaluate(installKit);
+  for (const where of ['top drawer', 'middle drawer', 'bottom drawer', 'bucket', 'low rail']) for (const thing of ['compass', 'notebook', 'mug']) {
+    await page.evaluate(() => { const k = window.kit; k.drop(); k.t.props.forEach((p) => p.body && k.t.respawnProp(p)); ['top drawer', 'middle drawer', 'bottom drawer'].forEach((n) => k.slide(k.fixture(n), 0)); k.t.setActiveHand(1); });
+    found.push([thing, side, where, await page.evaluate(betweenPoses, [thing, side, where])]);
+  }
+  return found;
 }));
 const across = await Promise.all([
   ['wrench', 1, 0.7, 3.43, 1, 0], ['compass', 1, 0.4, 3.43, 1, 0], ['wrench', -1, 0.7, 3.43, 1, 0], ['compass', -1, 0.4, 3.43, 1, 0],
@@ -148,6 +178,8 @@ for (const [things, r] of close) {
   const bad = r.aims.filter((aim) => armBad(aim));
   say(r.held && r.aims.length > 200 && !bad.length, `${things.map(([thing, side]) => `${thing} in the ${side > 0 ? 'right' : 'left'} hand`).join(', ')}, looking down and up: arm bent badly in ${bad.length} of ${r.aims.length} frames${bad.length ? ', as ' + bad[bad.length >> 1].map((v) => v.toFixed(1)) : ''}`);
 }
+for (const [thing, side, where, r] of between.flat()) say(r.held && r.taken && r.lean > 0.9 && r.near > 0.14 && r.leap < 0.08,
+  `${thing} close in the ${side > 0 ? 'right' : 'left'} hand, ${where === 'low rail' ? 'out over the low rail and back' : `${where === 'bucket' ? 'taking the bucket from the floor' : `leaning into the ${where}, taking hold of it`} and letting go`}: ${(r.near * 100).toFixed()} cm from its face at the nearest, ${(r.leap * 100).toFixed(1)} cm in a frame${r.held && r.taken && r.lean > 0.9 ? '' : ' (' + JSON.stringify(r) + ')'}`);
 say(!errors.length, 'no errors' + (errors.length ? ': ' + errors[0] : ''));
 console.log(wrong.length ? `\n${wrong.length} ARM CHECKS FAILED` : '\nALL ARM CHECKS PASSED');
 process.exit(wrong.length ? 1 : 0);
