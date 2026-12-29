@@ -14,7 +14,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { installClock, launchBrowser, takeOver } from './kit.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtHtmlPath = path.join(repoRoot, 'index.html');
@@ -72,21 +72,12 @@ async function waitForHttp(url, timeoutMs = 15000) {
   throw new Error(`Timed out waiting for ${url}`);
 }
 
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      '--autoplay-policy=no-user-gesture-required',
-    ],
-  });
-}
+/** Sounds play in real time, whatever the test's clock says: hear out the blows so far, which count against the voice limit. */
+const quiet = (page) => page.evaluate(async () => {
+  const { t, clock } = window.game;
+  for (let i = 0; i < 100 && t.getAudioState().impacts.activeVoices > 0; i++) await clock.real(50);
+  if (t.getAudioState().impacts.activeVoices) throw new Error('blows still sound after 5 s');
+});
 
 async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetwork = false, label }) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -112,6 +103,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     }
   });
 
+  await page.addInitScript(installClock);
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
   await page.waitForFunction(
     () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
@@ -148,9 +140,10 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   await takeOver(page);
 
-  // 3. Evaluate Slice 1 + Slice 2 checks.
+  // 3. Evaluate Slice 1 + Slice 2 checks. From here the test's clock.
+  await takeOver(page);
   const res = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
     const door = t.constrained.find((c) => c.name === 'cabin door');
     const crate = t.props.find((p) => p.name === 'crate');
 
@@ -169,7 +162,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       t.player.yaw = yaw;
       t.player.pitch = pitch;
       setDoor(doorRad);
-      t.updateAudio(1 / 60);
+      step();
       return t.getAudioState();
     }
 
@@ -197,46 +190,46 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     t.resetCreakCooldowns();
     t.player.x = 0; t.player.z = 6; t.player.yaw = 0; t.player.pitch = 0;
     t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -0.05 }, { x: 0, y: 0.15, z: 0 }, { x: 0, y: 0, z: -0.04 }, true);
-    t.updateAudio(1 / 60);
+    step();
     const rollStbdCenter = t.getAudioState().metrics;
     const afterStrongTrigger = t.getAudioState().creaks;
 
     // Immediately updating again while activeUntil guards monophonic rocking creaks.
-    t.updateAudio(1 / 60);
+    step();
     const afterMonophonicGuard = t.getAudioState().creaks;
 
     // Starboard rail dipping vs flat.
     t.player.x = 3.2;
-    t.updateAudio(1 / 60);
+    step();
     const rollStbdRail = t.getAudioState().metrics;
 
     // Flip roll positive (port dip): center-deck pan should nudge port (< -0.03).
     t.player.x = 0;
     t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.05 }, { x: 0, y: 0.15, z: 0 }, { x: 0, y: 0, z: 0.04 }, true);
-    t.updateAudio(1 / 60);
+    step();
     const rollPortCenter = t.getAudioState().metrics;
 
     // Weak rocking creak trigger.
     t.resetCreakCooldowns();
     t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.025 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0.016 }, true);
-    t.updateAudio(1 / 60);
+    step();
     const afterWeakTrigger = t.getAudioState().creaks;
 
     // Release manual lock & test seaCalm honesty.
     t.setBoatPose(null);
     t.resetCreakCooldowns();
     t.setSeaCalm(true);
-    t.updateAudio(1 / 60);
+    step();
     const calmBefore = t.getAudioState();
     const calmImpactOk = t.notifyDeckPropLanding(crate, 14, 0, 5, { force: true });
     const calmAfterImpact = t.getAudioState();
 
     // Footstep stride tracking (20 small steps of 0.1m each at 60Hz -> 2.0m walked cleanly).
     t.player.x = 0; t.player.z = 6;
-    t.updateAudio(1 / 60);
+    step();
     for (let i = 0; i < 20; i++) {
       t.player.z += 0.1;
-      t.updateAudio(1 / 60);
+      step();
     }
     const afterWalk = t.getAudioState();
 
@@ -314,14 +307,15 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.deepEqual(res.muteCycle, [false, true, false], `${label}: M key should toggle mute false -> true -> false`);
 
   // --- Slice 3 Batch A: material routing & prop-vs-prop pairing (<= 7 voices) ---
+  await quiet(page);
   const batchA = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
     const crate = t.props.find((p) => p.name === 'crate');
     const bucket = t.props.find((p) => p.name === 'bucket');
     const wrench = t.props.find((p) => p.name === 'wrench');
     t.setSeaCalm(true);
     t.player.x = 0; t.player.z = 6; t.player.yaw = 0; t.player.pitch = 0;
-    t.updateAudio(1 / 60);
+    step();
     t.resetImpactState(0);
 
     const c0 = { ...t.getAudioState().impacts.counts };
@@ -350,17 +344,17 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(batchA.afterPair.metalSmall, batchA.beforePair.metalSmall + 1, `${label}: wrench+bucket pair triggers metalSmall`);
   assert.equal(batchA.afterPair.metalBig, batchA.beforePair.metalBig + 1, `${label}: wrench+bucket pair triggers metalBig`);
 
-  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
+  await quiet(page);
 
   // --- Slice 3 Batch B: soft rope coil, held bumps, pan, rolloff, cross-door muffling ---
   const batchB = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
     const crate = t.props.find((p) => p.name === 'crate');
     const door = t.constrained.find((c) => c.name === 'cabin door');
     door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     t.setSeaCalm(true);
     t.player.x = 0; t.player.z = 6; t.player.yaw = 0; t.player.pitch = 0;
-    t.updateAudio(1 / 60);
+    step();
     t.resetImpactState(0);
 
     // Held bump threshold (silent at 0.70 < 0.90, fires at 1.20 >= 0.90)
@@ -381,7 +375,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
     // Cross-door muffling: player inside shut cabin
     t.player.x = -0.93; t.player.z = 3.1;
-    t.updateAudio(1 / 60);
+    step();
     t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: 0, localZ: 7.0, force: true });
     const crossDeck = t.getAudioState().impacts;
     t.notifyPropImpact({ propA: crate, surfaceMaterial: 'wood', impactSpeed: 3.0, localX: -0.93, localZ: 3.0, force: true });
@@ -402,11 +396,11 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.ok(loud(batchB.crossDeck) < loud(batchB.insideSame) * 0.6, `${label}: and quieter through the shut door (${loud(batchB.crossDeck)} vs ${loud(batchB.insideSame)})`);
   assert.equal(batchB.insideSame.lastMuffled, false, `${label}: impact inside same cabin stays unmuffled`);
 
-  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
+  await quiet(page);
 
   // --- Slice 3 Batch C: slams, splashes & real Rapier crate drop via EventQueue ---
   const batchC = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
     const door = t.constrained.find((c) => c.name === 'cabin door');
     const hatch = t.constrained.find((c) => c.name === 'fore hatch');
     const crate = t.props.find((p) => p.name === 'crate');
@@ -416,7 +410,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     door.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     t.setSeaCalm(true);
     t.player.x = -0.93; t.player.z = 3.1; t.player.yaw = 0; t.player.pitch = 0;
-    t.updateAudio(1 / 60);
+    step();
     t.resetImpactState(0);
     t.resetCreakCooldowns();
 
@@ -441,16 +435,14 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
     // Real Rapier crate drop on wood deck (fires EventQueue -> notifyPropImpact!).
     t.player.x = 0; t.player.z = 5.0;
-    t.updateAudio(1 / 60);
+    step();
     const crateBeforeDrop = t.getAudioState().impacts.counts.crate;
     const deckY = 1.68;   // DECK_WORLD_Y: feet height follows the cabin floor
     crate.body.setTranslation({ x: 0.4, y: deckY + 1.25, z: 6.4 }, true);
     crate.body.setLinvel({ x: 0, y: -2.5, z: 0 }, true);
     crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     crate.body.wakeUp();
-    for (let i = 0; i < 30; i++) {
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
-    }
+    step(30);
     const crateAfterDrop = t.getAudioState().impacts.counts.crate;
 
     return { doorClose, doorOpen, hatchClose, creakBefore, creakAfter, sp0, wrenchSplash, crateBeforeDrop, crateAfterDrop };
@@ -465,7 +457,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.ok(batchC.wrenchSplash.lastCutoffHz <= 900, `${label}: water splash shut cutoff <= 900Hz (${batchC.wrenchSplash.lastCutoffHz})`);
   assert.ok(batchC.crateAfterDrop > batchC.crateBeforeDrop, `${label}: real Rapier crate drop triggers crate impact via EventQueue`);
 
-  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 6000 });
+  await quiet(page);
 
   // --- Drag beds: steady level in 50 ms blocks all the way round the loop (no pulse, no gaps) ---
   const beds = await page.evaluate(() => ['wood', 'metal', 'small'].map((name) => {
@@ -492,7 +484,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   // --- Slice 4 Batch D: continuous drag, tipped bucket roll+skid, fresh start points, held scrape, hinges & deadzone ---
   const batchD = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
     const crate = t.props.find((p) => p.name === 'crate');
     const bucket = t.props.find((p) => p.name === 'bucket');
     const wrench = t.props.find((p) => p.name === 'wrench');
@@ -510,7 +502,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     hatch.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
     hatch.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     hatch.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    t.updateAudio(1 / 60);
+    step();
 
     // Park non-active props away from the aft deck sliding lane.
     bucket.body.setTranslation({ x: -1.6, y: deckY + 0.30, z: 7.4 }, true);
@@ -526,10 +518,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     crate.body.setLinvel({ x: 1.5, y: 0, z: 0 }, true);
     crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     crate.body.wakeUp();
-    for (let i = 0; i < 4; i++) {
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
-    }
-    t.updateAudio(1 / 60);
+    step(4);
     const crateDrag = {
       motion: { ...crate.audioMotion },
       voice: { ...t.getAudioState().continuous.voices['drag:crate'] },
@@ -546,15 +535,12 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
     bucket.body.setLinvel({ x: 0.97, y: 0, z: 0 }, true);
     bucket.body.wakeUp();
-    for (let i = 0; i < 10; i++) {
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
-    }
+    step(10);
     // Clear any initial settle skid voice so pure roll state reads cleanly.
     t.stopAllContinuousVoices();
     bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
     bucket.body.setLinvel({ x: 0.97, y: 0, z: 0 }, true);
-    t.stepPhysics(1 / 60, t.player.x, t.player.z);
-    t.updateAudio(1 / 60);
+    step();
     const bucketPureRoll = {
       motion: { ...bucket.audioMotion },
       rollVoice: t.getAudioState().continuous.voices['roll:bucket'] || null,
@@ -566,16 +552,14 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     bucket.body.setAngvel({ x: 0, y: 0, z: -4.0 }, true);
     bucket.body.setLinvel({ x: 2.6, y: 0, z: 0 }, true);
     bucket.body.wakeUp();
-    for (let i = 0; i < 3; i++) {
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
-    }
-    t.updateAudio(1 / 60);
+    step(3);
     const bucketSkid = {
       motion: { ...bucket.audioMotion },
       rollVoice: t.getAudioState().continuous.voices['roll:bucket'] || null,
       dragVoice: t.getAudioState().continuous.voices['drag:bucket'] || null,
     };
 
+    // The sound alone from here to 6., not the game's frame: it is told how things move, for just such a speed as is asked about.
     // 3. Wrench drag (dragging_small) + brief hop keeps the voice, real rest releases it, next drag starts elsewhere.
     t.stopAllContinuousVoices();
     crate.audioMotion = { contactActive: false, slideSpeed: 0, rollSpeed: 0, localX: 0, localZ: 6, isHeld: false };
@@ -650,7 +634,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   });
 
   // Let the forced impacts above finish: they count against the voice limit.
-  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impacts.activeVoices === 0, null, { timeout: 5000 });
+  await quiet(page);
 
   assert.equal(batchD.crateDrag.voice.active, true, `${label}: real physics crate drag activates drag:crate`);
   assert.ok(batchD.crateDrag.voice.currentGain > 0, `${label}: crate drag gain > 0 (${batchD.crateDrag.voice.currentGain})`);
@@ -680,18 +664,8 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   // --- Slice 5 Batch E: footsteps, pocket rustles & latch clicks, all through real movement and physics ---
   const batchE = await page.evaluate(async () => {
-    const t = window.__littleTugTest;
-    const dt = 1 / 60;
+    const { t, step: frames, key, clock } = window.game;
     const counts = () => t.getAudioState().player.counts;
-    const key = (k, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, code: `Key${k.toUpperCase()}`, bubbles: true }));
-    const frame = () => {
-      const px = t.player.x, pz = t.player.z;
-      t.updatePlayer(dt);
-      t.updateHandDepth(dt);
-      t.stepPhysics(dt, px, pz);
-      t.updateAudio(dt);
-    };
-    const frames = (n) => { for (let i = 0; i < n; i++) frame(); };
     const delta = (fn) => {
       const a = counts();
       fn();
@@ -699,8 +673,8 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       return Object.fromEntries(Object.keys(a).map((k) => [k, b[k] - a[k]]));
     };
     const stand = (x, z, yaw = 0) => {
-      Object.assign(t.player, { x, z, yaw, pitch: 0, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-      frames(2);
+      window.game.stand(x, z, yaw);
+      frames();
     };
     t.holdList().slice().forEach((h) => t.releaseGrab(false, h, true));
     t.setBoatPose({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, null, null, true);
@@ -743,10 +717,10 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       const point = e.clone().set(c.x, c.y, c.z);
       return t.grabProp({ prop: item, point, dist: 0.9 }, 'desktop', 1);
     };
-    out.unlatch = delta(() => { out.doorHeld = !!grab(door); frame(); });
+    out.unlatch = delta(() => { out.doorHeld = !!grab(door); frames(); });
     out.relatch = delta(() => { t.releaseGrab(false, undefined, true); frames(60); });
     stand(0, -5.6);
-    out.hatchUnlatch = delta(() => { out.hatchHeld = !!grab(hatch); frame(); });
+    out.hatchUnlatch = delta(() => { out.hatchHeld = !!grab(hatch); frames(); });
     t.releaseGrab(false, undefined, true);
     frames(120);
 
@@ -754,20 +728,20 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     const closeDoor = (omega) => {
       const ay = door.joint.axis.y;
       const start = 0.12;
+      frames(30);   // past the last click
       door.body.setRotation({ x: 0, y: Math.sin(start / 2) * ay, z: 0, w: Math.cos(start / 2) }, true);
-      t.updateAudio(0.5);   // let the panel read as open, past the last click
       const slams = t.getAudioState().impacts.counts.doorSlam;
       t.resetImpactState(0);
       const d = delta(() => {
         for (let i = 0; i < 120; i++) {
           if (omega && t.jointAngle(door) > 0.012) door.body.setAngvel({ x: 0, y: -omega * ay, z: 0 }, true);
-          frame();
+          frames();
         }
       });
       return { ...d, angle: t.jointAngle(door), slams: t.getAudioState().impacts.counts.doorSlam - slams };
     };
     // Simulated faster than sounds play, earlier hits still fill the voice limit: hear them out.
-    for (let i = 0; i < 60 && t.getAudioState().impacts.activeVoices > 0; i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 60 && t.getAudioState().impacts.activeVoices > 0; i++) await clock.real(50);
     stand(-0.93, 5.6);
     out.gentleClose = closeDoor(0);   // left ajar: the latch spring pulls it in
     out.hardClose = closeDoor(4);
@@ -798,27 +772,25 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       const c = wrench.body.translation();
       out.wrenchHeld = !!t.grabProp({ prop: wrench, point: e.clone().set(c.x, c.y, c.z), dist: 0.75 }, 'desktop', 1);
       frames(40);
-      for (let i = 0; i < 20; i++) { t.player.yaw += 0.1; frame(); }
+      for (let i = 0; i < 20; i++) { t.player.yaw += 0.1; frames(); }
     });
     out.pocketIn = delta(() => { out.pocketed = t.pocketHeld(t.holdForProp(wrench)); frames(3); });
     out.clips = t.getAudioState().player.clips;
     return out;
   });
-  // Settling animations run on the wall clock, so drawing the tool spans real time.
-  await page.waitForTimeout(900);
-  const draw = await page.evaluate(async () => {
-    const t = window.__littleTugTest;
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const draw = await page.evaluate(() => {
+    const { t, step } = window.game;
+    step(54);
     const out = { start: t.getAudioState().player.counts };
     // A cancelled draw: start pulling, then stop feeding the gesture.
     t.setActiveHand(1);
     out.began = !!t.tryPocketRetrieve(-t.pocketLimits.retrieveTravel * 0.4, 'desktop', performance.now(), {});
     out.anim = t.getPocketAnims();
-    await wait(1200);
+    step(72);
     out.cancelled = t.getAudioState().player.counts;
     out.stillIn = t.getPockets();
     out.drew = !!t.retrievePocket(1, 'touch');
-    await wait(1200);
+    step(72);
     out.end = t.getAudioState().player.counts;
     out.after = t.getPockets();
     t.setBoatPose(null);
@@ -914,7 +886,6 @@ async function runDebugPanelTest(browser, url) {
     im.dispatchEvent(new Event('input', { bubbles: true }));
     ct.value = '1.28';
     ct.dispatchEvent(new Event('input', { bubbles: true }));
-    window.__littleTugTest.updateAudio(1 / 60);
     return window.__littleTugTest.getAudioState().tuning;
   });
   assert.equal(updated?.masterCutoffHz, 4200, 'adjusting masterCutoffHz slider should update live tuning');
@@ -979,6 +950,7 @@ async function runAmbienceTest(browser, url) {
 
   const r = await page.evaluate(() => {
     const t = window.__littleTugTest;
+    // The sound alone, not the game's frame: these are hours at sea.
     const run = (sec, dt = 0.1) => { for (let i = 0; i < Math.round(sec / dt); i++) t.updateAudio(dt); };
     const at = (id) => t.getAudioState().ambience.sounds[id];
     const calls = () => t.getAudioState().gulls.counts.call;
