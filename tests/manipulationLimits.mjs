@@ -198,7 +198,7 @@ async function run() {
       // Not ready to pocket at old 0.55m stop
       hold.depth = 0.55;
       hold.depthTarget = 0.55;
-      const tgt55 = t.computeHandTarget(hold);
+      const tgt55 = t.handAim(hold);
       wrench.body.setTranslation({ x: tgt55.x, y: tgt55.y, z: tgt55.z }, true);
       wrench.group.position.copy(tgt55);
       const readyAt55 = t.pocketReadyAtHip(hold);
@@ -207,7 +207,7 @@ async function run() {
       hold.depth = 0.36;
       hold.depthTarget = 0.36;
       const driftClose = t.handDrift(hold);
-      const tgt36 = t.computeHandTarget(hold);
+      const tgt36 = t.handAim(hold);
       wrench.body.setTranslation({ x: tgt36.x, y: tgt36.y, z: tgt36.z }, true);
       wrench.group.position.copy(tgt36);
       const readyAt36 = t.pocketReadyAtHip(hold);
@@ -240,7 +240,7 @@ async function run() {
       ml.placePlayerOpenDeck(0, 0);
       ml.placePropAt(wrench, 0.75, 0);
       const hw = ml.grab(wrench, 0.75);
-      const wt = t.computeHandTarget(hw);
+      const wt = t.handAim(hw);
       wrench.body.setTranslation({ x: wt.x, y: wt.y, z: wt.z - 1.45 }, true);
       ml.stepFrames(1);
       const freeImmediateBreak = !t.holdForProp(wrench);
@@ -250,7 +250,7 @@ async function run() {
       ml.placePlayerOpenDeck(0, 0);
       ml.placePropAt(wrench, 0.75, 0);
       const hw2 = ml.grab(wrench, 0.75);
-      const wt2 = t.computeHandTarget(hw2);
+      const wt2 = t.handAim(hw2);
       wrench.body.setTranslation({ x: wt2.x, y: wt2.y, z: wt2.z - 0.90 }, true);
       ml.stepFrames(1);
       const freeStrained = hw2.breakTimer > 0 && !!t.holdForProp(wrench);

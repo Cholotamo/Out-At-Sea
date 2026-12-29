@@ -49,7 +49,7 @@ import {
 } from "./handHelpers.js";
 import { isDragged } from "../physics/dragHold.js";
 import { eyeHeight } from "../player/eyes.js";
-import { handDrift } from "../physics/handPhysics.js";
+import { handDrift } from "./handPlace.js";
 import { wipeScale } from "./heldUp.js";
 import { handoffPocketInNow, isPocketInAbortSettle } from "./pocket.js";
 

@@ -1,6 +1,6 @@
 /**
  * @module physics/handPhysics
- * Spring-damper physics hand targets, depth chase, held-target velocity,
+ * How the hands pull at what they hold, towards where interaction/handPlace.js says: depth chase, held-target velocity,
  * carry-yaw stabilization, gripped-tool orientation servo, joint
  * velocity-servo assist (dragged props: see physics/dragHold), and capped PD hand forces applied at exact grab points.
  */
@@ -11,21 +11,14 @@ import {
   CARRY_YAW_KP,
   CARRY_YAW_MAX_LEAD,
   CARRY_YAW_MAX_TORQUE,
-  CARRY_YAW_PAIR_LEAD,
   CARRY_YAW_PAIR_SERVO_MUL,
   CARRY_YAW_STALL_SPEED,
   CARRY_YAW_STALL_TIME,
-  CONSTRAINED_DEPTH_MIN,
-  CONSTRAINED_HAND_REACH_MAX,
   DEPTH_MAX,
   DEPTH_MIN,
   DRAG_LIFT_RAMP,
   FREE_BREAK_DIST,
   FREE_STRAIN_DIST,
-  HAND_REACH_MAX,
-  HIP_DRIFT_LAT,
-  HIP_DRIFT_START,
-  HIP_DRIFT_VERT,
   PHYS_DT,
   POCKET_DEPTH_EPS
 } from "../config/interaction.js";
@@ -34,7 +27,6 @@ import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import {
-  activeHeld,
   clampDepth,
   gripPitch,
   holdList,
@@ -46,9 +38,8 @@ import {
 } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { easeTurning, faceTheEye, followHead, heldUpBy } from "../interaction/heldUp.js";
-import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
-import { overTheRail } from "../player/peek.js";
-import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
+import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
+import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";
 import {
   boatLocalToWorldDir,
   boatLocalToWorldPoint,
@@ -288,123 +279,6 @@ export function updateHandDepth(dt, hold) {
   // bounds. Each hand clamps on its own depth/drift.
   clampOffsets(hold);
 }
-// Where the hand wants the grab point: centre-ray depth
-// target plus the hold's persistent offsets — lateral
-// along camera-right (yaw only, so looking up/down never
-// tilts the window plane) and vertical along world up —
-// plus the active-hand drift: far away the item rides
-// the centre ray (aiming stays honest), and as depth
-// pulls in toward the close stop it eases toward the
-// active hand's side and down to the hip (tighter for
-// free props so close tools stay clearly framed). The
-// drift and the clutch offsets share one allowed area
-// (manipulationLimits): the hip position itself is
-// always inside it, and a wipe can only use whatever
-// room the drift has not already taken on that side.
-// Hinged door and hatch keep the original 1.15m->0.55m
-// ramp at half drift strength, so the angled pull does
-// not drag them into their frames. Throw ignores all of
-// this and launches pure camera direction, as before.
-export function handDrift(hold) {
-  hold = hold || activeHeld();
-  if (!hold) return { lat: 0, vert: 0 };
-  // Up before the eyes, not down at the hip.
-  if (hold.prop.tuning && hold.prop.tuning.heldUp) return { lat: 0, vert: -hold.prop.tuning.heldUp.below * heldUpBy(hold) };
-  // Two hands carry centred: no hip drift for a
-  // pair, however close it is pulled in.
-  if (hold.pairPartner) return { lat: 0, vert: 0 };
-  // A drawer goes nowhere near the hip.
-  if (hold.prop.kind === "constrained" && slides(hold.prop)) return { lat: 0, vert: 0 };
-  if (hold.prop.kind === "constrained") {
-    var ct = (1.15 - hold.depth) / (1.15 - CONSTRAINED_DEPTH_MIN);
-    ct = Math.max(0, Math.min(1, ct));
-    var cSmooth = ct * ct * (3 - 2 * ct);
-    return {
-      lat: hold.handBlend * 0.28 * cSmooth * 0.5,
-      vert: -0.18 * cSmooth * 0.5
-    };
-  }
-  var minD = holdMinDepth(hold.prop);
-  var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
-  t = Math.max(0, Math.min(1, t));
-  var smooth = t * t * (3 - 2 * t);
-  return {
-    lat: hold.handBlend * HIP_DRIFT_LAT * smooth,
-    vert: HIP_DRIFT_VERT * smooth
-  };
-}
-export function computeHandTarget(hold) {
-  hold = hold || activeHeld();
-  if (!hold) return eyePos();
-  var lim = manipulationLimits(hold);
-  var effLat = Math.max(-lim.lat, Math.min(lim.lat,
-    hold.offsetLat + lim.drift.lat));
-  var effVert = Math.max(-lim.down, Math.min(lim.up,
-    hold.offsetVert + lim.drift.vert));
-  var off2 = effLat * effLat + effVert * effVert;
-  var reachMax = hold.prop.kind === "constrained" ?
-    CONSTRAINED_HAND_REACH_MAX : HAND_REACH_MAX;
-  var allowed2 = reachMax * reachMax -
-                 hold.depth * hold.depth;
-  if (off2 > allowed2 && off2 > 0) {
-    var offScale = Math.sqrt(Math.max(0, allowed2) / off2);
-    effLat *= offScale;
-    effVert *= offScale;
-  }
-  var tiltQ = cameraTiltQuat();
-  var camRight = new THREE.Vector3(
-    Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
-  var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
-  var reach = hold.depth, level = 0, away = player.yaw;
-  if (hold.prop.kind === "constrained" && slides(hold.prop)) {
-    // Pulled level. Along the look, down at a low drawer, the hand would mostly rise.
-    reach = hold.reach;
-    level = hold.depth - hold.tookDepth;
-    away += hold.awayTurn;
-  }
-  var from = eyePos();
-  if (hold.prop.kind === "constrained") {
-    // Taking a drawer ends the lean over it. That must not move the hand, or the drawer; nor must the swing of the neck.
-    from.add(backToMark(hold.eyesThen));
-  }
-  var target = from.addScaledVector(lookDir(), reach)
-    .addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level)
-    .addScaledVector(camRight, effLat)
-    .addScaledVector(camUp, effVert);
-  // A pair's centre rides that target (centred, in
-  // the manipulation area, at the shared depth);
-  // each hand aims at its own grip offset from
-  // the centre. The offset turns with the item —
-  // with the rotate clutch's target while
-  // rotating, so the hands walk around the crate
-  // as it turns — never snapping it to a pose.
-  if (hold.pairPartner && hold.pairCentreLocal) {
-    var offset = hold.local.clone()
-      .sub(hold.pairCentreLocal);
-    if (hold.rotating || hold.rotateSettleUntil) {
-      offset.applyQuaternion(hold.targetQuat);
-    } else {
-      var br = hold.prop.body.rotation();
-      var bodyQuat = new THREE.Quaternion(br.x, br.y, br.z, br.w);
-      if (hold.prop.kind === "free" && !hold.prop.grip &&
-          hold.carryYaw && Math.abs(hold.carryYaw.err) > 1e-5) {
-        var lead = Math.max(-CARRY_YAW_PAIR_LEAD,
-          Math.min(CARRY_YAW_PAIR_LEAD, hold.carryYaw.err));
-        bodyQuat.premultiply(new THREE.Quaternion().setFromAxisAngle(
-          new THREE.Vector3(0, 1, 0), lead));
-      }
-      offset.applyQuaternion(bodyQuat);
-    }
-    target.add(offset);
-  }
-  return target;
-}
-/** Where the hand really takes a thing whose grip is now at `grab`: during a peek, over the rail and within an arm's reach. */
-export function handPlace(hold, grab) {
-  var target = computeHandTarget(hold);
-  if (hold.prop.kind === "free") overTheRail(hold, target, grab);
-  return target;
-}
 // Hand-target velocity, sampled once per frame after the
 // player and depth have moved. This is the input signal
 // for the joint velocity-servo: looking, walking, pinch
@@ -419,7 +293,7 @@ export function updateHeldTargetVelocity(dt, hold) {
     });
     return;
   }
-  var target = computeHandTarget(hold);
+  var target = handAim(hold);
   followHead(hold, target, dt);
   if (hold.prevTarget && dt > 0.0001) {
     var vx = (target.x - hold.prevTarget.x) / dt;
@@ -510,7 +384,8 @@ export function applyHandForce(hold) {
   var grabWorld = hold.local.clone()
     .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
     .add(new THREE.Vector3(t.x, t.y, t.z));
-  var target = handPlace(hold, grabWorld);
+  noteOverRail(hold);
+  var target = handPlace(hold);
   updateDragHold(hold, target);
   if (isDragged(hold)) {
     if (!applyDragForce(hold, body, grabWorld, target, r)) {

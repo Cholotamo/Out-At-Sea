@@ -53,14 +53,14 @@ async function installHelpers(page) {
       hold.offsetVert = 0;
       hold.pocketGuardUntil = 0;
       hold.pocketDepthGuardUntil = 0;
-      const target = t.computeHandTarget(hold);
+      const target = t.handAim(hold);
       prop.body.setTranslation({ x: target.x, y: target.y, z: target.z }, true);
       prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       prop.group.position.copy(target);
       while (hold.clutchMode !== mode) t.cycleClutchMode(hold);
       step(40);
-      const settledTarget = t.computeHandTarget(hold);
+      const settledTarget = t.handAim(hold);
       if (!t.pocketReadyAtHip(hold)) {
         prop.body.setTranslation({ x: settledTarget.x, y: settledTarget.y, z: settledTarget.z }, true);
         prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);

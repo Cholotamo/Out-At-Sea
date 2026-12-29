@@ -190,7 +190,7 @@ async function run() {
       const hold = t.getHeld();
       hold.depth = hold.depthTarget = 0.85;
       hold.offsetLat = hold.offsetVert = 0;
-      const target = t.computeHandTarget(hold);
+      const target = t.handAim(hold);
       prop.body.setTranslation({ x: target.x, y: target.y, z: target.z }, true);
       prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);

@@ -21,7 +21,7 @@ try {
       m.camera = Math.max(m.camera, Math.hypot(up.x, up.y - P.bobY, up.z), look.angleTo(new V(0, 0, -1).applyQuaternion(cam.quaternion)));
       const h = t.getHeld();
       if (h && h.prop === mug) {   // straight along the look from the eyes, but for how far it is moved aside
-        const { drift } = t.manipulationLimits(h), aside = t.computeHandTarget(h).sub(eye).addScaledVector(look, -h.depth);
+        const { drift } = t.manipulationLimits(h), aside = t.handAim(h).sub(eye).addScaledVector(look, -h.depth);
         m.hand = Math.max(m.hand, Math.abs(aside.length() - Math.hypot(h.offsetLat + drift.lat, h.offsetVert + drift.vert)));
         m.hands++;
       } else if (!t.holdList().length) {

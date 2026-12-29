@@ -159,7 +159,7 @@ async function run() {
       step(120);
       const h = t.getHeld();
       out.lift = { limb: pos('right forearm').y - f, hip: pos('pelvis').y - 1.68,
-        gap: world(h.prop.body, h.local).distanceTo(t.computeHandTarget(h)), still: fastest('linvel') };
+        gap: world(h.prop.body, h.local).distanceTo(t.handAim(h)), still: fastest('linvel') };
       look(-0.9, 0.4, 60); step(120);
       out.high = { held: !!t.getHeld(), hip: pos('pelvis').y - 1.68 };
       look(0.4, -0.3, 30);

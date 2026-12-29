@@ -73,7 +73,7 @@ Nothing else gets it (decided 2026-12-27): the fore hatch, the bunk, the table a
   the trunk are kept out of the cap and the bulwark: bent over a low rail the body is lifted onto it, its heels
   coming up; at the high rail it stays on this side. Leaning for a held thing used to push it down into the wood:
   out over the rail only the arm does that now.
-- **A held thing goes where an arm reaches, not the arm where the thing is** (v0.29.6, `overTheRail()`). Following
+- **A held thing goes where an arm reaches, not the arm where the thing is** (v0.29.6, `overTheRail()` in `interaction/handPlace.js`). Following
   the gaze it was carried so far down outside that arms grew to twice their length, bent sharply at the edge. Now it
   stays within reach of the shoulder, the arm over the cap: low down amidships, just past the edge at the high rail. What
   is too big for that, a crate at the high rail, is held above the cap, in front of the face. Upper arm and forearm
@@ -87,3 +87,6 @@ Nothing else gets it (decided 2026-12-27): the fore hatch, the bunk, the table a
 - **The sway of the boat is left out** of that angle, or a gaze held still would rock the eyes in and out.
 - **Coming back in, a held thing would be stuck behind the bulwark** and slip from the hand, so the hand goes up
   first, then across (`overTheRail()`).
+- **Pointing is not having** (2026-12-29). Leaning out, the hand's place is up to 53 cm from its aim (at the stern; 19 amidships).
+  Whatever took the one for the other went wrong only there: the pocket (S2 and S9 in [stress-cases.md](stress-cases.md)), the
+  compass's face. So `handPlace()` is the one to ask, and `handAim()` only for what is about the pointing.

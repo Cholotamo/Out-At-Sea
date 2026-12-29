@@ -50,7 +50,7 @@ async function run() {
         t.grabProp({ prop: pillow, point: e.clone().set(tap[0], e.y - 0.2 + tap[1], e.z - 0.8 + tap[2]), dist: 0.8 }, 'mouse', 1);
         const o = { piece: pillow.pieces.findIndex((p) => p.body === pillow.body) };
         step(150); o.bend = bends(); o.ys = ys().map((y) => y - pillow.body.translation().y); o.still = spin();
-        o.gap = heldSpot().distanceTo(t.computeHandTarget(t.getHeld()));
+        o.gap = heldSpot().distanceTo(t.handAim(t.getHeld()));
         step(40, () => { l.yaw += 0.04; }); step(200); o.turned = spin();
         const h = t.getHeld();
         while (h.clutchMode !== 'rotate') t.cycleClutchMode(h); t.beginClutch(h); step(30, () => t.applyClutchDrag(6, 0, 'mouse')); t.endClutch(h); step(200);

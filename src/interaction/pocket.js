@@ -31,7 +31,7 @@ import { inputState } from "../state/input.js";
 import { GROUPS_PROP_HELD } from "../state/physics.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { snapshotProp } from "../physics/world.js";
-import { computeHandTarget } from "../physics/handPhysics.js";
+import { handAim } from "./handPlace.js";
 import { faceTheEye } from "./heldUp.js";
 import {
   anyHeld,
@@ -65,7 +65,7 @@ function pocketMouthWorld(side) {
 // Leaning out, the hand itself is over the rail or in the wood of it: it is
 // passed over the pocket instead, inboard, and goes over the rail from there.
 function atHip(hold) {
-  return computeHandTarget(hold)
+  return handAim(hold)
     .lerp(pocketMouthWorld(hold.handSide), pocketSmooth(player.peek.by / 0.3));
 }
 export function toPlayerLocal(point) {

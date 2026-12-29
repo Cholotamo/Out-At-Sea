@@ -68,6 +68,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Two hands, switching and passing | `state/hands.js`, `interaction/handHelpers.js` | |
 | Grabbing, what blocks it, reach to the floor | `interaction/grab.js`, `config/interaction.js` | |
 | A thing in an open drawer before the drawer | `interaction/grab.js` (`itemFirst()`), `interaction/cues.js` | drawers-design |
+| Where a hand has what it holds: aim and place, over the rail | `interaction/handPlace.js` | peek-design |
 | The hand's pull on what it holds, carry yaw | `physics/handPhysics.js` | |
 | Pocket: in, out, where it is | `interaction/pocket.js`, `player/figure/places.js` | player-figure |
 | Throwing loose things; doors, hatch, drawers | `interaction/throw.js`; `physics/jointThrow.js` | special-interactions |

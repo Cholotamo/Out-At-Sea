@@ -29,7 +29,6 @@ import {
 } from "../physics/boatPhysics.js";
 import { takeOffHook } from "../physics/magnets.js";
 import { startJointThrow } from "../physics/jointThrow.js";
-import { computeHandTarget } from "../physics/handPhysics.js";
 import {
   activeHeld,
   clampDepth,

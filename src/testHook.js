@@ -47,7 +47,8 @@ import { setBoatPose, setSeaCalm } from "./physics/boatPhysics.js";
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
-import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
+import { handAim, handDrift, handPlace } from "./interaction/handPlace.js";
+import { updateHandDepth } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
@@ -219,7 +220,8 @@ export function installTestHook() {
         depthMin: DEPTH_MIN, depthMax: DEPTH_MAX
       },
       inOblong: inOblong,
-      computeHandTarget: computeHandTarget,
+      handAim: handAim,
+      handPlace: handPlace,
       manipulationLimits: manipulationLimits,
       clampOffsets: clampOffsets,
       handDrift: handDrift,

@@ -141,6 +141,14 @@ _Avoid_: Pulled, slid, pushed (walking into something shoves it)
 How an object behaves while it is in the hand: free, gripped, two-handed or dragged. It ends when the hand lets go.
 _Avoid_: Special hold, grip type
 
+**Hand's aim**:
+Where the player points what a hand holds: straight along the look, as if there were no rail.
+_Avoid_: Hand target, wish
+
+**Hand's place**:
+Where the hand really takes what it holds. The same as its aim, but leaning out it goes over the rail and stays within an arm's reach.
+_Avoid_: Hand target, hold position
+
 **Held up**:
 Held close with its face turned to the player's eyes, as the compass is when pulled right in. Any other object pulled in goes to the hip. It is a place in the hand's reach, not a hold style.
 _Avoid_: Inspect, zoom, examine mode

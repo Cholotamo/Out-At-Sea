@@ -7,8 +7,7 @@
  * `player.peek` holds where the eyes are from where they would be upright (boat-local `x`, `y`, `z`),
  * `by` (0..1) how much of a full peek that is, `tip` how far the figure bends, `toes` how far its feet tip up and `rail` which rail.
  * player/eyes.js adds it to all else that moves the eyes; the feet and the solid body stay put.
- *
- * On a hold: `outboard` and `beyond`, held out over the rail.
+ * What it does to a held thing: interaction/handPlace.js.
  */
 
 import { EYE } from "../config/boat.js";
@@ -150,91 +149,4 @@ export function capWithin(s, far) {
   if (far(near)) return s;   // still on its way there
   for (var n = 0; n < 6; n++) { var mid = (s + near) / 2; if (far(mid)) s = mid; else near = mid; }
   return near;
-}
-
-/**
- * Where a hand can take a held thing during a peek. Changes `target` (world) for a grip point at `at`. Never further
- * from the shoulder than an arm reaches, so the arm need not stretch: past the rail and down where that is near
- * enough, else above the cap. And the bulwark is in the way between the thing and a target on its other side: up
- * first, then across. Upright again it only sees to that way back over the rail: the hand itself is where it always is.
- */
-export function overTheRail(hold, target, at) {
-  var k = player.peek;
-  var held = player.figure && player.figure.pose.railBack > 0.02;
-  if (!k.by && !hold.outboard && !held || !k.rail && !held) return;
-  var to = boatWorldToLocalPoint(target), arm = shoulderOf(hold);
-  if (!k.by || !k.rail) {
-    // Standing against a high rail the body cannot follow the hands: what they hold stays nearer.
-    if (held && arm && insideBulwark(to.x, to.z) <= CAP_HALF) reachable(to, arm, P.armReach + P.armSpare, 0);
-    if (!hold.outboard) { target.copy(boatLocalToWorldPoint(to)); return; }
-    arm = null;
-  }
-  var from = boatWorldToLocalPoint(at);
-  var body = hold.prop.body.translation(), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
-  var was = hold.outboard = insideBulwark(from.x, from.z) < 0, out = -insideBulwark(to.x, to.z);
-  var top = railTopNear(from.x, from.z), clear = top + Math.max(0, at.y - body.y + half.y) + P.overClear;
-  var most = (hold.pairPartner ? P.armsReach : P.armReach) + P.armSpare * (1 - smooth(k.by * 2));
-  if (arm) {
-    // How far out the grip must be for the thing to hang clear of the cap. Two hands on it agree.
-    var middle = boatWorldToLocalPoint(body), n = k.rail;
-    var least = CAP_HALF + 0.03 + Math.max(0, (from.x - middle.x) * n.x + (from.z - middle.z) * n.z + Math.min(half.x, half.z));
-    var lead = hold.pairPartner && hold.handSide < 0 ? hold.pairPartner : hold;
-    if (lead === hold) hold.beyond = Math.hypot(least + insideBulwark(arm.x, arm.z), arm.y - top) < P.armReach + (hold.beyond ? 0.12 : 0.08);
-    if (out > -CAP_HALF) {
-      if (!lead.beyond) to.y = Math.max(to.y, clear);
-      reachable(to, arm, most, lead.beyond ? 1 : 0);
-      if (!lead.beyond) {
-        // Up there it stays in front of the face.
-        var eyes = -insideBulwark(player.x + k.x, player.z + k.z), wide = Math.max(half.x, half.z);
-        var near = eyes + wide + P.faceClear + insideBulwark(to.x, to.z) - ((middle.x - from.x) * n.x + (middle.z - from.z) * n.z);
-        if (near > 0) { to.x += n.x * near; to.z += n.z * near; reachable(to, arm, P.armReach + P.armSpare, 0); }
-      }
-      if (lead.beyond && (was || out > 0)) {
-        var short = least + insideBulwark(to.x, to.z);
-        if (short > 0) { to.x += n.x * short; to.z += n.z * short; reachable(to, arm, most, -1); }
-        // The arm goes over the edge of the cap, not through it: the hand no lower than the line past that.
-        var a = -insideBulwark(arm.x, arm.z), past = -insideBulwark(to.x, to.z);
-        if (a < CAP_HALF) to.y = Math.max(to.y, arm.y + (top + P.armOver - arm.y) * (past - a) / (CAP_HALF - a));
-      }
-      out = -insideBulwark(to.x, to.z);
-    }
-  }
-  if (was !== out > 0 && to.y < clear || arm && !lead.beyond && out > -CAP_HALF && from.y < clear - 0.12) {
-    // Straight up beside it first, and over by as much as it is up.
-    var up = clamp01(1 - (clear - from.y) / 0.12);
-    to.x = from.x + (to.x - from.x) * up;
-    to.z = from.z + (to.z - from.z) * up;
-    to.y = Math.max(to.y, clear + 0.04);
-  }
-  target.copy(boatLocalToWorldPoint(to));
-}
-/** Leaning out, a place wanted in the wood of the rail, or right beside it, by a thing on the inside of it at `at`:
- * as near to there as that wood lets it. World; changes `target`. */
-export function besideRail(target, at) {
-  var k = player.peek;
-  if (!k.by || !k.rail) return target;
-  var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
-  var short = Math.min(insideBulwark(from.x, from.z), CAP_HALF + P.beside) - insideBulwark(to.x, to.z);
-  if (short <= 0 || insideBulwark(to.x, to.z) < 0) return target;
-  to.x -= k.rail.x * short; to.z -= k.rail.z * short;
-  return target.copy(boatLocalToWorldPoint(to));
-}
-/** Boat-local, where the figure has the shoulder of the hand that holds this; null before there is one. */
-function shoulderOf(hold) {
-  var hand = player.figure && player.figure.hands.all.find(function (h) { return h.hold === hold; });
-  if (!hand || !hand.shoulder.lengthSq()) return null;
-  return boatWorldToLocalPoint(boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }).add(hand.shoulder));
-}
-/** Bring `to` within `most` of the shoulder: straight in, or keeping its height (`way` 0) or its place (-1). */
-function reachable(to, arm, most, way) {
-  var x = to.x - arm.x, y = to.y - arm.y, z = to.z - arm.z, flat = Math.hypot(x, z), far = Math.hypot(flat, y);
-  if (far <= most) return;
-  if (way > 0) { x *= most / far; y *= most / far; z *= most / far; }
-  else if (way < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat * flat));
-  else {
-    y = Math.min(y, most * 0.95);
-    var less = Math.min(1, Math.sqrt(most * most - y * y) / Math.max(1e-3, flat));
-    x *= less; z *= less;
-  }
-  to.x = arm.x + x; to.y = arm.y + y; to.z = arm.z + z;
 }

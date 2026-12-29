@@ -11,7 +11,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { computeHandTarget } from "../physics/handPhysics.js";
+import { handAim } from "./handPlace.js";
 import { cameraOrientationQuat, eyePos } from "../player/eyes.js";
 import { holdMinDepth } from "./handHelpers.js";
 
@@ -30,7 +30,7 @@ export function faceTheEye(hold, quat) {
   if (by <= 0) return quat;
   // Wiped aside it turns after the eye by only half, so that it does not swing about.
   var x = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraOrientationQuat());
-  var y = eyePos().sub(computeHandTarget(hold)).addScaledVector(x, hold.offsetLat / 2);
+  var y = eyePos().sub(handAim(hold)).addScaledVector(x, hold.offsetLat / 2);
   x.set(0, 1, 0).applyQuaternion(cameraOrientationQuat());
   y.addScaledVector(x, hold.offsetVert / 2).normalize();
   x.addScaledVector(y, -x.dot(y)).normalize();

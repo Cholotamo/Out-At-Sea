@@ -18,9 +18,7 @@ import {
 import { handState } from "../state/hands.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { HAND_DAMP, HAND_SPRING, handPlace } from "../physics/handPhysics.js";
-import { boatLocalToWorldDir } from "../physics/boatPhysics.js";
-import { besideRail } from "../player/peek.js";
+import { atHandPlace } from "./handPlace.js";
 import { endClutch } from "./clutch.js";
 import { abortPocketScrub } from "./pocket.js";
 import { reading } from "./reading.js";
@@ -65,10 +63,7 @@ export function clampDepth(d, prop) {
 // the real grab point has caught up with the hand
 // target there (distance to the target, not depth
 // along the look ray — looking down at your hip
-// must not count against you). Walking, it trails the
-// hand by as much as the spring gives, and anywhere on
-// that stretch it has caught up; and leaning out, the
-// rail may be what stops it.
+// must not count against you): atHandPlace().
 export function pocketReadyAtHip(hold) {
   if (!hold) return false;
   var minD = holdMinDepth(hold.prop);
@@ -79,13 +74,7 @@ export function pocketReadyAtHip(hold) {
     return false;
   }
   if (hold.prop === worldState.notebook.prop) return reading();   // it opens first: the pull stops there
-  var grab = hold.local.clone()
-    .applyQuaternion(hold.prop.group.quaternion)
-    .add(hold.prop.group.position);
-  var goal = besideRail(handPlace(hold, grab), grab), short = grab.sub(goal);
-  var trail = boatLocalToWorldDir({ x: -player.vx, y: 0, z: -player.vz }).multiplyScalar(HAND_DAMP / HAND_SPRING);
-  var along = Math.max(0, Math.min(1, short.dot(trail) / (trail.lengthSq() || 1)));
-  return short.addScaledVector(trail, -along).length() <= POCKET_GRAB_EPS;
+  return atHandPlace(hold, POCKET_GRAB_EPS);
 }
 
 export function activeHeld() { return handState.hands[handState.activeHand] || null; }

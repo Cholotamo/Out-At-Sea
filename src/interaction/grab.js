@@ -31,7 +31,6 @@ import { playerFeetWorld } from "../player/silhouette.js";
 import { sittingOn } from "../player/sit.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
-import { computeHandTarget } from "../physics/handPhysics.js";
 import { DRAWER, DRAWER_DEPTH } from "../config/drawers.js";
 import { jointAngle, openBand, slides } from "../physics/jointForces.js";
 import {
@@ -149,7 +148,7 @@ export function pickProp(ndcX, ndcY) {
 // that rides the centre ray — the crate's centre
 // at grip height, the midpoint of the two hatch
 // grips. Each hand's target is that centre target
-// plus its own grip offset (computeHandTarget),
+// plus its own grip offset (handAim),
 // so the pair is carried centred with no hip
 // drift, and pinch/window/table/rotate move both
 // hands together (syncPairFrom at the funnels).
@@ -159,7 +158,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
   return {
     prop: prop, local: local, mode: mode, breakTimer: 0,
     depth: depth, depthTarget: targetD,
-    // Drawers: how far away and at what depth it was taken hold of (computeHandTarget).
+    // Drawers: how far away and at what depth it was taken hold of (handAim).
     reach: depth, tookDepth: targetD,
     depthSamples: [{ t: now, d: targetD, src: "grab" }],
     // Rotate clutch state. targetQuat starts at the prop's

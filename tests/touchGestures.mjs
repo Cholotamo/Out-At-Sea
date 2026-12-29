@@ -89,7 +89,7 @@ async function run() {
         hold.depthTarget = depth;
         hold.offsetLat = 0;
         hold.offsetVert = 0;
-        const target = t.computeHandTarget(hold);
+        const target = t.handAim(hold);
         prop.body.setTranslation({ x: target.x, y: target.y, z: target.z }, true);
         prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -119,7 +119,7 @@ async function run() {
         // Bring prop right to the hand target so pocketReadyAtHip() is true.
         step(40);
         if (!t.pocketReadyAtHip(hold)) {
-          const target = t.computeHandTarget(hold);
+          const target = t.handAim(hold);
           hold.prop.body.setTranslation({ x: target.x, y: target.y, z: target.z }, true);
           hold.prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
           hold.prop.group.position.copy(target);

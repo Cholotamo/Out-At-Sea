@@ -35,7 +35,8 @@ import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { lookDir } from "../player/eyes.js";
-import { computeHandTarget, HAND_SPRING } from "./handPhysics.js";
+import { handAim } from "../interaction/handPlace.js";
+import { HAND_SPRING } from "./handPhysics.js";
 
 /** Out, from a hand or the sea. The oil stays as it was. */
 export function putOut(lantern) {
@@ -143,7 +144,7 @@ export function handOff(prop, lamp, hold, place) {
   return off.addScaledVector(across, -along).length();
 }
 function handGoal(prop, hold) {
-  return computeHandTarget(hold).sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
+  return handAim(hold).sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
 }
 
 /** How much of a held thing the lantern has, 0..1, for a hand `off` from its place. It goes

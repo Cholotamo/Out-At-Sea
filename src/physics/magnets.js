@@ -31,7 +31,7 @@ import {
   boatPointVelocityWorld,
   boatWorldToLocalPoint
 } from "./boatPhysics.js";
-import { computeHandTarget } from "./handPhysics.js";
+import { handAim } from "../interaction/handPlace.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
 function quatOf(body) {
@@ -198,7 +198,7 @@ function applyHook(m) {
   var spot = pointOf(body, quatOf(body), cfg.spot);
   var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
   if (dist >= cfg.draw.range) { m.parted = false; return; }
-  if (m.parted || handGap(m, computeHandTarget(hold)) > cfg.handSlack) return;
+  if (m.parted || handGap(m, handAim(hold)) > cfg.handSlack) return;
   m.reach = 1 - (dist / cfg.draw.range) * (dist / cfg.draw.range);
   if (dist < HOOK_CATCH_DIST) {
     hangUp(m.prop);

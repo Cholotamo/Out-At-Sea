@@ -197,7 +197,7 @@ try {
     // Empty: put at 0.2 at once, it would leave the notebook wedged against its back.
     h.drop(); ['crate', 'mug'].forEach((q) => t.respawnProp(h.prop(q))); [h.book, h.prop('pen')].forEach((q, i) => h.place(q, 0, h.FLOOR + 0.1, 0.5 + i * 0.3));
     fresh(mid, 0.2); h.stand(0.75, 3.2, -Math.PI / 2, -0.5); h.take(mid); h.step(40);
-    { const hold = t.holdList()[0], from = () => t.computeHandTarget(hold).addScaledVector(t.lookDir(), -hold.reach), was = from(), p0 = l.pitch, a = h.out(mid);
+    { const hold = t.holdList()[0], from = () => t.handAim(hold).addScaledVector(t.lookDir(), -hold.reach), was = from(), p0 = l.pitch, a = h.out(mid);
       out.nod = { moved: 0, off: 0 };
       for (const p of [p0 + 0.6, p0 - 0.3, p0]) { l.pitch = p; out.nod.moved = Math.max(out.nod.moved, from().distanceTo(was)); h.step(40); }
       out.nod.off = Math.abs(h.out(mid) - a); h.drop(); }

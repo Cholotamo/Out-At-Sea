@@ -46,7 +46,7 @@ async function run() {
       // 2. Off by the hand going away; hangs below it; not drawn straight back.
       grab(); step(20); l.pitch = -0.3; l.yaw += 1.4; step(150); out.off = { ...state(), held: !!t.holdForProp(prop) };
       const hangs = []; step(60, () => hangs.push(up())); out.swing = Math.min(...hangs);
-      const target = t.computeHandTarget(t.holdForProp(prop)), h1 = handle();
+      const target = t.handAim(t.holdForProp(prop)), h1 = handle();
       out.inHand = Math.hypot(target.x - h1.x, target.y - h1.y, target.z - h1.z);
       // Turned by the rotate gesture.
       const q0 = prop.body.rotation(), y0 = Math.atan2(q0.y, q0.w) * 2, held = t.holdForProp(prop);
