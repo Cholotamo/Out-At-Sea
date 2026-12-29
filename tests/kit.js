@@ -26,7 +26,8 @@ async function ready(page, test) {
 /**
  * The game, started, on a calm sea and standing still until stepped. In the page `window.game` is what `installGame`
  * makes. `query`: more for the address; `audio`: wait until every sound is loaded; `mode`: how things are held,
- * 'mouse' or 'touch'; `draw`: draw as well. `errors` fills with whatever goes wrong on the page.
+ * 'mouse' or 'touch'; `draw`: a frame is drawn too
+ * while `game.drawing` is true. `errors` fills with whatever goes wrong on the page.
  */
 export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, mode = 'mouse', ...more } = {}) {
   const context = await browser.newContext({ viewport, ...more });
@@ -86,9 +87,12 @@ export function installClock() {
 /** Makes `window.game`: the game's frames, and setting the scene for a test. */
 export function installGame(mode) {
   const t = window.__littleTugTest, P = t.player, clock = window.testClock, V = t.eyePos().constructor;
-  if (!window.testDraws) {   // all that drawing does for the rest of the game: where everything is, which picking goes by
-    t.sceneState.renderer.render = (scene, camera) => { scene.updateMatrixWorld(); if (!camera.parent) camera.updateMatrixWorld(); };
-  }
+  const R = t.sceneState.renderer, paint = R.render;
+  R.render = function (scene, camera) {
+    if (window.game.drawing) return paint.call(R, scene, camera);
+    // All that drawing does for the rest of the game: where everything is, which picking goes by.
+    scene.updateMatrixWorld(); if (!camera.parent) camera.updateMatrixWorld();
+  };
   const prop = (n) => t.props.find((p) => p.name === n), fixture = (n) => t.constrained.find((c) => c.name === n);
   /** `n` frames; `each(i)` after every one. */
   function step(n = 1, each) { for (let i = 0; i < n; i++) { clock.frame(); if (each) each(i); } }
@@ -131,8 +135,8 @@ export function installGame(mode) {
   const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
   const holds = (p) => t.holdsForProp(p).length;
 
+  window.game = { drawing: false, t, P, V, FLOOR: 1.33, DECK: 1.68, clock, prop, fixture, step, key, press, place, stand, lookAt, take, hand, pickAt, drop, holds };
   // Half a frame ahead, or rounding would now and then give a frame no physics step and the next one two.
   clock.t += 1000 / 120;
   t.setSeaCalm(true); t.startPlay(false); step();
-  window.game = { t, P, V, FLOOR: 1.33, DECK: 1.68, clock, prop, fixture, step, key, press, place, stand, lookAt, take, hand, pickAt, drop, holds };
 }

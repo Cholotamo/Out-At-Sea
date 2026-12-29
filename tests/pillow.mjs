@@ -6,96 +6,16 @@
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser);
 
     const r = await page.evaluate(() => {
-      const t = window.__littleTugTest, dt = 1 / 60, out = {};
-      const prop = (n) => t.props.find((p) => p.name === n);
+      const { t, prop, step } = window.game, out = {};
       const pillow = prop('pillow'), l = t.player;
-      t.startPlay(false);
-      t.setSeaCalm(true);
-      const step = (n, each) => {
-        for (let i = 0; i < n; i++) {
-          t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, l.x, l.z); t.syncPropMeshes();
-          if (each) each();
-        }
-      };
       const up = (b) => { const q = b.rotation(); return 1 - 2 * (q.x * q.x + q.z * q.z); };
       const bends = () => pillow.hinges.map((h, i) => {
         const a = pillow.pieces[i].body.rotation(), b = pillow.pieces[i + 1].body.rotation();
@@ -124,8 +44,7 @@ async function run() {
 
       // 2. Held by an end, by the middle and by a corner, on open deck.
       function hold(tap) {
-        Object.assign(l, { x: 0, z: 6.5, yaw: 0, pitch: -0.1, vx: 0, vz: 0 });
-        t.updatePlayer(0); t.syncCameraAndShadow();
+        window.game.stand(0, 6.5, 0, -0.1);
         const e = t.eyePos();
         lay(0, e.y - 0.2, e.z - 0.8);
         t.grabProp({ prop: pillow, point: e.clone().set(tap[0], e.y - 0.2 + tap[1], e.z - 0.8 + tap[2]), dist: 0.8 }, 'mouse', 1);
@@ -235,12 +154,10 @@ async function run() {
     assert.ok(r.sea.afloat > 60 && r.sea.low > -0.6, JSON.stringify(r.sea));
     assert.ok(Math.hypot(r.back.x, r.back.y, r.back.z) < 0.12 && r.back.bend < 8, JSON.stringify(r.back));
     console.log('[PASS] Floats, then returns to the bunk');
-    assert.deepEqual(pageErrors, []);
-    assert.deepEqual(consoleErrors, []);
+    assert.deepEqual(errors, []);
     console.log('\nALL PILLOW CHECKS PASSED!');
   } finally {
     await browser.close();
-    server.close();
   }
 }
 

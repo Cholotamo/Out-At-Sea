@@ -4,104 +4,20 @@
  * hands while seated, the figure that casts the shadow, the ways to stand up, being knocked over, and where it cannot be done; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser);
 
     const r = await page.evaluate(() => {
-      const t = window.__littleTugTest, dt = 1 / 60, FLOOR = 1.33, DECK = 1.68, HALF = 0.525, P = t.player;
+      const { t, P, FLOOR, DECK, prop, key, stand, take, drop } = window.game, dt = 1 / 60, HALF = 0.525;
       const T = { x0: 0.45, x1: 1.15, z0: -0.15, z1: 0.95 };
-      const prop = (n) => t.props.find((p) => p.name === n);
       const chair = prop('chair'), crate = prop('crate'), bucket = prop('bucket'), mug = prop('mug');
-      t.startPlay(false);
-      t.setSeaCalm(true);
-      const key = (k, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k }));
       const tap = (k) => { key(k, true); key(k, false); };
       const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-      function setPlayer(x, z, yaw = 0, pitch = 0) {
-        Object.assign(P, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-        t.updatePlayer(0);
-      }
-      function place(p, x, y, z, yaw = 0, v = { x: 0, y: 0, z: 0 }) {
-        p.body.setTranslation({ x, y, z }, true);
-        p.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
-        p.body.setLinvel(v, true);
-        p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      }
+      const place = (p, x, y, z, yaw = 0, vel) => window.game.place(p, x, y, z, { yaw, vel });
       // Largest change of eye speed in a frame, and how deep the standing player got into the table.
       let last = null, lastV = null, m = null;
       const measure = () => { last = lastV = null; return m = { jerk: 0, jerkAt: 0, frames: 0, fast: 0, inTable: 0, tilt: 0, turn: 0 }; };
@@ -111,8 +27,8 @@ async function run() {
       function step(n, each) {
         for (let i = 0; i < n; i++) {
           if (each) each(i);
-          const px = P.x, pz = P.z, yaw = P.yaw;
-          t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, px, pz);
+          const yaw = P.yaw;
+          window.game.step();
           if (!m) continue;
           const e = t.eyePos(), v = last && e.clone().sub(last).divideScalar(dt);
           if (v) m.fast = Math.max(m.fast, v.length());
@@ -131,10 +47,7 @@ async function run() {
         const q = chair.body.rotation(), c = at();
         const p = t.eyePos().clone().set(x, y - HALF, z).applyQuaternion({ x: q.x, y: q.y, z: q.z, w: q.w });
         p.x += c.x; p.y += c.y; p.z += c.z;
-        const e = t.eyePos();
-        P.yaw = Math.atan2(-(p.x - e.x), -(p.z - e.z));
-        P.pitch = Math.atan2(p.y - e.y, Math.hypot(p.x - e.x, p.z - e.z));
-        t.grabProp({ prop: chair, point: p, dist: p.distanceTo(e) }, 'mouse');
+        take(chair, p);
         step(20);
       }
       const state = () => ({ phase: P.sit.phase, eye: +(eyeH() - neckUp()).toFixed(3), x: +P.x.toFixed(3), z: +P.z.toFixed(3),
@@ -143,15 +56,15 @@ async function run() {
       function reset() {
         ['w', 'a', 's', 'd'].forEach((k) => key(k, false));
         m = null;
-        while (t.getHeld()) t.releaseGrab(false);
-        place(chair, -0.2, FLOOR + HALF, -1.6); setPlayer(-0.2, 1.8); step(90);
+        drop();
+        place(chair, -0.2, FLOOR + HALF, -1.6); stand(-0.2, 1.8); step(90);
         place(crate, 2.5, 2.0, 7.5); place(bucket, -2.5, 2.0, 7.5);
       }
       // Chair at (x, z) facing `yaw`, the player `d` from it at `round` (PI: behind), taken by a post or rail.
       function ready(x, z, yaw, round = Math.PI, d = 0.75, y = FLOOR) {
         reset();
         place(chair, x, y + HALF, z, yaw);
-        setPlayer(x + Math.sin(yaw + round) * d, z + Math.cos(yaw + round) * d); step(20);
+        stand(x + Math.sin(yaw + round) * d, z + Math.cos(yaw + round) * d); step(20);
         grab();
       }
       const out = {};
@@ -169,7 +82,6 @@ async function run() {
       const figure = (n) => {
         const o = { fast: 0, part: '' }, F = P.figure; let was = null;
         step(n, () => {
-          t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(dt);
           const f = t.playerFeetWorld(), now = {};
           Object.entries(F.pose.limbs).forEach(([k, l]) => { now[k] = l.at.clone().add(f); });
           F.hands.all.forEach((h) => { now['hand ' + h.side] = h.at.clone().add(f); });
@@ -247,11 +159,11 @@ async function run() {
 
       // 7. Not everywhere: lying down, on the companionway, with the crate in the way.
       ready(-0.93, 3.3, Math.PI, Math.PI, 0.8, 1.5); tap('f'); step(30); out.steps = state();
-      reset(); place(chair, 0.8, FLOOR + HALF, 1.3, Math.PI); place(crate, 0.8, FLOOR + 0.3, 0.72); setPlayer(0.8, 2.05); step(20); grab();
+      reset(); place(chair, 0.8, FLOOR + HALF, 1.3, Math.PI); place(crate, 0.8, FLOOR + 0.3, 0.72); stand(0.8, 2.05); step(20); grab();
       tap('f'); step(30); out.crate = { ...state(), crate: { ...crate.body.translation() } };
       reset();
       out.deck = (() => {
-        reset(); place(chair, 0, DECK + HALF, 7.6, 0); setPlayer(0, 6.85); step(20); grab(); tap('f'); step(140); return state(); })();
+        reset(); place(chair, 0, DECK + HALF, 7.6, 0); stand(0, 6.85); step(20); grab(); tap('f'); step(140); return state(); })();
       // Lifted, it is put down first.
       ready(-0.3, -0.4, Math.PI); P.pitch = 0.14; step(80); out.liftedUp = at().y - HALF - FLOOR;
       measure(); tap('f'); step(220); out.lifted = { ...m, ...state(), up: at().y - HALF - FLOOR };
@@ -313,24 +225,21 @@ async function run() {
 
     // 8. With a real finger: one tap on the held chair.
     await page.evaluate(() => {
-      const t = window.__littleTugTest, P = t.player, chair = t.props.find((p) => p.name === 'chair');
-      ['w', 'a', 's', 'd'].forEach((key) => window.dispatchEvent(new KeyboardEvent('keyup', { key })));
-      while (t.getHeld()) t.releaseGrab(false);
-      t.respawnProp(chair); Object.assign(P, { x: 0.8, z: 2.0, yaw: 0, pitch: -0.55, vx: 0, vz: 0 });
-      return P.sit.phase;
+      const { t, P, prop, stand, step, drop } = window.game;
+      ['w', 'a', 's', 'd'].forEach((k) => window.game.key(k, false));
+      drop(); t.respawnProp(prop('chair'));
+      stand(0.8, 2.0, 0, -0.55);   // away from the seat: up on its feet
+      for (let i = 0; i < 900 && P.sit.phase; i++) step();
+      stand(0.8, 2.0, 0, -0.55); step(30);
     });
-    await page.waitForFunction(() => !window.__littleTugTest.player.sit.phase, null, { timeout: 15000 });
-    await page.evaluate(() => Object.assign(window.__littleTugTest.player, { x: 0.8, z: 2.0, yaw: 0, pitch: -0.55, vx: 0, vz: 0 }));
-    await page.waitForTimeout(500);
     const upright = await page.evaluate(() => { const q = window.__littleTugTest.props.find((p) => p.name === 'chair').body.rotation(); return Math.hypot(q.x, q.z); });
     assert.ok(upright < 0.01, `put back in its place it stands, not dropped onto the table's edge (${upright})`);
     const held = await page.evaluate(() => {
-      const t = window.__littleTugTest, chair = t.props.find((p) => p.name === 'chair'), c = chair.body.translation(), e = t.eyePos();
-      const point = e.clone().set(c.x, c.y + 0.5, c.z + 0.21);
-      t.grabProp({ prop: chair, point, dist: point.distanceTo(e) }, 'touch');
+      const { t, V, prop, step } = window.game, chair = prop('chair'), c = chair.body.translation();
+      const point = new V(c.x, c.y + 0.5, c.z + 0.21);
+      t.grabProp({ prop: chair, point, dist: point.distanceTo(t.eyePos()) }, 'touch'); step(24);
       return t.holdsForProp(chair).length;
     });
-    await page.waitForTimeout(400);
     await page.evaluate(() => {
       const t = window.__littleTugTest, chair = t.props.find((p) => p.name === 'chair'), c = chair.body.translation();
       const v = t.eyePos().clone().set(c.x, c.y + 0.47, c.z + 0.2).project(t.camera);
@@ -338,16 +247,14 @@ async function run() {
       const el = t.sceneState.stage;
       el.dispatchEvent(new PointerEvent('pointerdown', at)); el.dispatchEvent(new PointerEvent('pointerup', at));
     });
-    const done = await page.waitForFunction(() => window.__littleTugTest.player.sit.phase === 'seated', null, { timeout: 15000 }).then(() => true, () => false);
+    const done = await page.evaluate(() => { const { P, step } = window.game; for (let i = 0; i < 900 && P.sit.phase !== 'seated'; i++) step(); return P.sit.phase === 'seated'; });
     assert.ok(held === 1 && done, `one tap of a finger sits down (held ${held})`);
     console.log('[PASS] One tap of a finger on the held chair sits down');
 
-    assert.deepEqual(pageErrors, []);
-    assert.deepEqual(consoleErrors, []);
+    assert.deepEqual(errors, []);
     console.log('\nALL SITTING CHECKS PASSED!');
   } finally {
     await browser.close();
-    server.close();
   }
 }
 

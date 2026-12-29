@@ -4,87 +4,15 @@
  * breaking, crate barricade honesty and the shut latch against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser);
 
     const results = await page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
       const DEG = Math.PI / 180;
       const door = t.constrained.find((c) => c.name === 'cabin door');
       const crate = t.props.find((p) => p.name === 'crate');
@@ -92,12 +20,7 @@ async function run() {
       const origCratePos = crate.body.translation();
       const origCrateRot = crate.body.rotation();
 
-      t.startPlay(false);
-      t.setSeaCalm(true);
-
-      function pressKey(key, down) {
-        window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key }));
-      }
+      const pressKey = window.game.key, stepFrames = window.game.step;
       function releaseAllKeys() {
         ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach((k) => pressKey(k, false));
       }
@@ -126,22 +49,8 @@ async function run() {
         crate.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       }
-      function setPlayer(x, z, yaw) {
-        t.player.x = x;
-        t.player.z = z;
-        t.player.yaw = yaw;
-        t.player.vx = 0;
-        t.player.vz = 0;
-      }
-      function stepFrames(n, onStep) {
-        for (let i = 0; i < n; i++) {
-          const prevX = t.player.x;
-          const prevZ = t.player.z;
-          t.updatePlayer(dt);
-          t.stepPhysics(dt, prevX, prevZ);
-          if (onStep) onStep(i);
-        }
-      }
+      /** Not with a frame of its own: the door is already set, and moves. */
+      const setPlayer = (x, z, yaw) => Object.assign(t.player, { x, z, yaw, vx: 0, vz: 0 });
 
       const out = {};
 
@@ -403,12 +312,9 @@ async function run() {
     assert.ok(s8.most < 0.16 && Math.abs(s8.end) < 0.005, `S8: a light knock opens it ${said8}`);
     console.log(`[PASS] S8 the latch draws it shut and holds it ${said8}`);
 
-    assert.deepEqual(pageErrors, [], `pageErrors: ${pageErrors.join('; ')}`);
-    assert.deepEqual(consoleErrors, [], `consoleErrors: ${consoleErrors.join('; ')}`);
+    assert.deepEqual(errors, []);
     console.log('\nALL CABIN DOOR CHECKS PASSED!');
-    await context.close();
   } finally {
-    server.close();
     await browser.close();
   }
 }

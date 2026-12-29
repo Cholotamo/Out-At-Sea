@@ -6,129 +6,37 @@
  * against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser, { draw: true });
 
     const r = await page.evaluate(() => {
-      const t = window.__littleTugTest, S = t.sceneState, dt = 1 / 60, FLOOR = 1.33, l = t.player;
+      const { t, step, drop, FLOOR, take, pickAt } = window.game, S = t.sceneState, l = t.player;
       const lamp = t.lantern, prop = lamp.prop, m = prop.magnet, out = {};
       const HOOK = m.cfg.hook, others = t.props.filter((p) => p !== prop);
-      t.startPlay(false);
-      t.setSeaCalm(true);
-      const frame = window.requestAnimationFrame;
-      window.requestAnimationFrame = () => 0;      // the test does the stepping
-      function step(n, each) {
-        for (let i = 0; i < n; i++) {
-          const px = l.x, pz = l.z;
-          t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, px, pz);
-          if (each) each(i);
-        }
-      }
-      function player(x, z) { Object.assign(l, { x, z, vx: 0, vz: 0, knockVx: 0, knockVz: 0 }); t.updatePlayer(0); }
-      function lookAt(x, y, z) {
-        const e = t.eyePos();
-        l.yaw = Math.atan2(-(x - e.x), -(z - e.z));
-        l.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z));
-      }
-      function place(p, x, y, z, v = { x: 0, y: 0, z: 0 }) {
-        p.body.setTranslation({ x, y, z }, true); p.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-        p.body.setLinvel(v, true); p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      }
+      const player = (x, z) => window.game.stand(x, z, l.yaw, l.pitch);
+      const lookAt = (x, y, z) => window.game.lookAt({ x, y, z });
+      const place = (p, x, y, z, vel) => window.game.place(p, x, y, z, { vel });
       const at = () => { const p = prop.body.translation(); return { x: p.x, y: p.y, z: p.z }; };
       const up = () => { const q = prop.body.rotation(); return 1 - 2 * (q.x * q.x + q.z * q.z); };
       const handle = () => { const p = t.eyePos().clone().set(0, m.cfg.spot.y, 0).applyQuaternion(prop.body.rotation()); const c = at(); return { x: p.x + c.x, y: p.y + c.y, z: p.z + c.z }; };
       const hookGap = () => { const h = handle(), b = t.boatRoot.position.clone().set(HOOK.x, HOOK.y, HOOK.z).applyQuaternion(t.boatState.quat).add(t.boatState.pos); return Math.hypot(h.x - b.x, h.y - b.y, h.z - b.z); };
       const state = () => ({ on: m.connected, lit: lamp.lit, gap: hookGap(), up: up(), ...at() });
-      const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
       const home = () => { drop(); Object.assign(lamp, { lit: true, oil: 1, litFor: 9 }); t.respawnProp(prop); step(30); };
 
       // 1. Hangs, in reach, taken by the handle wherever it is tapped.
       step(120); out.rest = state();
       out.cabin = [[0.1, 0.4], [1.5, 0.4]].map(([x, z]) => {
-        home(); player(x, z); lookAt(at().x, at().y, at().z); t.syncPropMeshes(); t.syncCameraAndShadow(); S.scene.updateMatrixWorld(); S.camera.updateMatrixWorld();
-        const pick = t.pickProp(0, 0);
+        home(); player(x, z); 
+        const pick = pickAt(at());
         return pick && pick.prop.name;
       });
       const grab = () => {
-        home(); player(0.1, 0.4); lookAt(at().x, at().y, at().z);
-        const c = at(), e = t.eyePos();
-        t.grabProp({ prop, point: e.clone().set(c.x, c.y - 0.08, c.z), dist: Math.hypot(c.x - e.x, c.y - e.y, c.z - e.z) }, 'mouse');
-        return t.holdForProp(prop);
+        home(); player(0.1, 0.4); 
+        const c = at(); return take(prop, { x: c.x, y: c.y - 0.08, z: c.z });
       };
       const hold = grab();
       out.grip = [hold.local.x, hold.local.y, hold.local.z];
@@ -148,7 +56,7 @@ async function run() {
       // 3. Brought near, the magnet does the rest, from a hand 25 cm off.
       const aim = (dy, dz) => lookAt(HOOK.x, HOOK.y + dy, HOOK.z + dz);
       aim(-0.2, 0.15); step(150); out.back = { ...state(), held: !!t.holdForProp(prop) };
-      drop(); step(200); out.hung = state();
+      drop(); step(400); out.hung = state();   // it swings for a while
       // Beside the hook but let go of: it falls.
       grab(); step(5); l.yaw += 1.4; step(100); drop(); step(120); out.dropped = state();
       place(prop, HOOK.x, HOOK.y - m.cfg.spot.y - 0.1, HOOK.z); step(90); out.unheldNear = state();
@@ -187,10 +95,10 @@ async function run() {
       home(); others.forEach((p, i) => { place(p, -1.4 + i * 0.4, 2.2, 7.5); }); step(200);
       const rt = S.rt, u = S.lampUniforms, R = S.renderer;
       function draw(bodyAt) {
-        t.syncBoatVisual(); t.syncCameraAndShadow(); t.updatePlayerFigure(0);
+        window.game.drawing = false; step(); window.game.drawing = true;   // then the shadow is drawn by hand: every side of it at once, and with the body where the case wants it
         if (bodyAt === 'round the flame') S.playerFigure.position.copy(prop.group.position).sub(t.player.figure.pose.limbs.chest.at).y -= 0.12;
-        else if (bodyAt) { S.playerFigure.position.x = bodyAt[0]; S.playerFigure.position.z = bodyAt[1]; } t.syncPropMeshes();
-        t.updateLampLight(); for (let i = 0; i < 6; i++) t.renderShadowMap();
+        else if (bodyAt) { S.playerFigure.position.x = bodyAt[0]; S.playerFigure.position.z = bodyAt[1]; }
+        for (let i = 0; i < 6; i++) t.renderShadowMap();
       }
       function seen(x, y, z, from, bodyAt) {
         player(from[0], from[1]); lookAt(x, y, z); draw(bodyAt);
@@ -200,7 +108,7 @@ async function run() {
           let sum = 0; for (let i = 0; i < 64; i++) sum += px[i * 4]; return sum / 64;
         };
         const on = shot(), keep = u.uLampColor.value.clone(); u.uLampColor.value.set(0, 0, 0);
-        const off = shot(); u.uLampColor.value.copy(keep); return on - off;
+        const off = shot(); u.uLampColor.value.copy(keep); window.game.drawing = false; return on - off;
       }
       out.light = {
         table: seen(0.6, FLOOR + 0.75, 0.1, [0.0, 1.6]), underLamp: seen(0.8, FLOOR + 0.75, 0.4, [0.0, 1.6]),
@@ -218,7 +126,6 @@ async function run() {
       out.light.pastCasing = seen(-0.1, FLOOR, 1.6, [0, 2.6]); out.light.behindCasing = seen(-1.2, FLOOR, 1.7, [-0.6, 2.8]);
       from(2.5, 2.4, -0.2); out.light.deck = seen(2.5, 1.68, 0.1, [2.6, 1.3]);
       from(1.85, 2.4, -0.2); out.light.behindWall = seen(2.5, 1.68, 0.1, [2.6, 1.3]);
-      window.requestAnimationFrame = frame;
       return out;
     });
     console.log(JSON.stringify(r));
@@ -254,12 +161,10 @@ async function run() {
     assert.ok(r.quality.every((v) => v > 8), `every quality level ${say(r.quality)}`);
     console.log('[PASS] Light is blocked by table, casing, walls and the player');
 
-    assert.deepEqual(pageErrors, []);
-    assert.deepEqual(consoleErrors, []);
+    assert.deepEqual(errors, []);
     console.log('\nALL LANTERN CHECKS PASSED!');
   } finally {
     await browser.close();
-    server.close();
   }
 }
 

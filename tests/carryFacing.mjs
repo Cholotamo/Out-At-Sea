@@ -6,89 +6,18 @@
  * constrained hatch immunity, and hand passing) against ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser);
 
     // Helper functions installed inside page context once for clean multi-step tests.
     await page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
-      t.startPlay(false);
+      const stepFrames = window.game.step;
+      t.setSeaCalm(false);
 
       const qMul = (a, b) => ({
         x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
@@ -140,13 +69,7 @@ async function run() {
         if (hL) t.releaseGrab(false, hL, true);
       };
       const placePlayerOpenDeck = (yaw = 0, pitch = 0) => {
-        t.player.x = 0;
-        t.player.z = 7.6;
-        t.player.yaw = yaw;
-        t.player.pitch = pitch;
-        t.player.vx = 0;
-        t.player.vz = 0;
-        t.updatePlayer(dt);
+        window.game.stand(0, 7.6, yaw, pitch);
       };
       const placePropInFront = (prop, dist = 1.0, dy = 0, yaw = 0) => {
         const eye = t.eyePos();
@@ -160,15 +83,6 @@ async function run() {
         prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         prop.body.wakeUp();
-      };
-      const stepFrames = (n, onStep) => {
-        for (let i = 0; i < n; i++) {
-          const px = t.player.x, pz = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, px, pz);
-          if (onStep) onStep(i);
-        }
       };
       const grabAtWorldOffset = (prop, localOffset, dist = 1.0, mode = 'desktop') => {
         const pos = prop.body.translation();
@@ -195,7 +109,7 @@ async function run() {
       };
 
       window.__cf = {
-        dt, DEG: Math.PI / 180,
+        DEG: Math.PI / 180,
         qMul, qInv, qRotY, qVec, wrapAngle, worldYawDelta, qAngleDist, cloneQ,
         getProp, getCon, clearHolds, placePlayerOpenDeck, placePropInFront,
         stepFrames, grabAtWorldOffset, turnBy, horizYawOfLocalZ,
@@ -351,8 +265,7 @@ async function run() {
       `T4a: targetQuat did not follow camera turn during settle tail (got ${t4Setup.tailTargetDeltaDeg.toFixed(2)}°)`
     );
 
-    // Wait for the 280 ms settle tail to expire in real wall-clock time
-    await page.waitForTimeout(340);
+    await page.evaluate(() => window.game.step(21));   // the 280 ms settle tail
 
     const t4After = await page.evaluate(() => {
       const t = window.__littleTugTest;
@@ -390,7 +303,7 @@ async function run() {
       return true;
     });
     assert.equal(t5Setup, true);
-    await page.waitForTimeout(340);
+    await page.evaluate(() => window.game.step(21));   // the 280 ms settle tail
 
     const t5 = await page.evaluate(() => {
       const t = window.__littleTugTest;
@@ -470,11 +383,7 @@ async function run() {
       const hatch = cf.getCon('fore hatch');
       cf.clearHolds();
       const center = hatch.group.position;
-      t.player.x = 0;
-      t.player.z = -5.5;
-      t.player.yaw = 0;
-      t.player.pitch = -0.35;
-      t.updatePlayer(cf.dt);
+      window.game.stand(0, -5.5, 0, -0.35);
       const hit = t.eyePos().clone().set(center.x, center.y, center.z - 0.8);
       const hold = t.grabProp({ prop: hatch, point: hit, dist: 1.0 }, 'desktop', 1);
       if (!hold) throw new Error('T7: failed to grab fore hatch');
@@ -510,11 +419,9 @@ async function run() {
     assert.ok(Math.abs(t8.deltaYawDeg - 60) <= 8, `T8: bucket after hand pass turned ${t8.deltaYawDeg.toFixed(2)}°`);
     console.log(`[PASS] T8 bucket hand pass + 60° turn (yaw=${t8.deltaYawDeg.toFixed(1)}°)`);
 
-    assert.deepEqual(pageErrors, [], `pageErrors: ${pageErrors.join('; ')}`);
-    assert.deepEqual(consoleErrors, [], `consoleErrors: ${consoleErrors.join('; ')}`);
+    assert.deepEqual(errors, []);
     console.log('\nALL CARRY FACING CHECKS PASSED!');
   } finally {
-    server.close();
     await browser.close();
   }
 }
