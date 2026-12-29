@@ -1,37 +1,7 @@
 /**
- * In the page, for tests/stress.mjs. `installClock` runs before the game and puts it on a clock of its own once
- * asked, so that the real main loop, timers and gestures run frame by frame, the same every time. `installKit` makes
- * `window.kit`: fingers on the screen, setting the scene, and a watch on every frame for leaps and lost holds.
+ * In the page, for tests/stress.mjs. `installKit` makes `window.kit`: fingers on the screen, setting the scene, and a
+ * watch on every frame for leaps and lost holds. The clock it all runs on is `installClock` in tests/kit.js.
  */
-export function installClock() {
-  // These checks are about motion, not pictures.
-  for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) {
-    for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) if (C.prototype[k]) C.prototype[k] = () => {};
-  }
-  const raf = window.requestAnimationFrame.bind(window), later = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window);
-  const clock = window.testClock = { on: false, t: 0, frames: [], timers: new Map(), next: 1e6 };
-  const real = performance.now.bind(performance);
-  performance.now = () => (clock.on ? clock.t : real());
-  window.requestAnimationFrame = (f) => (clock.on ? clock.frames.push(f) : raf(() => (clock.on ? clock.frames.push(f) : f(performance.now()))));
-  window.setTimeout = (f, ms = 0, ...a) => {
-    if (!clock.on) return later(f, ms, ...a);
-    clock.timers.set(++clock.next, { at: clock.t + ms, f: () => f(...a) });
-    return clock.next;
-  };
-  window.clearTimeout = (id) => { if (!clock.timers.delete(id)) clear(id); };
-  // Not before the game's loop has come over to this clock, however busy the machine: else no frame would ever run.
-  clock.start = () => new Promise((done) => {
-    clock.t = real(); clock.on = true;
-    const wait = () => (clock.frames.length ? done() : later(wait, 20));
-    later(wait, 200);
-  });
-  clock.frame = () => {
-    clock.t += 1000 / 60;
-    [...clock.timers].sort((a, b) => a[1].at - b[1].at).forEach(([id, v]) => { if (v.at <= clock.t && clock.timers.delete(id)) v.f(); });
-    clock.frames.splice(0).forEach((f) => f(clock.t));
-  };
-}
-
 export function installKit() {
   const t = window.__littleTugTest, P = t.player, clock = window.testClock;
   const V = t.eyePos().constructor, W = innerWidth, H = innerHeight;

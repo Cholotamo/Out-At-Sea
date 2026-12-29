@@ -5,41 +5,16 @@
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
-    '--autoplay-policy=no-user-gesture-required'],
-});
-const errors = [];
+const browser = await launchBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });   // stepped by hand
-  await page.goto(pageUrl + '?test=1');
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady(), null, { polling: 50 });
-  await page.click('#startBtn');
-  await page.waitForFunction(() => window.__littleTugTest.getAudioState().impactBuffersReady, null, { polling: 100, timeout: 25000 });
+  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, audio: true, mode: 'touch' });
 
-  const r = await page.evaluate(async () => {
-    const t = window.__littleTugTest, S = t.sceneState, l = t.player, c = t.compass, p = c.prop, dt = 1 / 60, out = {};
+  const r = await page.evaluate(() => {
+    const { t, V, step, stand, hand, drop } = window.game, S = t.sceneState, l = t.player, c = t.compass, p = c.prop, out = {};
     const deg = 180 / Math.PI, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    t.setSeaCalm(true);
-    let now = performance.now();
-    const step = (n, each) => {
-      for (let i = 0; i < n; i++) {
-        const x = l.x, z = l.z; now += 1000 / 60;
-        t.updatePlayer(dt); t.updateHandDepth(dt); t.updatePocketAnims(now); t.updateHeldTargetVelocity(dt); t.stepPhysics(dt, x, z);
-        t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.poseCompass(); if (each) each(i);
-      }
-    };
-    const V = t.eyePos().constructor, Q = p.group.quaternion.constructor;
+    const Q = p.group.quaternion.constructor;
     const quat = () => { const q = p.body.rotation(); return new Q(q.x, q.y, q.z, q.w); };
     const at = () => new V().copy(p.body.translation());
     const seen = () => {   // from the eye: how far, how squarely it faces, where in the view (degrees), how the N leans
@@ -48,14 +23,7 @@ try {
       return { dist: to.length(), off: face.angleTo(to) * deg, right: Math.atan2(v.x, -v.z) * deg, up: Math.atan2(v.y, -v.z) * deg, lean: Math.atan2(n.x, n.y) * deg };
     };
     const clicks = () => t.getAudioState().impacts.counts.lighter;
-    const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
-    const stand = (x, z, yaw = 0, pitch = 0) => { Object.assign(l, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 }); t.updatePlayer(0); t.syncCameraAndShadow(); };
-    const take = (side = 1) => {
-      drop(); const q = t.eyePos().addScaledVector(t.lookDir(), 0.6);
-      p.body.setTranslation(q, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      t.grabProp({ prop: p, point: q.clone(), dist: 0.6 }, 'touch', side); step(60);
-      return t.holdForProp(p);
-    };
+    const take = (side = 1) => { drop(); const h = hand(p, 0.6, side); step(60); return h; };
     const depth = (h, d, n = 90) => { const from = h.depthTarget; step(n, (i) => { h.depthTarget = from + (d - from) * Math.min(1, (i + 1) / 40); }); };
 
     // 1. In the top drawer, shut and flat.
@@ -111,8 +79,8 @@ try {
 
     // 6. Let go it shuts. Pulled on past, it goes in the pocket shut, and comes out held up.
     drop(); step(20); out.dropped = c.lid;
-    h = take(); depth(h, 0.2); out.pocketed = t.pocketHeld(h); now = performance.now(); step(120); out.inPocket = { side: p.pocketedSide, lid: c.lid };
-    now = performance.now(); t.retrievePocket(1, 'hold'); step(120); h = t.holdForProp(p); out.out = h && { ...seen(), lid: c.lid, depth: h.depth };
+    h = take(); depth(h, 0.2); out.pocketed = t.pocketHeld(h); step(120); out.inPocket = { side: p.pocketedSide, lid: c.lid };
+    t.retrievePocket(1, 'hold'); step(120); h = t.holdForProp(p); out.out = h && { ...seen(), lid: c.lid, depth: h.depth };
     drop(); t.respawnProp(p); step(60); out.home = at().distanceTo(q0);
     return out;
   });

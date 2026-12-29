@@ -7,7 +7,8 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { installClock, installKit } from './stressKit.js';
+import { installClock } from './kit.js';
+import { installKit } from './stressKit.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), table = args.includes('table'), every = args.includes('both'), only = args.filter((a) => a !== 'table' && a !== 'both');

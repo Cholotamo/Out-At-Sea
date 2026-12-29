@@ -5,51 +5,26 @@
  * against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
-    '--autoplay-policy=no-user-gesture-required'],
-});
-const errors = [];
+const browser = await launchBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });   // stepped by hand
-  await page.goto(pageUrl + '?test=1');
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady(), null, { polling: 50 });
-  await page.click('#startBtn');
-  await page.waitForFunction(() => { const a = window.__littleTugTest.getAudioState(); return a.impactBuffersReady && a.continuousBuffersReady; }, null, { polling: 100, timeout: 25000 });
+  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, audio: true, mode: 'touch' });
 
   const r = await page.evaluate(async () => {
-    const t = window.__littleTugTest, S = t.sceneState, l = t.player, lamp = t.lantern, lt = t.lighter, ob = t.oilBottle, out = {};
-    const bottle = ob.prop, dt = 1 / 60;
-    t.setSeaCalm(true);
-    const step = (n, each) => {
-      for (let i = 0; i < n; i++) { const x = l.x, z = l.z; t.updatePlayer(dt); t.updateHandDepth(dt); t.stepPhysics(dt, x, z); if (each) each(i); }
-      t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updateLampLight(); t.updateLighterFlame(); t.updateOilStream();
-    };
-    const stand = (x, z) => { Object.assign(l, { x, z, vx: 0, vz: 0, knockVx: 0, knockVz: 0 }); t.updatePlayer(0); };
-    const lookAt = (q) => { const e = t.eyePos(), dx = q.x - e.x, dz = q.z - e.z; l.yaw = Math.atan2(-dx, -dz); l.pitch = Math.atan2(q.y - e.y, Math.hypot(dx, dz)); t.syncCameraAndShadow(); };
+    const { t, step, lookAt, drop } = window.game, S = t.sceneState, l = t.player, lamp = t.lantern, lt = t.lighter, ob = t.oilBottle, out = {};
+    const bottle = ob.prop;
+    const stand = (x, z) => window.game.stand(x, z, l.yaw, l.pitch);
     const at = (p) => ({ ...p.body.translation() });
     const axis = (p) => { const q = p.body.rotation(); return { x: 2 * (q.x * q.y - q.w * q.z), y: 1 - 2 * (q.x * q.x + q.z * q.z), z: 2 * (q.y * q.z + q.w * q.x) }; };
     const len = (v) => Math.hypot(v.x, v.y, v.z);
-    const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
     let from = [0.1, 0.4];   // port of the table
     // Round the lantern's own y, in degrees.
     t.lanternAngle = (q) => { const b = at(lamp.prop), k = lamp.prop.body.rotation(), v = t.eyePos().clone().set(q.x - b.x, q.y - b.y, q.z - b.z).applyQuaternion(lamp.prop.group.quaternion.clone().set(-k.x, -k.y, -k.z, k.w)); return (Math.atan2(v.z, v.x) * 180 / Math.PI + 360) % 360; };
     const inHand = (p, side = 1) => {
       drop(); t.respawnProp(lamp.prop); stand(0.1, 0.4); l.yaw = 1.5; l.pitch = -0.1; step(5);
-      const c = t.eyePos().clone().addScaledVector(t.lookDir(), 0.6);
-      p.body.setTranslation(c, true); p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      t.grabProp({ prop: p, point: c.clone(), dist: 0.6 }, 'touch', side); step(80);
-      if (from[0] > 0.5) for (let i = 1; i <= 80; i++) { stand(0.1 + (from[0] - 0.1) * i / 80, 0.4 + (from[1] - 0.4) * i / 80); step(1); }
+      window.game.hand(p, 0.6, side); step(80);
+      if (from[0] > 0.5) { for (let i = 1; i <= 80; i++) { stand(0.1 + (from[0] - 0.1) * i / 80, 0.4 + (from[1] - 0.4) * i / 80); step(1); } lookAt(at(lamp.prop)); step(20); }   // round to the lantern before reaching out, or the hand is gone from it at once
     };
     const near = (p, gap) => { const e = t.eyePos(), q = at(lamp.prop); lookAt({ x: q.x, y: q.y - 0.04, z: q.z }); const h = t.holdForProp(p); h.depth = h.depthTarget = Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z) - gap; };
 
@@ -73,7 +48,7 @@ try {
       step(700, () => { n++; if (ob.pouring && !o.pour) o.pour = n; if (lamp.oil >= 1 && !o.full) o.full = n; { const v = len(lamp.prop.body.linvel()), k = o.full ? "left" : "shoved"; if (n > 60 && v > (o[k] || 0)) { o[k] = v; o[k + "At"] = n; } } if (n === o.pour + 200) o.mid = pose(); });
       Object.assign(o, o.mid); delete o.mid; o.after = { up: axis(bottle).y, pouring: ob.pouring }; return o;
     };
-    const pose = () => { t.syncBoatVisual(); t.syncPropMeshes(); t.updateOilStream(); const o = {}, m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
+    const pose = () => { const o = {}, m = axis(bottle), a = at(bottle), b = at(lamp.prop), k = 0.09;
       o.mouth = { r: Math.hypot(a.x + m.x * k - b.x, a.z + m.z * k - b.z), up: a.y + m.y * k - b.y + 0.065 }; o.neck = m.y; o.w = len(bottle.body.angvel());
       o.at = t.lanternAngle(a);
       o.stream = [ob.stream.visible, ob.stream.scale.y]; o.on = lamp.prop.magnet.connected; o.lit = lamp.lit; return o;
@@ -102,14 +77,14 @@ try {
 
     // 6. With the lantern in the other hand.
     lamp.oil = 0; lamp.lit = false; inHand(bottle);
-    { const q = at(lamp.prop), e = t.eyePos(); lookAt(q); t.grabProp({ prop: lamp.prop, point: e.clone().set(q.x, q.y, q.z), dist: 0.9 }, 'touch', -1); }
+    { const q = at(lamp.prop); window.game.take(lamp.prop, q, -1); }
     step(5); l.yaw += 1.4; l.pitch = -0.25; step(100);
     { const L = t.holdForProp(lamp.prop), K = t.holdForProp(bottle), s = K.handSide; K.depth = K.depthTarget = L.depth = L.depthTarget = 0.7; K.offsetLat = s * 0.12; L.offsetLat = -s * 0.06; K.offsetVert = -0.2; step(650); const a = at(bottle), b = at(lamp.prop); out.both = { gap: [a.x - b.x, a.y - b.y, a.z - b.z],  oil: lamp.oil, held: t.holdList().length }; }
     drop(); t.respawnProp(bottle); t.respawnProp(lamp.prop); step(60);
     { const a = at(bottle); out.home = Math.hypot(a.x - q0.x, a.y - q0.y); }
 
     // 7. Sounds. Each throw on its own, with real time between for the cooldowns.
-    const wait = (ms) => new Promise((f) => setTimeout(f, ms)), counts = () => ({ ...t.getAudioState().impacts.counts });
+    const wait = window.game.clock.real, counts = () => ({ ...t.getAudioState().impacts.counts });
     const fling = async (name, p, v) => {
       const o = t.props.find((q) => q.name === name); o.body.setTranslation(p, true); o.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); o.body.setAngvel({ x: 0, y: 0, z: 0 }, true); o.body.setLinvel(v, true);
       await wait(400); t.resetImpactState && t.resetImpactState(0); const c = counts(); step(9); const e = counts(); t.respawnProp(o); await wait(400);
@@ -122,7 +97,7 @@ try {
       mugWall: await fling('mug', { x: 1.6, y: Y, z: 0.2 }, go), bottleFloor: await fling('oil bottle', { x: -0.2, y: 1.7, z: 1.4 }, { x: 0, y: -4, z: 0 }) };
     { const door = t.constrained.find((c) => c.name === 'cabin door'), a = at(door); out.sounds.mugDoor = await fling('mug', { x: a.x + 0.44, y: a.y + 0.43, z: a.z - 0.4 }, { x: 0, y: 0.8, z: 6 }); }
     const cont = () => t.getAudioState().continuous.activeSummary;
-    drop(); lamp.oil = 0; inHand(bottle); near(bottle, 0.2); step(150); t.updateAudio(dt); await wait(50); out.sounds.pour = cont();
+    drop(); lamp.oil = 0; inHand(bottle); near(bottle, 0.2); step(150); await wait(50); out.sounds.pour = cont();
     return out;
   });
   const s = JSON.stringify; console.log(s(r));

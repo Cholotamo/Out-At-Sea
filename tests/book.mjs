@@ -6,7 +6,8 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { installClock, installKit } from './stressKit.js';
+import { installClock } from './kit.js';
+import { installKit } from './stressKit.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;

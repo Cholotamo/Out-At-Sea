@@ -9,7 +9,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { installClock, installKit } from './stressKit.js';
+import { installClock } from './kit.js';
+import { installKit } from './stressKit.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EYE_STEP = 0.075;   // m a frame: the quickest the eyes go in a plain sit or peek is about 0.05

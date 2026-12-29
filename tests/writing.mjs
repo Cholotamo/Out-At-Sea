@@ -6,7 +6,8 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
-import { installClock, installKit } from './stressKit.js';
+import { installClock } from './kit.js';
+import { installKit } from './stressKit.js';
 import { DRAWINGS, recognise } from '../src/interaction/letters.js';
 
 // Written by hand, a little crooked, and not taken from the game's own shapes as `k.write` is: a shape under a wrong name shows here.

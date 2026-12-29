@@ -81,6 +81,7 @@ Sounds: `src/assets/sounds/README.md`. Character textures: `src/assets/character
 ## Which Tests
 
 `npm run test:<name>`; besides parity, run those of what you changed. Each test file says at its top what it checks.
+A test steps the game's own loop, never parts of a frame: `tests/kit.js`.
 
 | Changed | Tests |
 | --- | --- |
