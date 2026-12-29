@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { installClock } from './kit.js';
-import { installKit } from './stressKit.js';
+import { ACROSS, armBad, installKit } from './stressKit.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), table = args.includes('table'), every = args.includes('both'), only = args.filter((a) => a !== 'table' && a !== 'both');
@@ -61,11 +61,7 @@ function installPostures() {
   }
   const onSide = (v) => [v.x * side, v.y, v.z];
   const anim = () => t.getPocketAnims()[side], grip = (h, n) => k.prop(n).group.localToWorld(h.local.clone());
-  /** An upper arm from the chest: to its own side, up, and back, each -1..1; and how far to that side the hand itself is. */
-  function upperArm(s) {
-    const n = s > 0 ? 'right ' : 'left ', from = L[n + 'upper arm'].at, to = (at) => at.clone().sub(from).normalize().applyQuaternion(L.chest.turn.clone().invert());
-    const u = to(L[n + 'forearm'].at); return [u.x * s, u.y, u.z, to(of(s).at).x * s];
-  }
+  const upperArm = (s) => k.arm(s).aim;
   /** Pulled right in, from close by, or it would be put inside a table. Then the head goes slowly down and up again, and back. */
   function close(name) {
     k.give(name, side, now === 'seated, looking down' ? 0.25 : 0.45); k.pinch(120, 300); k.run(900);
@@ -193,9 +189,7 @@ async function boot() {
 }
 
 /** In cm; `leap` times what it is standing level. */
-const LIMITS = { hip: 6, face: 15, trunk: 2, leap: 1.8, gap: 20, far: 5, aside: 12, elbow: 0.2, across: 0.2 };
-/** Further across the chest than its hand has to be, or up and behind. */
-const armBad = ([out, up, back, hand], across = LIMITS.across) => out < Math.min(-0.45, hand - across) || up > 0 && back > 0.15;
+const LIMITS = { hip: 6, face: 15, trunk: 2, leap: 1.8, gap: 20, far: 5, aside: 12, elbow: 0.2, across: ACROSS };
 /** On the way, in m; `across`: an upper arm further across the chest than its hand. */
 const MOVING = { across: -0.2, behind: 3, trunk: 5, head: 0.13, arm: 1, face: 0.08, cross: 3, elbow: 0.2, hand: 0.2 };
 /**

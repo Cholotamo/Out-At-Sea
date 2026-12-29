@@ -1,12 +1,11 @@
 /**
  * @module player/figure/pose
- * Poses the limbs of the player's figure round its feet (steps.js): its eyes are where the camera
+ * Poses the limbs of the player's figure round its feet (steps.js), in the order of `poseBody()`: its eyes are where the camera
  * is, its chest moves as recorded and leans for what is held (hands.js), its legs reach from the hips to the feet, and
- * then its arms do what they have to (arm.js). World directions, measured from the point on the floor the player stands at. Nothing here moves the player.
+ * then its arms do what they have to (arm.js). To bend or move the body for something new, add a step there, with trunk.js. World directions, measured from the point on the floor the player stands at. Nothing here moves the player.
  */
 
 import { THREE } from "../../lib/three.js";
-import { NECK_TO_EYES } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
 import { eachLimb } from "../../figure/shape.js";
@@ -17,10 +16,11 @@ import { viewFromFeet } from "../eyes.js";
 import { bodyPeek } from "../peek.js";
 import { poseArm } from "./arm.js";
 import { findGrips, followFace, leanToGrips } from "./hands.js";
-import { ANKLE, BALL, HEEL, HIP, NECK, reach, SHIN, SHOULDER, THIGH, UPPER_ARM, WAIST } from "./limbs.js";
+import { ANKLE, BALL, HEEL, HIP, reach, SHIN, THIGH, UPPER_ARM } from "./limbs.js";
 import { noteFace } from "./nearFace.js";
 import { clearOfRail } from "./rail.js";
 import { bow, smooth, wrap } from "./steps.js";
+import { bendOver, eyesTo, join, moveTrunk, shoulderAt, turnChest } from "./trunk.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
 var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
@@ -70,126 +70,127 @@ function bringAlong(foot, hip, ankle) {
   ankle.sub(hip).clampLength(0, (THIGH + SHIN) * most).add(hip);
 }
 
+/** Which way hips and chest face, and `square`: the chest if it did not look aside, on a rail it leans on. World, rad. */
+function facing(steps, peek) {
+  var view = player.yaw, hips = steps.hips + boatState.yaw, chest = view + wrap(hips - view) * P.chestLag;
+  // Leaning on the rail the chest stays nearly square to it, and the head does the turning.
+  var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + boatState.yaw : view;
+  chest += wrap(square + wrap(view - square) * P.peekTwist - chest) * smooth(peek.by * 1.5);
+  // Seated, the hips stay as the seat has them, and chest and neck share a look aside.
+  chest += wrap(hips + wrap(view - hips) * P.sitTwist - chest) * smooth(player.sit.low);
+  return { hips: hips, chest: chest, square: square };
+}
+var _lean = new Q();
+/** Turned `about` the mast and bent `forward`; a little uphill against the roll (`_lean`), like anyone keeping their feet. */
+function turned(limb, about, forward) {
+  return limb.copy(_lean).multiply(_q.setFromAxisAngle(UP, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
+}
+/** How far it is bent already towards where the player looks, when bent over by `by` towards `way`. */
+function aheadOf(way, by) { return -(way.x * Math.sin(player.yaw) + way.z * Math.cos(player.yaw)) * by; }
+
+/** Hips, chest and head as they stand, lean on a rail or sit, with nothing held. */
+function standTrunk(L, rec, face, peek) {
+  var deckUp = _v.copy(UP).applyQuaternion(activeBoatQuat()), sit = player.sit, low = smooth(sit.low), ahead = 0;
+  _lean.setFromUnitVectors(UP, new V(-deckUp.x * P.againstRoll, 1, -deckUp.z * P.againstRoll).normalize());
+  var bend = -player.pitch * (player.pitch > 0 ? P.lookBack : P.lookDown) + P.bow * bow();
+  turned(L.pelvis.turn, face.hips, bend * 0.3).multiply(rec.pelvis);
+  turned(L.chest.turn, face.chest, bend).multiply(rec.chest);
+  if (peek.tip) {   // over the rail, out towards the sea, or over a drawer
+    var out = boatLocalToWorldDir(peek.rail, new V()).setY(0).normalize();
+    ahead += aheadOf(out, peek.tip);
+    bendOver(L, out, peek.tip, P.tipHips);
+  }
+  if (low) {
+    // Bent as far as brings the eyes to where they are: over the table, or aside. And forward on the way down and up.
+    var over = boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, new V()).setY(0), way = sit.face + boatState.yaw;
+    var rise = P.sitRise * Math.sin(Math.PI * low) * P.sitTorso;
+    over.x -= Math.sin(way) * rise; over.z -= Math.cos(way) * rise;
+    var tip = Math.min(P.sitTip, Math.asin(Math.min(1, over.length() / P.sitTorso)));
+    if (tip > 1e-4) { ahead += aheadOf(over.normalize(), tip); bendOver(L, over, tip, 0.4); }
+  }
+  L.head.turn.setFromAxisAngle(UP, player.yaw).multiply(_q.setFromAxisAngle(RIGHT,
+    Math.max(player.pitch, -bend - Math.max(0, ahead) - P.neck)));
+  eyesTo(L, viewFromFeet());
+  if (low) {   // and its hips on the seat, wherever that puts its head
+    // Over it well before they are down on it, or they would pass through its back.
+    boatLocalToWorldDir({ x: Math.sin(sit.face) * P.sitBack, y: P.sitHip, z: Math.cos(sit.face) * P.sitBack }, _p);
+    var high = L.pelvis.at.y + (_p.y - L.pelvis.at.y) * low;
+    L.pelvis.at.lerp(_p, smooth(sit.low * 2.5)).y = high;
+    join(L);
+  }
+}
+
+/** Towards what is held. This may take the head off the camera: only the shadow shows it. */
+function leanForHands(L, hands, feet, dt) {
+  function shoulder(side, out) { return shoulderAt(L, side, out); }
+  findGrips(hands, shoulder, feet, dt);
+  leanToGrips(hands, shoulder, dt);
+  turnChest(L, hands.turn);
+  bendOver(L, hands.dir, hands.tip, P.tipHips);
+  moveTrunk(L, _v.copy(hands.dir).multiplyScalar(hands.hips).addScaledVector(UP, -hands.crouch));
+}
+
+/** Where the hip joint of that side is. */
+function hipAt(L, side) { return new V(HIP[0] * side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at); }
+
+/** The feet where they stand, and the hips down as far as the legs need to reach both. */
+function sinkToFeet(pose, steps, crouch, feet, dt) {
+  var need = 0, full = (THIGH + SHIN) * P.legStretch;
+  steps.feet.forEach(function (foot, i) {
+    var a = pose.ankles[i], hip = hipAt(pose.limbs, foot.side);
+    placeFoot(foot, feet, a, pose.soles[i], Math.min(P.toeOff, pose.railUp * P.railHeels));
+    var flat = Math.hypot(hip.x - a.x, hip.z - a.z), top = a.y + Math.sqrt(Math.max(0.1, full * full - flat * flat));
+    // A foot in the air only counts as it comes down.
+    var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
+    need = Math.max(need, hip.y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
+  });
+  pose.sink += (Math.min(need, P.sinkMost, P.lowMost - crouch) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
+  moveTrunk(pose.limbs, _v.set(0, -pose.sink, 0));
+}
+
+/** Lying on the rail, or against it, not in it. */
+function keepOffRail(pose, dt) {
+  var clear = clearOfRail(pose.limbs), k = dt > 0 ? 1 - Math.exp(-dt * P.railRate) : 1;
+  pose.railUp += (clear.up - pose.railUp) * k; pose.railBack += (clear.back - pose.railBack) * k;
+  _v.set(0, pose.railUp, 0);
+  if (clear.out) _v.addScaledVector(clear.out, -pose.railBack);
+  moveTrunk(pose.limbs, _v);
+}
+
+/** From the hip to a foot that stands, or swings. */
+function poseLeg(pose, steps, foot, i) {
+  var L = pose.limbs, side = foot.side > 0 ? "right " : "left ", hip = hipAt(L, foot.side), ankle = pose.ankles[i];
+  bringAlong(foot, hip, ankle);
+  var knee = new V(0, 0, -1).applyAxisAngle(UP, boatState.yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
+  reach(L[side + "thigh"], L[side + "shin"], hip, ankle, THIGH, SHIN, knee);
+  L[side + "foot"].at.copy(ankle);
+  L[side + "foot"].turn.copy(pose.soles[i]);
+}
+/** Each arm as it swings by itself, with the other leg, on top of what was recorded. */
+function hangArm(L, rec, steps, side, chest) {
+  var name = side > 0 ? "right " : "left ", upper = L[name + "upper arm"], fore = L[name + "forearm"];
+  var swing = Math.cos(player.bobPhase - (side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
+  turned(upper.turn, chest, -swing * P.armSwing).multiply(rec[name + "upper arm"]);
+  turned(fore.turn, chest, -swing * P.foreSwing).multiply(rec[name + "forearm"]);
+  shoulderAt(L, side, upper.at);
+  fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
+  upper.long = fore.long = 1;
+}
+
 /** Pose every limb for this frame. `feet`: where the player stands, in the world. */
 export function poseBody(pose, steps, hands, feet, dt) {
   recorded(pose, steps, dt);
-  var L = pose.limbs, rec = pose.rec.turns, yaw = boatState.yaw, view = player.yaw;
-  var hips = steps.hips + yaw, chest = view + wrap(hips - view) * P.chestLag, peek = bodyPeek();
-  // Leaning on the rail the chest stays nearly square to it, and the head does the turning.
-  var square = peek.by ? Math.atan2(-peek.rail.x, -peek.rail.z) + yaw : view;
-  chest += wrap(square + wrap(view - square) * P.peekTwist - chest) * smooth(peek.by * 1.5);
-  // Seated, the hips stay as the seat has them, and chest and neck share a look aside.
-  var sit = player.sit, w = smooth(sit.low);
-  chest += wrap(hips + wrap(view - hips) * P.sitTwist - chest) * w;
-  var bend = -player.pitch * (player.pitch > 0 ? P.lookBack : P.lookDown) + P.bow * bow();
-
-  // A little uphill against the roll, like anyone keeping their feet.
-  var deckUp = _v.copy(UP).applyQuaternion(activeBoatQuat());
-  var lean = new Q().setFromUnitVectors(UP, new V(-deckUp.x * P.againstRoll, 1, -deckUp.z * P.againstRoll).normalize());
-  function turned(limb, about, forward) {
-    return limb.copy(lean).multiply(_q.setFromAxisAngle(UP, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
-  }
-  turned(L.pelvis.turn, hips, bend * 0.3).multiply(rec.pelvis);
-  turned(L.chest.turn, chest, bend).multiply(rec.chest);
-  // Bent over the rail, out towards the sea, or over a drawer.
-  var over = new V(), ahead = 0, face = sit.face + yaw;
-  if (peek.tip) {
-    boatLocalToWorldDir(peek.rail, over).setY(0).normalize();
-    ahead = -(over.x * Math.sin(view) + over.z * Math.cos(view)) * peek.tip;
-    over.crossVectors(UP, over);
-    L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, peek.tip * P.tipHips));
-    L.chest.turn.premultiply(_q.setFromAxisAngle(over, peek.tip));
-  }
-  if (w) {
-    // Bent as far as brings the eyes to where they are: over the table, or aside. And forward on the way down and up.
-    boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, over).setY(0);
-    var rise = P.sitRise * Math.sin(Math.PI * w) * P.sitTorso;
-    over.x -= Math.sin(face) * rise; over.z -= Math.cos(face) * rise;
-    var tip = Math.min(P.sitTip, Math.asin(Math.min(1, over.length() / P.sitTorso)));
-    if (tip > 1e-4) {
-      over.normalize();
-      ahead -= (over.x * Math.sin(view) + over.z * Math.cos(view)) * tip;
-      over.crossVectors(UP, over);
-      L.pelvis.turn.premultiply(_q.setFromAxisAngle(over, tip * 0.4));
-      L.chest.turn.premultiply(_q.setFromAxisAngle(over, tip));
-    }
-  }
-  L.head.turn.setFromAxisAngle(UP, view).multiply(_q.setFromAxisAngle(RIGHT,
-    Math.max(player.pitch, -bend - Math.max(0, ahead) - P.neck)));
-
-  // From the hips up, then all of it moved so the eyes are where the camera is.
-  L.pelvis.at.set(0, 0, 0);
-  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
-  L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-  var shift = new V(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(L.head.turn).add(L.head.at).negate();
-  shift.add(viewFromFeet());
-
-  // Towards what is held. This may take the head off the camera: only the shadow shows it.
-  [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });
-  if (w) {   // and its hips on the seat, wherever that puts its head
-    // Over it well before they are down on it, or they would pass through its back.
-    boatLocalToWorldDir({ x: Math.sin(sit.face) * P.sitBack, y: P.sitHip, z: Math.cos(sit.face) * P.sitBack }, _p);
-    var above = smooth(sit.low * 2.5), high = L.pelvis.at.y + (_p.y - L.pelvis.at.y) * w;
-    L.pelvis.at.lerp(_p, above).y = high;
-    L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
-    L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-  }
-  function shoulder(side, out) {
-    return (out || new V()).set(SHOULDER[0] * side, SHOULDER[1], 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-  }
-  findGrips(hands, shoulder, feet, dt);
-  leanToGrips(hands, shoulder, dt);
-  L.chest.turn.premultiply(_q.setFromAxisAngle(UP, hands.turn));
-  var across = new V().crossVectors(UP, hands.dir);
-  L.pelvis.turn.premultiply(_q.setFromAxisAngle(across, hands.tip * P.tipHips));
-  L.chest.turn.premultiply(_q.setFromAxisAngle(across, hands.tip));
-  L.pelvis.at.addScaledVector(hands.dir, hands.hips);
-  L.pelvis.at.y -= hands.crouch;
-
-  // Hips sink as far as the legs need to reach both feet.
-  var hip = steps.feet.map(function (foot, i) {
-    placeFoot(foot, feet, pose.ankles[i], pose.soles[i], Math.min(P.toeOff, pose.railUp * P.railHeels));
-    return new V(HIP[0] * foot.side, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
-  });
-  var need = 0, full = (THIGH + SHIN) * P.legStretch;
-  steps.feet.forEach(function (foot, i) {
-    var a = pose.ankles[i], flat = Math.hypot(hip[i].x - a.x, hip[i].z - a.z);
-    var top = a.y + Math.sqrt(Math.max(0.1, full * full - flat * flat));
-    // A foot in the air only counts as it comes down.
-    var s = foot.swing, u = !s ? 1 : s.start === null ? s.t / s.time : 0.6;
-    need = Math.max(need, hip[i].y - top - 0.25 * (1 - smooth((u - 0.3) / 0.7)));
-  });
-  pose.sink += (Math.min(need, P.sinkMost, P.lowMost - hands.crouch) - pose.sink) * (dt > 0 ? 1 - Math.exp(-dt * (need > pose.sink ? 15 : 9)) : 1);
-  L.pelvis.at.y -= pose.sink;
-  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
-  // Lying on the rail, or against it, not in it.
-  var clear = clearOfRail(L), k = dt > 0 ? 1 - Math.exp(-dt * P.railRate) : 1;
-  pose.railUp += (clear.up - pose.railUp) * k; pose.railBack += (clear.back - pose.railBack) * k;
-  var rise = new V(0, pose.railUp, 0);
-  if (clear.out) rise.addScaledVector(clear.out, -pose.railBack);
-  L.pelvis.at.add(rise);
-  L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
-  L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
+  var L = pose.limbs, rec = pose.rec.turns, peek = bodyPeek(), face = facing(steps, peek);
+  standTrunk(L, rec, face, peek);
+  leanForHands(L, hands, feet, dt);
+  sinkToFeet(pose, steps, hands.crouch, feet, dt);
+  keepOffRail(pose, dt);
+  // The body is where it stays: its face, its legs, and last the arms, which go by where all else is.
   noteFace(L.head);
   followFace(hands, feet);
-
-  steps.feet.forEach(function (foot, i) {
-    var side = foot.side > 0 ? "right " : "left ";
-    hip[i].y -= pose.sink; hip[i].add(rise);
-    bringAlong(foot, hip[i], pose.ankles[i]);
-    var knee = new V(0, 0, -1).applyAxisAngle(UP, yaw + steps.hips + wrap(foot.yaw - steps.hips) * 0.6);
-    reach(L[side + "thigh"], L[side + "shin"], hip[i], pose.ankles[i], THIGH, SHIN, knee);
-    L[side + "foot"].at.copy(pose.ankles[i]);
-    L[side + "foot"].turn.copy(pose.soles[i]);
-    // Each arm swings with the other leg, on top of what was recorded.
-    var swing = Math.cos(player.bobPhase - (foot.side > 0 ? 0 : Math.PI)) * steps.walk * player.stride * (1 - 2 * steps.backwards);
-    var upper = L[side + "upper arm"], fore = L[side + "forearm"];
-    turned(upper.turn, chest, -swing * P.armSwing).multiply(rec[side + "upper arm"]);
-    turned(fore.turn, chest, -swing * P.foreSwing).multiply(rec[side + "forearm"]);
-    shoulder(foot.side, upper.at);
-    fore.at.set(0, -UPPER_ARM, 0).applyQuaternion(upper.turn).add(upper.at);
-    upper.long = fore.long = 1;
+  steps.feet.forEach(function (foot, i) { poseLeg(pose, steps, foot, i); });
+  hands.all.forEach(function (hand) {
+    hangArm(L, rec, steps, hand.side, face.chest);
+    poseArm(hands, hand, L, feet, face.square, steps.walk, dt);
   });
-  // The arms last: they go by where all else is.
-  hands.all.forEach(function (hand) { poseArm(hands, hand, L, feet, square, steps.walk, dt); });
 }

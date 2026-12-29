@@ -9,8 +9,10 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
 - All of an arm is in `arm.js`: say where the hand goes (`hand.grip`), as `restOnThigh()` does. The elbow then follows by itself,
   within what a shoulder allows and out of walls. Setting an arm's angles directly skips all that.
 - Shoulder and elbow are `joints.js`: it takes the hand's place and the way the elbow would like to point, and does the rest in the right order.
+- Bending or moving the body is a step in `poseBody()` (`pose.js`), done with `trunk.js`: that keeps hips, chest and head joined.
 - If the elbow should point some way of its own, say so in `elbowWish()`, **from the chest**, not the world (`elbowHeld` is an example).
-- `npm run test:arms` tries thousands of places for a hand around the body in each posture: look there first whether a new one is asking for trouble.
+- `npm run test:arms` tries thousands of places for a hand around the body in each posture: look there first whether a new one is asking for trouble. It also holds book, pen, compass and mug up close
+  while the head goes down and up. An arm is measured in one place, `arm()` in `tests/stressKit.js`, apart from `joints.js` on purpose.
 - Only elbows are looked after. Knees, neck, wrists and spine have no such limit: look at them with `?body=1`.
 - Add a case to `tests/stress.mjs`. Both arms are checked in it by themselves, but only in what the cases play.
 - Where a hand goes belongs to something: see the next section. Run `npm run test:arms`, `test:postures`, `test:stress`, `test:body` and `test:edge`.

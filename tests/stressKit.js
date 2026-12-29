@@ -1,7 +1,12 @@
 /**
- * In the page, for tests/stress.mjs. `installKit` makes `window.kit`: fingers on the screen, setting the scene, and a
- * watch on every frame for leaps and lost holds. The clock it all runs on is `installClock` in tests/kit.js.
+ * For stress.mjs and others. In the page, `installKit` makes `window.kit`: fingers on the screen, setting the scene, the one
+ * measure of an arm, and a watch on every frame for leaps and lost holds. The clock it all runs on is `installClock` in tests/kit.js.
  */
+
+/** An upper arm further across the chest than its hand has to be, or up and behind: by the `aim` of `kit.arm()`. */
+export const ACROSS = 0.2;
+export const armBad = ([out, up, back, hand], across = ACROSS) => out < Math.min(-0.45, hand - across) || up > 0 && back > 0.15;
+
 export function installKit() {
   const t = window.__littleTugTest, P = t.player, clock = window.testClock;
   const V = t.eyePos().constructor, W = innerWidth, H = innerHeight;
@@ -20,20 +25,29 @@ export function installKit() {
   const letGo = (n) => w && w.keep.delete(n);
   const phase = () => `${((clock.t - (w ? w.t0 : 0)) / 1000).toFixed(2)}s sit:${P.sit.phase || '-'} peek:${P.peek.by.toFixed(2)}/${P.peek.drawer.by.toFixed(2)}`;
   const L = P.figure.pose.limbs, Q = L.chest.turn.constructor, DOWN = new V(0, -1, 0);
-  /** Degrees an upper arm of the player's figure is rolled beyond what a shoulder does (100 inwards, 70 outwards; 23
-   * more leaning on the rail), and
-   * where its elbow is from the chest. From its limbs alone, not from what posed them. */
-  function armOf(side) {
-    const s = side > 0 ? 'right ' : 'left ', up = L[s + 'upper arm'], fore = L[s + 'forearm'], back = L.chest.turn.clone().invert();
-    const u = fore.at.clone().sub(up.at).normalize().applyQuaternion(back), f = DOWN.clone().applyQuaternion(fore.turn).applyQuaternion(back);
-    const straight = u.angleTo(f) < 0.5;   // its elbow hardly shows then
+  /**
+   * An arm of the player's figure as it is posed, from the chest: `shoulder`, `elbow`, `hand`; `roll`, degrees its upper arm is rolled
+   * about its length, and `over`, how far that is beyond what a shoulder does (100 inwards, 70 outwards, `more` allowed); `aim`: its upper arm
+   * to its own side, up and back, each -1..1, and how far to that side the hand is. The only measure of an arm in the tests, and from its limbs alone,
+   * on purpose apart from what posed them (src/player/figure/joints.js): a fault there does not hide itself here.
+   */
+  function arm(side, limbs = L, more = 0) {
+    const s = side > 0 ? 'right ' : 'left ', up = limbs[s + 'upper arm'], fore = limbs[s + 'forearm'], back = limbs.chest.turn.clone().invert();
+    const local = (at) => at.clone().sub(limbs.chest.at).applyQuaternion(back);
+    const shoulder = local(up.at), elbow = local(fore.at), hand = local(new V(0, -0.34 * fore.long, 0).applyQuaternion(fore.turn).add(fore.at));
+    const u = elbow.clone().sub(shoulder).normalize(), f = hand.clone().sub(elbow).normalize(), to = hand.clone().sub(shoulder).normalize();
+    const aim = [u.x * side, u.y, u.z, to.x * side], straight = u.angleTo(f) < 0.5;   // its elbow hardly shows then
     f.applyQuaternion(new Q().setFromUnitVectors(DOWN, u).invert());
-    const roll = Math.atan2(-f.x * side, -f.z) * 180 / Math.PI, more = P.figure.hands.all.find((h) => h.side === side).cap ? 23 : 0;
-    return { over: straight ? 0 : Math.max(0, roll - 100 - more, -70 - more - roll), roll, elbow: fore.at.clone().sub(L.chest.at).applyQuaternion(back) };
+    const roll = Math.atan2(-f.x * side, -f.z) * 180 / Math.PI;
+    return { shoulder, elbow, hand, aim, roll, over: straight ? 0 : Math.max(0, roll - 100 - more, -70 - more - roll) };
   }
+  /** How deep in the trunk a place from the chest is, m; as wide and deep as its jacket is drawn. */
+  const inChest = (q) => (q.y < -0.075 || q.y > 0.33 ? 0 : Math.max(0, 1 - Math.hypot(q.x / 0.2, q.z / 0.132)) * 0.132);
+  /** Leaning on the rail a shoulder does 23 degrees more. */
+  const armNow = (side) => arm(side, L, P.figure.hands.all.find((h) => h.side === side).cap ? 23 : 0);
   function see() {
     if (!w) return;
-    const e = rel(t.eyePos()), now = { e, yaw: P.yaw, pitch: P.pitch, things: {}, arms: [armOf(1), armOf(-1)] }, was = w.was;
+    const e = rel(t.eyePos()), now = { e, yaw: P.yaw, pitch: P.pitch, things: {}, arms: [armNow(1), armNow(-1)] }, was = w.was;
     if (!isFinite(e.x + e.y + e.z + P.yaw + P.pitch)) w.bad = 'eyes not a number at ' + phase();
     t.holdList().forEach((h) => { now.things[h.prop.name] = rel(h.prop.group.position); });
     if (was) {
@@ -154,6 +168,6 @@ export function installKit() {
 
   document.body.classList.add('touch');
   t.setSeaCalm(true); t.startPlay(true); run(500);
-  window.kit = { t, P, V, S, W, H, FLOOR, DECK, HALF, clock, prop, fixture, wrap, rel, watch, letGo, phase, run, on, down, move, up, cancelAll, tap, pairTap,
+  window.kit = { t, P, V, S, arm, inChest, W, H, FLOOR, DECK, HALF, clock, prop, fixture, wrap, rel, watch, letGo, phase, run, on, down, move, up, cancelAll, tap, pairTap,
     hand, pinch, look, stick, spot, use, doubleTap, place, stand, give, drop, takeChair, seat, held, pocket, at, eyes, toEye, report };
 }

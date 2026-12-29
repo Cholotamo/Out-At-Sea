@@ -7,7 +7,7 @@
  *
  * Files in here use only the ones before them: steps (feet and hips), places (on its body, for others), nearFace (what is held close, before
  * its own face), limbs (lengths and reaching), walls, joints (shoulder and elbow), hands (what they hold, and leaning for it), rail (what stops its
- * trunk), capHand (an arm on the ship's rail), arm (any arm), pose (all limbs), index.
+ * trunk), trunk (hips, chest and head, joined), capHand (an arm on the ship's rail), arm (any arm), pose (all limbs), index.
  */
 
 import { THREE } from "../../lib/three.js";
