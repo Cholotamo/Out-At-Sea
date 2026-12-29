@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.1</div>
+      <div class="version" id="version">v0.38.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -27419,7 +27419,6 @@ three/build/three.module.js:
           };
         },
         poseActivePocketAnims,
-        updatePocketAnims,
         getPocketAnims: function() {
           function describe(side2) {
             var anim = handState.pocketAnims[side2];
@@ -27466,25 +27465,17 @@ three/build/three.module.js:
         lantern: worldState.lantern,
         lighter: worldState.lighter,
         oilBottle: worldState.oilBottle,
-        updateOilStream,
         compass: worldState.compass,
-        poseCompass,
-        updateHeldTargetVelocity,
         notebook: worldState.notebook,
         pen: worldState.pen,
-        updateReading,
-        updateLighterFlame,
         colliders: worldState.colliders,
         sceneState,
         respawnProp,
         renderShadowMap,
         heldPoint,
         drawAsHeld,
-        updatePlayerFigure,
-        aimBodyView,
         bodyView,
         character: { build: buildDeckhand, check: checkModel, screen: characterScreen, textures: TEXTURES, wear, wearing },
-        updateLampLight,
         boatState,
         boatRoot: sceneState.boatRoot,
         boatWorldParts: sceneState.boatWorldParts,
@@ -27493,9 +27484,7 @@ three/build/three.module.js:
         waveHeight,
         setSeaCalm,
         setBoatPose,
-        syncBoatVisual,
         syncCameraAndShadow,
-        updateGrabCue,
         grabOccluderCount: worldState.grabOccluders.length,
         reachLimits: {
           grab: GRAB_REACH,

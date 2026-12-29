@@ -2,7 +2,8 @@
  * @module testHook
  * Headless regression hook (`window.__littleTugTest`), inert unless `?test=1`
  * is present in the URL query string. Exposes live state and subsystem entry
- * points with no UI and zero effect on normal gameplay.
+ * points with no UI and zero effect on normal gameplay. Tests step whole frames (`tests/kit.js`): do not add
+ * single parts of one here. `updatePlayer` and `updateHandDepth` are left for the parked `tests/figure.mjs`.
  */
 
 import { orderFigure } from "./physics/figure/index.js";
@@ -37,20 +38,15 @@ import { buildDeckhand } from "./character/deckhand.js";
 import { checkModel } from "./character/model.js";
 import { characterScreen } from "./character/screen.js";
 import { TEXTURES, wear, wearing } from "./character/textures.js";
-import { aimBodyView, bodyView } from "./player/bodyView.js";
-import { updatePlayerFigure } from "./player/figure/index.js";
+import { bodyView } from "./player/bodyView.js";
 import { drawAsHeld, heldPoint } from "./player/figure/nearFace.js";
 import { renderShadowMap } from "./render/ps1Material.js";
-import { updateOilStream } from "./render/oilStream.js";
-import { poseCompass } from "./physics/compass.js";
-import { updateLighterFlame } from "./render/lighterFlame.js";
-import { updateLampLight } from "./render/lampLight.js";
 import { heldWalkFactor, movePlayerBy, updatePlayer } from "./player/movement.js";
-import { setBoatPose, setSeaCalm, syncBoatVisual } from "./physics/boatPhysics.js";
+import { setBoatPose, setSeaCalm } from "./physics/boatPhysics.js";
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
-import { computeHandTarget, handDrift, updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics.js";
+import { computeHandTarget, handDrift, updateHandDepth } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import {
   activeHeld,
@@ -76,8 +72,7 @@ import {
   pocketHeld,
   retrievePocket,
   tryPocketRetrieve,
-  poseActivePocketAnims,
-  updatePocketAnims
+  poseActivePocketAnims
 } from "./interaction/pocket.js";
 import {
   evaluateThrowGesture,
@@ -92,8 +87,6 @@ import {
   endClutch,
   manipulationLimits
 } from "./interaction/clutch.js";
-import { updateReading } from "./interaction/reading.js";
-import { updateGrabCue } from "./interaction/cues.js";
 import { startPlay } from "./startFlow.js";
 import {
   endAmbienceCue,
@@ -161,7 +154,6 @@ export function installTestHook() {
         };
       },
       poseActivePocketAnims: poseActivePocketAnims,
-      updatePocketAnims: updatePocketAnims,
       getPocketAnims: function () {
         function describe(side) {
           var anim = handState.pocketAnims[side];
@@ -200,20 +192,15 @@ export function installTestHook() {
       lantern: worldState.lantern,
       lighter: worldState.lighter,
       oilBottle: worldState.oilBottle,
-      updateOilStream: updateOilStream,
       compass: worldState.compass,
-      poseCompass: poseCompass,
-      updateHeldTargetVelocity: updateHeldTargetVelocity,
-      notebook: worldState.notebook, pen: worldState.pen, updateReading: updateReading,
-      updateLighterFlame: updateLighterFlame,
+      notebook: worldState.notebook, pen: worldState.pen,
       colliders: worldState.colliders,
       sceneState: sceneState,
       respawnProp: respawnProp,
       renderShadowMap: renderShadowMap,
       heldPoint: heldPoint, drawAsHeld: drawAsHeld,
-      updatePlayerFigure: updatePlayerFigure, aimBodyView: aimBodyView, bodyView: bodyView,
+      bodyView: bodyView,
       character: { build: buildDeckhand, check: checkModel, screen: characterScreen, textures: TEXTURES, wear: wear, wearing: wearing },
-      updateLampLight: updateLampLight,
       boatState: boatState,
       boatRoot: sceneState.boatRoot,
       boatWorldParts: sceneState.boatWorldParts,
@@ -222,9 +209,7 @@ export function installTestHook() {
       waveHeight: waveHeight,
       setSeaCalm: setSeaCalm,
       setBoatPose: setBoatPose,
-      syncBoatVisual: syncBoatVisual,
       syncCameraAndShadow: syncCameraAndShadow,
-      updateGrabCue: updateGrabCue,
       grabOccluderCount: worldState.grabOccluders.length,
       reachLimits: {
         grab: GRAB_REACH, floor: FLOOR_REACH,

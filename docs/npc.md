@@ -193,6 +193,8 @@ belly. Ours looks first, so that it does not kick itself overboard.
   one moment only, so it passes or fails there by chance.
 - **`npm run test:figure` is parked while the NPC is paused** (agreed 2026-12-28): not run, not kept passing. Such small changes flip its checks (v0.37.1
   fails at "holds what aches"), and it stops at the first failure. Taking the NPC up again starts with letting every group report.
+- **`tests/figure.mjs` still puts its frames together itself,** from parts, unlike every other test. Taking the NPC up again, first move it
+  to `tests/kit.js`; then `updatePlayer` and `updateHandDepth` can go from `src/testHook.js`.
 
 ## Pain (agreed 2026-12-25)
 
