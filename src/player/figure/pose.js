@@ -26,10 +26,11 @@ var V = THREE.Vector3, Q = THREE.Quaternion;
 var UP = new V(0, 1, 0), RIGHT = new V(1, 0, 0);
 var _q = new Q(), _p = new V(), _v = new V();
 
-/** Each limb: where its upper joint is (`at`), how it is turned (`turn`), and how far it is stretched. */
+/** Each limb: where its upper joint is (`at`), how it is turned (`turn`), how far it is stretched (`long`), and where
+ * from there its topmost end stays (`root`): an arm's on the chest, when its shoulder slides. */
 export function newPose() {
   var limbs = {}, turns = {};
-  eachLimb(function (limb, name) { limbs[name] = { at: new V(), turn: new Q(), long: 1 }; });
+  eachLimb(function (limb, name) { limbs[name] = { at: new V(), turn: new Q(), long: 1, root: new V() }; });
   ORDER.forEach(function (name) { turns[name] = new Q(); });
   return { limbs: limbs, rec: { turns: turns, side: 0, tall: 0 }, stand: 0, sink: 0, railUp: 0, railBack: 0,
     ankles: [new V(), new V()], soles: [new Q(), new Q()] };

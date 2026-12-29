@@ -76,10 +76,17 @@ export function poseCharacter(character, limbs, normals) {
   character.parts.forEach(function (part) {
     var limb = limbs[part.name], e = _m.compose(limb.at, limb.turn, _long.set(1, limb.long, 1)).elements;
     turn(part.points, at.array, part.from * 3, e, 1);
+    if (limb.root.lengthSq()) root(part.points, at.array, part.from * 3, limb.root);
     if (normals) turn(part.normals, normal.array, part.from * 3, e, 0);
   });
   at.needsUpdate = true;
   if (normals) normal.needsUpdate = true;
+}
+/** What is above the joint stays behind there when that slides: the sleeve spans the way, and no gap opens. */
+function root(from, to, start, by) {
+  for (var i = 0; i < from.length; i += 3) if (from[i + 1] > 0) {
+    to[start + i] += by.x; to[start + i + 1] += by.y; to[start + i + 2] += by.z;
+  }
 }
 function turn(from, to, start, e, place) {
   for (var i = 0; i < from.length; i += 3) {

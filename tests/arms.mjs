@@ -17,7 +17,7 @@ function tryArms(posture) {
   const nod = (to) => { const from = P.pitch; k.run(700, (u) => { P.pitch = from + (to - from) * u; }); k.run(500); };
   ({ upright: () => k.stand(0, 7, 0, 0), 'over the low rail': () => { k.stand(3.43, 1, S, 0.1); nod(-1.3); }, 'at the bow rail': () => { k.stand(2.2, -9, S + 0.3, 0.1); nod(-1.3); }, 'at the stern rail': () => { k.stand(0, 10.5, Math.PI, 0.1); nod(-1.3); } })[posture]();
   // That body, standing still, with an arm of our own.
-  const limbs = {}; for (const n in L) limbs[n] = { at: L[n].at.clone(), turn: L[n].turn.clone(), long: 1 };
+  const limbs = {}; for (const n in L) limbs[n] = { at: L[n].at.clone(), turn: L[n].turn.clone(), long: 1, root: new V() };
   const chest = limbs.chest, back = chest.turn.clone().invert(), feet = t.playerFeetWorld(), B = P.peek, dt = 1 / 60;
   const inBoat = (r) => { const o = t.sceneState.boatRoot.localToWorld(new V()), a = t.sceneState.boatRoot.localToWorld(new V(r.x, 0, r.z)).sub(o); return Math.atan2(-a.x, -a.z); };
   const square = B.by ? inBoat(B.rail) : P.yaw;

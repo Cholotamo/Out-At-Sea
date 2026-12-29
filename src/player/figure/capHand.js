@@ -131,9 +131,9 @@ function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
   e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth(1 - (capUnder(hand) - C.elbowOver - hand.y) / 0.15);
 }
 
-/** That arm, once its hand is placed (`hand.at`). `square`: the way the chest faces the rail. */
-export function poseCapArm(hand, upper, fore, chestTurn, square, dt) {
-  var shoulder = hand.shoulder, sea = new V(0, 0, -1).applyAxisAngle(UP, square), aside = new V(hand.side, 0, 0).applyAxisAngle(UP, square);
+/** That arm, once its hand is placed (`hand.at`), from `socket` (joints.js). `square`: the way the chest faces the rail. */
+export function poseCapArm(hand, upper, fore, socket, square, dt) {
+  var shoulder = socket.at, chestTurn = socket.chest.turn, sea = new V(0, 0, -1).applyAxisAngle(UP, square), aside = new V(hand.side, 0, 0).applyAxisAngle(UP, square);
   var wish = capElbow(new V(), hand.side).applyAxisAngle(UP, square).normalize(), hang = smooth(hand.cap.hang);
   hand.pole.applyQuaternion(chestTurn).lerp(wish, 1 - Math.exp(-dt * P.elbowRate * 4)).applyQuaternion(chestTurn.clone().invert());
   settleElbow(hand.elbow, shoulder, hand.at, wish, sea, aside, hang, smooth(hand.t / P.ontoCap), dt);
@@ -141,8 +141,8 @@ export function poseCapArm(hand, upper, fore, chestTurn, square, dt) {
   // side. Over the edge, palm against the ship: the thumb up.
   var thumb = new V().crossVectors(UP, _v.copy(hand.at).sub(hand.elbow).normalize()).multiplyScalar(hand.side)
     .addScaledVector(aside, -0.3).lerp(UP, hang);
-  possibleElbow(hand.elbow, P.elbowSpin * dt, chestTurn, hand.side, shoulder, hand.at, P.rollPlanted * smooth(player.peek.by * 2 - 1));
-  outOfTrunk(hand.elbow, chestTurn, hand.side, shoulder);
+  possibleElbow(hand.elbow, P.elbowSpin * dt, socket, hand.at, P.rollPlanted * smooth(player.peek.by * 2 - 1));
+  outOfTrunk(hand.elbow, socket);
   bend(upper, fore, shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, wish.negate(), thumb);
   hand.capped = true;
 }

@@ -21,12 +21,12 @@ var V = THREE.Vector3;
 var UP = new V(0, 1, 0);
 
 /** `hold`: what it holds; `grip`: where, or null; `t`: seconds since that changed; `from`: where it was then,
- * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, still coming off the rail; `push`: the same, kept out of the chest, from there; `capped`: it rested there a frame ago; `apart`: its elbow is not yet back where it swings by itself; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
+ * from its `shoulder`; `cap`: where it rests on the rail in a peek, its step along it, and `hang` 0..1: the arm over the outer edge; `lift`: its elbow, still coming off the rail; `push`: the same, kept out of the chest, from there; `slid`: its shoulder, from its place on the chest; `capped`: it rested there a frame ago; `apart`: its elbow is not yet back where it swings by itself; `goal`: what the body leans for; `took`: where the thing was taken from, `since` how many seconds ago;
  * `pole`: which way its elbow points, from the chest, `elbow`: where it is, from the feet; `on`: seconds it takes to get there;
  * `fromHip`: it came out of the pocket; `thrown`: the throw it follows through. `from`, `took` and `thrown.dir` are turned with the view. */
 function newHand(side) {
   return { side: side, hold: null, spot: new V(), grip: null, onThigh: false, cap: null,
-    t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(), lift: new V(), push: new V(), capped: false, apart: false,
+    t: 9, from: new V(), at: new V(), pole: new V(), elbow: new V(), lift: new V(), push: new V(), slid: new V(), capped: false, apart: false,
     shoulder: new V(), goal: null, took: new V(), since: 9, fromHip: false, on: P.handOn, thrown: null };
 }
 /** `reach`: how far the shoulders go for it, turned with the view; `turn`: chest; `rise`: how

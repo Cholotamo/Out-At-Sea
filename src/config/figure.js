@@ -361,6 +361,9 @@ export var PLAYER_FIGURE = {
   trunkCounts: 3,        // rad beyond what a shoulder can do that a metre in there is as bad as: the shoulder first, and the arm stretches
   elbowPush: 5,          // m/s an elbow is pushed out of there at most
   handRound: 0.32,       // on its way a hand passes its own shoulder at least this far in front
+  // A shoulder slides after its hand once that is further than `from`, by up to `most`: up and forward, but this little
+  // out or back, and not at all with the hand on the other side (`across`: sine of that angle). m, and 1/s.
+  slide: { from: 0.55, most: 0.08, across: 0.25, out: 0.02, back: 0.02, rate: 14 },
   elbowBack: 0.01,       // m from where it swings by itself, an elbow is back there
   elbowSpin: 20,         // rad/s an elbow swings round the line from shoulder to hand at most
   torso: 0.38, tipMost: 0.95, tipLeast: 0.1, tipLevel: 0.3, tipLow: 1, tipDown: 0.7, tipHips: 0.6, crouchMost: 0.45, hipsAhead: 0.2, hipsFirst: 0.6, hipsBack: 0.26,
