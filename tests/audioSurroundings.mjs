@@ -146,6 +146,8 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(afterStart.decodedCount, 67, `${label}: expected 67 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
+  await takeOver(page);
+
   // 3. Evaluate Slice 1 + Slice 2 checks.
   const res = await page.evaluate(() => {
     const t = window.__littleTugTest;

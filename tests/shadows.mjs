@@ -5,31 +5,14 @@
  *  - a side coming into view is drawn that same frame (nothing pops in)
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const browser = await launchBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  // Frames are run by hand, so every check sees the same thing each time.
-  await page.addInitScript(() => {
-    if (location.search.includes('test=1')) window.requestAnimationFrame = () => 0;
-  });
-  await page.goto(pageUrl + '?test=1');
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
+  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 } });
 
   const r = await page.evaluate(() => {
-    const t = window.__littleTugTest, S = t.sceneState, R = S.renderer, l = t.player, out = {};
+    const { t, step, stand } = window.game, S = t.sceneState, R = S.renderer, out = {};
     const NO_SHADOW = 2, SHADOW_ONLY = 4;   // layer masks
     const top = (o) => { while (o.parent && o.parent !== S.scene) o = o.parent; return o; };
     const all = [];
@@ -56,7 +39,7 @@ try {
       return base.matrixWorld.clone().invert().multiply(o.matrixWorld).elements.slice();
     };
     const before = merged.map(place);
-    t.startPlay(false); t.setSeaCalm(false);
+    t.setSeaCalm(false);
     const shove = (i) => {
       t.props.concat(t.constrained).forEach((p) => {
         p.body.wakeUp();
@@ -65,7 +48,7 @@ try {
     };
     for (let i = 0; i < 300; i++) {
       if (i % 60 === 0) shove(i);
-      t.stepPhysics(1 / 60, l.x, l.z); t.syncBoatVisual(); t.syncPropMeshes();
+      step();
     }
     out.moved = 0;
     merged.forEach((o, i) => {
@@ -75,14 +58,16 @@ try {
     t.respawnProp(t.lantern.prop);
 
     // Draw counts, by pass.
-    const orig = R.render.bind(R);
-    let calls = 0, sides = [];
-    R.render = (s, c) => { orig(s, c); calls += R.info.render.calls; const k = S.lampCams.indexOf(c); if (k >= 0) sides.push(k); };
+    const orig = R.render;
+    let calls = 0, sides = [], shadows = false;
+    R.render = (s, c) => {
+      orig.call(R, s, c); if (c === S.camera) shadows = false;   // they come first in a frame
+      if (shadows) { calls += R.info.render.calls; const k = S.lampCams.indexOf(c); if (k >= 0) sides.push(k); }
+    };
+    window.game.drawing = true;
     const look = (x, z, yaw, pitch) => {
-      Object.assign(l, { x, z, yaw, pitch });
-      t.updatePlayer(0); t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updateLampLight();
-      calls = 0; sides = [];
-      t.renderShadowMap();
+      calls = 0; sides = []; shadows = true;
+      stand(x, z, yaw, pitch);
       return { calls, sides: sides.slice().sort() };
     };
     look(-0.6, -1.7, -2.45, -0.35);
@@ -114,12 +99,15 @@ try {
   assert.deepEqual(r.wiped.sides, r.cabin.sides, 'a wiped map is redrawn whole');
   console.log(`[PASS] ${r.cabin.calls} shadow draws in the cabin; sides out of view skipped, and back the frame you turn`);
 
-  await page.goto(pageUrl);
-  await page.waitForTimeout(800);
-  assert.equal(await page.locator('#perfReadout').count(), 0, 'no readout in normal play');
-  await page.goto(pageUrl + '?perf=1');
-  await page.waitForFunction(() => /fps/.test((document.getElementById('perfReadout') || {}).textContent || ''));
-  assert.match(await page.locator('#perfReadout').textContent(), /^\d+ fps +longest \d+ ms\nwork [\d.]+ ms +draws \d+\nshadows \d of 5$/);
+  // In real time from here: how it is played.
+  const plain = await (await browser.newContext({ viewport: { width: 900, height: 415 } })).newPage(), pageUrl = page.url().split('?')[0];
+  plain.on('pageerror', (e) => errors.push(e.message));
+  await plain.goto(pageUrl);
+  await plain.waitForTimeout(800);
+  assert.equal(await plain.locator('#perfReadout').count(), 0, 'no readout in normal play');
+  await plain.goto(pageUrl + '?perf=1');
+  await plain.waitForFunction(() => /fps/.test((document.getElementById('perfReadout') || {}).textContent || ''));
+  assert.match(await plain.locator('#perfReadout').textContent(), /^\d+ fps +longest \d+ ms\nwork [\d.]+ ms +draws \d+\nshadows \d of 5$/);
   assert.deepEqual(errors, []);
   console.log('[PASS] ?perf=1 shows the readout; normal play does not');
   console.log('\nALL SHADOW CHECKS PASSED!');

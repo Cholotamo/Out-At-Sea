@@ -10,7 +10,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { installClock, launchBrowser, takeOver } from './kit.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const builtHtmlPath = path.join(repoRoot, 'index.html');
@@ -141,22 +141,6 @@ function findFreePort() {
   });
 }
 
-async function launchBrowser() {
-  const args = [
-    '--disable-gpu-sandbox',
-    '--ignore-gpu-blocklist',
-    '--enable-webgl',
-    '--use-gl=angle',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-  ];
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args,
-  });
-}
-
 async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllNetwork = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await context.newPage();
@@ -181,6 +165,8 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     }
   });
 
+  await page.addInitScript(() => { window.testDraws = true; });
+  await page.addInitScript(installClock);
   await page.goto(url, { waitUntil: 'load', timeout: 30000 });
   try {
     await page.waitForFunction(
@@ -209,8 +195,11 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     return el ? { hidden: el.hidden, text: el.textContent } : null;
   });
 
+  await takeOver(page);
   const result = await page.evaluate(() => {
-    const t = window.__littleTugTest;
+    const { t, step } = window.game;
+    /** Until whatever is on its way into or out of a pocket is there. */
+    const settle = () => { for (let i = 0; i < 120 && [-1, 1].some((k) => t.getPocketAnims()[k]); i++) step(); };
     const round = (n) => (typeof n === 'number' ? Number(n.toFixed(5)) : n);
     const vec = (v) => v ? { x: round(v.x), y: round(v.y), z: round(v.z) } : null;
     const quat = (q) => q ? { x: round(q.x), y: round(q.y), z: round(q.z), w: round(q.w) } : null;
@@ -244,8 +233,7 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
       })),
     };
 
-    // --- Scenario 1: startPlay + movePlayerBy + bulwark clamp ---
-    t.startPlay(false);
+    // --- Scenario 1: movePlayerBy + bulwark clamp ---
     t.movePlayerBy(0, -0.5);
     const afterMove = { x: round(t.player.x), z: round(t.player.z), feetY: round(t.playerFeetY()) };
     t.movePlayerBy(100, 0);
@@ -258,7 +246,7 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     const wrench = findProp('wrench');
     const wrenchPos = wrench.body.translation();
     t.player.x = -1.75; t.player.z = 7.1; t.player.yaw = 0.68; t.player.pitch = -0.6;
-    t.updatePlayer(1 / 60);
+    step();
     t.setActiveHand(1);
     const hitPt = t.eyePos().clone().set(wrenchPos.x, wrenchPos.y, wrenchPos.z);
     const g1 = t.grabProp({ prop: wrench, point: hitPt, dist: 0.9 }, 'hold', 1);
@@ -269,9 +257,8 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
       holdCount: t.holdList().length,
       walkFactor: round(t.heldWalkFactor()),
     };
-    const px = t.player.x, pz = t.player.z;
-    t.stepPhysics(1 / 60, px, pz);
-    t.stepPhysics(1 / 60, px, pz);
+    step();
+    step();
     const wrenchAfterStep = vec(wrench.body.translation());
 
     // --- Scenario 3: clutch mode cycle & drag ---
@@ -292,16 +279,10 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
 
     // --- Scenario 4: pocket & retrieve wrench ---
     const pOk = t.pocketHeld(t.getHeld());
-    const pAnimsAfterIn = t.getPocketAnims();
-    if (pAnimsAfterIn['1']) {
-      t.updatePocketAnims(pAnimsAfterIn['1'].startT + pAnimsAfterIn['1'].dur + 50);
-    }
+    settle();
     const pocketsIn = t.getPockets();
     const rOk = t.retrievePocket(1, 'hold');
-    const pAnimsAfterOut = t.getPocketAnims();
-    if (pAnimsAfterOut['1']) {
-      t.updatePocketAnims(pAnimsAfterOut['1'].startT + pAnimsAfterOut['1'].dur + 50);
-    }
+    settle();
     const pocketsOut = t.getPockets();
     const afterRetrieve = {
       pOk: !!pOk,
@@ -313,7 +294,7 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
 
     // --- Scenario 5: throw wrench ---
     const throwOk = t.throwHeld({ strength: 0.5 }, t.getHeld());
-    t.stepPhysics(1 / 60, px, pz);
+    step();
     const wrenchAfterThrow = {
       ok: !!throwOk,
       heldAfter: t.getHeld() ? t.getHeld().prop.name : null,
@@ -324,7 +305,7 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     const crate = findProp('crate');
     const cratePos = crate.body.translation();
     t.player.x = -0.9; t.player.z = 8.1; t.player.yaw = 0.45; t.player.pitch = -0.7;
-    t.updatePlayer(1 / 60);
+    step();
     const crateHit = t.eyePos().clone().set(cratePos.x, cratePos.y, cratePos.z);
     const gCrate = t.grabProp({ prop: crate, point: crateHit, dist: 1.0 }, 'hold', 1);
     const handsCrate = t.getHands();
@@ -339,13 +320,13 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     // --- Scenario 7: constrained hatch grab + physics step ---
     const hatch = findCon('fore hatch') || t.constrained[0];
     t.player.x = 0; t.player.z = -5.8; t.player.yaw = 0; t.player.pitch = -0.75;
-    t.updatePlayer(1 / 60);
+    step();
     const hatchCenter = hatch.group.position;
     const hatchHit = t.eyePos().clone().set(hatchCenter.x, hatchCenter.y, hatchCenter.z);
     const gHatch = t.grabProp({ prop: hatch, point: hatchHit, dist: 1.0 }, 'hold', 1);
     const handsHatch = t.getHands();
-    t.stepPhysics(1 / 60, px, pz);
-    t.stepPhysics(1 / 60, px, pz);
+    step();
+    step();
     const hatchState = {
       name: hatch.name,
       ok: !!gHatch,

@@ -102,15 +102,18 @@ async function run() {
     pass('Menu by keyboard: open, back, step inside');
 
     // 2. The PC controls, one line after another.
-    const look = () => page.evaluate(() => {
-      const t = window.__littleTugTest, mug = t.props.find((p) => p.name === 'mug');
+    /** Two frames, for the eyes to be where the player was put. */
+    const settle = () => page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+    const look = async () => { await page.evaluate(() => {
+      const t = window.__littleTugTest;
       t.setSeaCalm(true);
       Object.assign(t.player, { x: 0.1, z: 0.25, vx: 0, vz: 0 });
-      t.updatePlayer(0);
+    }); await settle(); await page.evaluate(() => {
+      const t = window.__littleTugTest, mug = t.props.find((p) => p.name === 'mug');
       const e = t.eyePos(), q = mug.body.translation(), dx = q.x - e.x, dz = q.z - e.z;
       t.player.yaw = Math.atan2(-dx, -dz);
       t.player.pitch = Math.atan2(q.y - e.y, Math.hypot(dx, dz));
-    });
+    }); };
     const state = () => page.evaluate(() => {
       const t = window.__littleTugTest, h = t.getHeld(), p = t.getPockets();
       return { held: h && h.prop.name, depth: h && h.depthTarget, mode: h && h.clutchMode, hand: t.getActiveHand(),
@@ -123,7 +126,8 @@ async function run() {
     };
     // Each key its own way, on the open deck: ahead is -z, starboard +x.
     for (const [key, dx, dz] of [['w', 0, -1], ['s', 0, 1], ['a', -1, 0], ['d', 1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1], ['ArrowLeft', -1, 0], ['ArrowRight', 1, 0]]) {
-      await page.evaluate(() => { const t = window.__littleTugTest; Object.assign(t.player, { x: 0, z: 7, vx: 0, vz: 0, yaw: 0 }); t.updatePlayer(0); });
+      await page.evaluate(() => { const t = window.__littleTugTest; Object.assign(t.player, { x: 0, z: 7, vx: 0, vz: 0, yaw: 0 }); });
+      await settle();
       const s0 = await state();
       await page.keyboard.down(key);
       const s = await until(`${key} walks`, (q) => Math.hypot(q.x - s0.x, q.z - s0.z) > 0.15);

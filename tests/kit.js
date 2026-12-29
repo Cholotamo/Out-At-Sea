@@ -48,6 +48,15 @@ export async function openGame(browser, { viewport = { width: 1280, height: 720 
   return { page, errors };
 }
 
+/**
+ * For a test that opens the game its own way (over HTTP, from Vite) and lets it run in real time first: from here on
+ * it stands still until stepped. The page must have had `installClock` as an init script.
+ */
+export async function takeOver(page, { mode = 'mouse', calm = true } = {}) {
+  await page.evaluate(() => window.testClock.start());
+  await page.evaluate(installGame, { mode, calm });
+}
+
 /* ---------- in the page ---------- */
 
 /** Runs before the game and puts it on a clock of its own once asked, so that the real main loop, timers and
