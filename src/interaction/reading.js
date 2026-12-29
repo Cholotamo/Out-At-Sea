@@ -4,8 +4,8 @@
  * opens by itself, comes square before the eyes and has the whole screen
  * (input/bookInput.js); shut, pocketed or lost, everything is as before. Its body
  * stays in the hand all along, held up like the compass (interaction/heldUp.js):
- * only what is seen of it is moved, onto whole lines of the picture, so that text
- * can be read. With the pen in the other hand: interaction/writing.js.
+ * only what is seen of it is moved, onto whole lines of the picture, so that ink
+ * is seen as it was put. With the pen in the other hand: interaction/writing.js.
  *
  * The view zooms in on the book (`notebook.zoom`, `notebook.away`; `sceneState.viewFov` is the view without it), held 35 cm off,
  * nearer where a wall or table is in the way, so that a line of the page stays a line of the picture. Not with reduced
@@ -29,7 +29,7 @@ import { pagePicture } from "../render/bookPages.js";
 import { bendPage } from "../world/notebook.js";
 import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
-import { miniature, writingHold } from "./writing.js";
+import { markOn, writingHold } from "./writing.js";
 import { cameraOrientationQuat, eyePos, lookDir } from "../player/eyes.js";
 import { pocketHas } from "./pocket.js";
 import { holdForProp, holdList, holdMinDepth } from "./handHelpers.js";
@@ -83,8 +83,8 @@ export function shutBook() {
 }
 
 /* ---------- turning ---------- */
-/** Take the page by its corner: `from` 1 the right one, -1 the left; `at` where, in lines from the spine. */
-export function takeCorner(from, at) {
+/** Take a page: `from` 1 the right one, -1 the left; `at` where the finger is, in lines; the page goes with it from there. */
+export function takePage(from, at) {
   var book = worldState.notebook, air = book.turning, sheet = null;
   // One still falling back this way is caught again; else the next one down.
   air.forEach(function (s) {
@@ -97,7 +97,7 @@ export function takeCorner(from, at) {
     air.push(sheet);
   }
   sheet.held = { from: from, off: PAGE.w * Math.cos(Math.PI * sheet.t) - at };
-  moveCorner(sheet, at);
+  movePage(sheet, at);
   return sheet;
 }
 /** The spread lying open on that side, under any page in the air. */
@@ -106,13 +106,13 @@ function topOf(book, side) {
     return side > 0 ? Math.max(s, sheet.k + 1) : Math.min(s, sheet.k);
   }, book.spread);
 }
-export function moveCorner(sheet, at) {
+export function movePage(sheet, at) {
   if (!sheet.held) return;
   var t = Math.acos(Math.max(-1, Math.min(1, (at + sheet.held.off) / PAGE.w))) / Math.PI;
   sheet.held.to = Math.max(PAGE_TURN.lift, Math.min(1 - PAGE_TURN.lift, t));
 }
 /** Let go, `speed` lines a second to the right: over if flicked or past halfway. */
-export function dropCorner(sheet, speed) {
+export function dropPage(sheet, speed) {
   if (!sheet.held) return;
   var from = sheet.held.from;
   sheet.held = null;
@@ -143,8 +143,8 @@ function stepSheets(book, dt) {
 
 function showPages(book) {
   var seen = book.lid > 0, air = book.turning.slice().sort(function (a, b) { return a.k - b.k; });
-  var pen = worldState.pen, mark = writingHold() && { page: pen.page, at: pen.at, caps: pen.caps, capital: pen.capital, rev: pen.rev, mini: miniature() };
-  function put(mesh, index) { mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index], mark && index === mark.page ? mark : null); }
+  var marks = writingHold() ? [markOn(0), markOn(1)] : [];
+  function put(mesh, index) { mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index], book.inked[index], index >> 1 === book.spread ? marks[index % 2] : null); }
   book.flat.forEach(function (page, right) {
     page.visible = seen;
     if (seen) put(page, 2 * topOf(book, right ? 1 : -1) + right);

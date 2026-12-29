@@ -1,7 +1,7 @@
 /**
  * @module interaction/penOnPage
- * Where the pen is seen while it can write: its point where the next sign goes, or
- * following in miniature what is being drawn. Its body stays in the hand, as the
+ * Where the pen is seen while it can write: its point in the cell, or following
+ * the finger in miniature, or in draw mode where the finger is. Its body stays in the hand, as the
  * notebook's does (interaction/reading.js); only what is seen of it is moved, and
  * with that the hand of the player's figure, which goes wherever the thing it holds is.
  */
@@ -10,9 +10,8 @@ import { THREE } from "../lib/three.js";
 import { LINE, PAGE } from "../config/book.js";
 import { PEN, PEN_POSE } from "../config/pen.js";
 import { worldState } from "../state/world.js";
-import { layText } from "../render/bookPages.js";
 import { SPINE_Z } from "../world/notebook.js";
-import { miniature, updateWriting } from "./writing.js";
+import { cellPlace, updateWriting } from "./writing.js";
 
 var _to = new THREE.Vector3(), _lean = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 var _turn = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -21,9 +20,8 @@ var _turn = new THREE.Quaternion(), _m = new THREE.Matrix4();
 function wanted(pen, book, side) {
   var P = PEN_POSE;
   if (book.turning.length) return _to.set(side * P.aside.x, P.aside.y, P.aside.over);
-  var spot = layText(book.pages[pen.page])[pen.at], mini = miniature(), last = mini[mini.length - 1];
-  var x = spot.x + (last ? last[0] : P.rest.x), y = spot.y + (last ? last[1] : P.rest.y);
-  return _to.set((pen.page % 2 ? 0 : -PAGE.w) + x + 0.5, PAGE.h / 2 - y - 0.5, pen.current ? 0.5 : P.rest.over);
+  var cell = cellPlace(), tip = pen.tip || { x: cell.x + P.rest.x + 0.5, y: cell.y + P.rest.y + 0.5 };
+  return _to.set(tip.x, PAGE.h / 2 - tip.y, pen.stroke ? 0.5 : P.rest.over);
 }
 
 /** Once per frame, after `updateReading()` has put the book where it is seen. */

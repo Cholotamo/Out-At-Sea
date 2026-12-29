@@ -1,6 +1,6 @@
 /**
  * Reading the notebook (docs/book-design.md), done with fingers on the screen, and then with a mouse, against the
- * built ./index.html?test=1: opening and its stop, pages turned by their corners, the rest of the game's gestures
+ * built ./index.html?test=1: opening and its stop, pages turned by swipes from beside it, the rest of the game's gestures
  * off, shut, pocketed, knocked away, and the page lying dot for dot on the picture.
  */
 import path from 'node:path';
@@ -37,9 +37,9 @@ async function boot(viewport, hasTouch = true) {
     k.open = (side = 1) => { k.drop(); k.give('notebook', side); k.pinch(120, 300); k.run(900); return k.state(); };
     // From lines on the open book to the screen.
     k.px = (x, y) => [(x / t.sceneState.rt.width + 0.5) * W, (y / 240 + 0.5) * H];
-    /** A finger on the right (1) or left (-1) corner, dragged `by` lines over `ms`, and lifted. */
-    k.corner = (side, by, ms, wait = 700) => {
-      const [x, y] = k.px(side * 130, 88); k.down('page', x, y); k.run(30);
+    /** A finger beside the book, right (1) or left (-1), dragged `by` lines over `ms`, and lifted. */
+    k.swipe = (side, by, ms, wait = 700) => {
+      const [x, y] = k.px(side * 190, -40); k.down('page', x, y); k.run(30);
       k.run(ms, (u) => k.move('page', x + by * u * W / t.sceneState.rt.width, y - 20 * Math.sin(Math.PI * u)));
       const mid = b.turning.map((s) => s.t); k.up('page'); if (wait) k.run(wait); return { mid, spread: b.spread, air: b.turning.length };
     };
@@ -71,23 +71,24 @@ try {
 
     // Pages.
     const heard = () => t.getAudioState().player.counts.page, s0 = heard();
-    o.none = k.corner(-1, 200, 200); o.quietly = heard() - s0;
-    o.over = k.corner(1, -190, 500); o.back = k.corner(1, -60, 600); o.flick = k.corner(1, -45, 70);
-    o.sounds = heard() - s0; o.left = k.corner(-1, 45, 70); o.leftSlow = k.corner(-1, 60, 600);
+    o.none = k.swipe(-1, 120, 200); o.quietly = heard() - s0;
+    o.over = k.swipe(1, -130, 500); o.back = k.swipe(1, -60, 600); o.flick = k.swipe(1, -45, 70);
+    o.sounds = heard() - s0; o.left = k.swipe(-1, 45, 70); o.leftSlow = k.swipe(-1, 60, 600); o.across = k.swipe(-1, -45, 70); o.across2 = k.swipe(1, 45, 70);
+    { const [x, y] = k.px(130, 88); k.down('f', x, y); k.run(80, (u) => k.move('f', x - 90 * u, y)); k.up('f'); k.run(500); o.corner = b.spread; }
     const [mx, my] = k.px(70, 0); k.down('f', mx, my); k.run(80, (u) => k.move('f', mx - 200 * u, my)); k.up('f'); k.run(500); o.middle = b.spread;
-    for (let i = 0; i < 3; i++) k.corner(1, -45, 60, 30);
+    for (let i = 0; i < 3; i++) k.swipe(1, -45, 60, 30);
     o.many = b.turning.length; k.run(700); o.riffled = k.state();
-    k.corner(1, -45, 60, 60); o.caught = k.corner(-1, 45, 60);
-    b.spread = 19; o.last = k.corner(1, -200, 200); b.spread = 4;
+    k.swipe(1, -45, 60, 60); o.caught = k.swipe(-1, 45, 60);
+    b.spread = 19; o.last = k.swipe(1, -130, 200); b.spread = 4;
     // A second finger puts a page down that was being turned.
-    { const [x, y] = k.px(130, 88); k.down('a', x, y); k.run(200, (u) => k.move('a', x - 60 * u, y)); k.down('b', x - 300, y - 200); k.run(400); o.second = { air: b.turning.length, spread: b.spread }; k.up('a'); k.up('b'); k.run(50); }
+    { const [x, y] = k.px(190, 0); k.down('a', x, y); k.run(200, (u) => k.move('a', x - 60 * u, y)); k.down('b', x - 300, y - 200); k.run(400); o.second = { air: b.turning.length, spread: b.spread }; k.up('a'); k.up('b'); k.run(50); }
 
     // Shut by one clear pinch, however quick, and never thrown.
-    b.pages[8] = 'Still here'; k.watch('notebook');
+    b.pages[8] = new Uint8Array(3922).fill(5); k.watch('notebook');
     k.pinch(-20, 200); k.run(300); o.little = k.state();
     k.pinch(-200, 90); k.run(900); o.shut = k.state(); Object.assign(o.shut, k.report());
     const yaw = P.yaw; k.look(yaw + 0.4, 0, 300); o.looks = P.yaw - yaw; const z = P.z; k.stick(0, 1); k.run(500); o.walks = Math.abs(P.z - z); k.stick(0, 0); k.run(300);
-    k.pinch(120, 300); k.run(800); o.again = { ...k.state(), text: b.pages[8] };
+    k.pinch(120, 300); k.run(800); o.again = { ...k.state(), text: !!b.pages[8] && b.pages[8][7] === 5 };
     // The same fingers that opened it can shut it too.
     k.pinch(-120, 300); k.run(600); k.pinch(120, 300, true); k.run(700); const up = b.reading; k.pinch(-80, 200); k.run(500); o.same = { opened: up, ...k.state() };
     return o;
@@ -123,8 +124,8 @@ try {
     o.dots.shifts = seen.size; t.setSeaCalm(true); k.run(1500);
 
     // Knocked out of the hand: over, and the stick is back. Lost overboard it comes home as it was.
-    b.pages[0] = 'Dry'; b.prop.body.setTranslation({ x: 0, y: 5, z: -3 }, true); k.run(700); o.knocked = { ...k.state(), zone: getComputedStyle(document.getElementById('joystickZone')).display };
-    t.respawnProp(b.prop); k.run(300); o.home = { text: b.pages[0], spread: b.spread, y: k.at('notebook').y };
+    b.pages[0] = new Uint8Array(3922).fill(5); b.prop.body.setTranslation({ x: 0, y: 5, z: -3 }, true); k.run(700); o.knocked = { ...k.state(), zone: getComputedStyle(document.getElementById('joystickZone')).display };
+    t.respawnProp(b.prop); k.run(300); o.home = { text: b.pages[0][7], spread: b.spread, y: k.at('notebook').y };
     // Pulled in and at once pushed off hard, it is thrown like anything, and never opens.
     k.give('notebook', 1); let opened = false; k.pinch(110, 120, true); opened = b.reading; k.pinch(-140, 80); k.run(200); o.thrown = { opened: opened || b.reading, held: k.held('notebook') };
     k.run(500); t.respawnProp(b.prop); k.run(200);
@@ -150,7 +151,7 @@ try {
     mouse('pointerup', 500, 350); k.run(300); o.released = k.state();
     const z = P.z, yaw = P.yaw, muted = t.getAudioState().muted; for (const c of ['w', 'm', 'q', 'f', 'r']) key(c); mouse('pointermove', 700, 300);
     o.keys = { z: Math.abs(P.z - z), yaw: P.yaw - yaw, muted: t.getAudioState().muted === muted, hand: t.getActiveHand(), ...k.state() };
-    const [x, y] = k.px(130, 88); mouse('pointerdown', x, y); k.run(300, (u) => mouse('pointermove', x - 400 * u, y)); mouse('pointerup', x - 400, y); k.run(700); o.turned = b.spread;
+    const [x, y] = k.px(170, 0); mouse('pointerdown', x, y); k.run(300, (u) => mouse('pointermove', x - 400 * u, y)); mouse('pointerup', x - 400, y); k.run(700); o.turned = b.spread;
     wheel(-100, 2); k.run(700); o.shut = k.state(); key('w', 400); o.walks = Math.abs(P.z - z);
     wheel(100, 5); k.run(900); o.again = k.state(); wheel(100, 8); k.run(700); o.pocketed = k.state();
     return o;
@@ -197,16 +198,16 @@ try {
   check(a.carried.lid === 0 && !a.carried.reading && open(a.open) && open(a.lifted), 'one long pull opens it and stops there', a);
   check(a.leap < 0.06, `it comes up without a leap (${a.leap.toFixed(3)} m in a frame)`, a.leap);
   check(a.zone === 'none' && open(a.quiet) && a.quiet.moved < 0.02 && a.quiet.looked < 0.001 && a.quiet.hand === 1, 'no walking, looking, letting go or swapping hands while reading', [a.zone, a.quiet]);
-  check(a.none.spread === 0 && a.none.air === 0 && a.over.spread === 1 && a.over.mid[0] > 0.5 && a.back.spread === 1 && a.back.mid[0] > 0.1 && a.back.mid[0] < 0.5 && a.flick.spread === 2 && a.left.spread === 1 && a.leftSlow.spread === 1, 'a corner dragged past halfway or flicked turns the page, else it falls back', [a.none, a.over, a.back, a.flick, a.left, a.leftSlow]);
+  check(a.none.spread === 0 && a.none.air === 0 && a.over.spread === 1 && a.over.mid[0] > 0.5 && a.back.spread === 1 && a.back.mid[0] > 0.1 && a.back.mid[0] < 0.5 && a.flick.spread === 2 && a.left.spread === 1 && a.leftSlow.spread === 1 && a.across.spread === 2 && a.across2.spread === 1 && a.corner === 1, 'a swipe from beside the book, past halfway or flicked, turns the page, else it falls back; to the left the next one, from either side', [a.none, a.over, a.back, a.flick, a.left, a.leftSlow, a.across, a.across2, a.corner]);
   check(a.quietly === 0 && a.sounds === 3, 'each page turned or dropped is heard', [a.quietly, a.sounds]);
   check(a.middle === 1 && a.many >= 2 && a.riffled.spread === 4 && a.riffled.air === 0 && a.caught.spread === 4 && a.last.spread === 19 && a.second.air === 0 && a.second.spread === 4, 'several pages in a row, one caught again, none past the last, none from the middle', [a.middle, a.many, a.riffled, a.caught, a.last, a.second]);
   check(open(a.little) && !a.shut.reading && a.shut.held && a.shut.lid === 0 && Math.abs(a.shut.away - 0.55) < 0.1 && a.shut.leap < 0.06, 'one clear pinch shuts and lowers it, never throws it', [a.little, a.shut]);
   check(a.looks > 0.3 && a.walks > 0.3, 'then looking and walking are back', [a.looks, a.walks]);
-  check(open(a.again) && a.again.spread === 4 && a.again.text === 'Still here' && a.same.opened && !a.same.reading && a.same.held, 'it opens where it was left; the fingers that opened it can shut it', [a.again, a.same]);
+  check(open(a.again) && a.again.spread === 4 && a.again.text && a.same.opened && !a.same.reading && a.same.held, 'it opens where it was left; the fingers that opened it can shut it', [a.again, a.same]);
   check(open(b.left) && !b.half.reading && open(b.undone) && b.undone.spread === 3 && b.pocketed.pocket === -1 && b.zone !== 'none' && open(b.out) && b.leap < 0.1, 'a second pull pockets it, undone it opens again, and out of the pocket too', [b.left, b.half, b.undone, b.pocketed, b.out, b.leap]);
   check(b.full.mug === 1 && open(b.full) && open(b.both) && b.both.lantern, 'a full pocket leaves it open; the other hand keeps what it holds', [b.full, b.both]);
   check(b.dots.even && b.dots.off < 0.3 && Math.abs(b.dots.tall - 212) < 0.02 && Math.abs(b.dots.wide - 148) < 0.3 && b.dots.shifts > 2 && b.dots.up === 1, 'dot for dot on the picture, while the boat rocks it', b.dots);
-  check(!b.knocked.reading && !b.knocked.held && b.knocked.zone !== 'none' && b.home.text === 'Dry' && b.home.y > 1.3, 'knocked away, reading is over; the writing stays', [b.knocked, b.home]);
+  check(!b.knocked.reading && !b.knocked.held && b.knocked.zone !== 'none' && b.home.text === 5 && b.home.y > 1.3, 'knocked away, reading is over; the writing stays', [b.knocked, b.home]);
   check(!b.thrown.opened && !b.thrown.held, 'pulled in and flung off at once, it is thrown', b.thrown);
   check(b.seated.phase === 'seated' && open(b.seated) && b.stays === 'seated' && b.tipping === 'uptrue' && !b.tipped.reading, 'reads seated; a chair tipping over ends it', [b.seated, b.stays, b.tipping, b.tipped]);
   check(c.taken.held && open(c.open) && open(c.released), 'PC: scrolling opens it, and the button can be let go', [c.taken, c.open, c.released]);

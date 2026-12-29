@@ -1,11 +1,11 @@
 /**
  * @module input/bookInput
  * The screen while a book is read (interaction/reading.js): all of it belongs to the
- * book, and nothing else listens. One finger, or the mouse, on a bottom outer corner
- * turns the page. Two fingers push it shut or pull it on into the pocket; the gesture
+ * book, and nothing else listens. One finger, or the mouse, swiped from beside the book
+ * turns a page: left the next one, right the one before. Two fingers push it shut or pull it on into the pocket; the gesture
  * that opened it can do only the first, however far it goes on. So can the wheel.
- * With the pen in the other hand (interaction/writing.js) one finger anywhere else draws
- * letters, two dragged along move the pen, and tapped twice they lock capitals.
+ * With the pen in the other hand (interaction/writing.js) one finger scribbles in the writing pad, and two
+ * dragged there move the pen; in draw mode it draws on the page. Two fingers tapped twice switch between them.
  */
 
 import { PINCH_K } from "../config/interaction.js";
@@ -17,15 +17,16 @@ import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { dropCorner, moveCorner, reading, shutBook, stopReading, takeCorner } from "../interaction/reading.js";
-import { lockCapitals, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, writingHold } from "../interaction/writing.js";
+import { dropPage, movePage, reading, shutBook, stopReading, takePage } from "../interaction/reading.js";
+import { canStroke, finishScribble, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, switchMode, writingHold } from "../interaction/writing.js";
+import { onPad } from "../render/writingPad.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import { joyEnd } from "./joystick.js";
 import { requestLock } from "./mouse.js";
 import { dropPairTapCandidate, newTwoTouch } from "./touchGestures.js";
 
-var pair = null;        // the two fingers: { a, b, opened, mode, from, near, t }
-var corner = null;      // the finger on a corner: { id, sheet, start, trail: [{ t, x }] }
+var pair = null;        // the two fingers: { a, b, opened, mode, from, near, t, pad: begun on the writing pad, along: which way it drags }
+var turn = null;        // the finger that began beside the book: { id, sheet: null until it has a direction, start, trail: [{ t, x }] }
 var stroke = null;      // the pointer that draws
 var pairTapAt = 0;      // when two fingers last tapped
 var wheel = { last: 0, out: 0, stopped: false };
@@ -36,7 +37,7 @@ export function giveScreenToBook() {
   var two = inputState.twoTouch;
   pair = two ? { a: two.a, b: two.b, opened: true, mode: null } : null;
   if (pair && bothDown()) pair.near = apart(); else pair = null;
-  corner = stroke = null;
+  turn = stroke = null;
   pairTapAt = 0;
   inputState.twoTouch = null;
   dropPairTapCandidate();
@@ -50,7 +51,7 @@ export function giveScreenToBook() {
   if (hadLock && document.exitPointerLock) document.exitPointerLock();
 }
 export function giveScreenBack() {
-  pair = corner = stroke = null;
+  pair = turn = stroke = null;
   document.body.classList.remove("reading");
   if (hadLock) requestLock();
   hadLock = false;
@@ -71,9 +72,11 @@ export function onBook(clientX, clientY) {
   var shift = worldState.notebook.shift;
   return { x: (clientX / window.innerWidth - 0.5) * sceneState.rt.width - shift.x, y: (clientY / window.innerHeight - 0.5) * RT_H + shift.y };
 }
-function cornerAt(at) {
-  var out = Math.abs(at.x) - PAGE.w;
-  return out > -PAGE_TURN.cornerW && out < PAGE_TURN.beyond && at.y > PAGE.h / 2 - PAGE_TURN.cornerH ? Math.sign(at.x) : 0;
+/** Beside its pages, or at the edge of the screen where they reach that far. */
+function beside(at) { return Math.abs(at.x) > Math.min(PAGE.w, sceneState.rt.width / 2 - PAGE_TURN.edge); }
+function padHas(x, y) {
+  var p = onPad(x, y);
+  return !!p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
 }
 
 /** Each of these says whether the book took the event. */
@@ -87,20 +90,24 @@ export function bookDown(e) {
     if (ids.length > 1) {
       letGo(true);   // two fingers never turn a page, and never draw
       stroke = null;
-      if (writingHold()) strokeNone();
+      strokeNone();
       if (ids.length === 2) {
         pair = { a: ids[0], b: ids[1], opened: false, mode: null, t: performance.now() };
         pair.near = pair.start = apart();
         pair.from = middle();
+        pair.pad = padHas(pair.from.x, pair.from.y);
       }
       return true;
     }
   } else if (e.button !== 0) return true;
-  var at = onBook(e.clientX, e.clientY), side = corner ? 0 : cornerAt(at), sheet = side && takeCorner(side, at.x);
-  if (sheet) corner = { id: e.pointerId, sheet: sheet, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
-  else if (!side && !corner && !stroke && writingHold()) {
-    stroke = { id: e.pointerId };
-    strokeBegin(e.clientX, e.clientY);
+  var at = onBook(e.clientX, e.clientY);
+  if (!turn && !stroke) {
+    if (beside(at) && !padHas(e.clientX, e.clientY)) {
+      turn = { id: e.pointerId, sheet: null, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
+    } else if (canStroke(e.clientX, e.clientY, at)) {
+      stroke = { id: e.pointerId };
+      strokeBegin(e.clientX, e.clientY, at);
+    }
   }
   try { sceneState.stage.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
   return true;
@@ -113,14 +120,19 @@ export function bookMove(e) {
     tp.maxMove = Math.max(tp.maxMove, Math.hypot(e.clientX - tp.startX, e.clientY - tp.startY));
   }
   if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) movePair();
-  else if (corner && e.pointerId === corner.id) {
+  else if (turn && e.pointerId === turn.id) {
     var now = performance.now(), x = onBook(e.clientX, e.clientY).x;
-    corner.trail.push({ t: now, x: x });
-    while (corner.trail.length > 2 && now - corner.trail[0].t > 90) corner.trail.shift();
-    moveCorner(corner.sheet, x);
+    turn.trail.push({ t: now, x: x });
+    while (turn.trail.length > 2 && now - turn.trail[0].t > 90) turn.trail.shift();
+    if (!turn.sheet && Math.abs(x - turn.start) >= PAGE_TURN.start) {
+      finishScribble();
+      turn.sheet = takePage(x < turn.start ? 1 : -1, turn.start * PAGE_TURN.gain);
+      if (!turn.sheet) { turn = null; return true; }   // none that way
+    }
+    if (turn.sheet) movePage(turn.sheet, x * PAGE_TURN.gain);
   } else if (stroke && e.pointerId === stroke.id) {
     var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    (all.length ? all : [e]).forEach(function (c) { strokeOn(c.clientX, c.clientY); });
+    (all.length ? all : [e]).forEach(function (c) { strokeOn(c.clientX, c.clientY, onBook(c.clientX, c.clientY)); });
   }
   return true;
 }
@@ -128,21 +140,22 @@ export function bookUp(e, cancelled) {
   if (!reading()) return false;
   delete inputState.touchPointers[e.pointerId];
   if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) endPair(cancelled);
-  if (corner && e.pointerId === corner.id) letGo(cancelled);
+  if (turn && e.pointerId === turn.id) letGo(cancelled);
   if (stroke && e.pointerId === stroke.id) {
     stroke = null;
-    if (cancelled) strokeNone(); else strokeEnd(onBook(e.clientX, e.clientY));
+    if (cancelled) strokeNone(); else strokeEnd();
   }
   return true;
 }
 /** A page let go of: flicked by how fast the finger still went, unless that was no flick. */
 function letGo(cancelled) {
-  if (!corner) return;
-  var trail = corner.trail, first = trail[0], last = trail[trail.length - 1], now = performance.now();
+  if (!turn) return;
+  if (!turn.sheet) { turn = null; return; }
+  var trail = turn.trail, first = trail[0], last = trail[trail.length - 1], now = performance.now();
   var speed = (last.x - first.x) / Math.max(0.016, (now - first.t) / 1000);
-  if (cancelled || Math.abs(last.x - corner.start) < PAGE_TURN.flickLeast) speed = 0;
-  dropCorner(corner.sheet, speed);
-  corner = null;
+  if (cancelled || Math.abs(last.x - turn.start) < PAGE_TURN.flickLeast) speed = 0;
+  dropPage(turn.sheet, speed);
+  turn = null;
 }
 
 function movePair() {
@@ -157,22 +170,22 @@ function movePair() {
   if (pair.mode === "drag") slidePen(m);
   if (pair.mode) return;
   var moved = Math.hypot(m.x - pair.from.x, m.y - pair.from.y), wider = now - pair.start;
-  if (moved > BOOK_PINCH.drag && moved > Math.abs(wider) * 0.7) pair.mode = "drag";
+  if (moved > BOOK_PINCH.drag && moved > Math.abs(wider) * 0.7) { pair.mode = "drag"; pair.along = Math.abs(m.x - pair.from.x) > Math.abs(m.y - pair.from.y); }
   else if (wider < -BOOK_PINCH.shut) shutBook();
   else if (wider > BOOK_PINCH.pocket) pullOn(wider);
 }
-/** Dragged along: `pair.from` goes with it, a sign or a line at a time. */
+/** Dragged on the writing pad: `pair.from` goes with it, a cell or a line at a time, one way only. */
 function slidePen(m) {
-  if (!writingHold()) return;
-  var signs = Math.trunc((m.x - pair.from.x) / WRITING.signPx), lines = Math.trunc((m.y - pair.from.y) / WRITING.linePx);
-  pair.from.x += signs * WRITING.signPx; pair.from.y += lines * WRITING.linePx;
-  if (signs || lines) movePen(signs, lines);
+  if (!pair.pad || !writingHold()) return;
+  var key = pair.along ? "x" : "y", px = pair.along ? WRITING.alongPx : WRITING.linePx, by = Math.trunc((m[key] - pair.from[key]) / px);
+  pair.from[key] += by * px;
+  if (by) movePen(pair.along ? by : 0, pair.along ? 0 : by);
 }
 function endPair(cancelled) {
   var now = performance.now(), tapped = !cancelled && !pair.opened && !pair.mode && now - pair.t < WRITING.tapMs;
   pair = null;
   if (!tapped || !writingHold()) return;
-  if (now - pairTapAt < WRITING.tapsMs) { lockCapitals(); pairTapAt = 0; } else pairTapAt = now;
+  if (now - pairTapAt < WRITING.tapsMs) { switchMode(); pairTapAt = 0; } else pairTapAt = now;
 }
 /** On into the pocket: from here it is the ordinary spread, which can also be taken back. */
 function pullOn(wider) {

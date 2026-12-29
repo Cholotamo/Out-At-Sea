@@ -8,7 +8,7 @@
 import { NOTEBOOK } from "./drawers.js";
 
 /** `rim`: how much taller the cover is than the page, above and below, in lines. Lying behind, it shows less. */
-export var PAGE = { w: 148, h: 212, rim: 10, margin: 9, line: 10, lines: 19, count: 40 };
+export var PAGE = { w: 148, h: 212, rim: 10, margin: 9, count: 40 };
 /** Metres to a line. */
 export var LINE = NOTEBOOK.d / (PAGE.h + 2 * PAGE.rim);
 
@@ -27,14 +27,16 @@ export var READING = {
 /** Two fingers, in screen px. The wheel's push: one notch is about 100. */
 export var BOOK_PINCH = { shut: 36, pocket: 24, drag: 14, wheelShut: 90, wheelRest: 300 };
 
-/** Turning a page by a bottom outer corner. Lines and lines/s; `fall`: page widths of arc a second, and per second. */
+/** Turning a page by a swipe that starts beside the book. Lines and lines/s; `fall`: page widths of arc a second, and per second. */
 export var PAGE_TURN = {
-  cornerW: 56, cornerH: 52, beyond: 45,   // where a finger takes hold: that far in, up, and outside the page
-  lift: 0.05,                             // of the way over, as soon as it is touched
+  edge: 24,                               // so much of the screen on either side counts as beside, if the book fills it
+  start: 4,                               // a finger moved that far has a direction, and lifts the page
+  gain: 1.6,                              // the page's edge goes that much further than the finger
+  lift: 0.05,                             // of the way over, as soon as it is lifted
   follow: 0.035,                          // s behind the finger
   flick: 240, flickLeast: 8,
   fall: 2.2, fallGain: 9, fallMost: 5,
-  bend: 0.9, lag: 0.5, skew: 0.2,         // led by the corner, trailing as it falls, the corner ahead of the rest
+  bend: 0.9, lag: 0.5, skew: 0.2,         // led by its corner, trailing as it falls, the corner ahead of the rest
   shade: 0.24,                            // darker by this when it stands on edge
   height: 0.45,                           // it stands up only this much, not into the eye
   inAir: 4                                // pages falling at once

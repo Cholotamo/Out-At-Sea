@@ -114,7 +114,9 @@ export function buildNotebookModel(g) {
   }
   worldState.notebook = {
     prop: null, left: left, spine: spine, band: band, flat: flat, sheets: sheets,
-    pages: Array.from({ length: PAGE.count }, function () { return ""; }),
+    // Ink (interaction/ink.js), changes to it, the pen's cell on each pair of pages, and whether in draw mode.
+    pages: new Array(PAGE.count).fill(null), inked: new Array(PAGE.count).fill(0),
+    cells: new Array(PAGE.count / 2).fill(0), drawing: false,
     spread: 0, reading: false, ready: 0, up: 0, lid: 0, turning: [], shift: { x: 0, y: 0 }
   };
   return [coverMat, pageMat, bandMat];

@@ -19,7 +19,7 @@ import { toggleAudioMute } from "../audio/index.js";
 export function initKeyboard() {
   window.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
-    if (reading()) {   // the keys are the book's too; the browser's own shortcuts still work
+    if (reading()) {   // the keys are the book's too (`writeKey`); the browser's own shortcuts still work
       if (!e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); writeKey(e.key); }
       return;
     }

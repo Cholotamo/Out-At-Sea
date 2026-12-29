@@ -1,26 +1,13 @@
 /**
  * Writing in the notebook (docs/book-design.md), against the built ./index.html?test=1: pen and book out of the drawer,
- * letters drawn with a finger, the strokes that are no letters, moving the pen, full pages, interruptions, the figure's
- * hand on the pen, and typing on a keyboard. `-v` prints what was found.
+ * scribbles in the writing pad and where they land, moving the pen, the end of a page, draw mode, interruptions, the
+ * figure's hand on the pen, and mouse and keys. `SHOTS=<folder>` keeps pictures of both modes. `-v` prints what was found.
  */
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { installClock } from './kit.js';
 import { installKit } from './stressKit.js';
-import { DRAWINGS, recognise } from '../src/interaction/letters.js';
-
-// Written by hand, a little crooked, and not taken from the game's own shapes as `k.write` is: a shape under a wrong name shows here.
-const BY_HAND = {
-  A: [[[45, 3], [30, 50], [8, 96]], [[45, 3], [62, 48], [84, 99]], [[22, 63], [70, 60]]], C: [[[78, 18], [55, 4], [28, 12], [10, 38], [12, 68], [32, 92], [58, 96], [80, 82]]],
-  E: [[[10, 2], [12, 97]], [[10, 3], [66, 1]], [[12, 50], [55, 47]], [[12, 97], [68, 95]]], F: [[[12, 4], [10, 99]], [[12, 4], [68, 2]], [[11, 46], [56, 45]]],
-  H: [[[8, 3], [10, 97]], [[72, 1], [70, 98]], [[9, 52], [71, 48]]], K: [[[10, 2], [11, 98]], [[68, 4], [12, 52], [72, 97]]], L: [[[12, 2], [11, 96], [66, 98]]],
-  M: [[[6, 97], [14, 3], [46, 58], [80, 2], [90, 98]]], N: [[[9, 98], [10, 3], [70, 96], [72, 2]]], O: [[[45, 3], [15, 18], [5, 50], [18, 85], [48, 98], [78, 80], [88, 48], [74, 14], [45, 3]]],
-  S: [[[72, 14], [48, 2], [18, 14], [20, 38], [48, 50], [74, 64], [72, 88], [44, 98], [12, 86]]], T: [[[4, 3], [82, 5]], [[43, 4], [45, 98]]], U: [[[8, 2], [9, 66], [28, 94], [54, 94], [72, 68], [74, 3]]],
-  V: [[[6, 3], [40, 97], [76, 2]]], W: [[[3, 3], [24, 96], [46, 34], [68, 97], [92, 2]]], X: [[[8, 3], [72, 97]], [[73, 2], [6, 98]]], Z: [[[8, 4], [74, 3], [7, 96], [77, 97]]],
-};
-/** As a finger draws it: points close together, on a screen 415 high. */
-const drawn = (strokes) => strokes.map((s) => s.flatMap((p, i) => (i ? [1, 2, 3, 4, 5].map((k) => [s[i - 1][0] + (p[0] - s[i - 1][0]) * k / 5, s[i - 1][1] + (p[1] - s[i - 1][1]) * k / 5]) : [p])).map(([x, y]) => [300 + x * 1.6, 120 + y * 1.6]));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -28,10 +15,11 @@ const errors = [];
 let failed = 0;
 function check(ok, what, r) { if (!ok) failed++; console.log(`[${ok ? 'PASS' : 'FAIL'}] ${what}${ok ? '' : ' ' + JSON.stringify(r)}`); }
 
-async function boot(hasTouch = true) {
+async function boot(hasTouch = true, draws = false) {
   const page = await browser.newPage({ viewport: { width: 900, height: 415 }, hasTouch });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript((d) => { window.testDraws = d; }, draws);
   await page.addInitScript(installClock);
   await page.goto(pathToFileURL(path.join(root, 'index.html')).href + '?test=1');
   await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
@@ -39,163 +27,184 @@ async function boot(hasTouch = true) {
   await page.waitForFunction(() => window.__littleTugTest.getAudioState().continuousBuffersReady, null, { timeout: 25000 });
   await page.evaluate(() => window.testClock.start());
   await page.evaluate(installKit);
-  await page.evaluate((drawings) => {
-    const k = window.kit, t = k.t, W = k.W, H = k.H;
-    k.book = t.notebook; k.pen = t.pen; k.off = 0; k.words = 0;
-    const L = k.P.figure.pose.limbs;
+  await page.evaluate(() => {
+    const k = window.kit, t = k.t, W = k.W, H = k.H, b = k.book = t.notebook, pen = k.pen = t.pen, L = k.P.figure.pose.limbs;
+    k.off = 0;
     /** How far the hand that holds the pen is from it. */
-    k.handOff = () => { const h = k.P.figure.hands.all.find((q) => q.side === k.pen.side), g = L[(h.side > 0 ? 'right' : 'left') + ' forearm'];
-      const tip = new k.V(0, -0.34, 0).applyQuaternion(g.turn).add(g.at); return tip.distanceTo(h.grip); };
-    k.px = (x, y) => [(x / t.sceneState.rt.width + 0.5) * W, (y / 240 + 0.5) * H];
+    k.handOff = () => { const h = k.P.figure.hands.all.find((q) => q.side === pen.side), g = L[(h.side > 0 ? 'right' : 'left') + ' forearm'];
+      return new k.V(0, -0.34, 0).applyQuaternion(g.turn).add(g.at).distanceTo(h.grip); };
+    k.px = (x, y) => [((x + b.shift.x) / t.sceneState.rt.width + 0.5) * W, ((y - b.shift.y) / 240 + 0.5) * H];
     /** One stroke through these points, in screen px, over `ms`. */
-    k.stroke = (pts, ms = 120, keep) => { k.down('pen', ...pts[0]); k.run(ms, (u) => {
+    k.stroke = (pts, ms = 200, keep) => { k.down('pen', ...pts[0]); k.run(ms, (u) => {
       const at = u * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(at)), f = at - i;
       k.move('pen', ...[0, 1].map((j) => pts[i][j] + (pts[i + 1][j] - pts[i][j]) * f)); }); if (!keep) k.up('pen'); };
-    k.letter = (ch, wait = 560, x = 380, y = 110, h = 150) => { const d = drawings.find((q) => q[0] === (ch === '!' || ch === '?' ? ch + '_' : ch.toUpperCase()));
-      d.slice(1).forEach((s) => { k.stroke(s.map((p) => [x + p[0] * h, y + p[1] * h]), 330); k.run(60); });
-      if (d[0][1]) { k.stroke([[x + 0.35 * h, y + 1.25 * h], [x + 0.36 * h, y + 1.27 * h]], 30); }
-      k.run(wait); k.off = Math.max(k.off, k.handOff()); };
-    k.along = (by, ms = 150) => { k.stroke([[450 - by / 2, 200], [450 + by / 2, 196]], ms); k.run(380); };
-    k.lineUp = () => { k.stroke([[450, 300], [455, 180]], 120); k.run(380); };
-    k.enter = () => { k.stroke([[480, 120], [480, 230], [380, 232]], 200); k.run(100); };
-    k.comma = () => { k.stroke([[450, 200], [442, 220]], 60); k.run(560); };
-    k.write = (s) => { for (const c of s) c === ' ' ? k.along(200) : c === ',' ? k.comma() : k.letter(c); };
-    k.text = () => k.book.pages.slice(2 * k.book.spread, 2 * k.book.spread + 2);
-    k.clear = (a = '', b = '') => { k.book.pages[2 * k.book.spread] = a; k.book.pages[2 * k.book.spread + 1] = b; k.pen.page = 2 * k.book.spread; k.pen.at = a.length; k.pen.rev++; k.run(50); };
-    k.drag = (dx, dy) => { k.down('a', 420, 200); k.down('b', 500, 200); k.run(300, (u) => { k.move('a', 420 + dx * u, 200 + dy * u); k.move('b', 500 + dx * u, 200 + dy * u); }); k.up('a'); k.up('b'); k.run(120); };
+    k.pad = () => { const el = document.getElementById('writingPad'); return { on: el.classList.contains('on'), left: el.classList.contains('left'), r: el.getBoundingClientRect() }; };
+    /** From shares of the pad to the screen. */
+    k.on = (p) => { const r = k.pad().r; return [r.left + p[0] * r.width, r.top + p[1] * r.height]; };
+    k.scribble = (strokes, wait = 660) => { strokes.forEach((s) => { k.stroke(s.map(k.on)); k.run(60); }); k.run(wait); k.off = Math.max(k.off, k.handOff()); };
+    k.SLASH = [[[0.05, 0.95], [0.95, 0.05]]];
+    /** Dots with ink on a page: how many, and the box round them. */
+    k.ink = (page) => { const d = b.pages[page], o = { n: 0, x0: 999, y0: 999, x1: -1, y1: -1 }; if (!d) return o;
+      for (let i = 0; i < 148 * 212; i++) if (d[i >> 3] >> (i & 7) & 1) { const x = i % 148, y = Math.floor(i / 148); o.n++; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.y0 = Math.min(o.y0, y); o.y1 = Math.max(o.y1, y); }
+      return o; };
+    k.box = (page) => { const q = k.ink(page); return [q.x0, q.y0, q.x1, q.y1]; };
+    k.cell = () => b.cells[b.spread];
+    k.clear = (cell = 0) => { b.pages.fill(null); b.inked = b.inked.map((n) => n + 1); b.cells[b.spread] = cell; pen.rev++; k.run(50); };
+    /** Two fingers dragged, begun round this place; on the pad unless given. */
+    k.drag = (dx, dy, at = k.on([0.5, 0.5])) => { const [x, y] = at; k.down('a', x - 30, y); k.down('b', x + 30, y); k.run(300, (u) => { k.move('a', x - 30 + dx * u, y + dy * u); k.move('b', x + 30 + dx * u, y + dy * u); }); k.up('a'); k.up('b'); k.run(120); };
     /** Pen in the hand `side`, book in the other, open. */
-    k.sitToWrite = (side = 1) => { k.drop(); k.give('pen', side); k.give('notebook', -side); k.pinch(120, 300); k.run(900); return k.book.reading; };
-  }, DRAWINGS);
+    k.sitToWrite = (side = 1) => { k.drop(); k.give('pen', side); k.give('notebook', -side); k.pinch(120, 300); k.run(900); return b.reading; };
+  });
   return page;
 }
 
 try {
   const pages = await Promise.all([boot(), boot(), boot(), boot(false)]);
   const jobs = [
-    /* ----- Out of the drawer, and a few words ----- */
+    /* ----- Out of the drawer; scribbles and where they land ----- */
     pages[0].evaluate(() => {
       const k = window.kit, t = k.t, o = {}, P = k.P;
       const d = k.fixture('middle drawer'), j = d.joint.anchor;
       const lookAt = (a) => { for (let i = 0; i < 3; i++) { const e = k.eyes(); k.look(Math.atan2(-(a.x - e.x), -(a.z - e.z)), Math.atan2(a.y - e.y, Math.hypot(a.x - e.x, a.z - e.z)), 300); k.run(450); } };
-      // Pulled open, with what is in it.
-      k.stand(0.6, j.z, -Math.PI / 2, -0.4); lookAt(new k.V(d.body.translation().x, j.y + 0.06, j.z)); k.doubleTap(d); k.run(300); o.took = !!t.holdForProp(d);
-      t.setHeldDepthTarget(0.3); k.run(1300); o.open = t.jointAngle(d); k.drop(); k.run(300);
-      const reach = (n) => { lookAt(k.at(n));
-        const at = k.spot(k.prop(n)); const ok = k.doubleTap(k.prop(n)); k.run(700); return [ok, k.held(n), at]; };
+      k.stand(0.6, j.z, -Math.PI / 2, -0.4); lookAt(new k.V(d.body.translation().x, j.y + 0.06, j.z)); k.doubleTap(d); k.run(300);
+      t.setHeldDepthTarget(0.3); k.run(1300); k.drop(); k.run(300);
+      const reach = (n) => { lookAt(k.at(n)); const ok = k.doubleTap(k.prop(n)); k.run(700); return [ok, k.held(n)]; };
       t.setActiveHand(1); o.pen = reach('pen'); k.look(P.yaw, -0.5, 200); k.hand(-1); k.run(200); o.book = reach('notebook');
-      k.look(P.yaw, -0.2, 200); o.both = [k.held('pen'), k.held('notebook'), t.getActiveHand()];
-      k.watch('pen', 'notebook'); k.pinch(200, 400); k.run(900); o.reading = k.book.reading; o.up = k.pen.up;
-      k.write('the quick brown fox'); o.words = k.text(); o.off = k.off; Object.assign(o, k.report());
-      k.pinch(-120, 250); k.run(700); o.after = [k.book.reading, k.pen.up, k.held('pen'), k.toEye('pen')];
+      k.look(P.yaw, -0.2, 200); o.none = k.pad().on;
+      k.watch('pen', 'notebook'); k.pinch(200, 400); k.run(900); o.reading = k.book.reading; o.up = k.pen.up; o.pad = [k.pad().on, k.pad().left === (k.pen.side < 0), k.pen.side];
+      // One slanting stroke: corner to corner of the cell, a single dot thick.
+      k.stroke(k.SLASH[0].map(k.on)); k.run(60); o.waits = k.cell(); k.run(400); o.waits2 = k.cell(); k.run(200); o.goes = k.cell(); o.slash = [k.ink(0).n, k.box(0)];
+      // Several strokes to one scribble; a tap is a dot; then the next cell.
+      k.scribble([[[0.5, 0.3], [0.5, 0.95]], [[0.5, 0.05], [0.5, 0.05]]]); o.i = [k.cell(), k.box(0)];
+      k.off = 0; for (let i = 0; i < 12; i++) k.scribble([[[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]]); o.wrapped = [k.cell(), k.box(0)]; o.off = k.off; Object.assign(o, k.report());
+      k.pinch(-120, 250); k.run(700); o.after = [k.book.reading, k.pen.up, k.held('pen'), k.toEye('pen'), k.pad().on];
+      k.pinch(120, 300); k.run(900); o.again = [k.book.reading, k.cell(), k.ink(0).n > 100];
       return o;
     }),
-    /* ----- What is no letter; moving the pen; the other hand ----- */
+    /* ----- Only the pad; moving the pen; the end of the pages; turning ----- */
     pages[1].evaluate(() => {
-      const k = window.kit, t = k.t, b = k.book, pen = k.pen, o = {};
-      k.stand(0.1, 2.4, 0, 0); o.reading = k.sitToWrite(-1);
-      k.write('jumps over 42'); o.over = k.text()[0];
-      k.along(-200); k.along(-160, 700); k.along(-500, 200); o.back = k.text()[0];
-      k.clear('so'); k.along(200); k.along(200); o.stop = k.text()[0];
-      k.clear('a'); k.enter(); o.enter = k.text()[0];
-      k.clear(); k.lineUp(); o.roof = pen.capital; k.letter('B'); k.letter('E'); k.lineUp(); k.lineUp(); k.letter('S'); o.capital = k.text()[0];
-      k.clear(); k.pairTap(450); k.run(100); o.locked = pen.caps; k.letter('H'); k.lineUp(); k.letter('O'); k.letter('Y'); k.pairTap(450); k.letter('K'); o.caps = [k.text()[0], pen.caps];
-      k.clear('don'); k.comma(); k.letter('T'); k.comma(); k.along(200); o.tick = k.text()[0];
-      k.clear('so'); k.letter('?'); k.letter('!'); o.marks = k.text()[0];
-      // A swipe straight after a letter, and the next letter begun well away.
-      k.clear(); k.letter('A', 80); k.stroke([[380, 200], [640, 200]]); k.run(600); k.letter('L', 60, 200); k.letter('O', 560, 560); o.quick = k.text()[0];
-      // By two fingers and by a tap.
-      k.clear('one two three', 'four'); k.drag(-13 * 5 - 3, 0); o.dragged = [pen.page, pen.at]; k.letter('X'); o.inserted = k.text()[0];
-      k.drag(13 * 9 + 3, 0); o.over2 = [pen.page, pen.at];
-      k.clear('ab\ncd\nef'); k.drag(0, -33); o.line = pen.at; o.pinched = b.reading;
-      k.clear('ab', 'four five'); { const [x, y] = k.px(9 + 1, -106 + 9 + 4); k.tap({ x, y }); } k.run(50); o.tap = [pen.page, pen.at]; o.tapText = k.text();
-      // Drawing on the corner turns the page; the pen gets out of the way, then goes to where the writing there ends.
-      b.pages[2] = 'left'; b.pages[3] = 'right'; const was = k.text().join('|'); const [cx, cy] = k.px(130, 88);
-      k.stroke([[cx, cy], [cx - 250, cy - 20]], 250); k.run(100); o.aside = pen.point.x; k.run(700); o.turned = [b.spread, pen.page, pen.at, b.pages[0] + '|' + b.pages[1] === was];
+      const k = window.kit, b = k.book, pen = k.pen, o = {};
+      k.stand(0.1, 2.4, 0, 0); o.reading = k.sitToWrite(-1); o.left = k.pad().left;
+      // Off the pad's edge and back on it: cut there, and only what is inside.
+      k.scribble([[[0.5, 0.5], [1.6, 0.5], [1.6, 0.9], [0.5, 0.9]]]); o.cut = [k.box(0), k.ink(0).n];
+      k.clear(); k.stroke([k.px(-60, -40), k.px(-20, 30)]); k.tap({ x: k.px(60, 0)[0], y: k.px(60, 0)[1] }); k.run(700); o.page = [k.ink(0).n + k.ink(1).n, k.cell(), b.spread];
+      k.clear(20); k.drag(-22 * 3 - 4, 0); o.back = k.cell(); k.drag(0, 34); o.down = k.cell(); k.drag(0, -200); o.top = k.cell(); k.drag(26, 0); o.on = k.cell(); k.drag(-120, 0, [450, 100]); o.elsewhere = k.cell();
+      k.clear(12); k.drag(26, 0); o.line = k.cell(); k.clear(168); k.drag(26, 0); o.fold = k.cell(); k.drag(-26, 0); o.foldBack = k.cell(); o.clean = k.ink(0).n;
+      // Over what stands there.
+      k.clear(5); k.scribble(k.SLASH); const one = k.ink(0).n; k.drag(-26, 0); o.over = [k.cell()]; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.over.push(k.ink(0).n > one + 4, k.box(0)[0], k.cell());
+      // Moved before it was done: first the next cell, then one further.
+      k.clear(); k.stroke(k.SLASH[0].map(k.on)); k.drag(26, 0); o.space = k.cell();
+      k.clear(168); k.scribble(k.SLASH); o.right = k.cell(); k.clear(337); k.scribble(k.SLASH); const full = k.ink(1).n; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.end = [k.cell(), k.ink(1).n > full, k.pad().on, k.box(1)];
+      // Each pair of pages has its own cell.
+      const [x, y] = k.px(-190, 0); k.clear(30); k.stroke([[x, y], [x - 80, y]], 80); k.run(50); o.aside = pen.point.x; k.run(700); o.turned = [b.spread, k.cell()]; k.scribble(k.SLASH); o.wrote = [k.cell(), k.ink(2).n > 5];
+      k.stroke([[x, y], [x + 80, y]], 80); k.run(700); o.returned = [b.spread, k.cell()];
       o.off = k.off; return o;
     }),
-    /* ----- Full pages, interruptions ----- */
+    /* ----- Draw mode, interruptions ----- */
     pages[2].evaluate(() => {
       const k = window.kit, t = k.t, b = k.book, pen = k.pen, o = {};
       k.stand(0.1, 2.4, 0, 0); k.drop(); k.give('notebook', 1); k.pinch(120, 300); k.run(900);
-      k.letter('A'); k.pairTap(450); k.run(300); o.none = [b.reading, k.text().join('|'), pen.up]; k.pinch(-120, 250); k.run(500);
-      k.sitToWrite();
-      const lines = 'word\n'.repeat(18);
-      k.clear(lines + 'the last line is all of b'); k.letter('U'); k.letter('T'); k.letter('T'); k.letter('T'); o.on = [...k.text(), pen.page]; for (let i = 0; i < 6; i++) k.along(-200); o.backOver = [pen.page, k.text()[0].slice(-14), k.text()[1]];
-      k.clear(lines + 'end', 'taken'); k.enter(); o.enterFull = [k.text()[0].length, k.text()[1], pen.page];
-      k.clear('x', lines + 'end'); pen.page = 1; pen.at = b.pages[1].length; k.enter(); o.stops = [k.text()[1].length, pen.page];
-      k.clear(); b.pages[0] = 'w'.repeat(40); pen.at = 40; pen.rev++; k.run(50); k.letter('O'); o.unbroken = k.text()[0].length;
-      // A second finger: what was being drawn is nothing, the letter before it is typed.
-      k.clear(); k.letter('N', 60); k.stroke([[560, 120], [560, 200]], 80, true); k.down('two', 300, 200); k.run(100); k.up('two'); k.up('pen'); k.run(700); o.second = k.text()[0];
-      k.clear(); k.letter('M', 60); k.pinch(-120, 250); k.run(700); o.shut = [b.reading, k.text()[0]];
-      // A phone call half way through a letter.
-      k.pinch(120, 300); k.run(900); k.clear('ok'); k.stroke([[400, 100], [400, 200]], 80, true); k.cancelAll(); k.run(700); o.call = [k.text()[0], pen.strokes.length, b.reading];
-      // The pen gone from the hand; the book knocked away in the middle of a letter.
-      k.watch('notebook'); t.releaseGrab(false, t.holdForProp(pen.prop)); k.run(600); o.penLost = [k.held('pen'), b.reading, pen.up]; k.stroke([[400, 100], [400, 260]]); k.run(500); o.penless = k.text()[0]; k.report();
-      k.sitToWrite(); k.clear('ok'); k.stroke([[400, 100], [400, 200]], 80, true); t.releaseGrab(true, t.holdForProp(b.prop)); k.run(700); o.knocked = [b.reading, b.pages[0], pen.strokes.length, pen.up, k.held('pen')]; k.up('pen'); k.run(100);
+      k.pairTap(450); k.stroke([k.px(-60, 0), k.px(60, 0)]); k.run(300); o.none = [b.reading, k.pad().on, k.ink(0).n, b.drawing, pen.up]; k.pinch(-120, 250); k.run(500);
+      k.sitToWrite(); k.clear(7); k.pairTap(450); k.run(300); o.mode = [b.drawing, k.pad().on, k.ink(0).n + k.ink(1).n];
+      k.stroke([k.px(-60, 0), k.px(60, 0)], 400, true); k.run(150); o.tip = Math.abs(pen.point.x - 60) < 8; k.up('pen'); k.run(100); o.across = [k.ink(0).n, k.ink(1).n, k.box(0)[2], k.box(1)[0]];
+      k.clear(7); k.stroke([k.px(100, 0), k.px(170, 0), k.px(170, 20), k.px(100, 20)], 500); o.clip = [k.box(1), k.ink(1).n]; k.clear(7); k.stroke([k.px(120, 90), k.px(145, 104)]); k.run(700); o.corner = [b.spread, k.ink(1).n > 10, k.box(1)[2] > 143];
+      k.clear(7); k.tap({ x: k.px(30, 0)[0], y: k.px(30, 0)[1] }); o.dot = k.ink(1).n; k.run(700);
+      { const [x, y] = k.px(190, 0); k.stroke([[x, y], [x - 80, y]], 80); k.run(700); o.turn = [b.spread, k.ink(1).n]; k.stroke([[x, y], [x + 60, y]], 80); k.run(700); }
+      k.drag(-100, 0, [450, 200]); o.pair = k.ink(0).n + k.ink(1).n;
+      // Shut and open again: still drawing. Tapped twice: the pad is back, at the same cell.
+      k.pinch(-120, 250); k.run(700); k.pinch(120, 300); k.run(900); o.kept = [b.reading, b.drawing, k.pad().on]; k.pairTap(450); k.run(100); o.back = [b.drawing, k.pad().on, k.cell(), k.ink(0).n + k.ink(1).n];
+      // Twice on the pad itself, and it leaves nothing there.
+      { const [x, y] = k.on([0.5, 0.5]); k.clear(3); k.pairTap(x, y); k.run(700); o.onPad = [b.drawing, k.ink(0).n, b.cells[0]]; k.pairTap(450); k.run(100); }
+      // A second finger: a stroke well begun stays, one just begun is none.
+      k.clear(); k.stroke([[0.5, 0.1], [0.5, 0.9]].map(k.on), 300, true); k.down('two', 300, 200); k.run(100); k.up('two'); k.up('pen'); k.run(700); o.second = [k.ink(0).n, k.cell()];
+      k.clear(); k.stroke([[0.5, 0.1], [0.5, 0.9]].map(k.on), 100, true); k.down('two', 300, 200); k.run(100); k.up('two'); k.up('pen'); k.run(700); o.early = [k.ink(0).n, k.cell()];
+      k.clear(); k.stroke(k.SLASH[0].map(k.on), 300, true); k.cancelAll(); k.run(700); o.call = [k.ink(0).n > 5, k.cell(), b.reading, pen.stroke];
+      k.clear(); k.stroke(k.SLASH[0].map(k.on)); k.pinch(-120, 250); k.run(700); o.shut = [b.reading, k.ink(0).n > 5, b.cells[0], k.pad().on];
+      k.pinch(120, 300); k.run(900); k.clear(); t.releaseGrab(false, t.holdForProp(pen.prop)); k.run(600); o.penLost = [k.held('pen'), b.reading, pen.up, k.pad().on];
+      k.sitToWrite(); k.clear(); k.stroke(k.SLASH[0].map(k.on), 300, true); t.releaseGrab(true, t.holdForProp(b.prop)); k.run(700); o.knocked = [b.reading, k.ink(0).n > 5, pen.stroke, pen.up, k.held('pen'), k.pad().on]; k.up('pen'); k.run(100);
       // In the swell, and heard only while it writes.
       t.setSeaCalm(false); k.drop(); t.respawnProp(b.prop); k.stand(0.1, 2.4, 0.7, -0.3); k.sitToWrite(); k.clear();
-      const voice = () => (t.getAudioState().continuous.voices.write || {}).currentGain || 0; o.quiet = voice(); k.stroke([[400, 100], [400, 280]], 200, true); o.loud = voice(); k.up('pen'); k.run(900); o.hush = voice();
-      k.clear(); k.watch('pen', 'notebook'); k.write('swell'); o.swell = k.text()[0]; o.leap = k.report(); o.off = k.off; return o;
+      const voice = () => (t.getAudioState().continuous.voices.write || {}).currentGain || 0; o.quiet = voice(); k.stroke(k.SLASH[0].map(k.on), 200, true); o.loud = voice(); k.up('pen'); k.run(900); o.hush = voice();
+      k.off = 0; k.watch('pen', 'notebook'); k.clear(); for (let i = 0; i < 5; i++) k.scribble(k.SLASH); o.swell = [k.cell(), k.box(0)]; o.leap = k.report(); o.off = k.off; return o;
     }),
-    /* ----- A keyboard ----- */
-    (async () => {
-      const page = pages[3];
-      await page.evaluate(() => { const k = window.kit; document.body.classList.remove('touch'); k.stand(0.1, 2.4, 0, 0); k.sitToWrite();
-        k.key = (key, more) => { window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })); k.run(20); window.dispatchEvent(new KeyboardEvent('keyup', { key })); }; });
-      return page.evaluate(() => {
-        const k = window.kit, t = k.t, b = k.book, pen = k.pen, o = {}, P = k.P, z = P.z;
-        o.reading = b.reading; const muted = JSON.stringify(t.getAudioState().muted);
-        for (const c of "Am I? Yes, 'tis me!  Ok") k.key(c);
-        o.typed = b.pages[0]; k.key('Enter'); k.key('w'); k.key('Backspace'); k.key('m'); k.key('Shift'); k.key('Tab'); k.key('F5'); k.key('#'); k.key('a', { ctrlKey: true }); o.more = b.pages[0];
-        k.key('ArrowLeft'); k.key('ArrowUp'); k.key('X'); o.up = b.pages[0].slice(0, 3); k.key('ArrowDown'); k.key('ArrowDown'); k.key('ArrowDown'); o.at = pen.at === b.pages[0].length;
-        o.still = [Math.abs(P.z - z) < 0.02, JSON.stringify(t.getAudioState().muted) === muted, b.reading];
-        t.releaseGrab(false, t.holdForProp(pen.prop)); k.run(400); const was = b.pages[0]; k.key('q'); k.key('Backspace'); o.penless = b.pages[0] === was;
-        return o;
-      });
-    })()
+    /* ----- A mouse and keys ----- */
+    pages[3].evaluate(() => {
+      const k = window.kit, t = k.t, b = k.book, pen = k.pen, o = {}, P = k.P, stage = document.getElementById('stage');
+      document.body.classList.remove('touch'); k.stand(0.1, 2.4, 0, 0); k.sitToWrite(); const z = P.z, muted = JSON.stringify(t.getAudioState().muted);
+      const key = (c, more) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: c, bubbles: true, cancelable: true, ...more })); k.run(20); window.dispatchEvent(new KeyboardEvent('keyup', { key: c })); };
+      const mouse = (type, [x, y]) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y }));
+      const line = (p, q) => { mouse('pointerdown', p); k.run(200, (u) => mouse('pointermove', [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u])); mouse('pointerup', q); k.run(700); };
+      line(k.on([0.1, 0.1]), k.on([0.9, 0.9])); o.scribbled = [k.ink(0).n > 5, k.cell()];
+      key(' '); o.space = k.cell(); key('ArrowDown'); key('ArrowRight'); key('ArrowLeft'); key('ArrowLeft'); o.arrows = k.cell(); key('ArrowUp'); o.up = k.cell();
+      const n = k.ink(0).n; for (const c of ['w', 'm', 'A', 'Backspace', 'Enter']) key(c); key('Tab', { ctrlKey: true }); o.nothing = [k.ink(0).n === n, k.cell(), b.drawing];
+      key('Tab'); o.drawing = [b.drawing, k.pad().on]; line(k.px(20, 0), k.px(90, 40)); o.drew = k.ink(1).n > 30; key('Tab'); o.back = [b.drawing, k.cell()];
+      o.still = [Math.abs(P.z - z) < 0.02, JSON.stringify(t.getAudioState().muted) === muted, b.reading];
+      t.releaseGrab(false, t.holdForProp(pen.prop)); k.run(400); key('Tab'); key(' '); o.penless = [b.drawing, k.cell()];
+      return o;
+    })
   ];
   const [a, b, c, d] = await Promise.all(jobs);
   if (process.argv.includes('-v')) console.log(JSON.stringify([a, b, c, d], (q, x) => (typeof x === 'number' ? +x.toFixed(3) : x), 1));
   const is = (got, want, what) => check(JSON.stringify(got) === JSON.stringify(want), what, { got, want });
 
-  check(a.pen[1] && a.book[1] && a.both[0] && a.both[1], 'pen and notebook are taken out of the drawer by finger, one in each hand', a);
-  check(a.reading && a.up === 1, 'pulled in, the book opens and the pen comes to the page', a);
-  is(Object.values(BY_HAND).map((s) => String(recognise(drawn(s), 415).ch).toUpperCase()).join(''), Object.keys(BY_HAND).join(''), 'letters written by hand are read as what they are');
-  is(a.words, ['the quick brown fox', ''], 'words are drawn letter by letter');
+  check(a.pen[1] && a.book[1], 'pen and notebook are taken out of the drawer by finger, one in each hand', a);
+  check(a.reading && a.up === 1 && a.pad[0] && a.pad[1] && !a.none, 'pulled in, the book opens, the pen comes to the page and the pad to its side', a);
+  is([a.waits, a.waits2, a.goes], [0, 0, 1], 'the pen goes on 0.6 s after the last stroke');
+  check(a.slash[0] >= 10 && a.slash[0] <= 13 && a.slash[1].every((v, i) => Math.abs(v - [9, 9, 17, 21][i]) <= 1), 'a slanting stroke lands in its cell, one dot thick', a.slash);
+  check(a.i[0] === 2 && a.i[1][2] === 23, 'several strokes make one scribble', a.i);
+  check(a.wrapped[0] === 14 && a.wrapped[1][2] <= 138 && a.wrapped[1][3] > 23 && a.wrapped[1][3] <= 35, 'at the end of a line it goes on to the next', a.wrapped);
   check(a.off < 0.02 && b.off < 0.02 && c.off < 0.02, "the figure's hand is on the pen all along, either hand", [a.off, b.off, c.off]);
   check(!a.lost.length && a.leap < 0.12 && !a.bad, 'nothing leaps or is lost', a);
-  check(!a.after[0] && a.after[1] === 0 && a.after[2] && a.after[3] > 0.3, 'shut, the pen is back in the hand', a.after);
-  check(b.reading, 'the pen may be in the left hand', b.reading);
-  is(b.over, 'jumps over 42', 'numbers too');
-  is(b.back, 'jumps over', 'a line to the left takes one back, however slow or long');
-  is(b.stop, 'so. ', 'two spaces make a full stop');
-  is(b.enter, 'a\n', 'down and left is a new line');
-  is([b.roof, b.capital], [true, 'Bes'], 'a line up makes the next one a capital; twice takes it back');
-  is([b.locked, b.caps], [true, ['HoYk', false]], 'two fingers tapped twice lock capitals, a line up then makes a small one');
-  is(b.tick, "don't, ", 'a comma becomes an apostrophe when a letter follows');
-  is(b.marks, 'so?!', 'question and exclamation mark');
-  is(b.quick, 'a lo', 'a swipe straight after a letter, and a letter begun beside the last');
-  is([b.dragged, b.inserted], [[0, 8], 'one two xthree'], 'two fingers move the pen along; it writes there');
-  is([b.over2, b.line, b.pinched], [[1, 3], 5, true], 'over the fold, and up a line');
-  is([b.tap, b.tapText], [[1, 0], ['ab', 'four five']], 'a tap puts the pen there and draws nothing');
-  check(b.aside < -150, 'the pen makes way for a turning page', b.aside);
-  is(b.turned, [1, 3, 5, true], 'then goes to where the writing ends; the corner is no letter');
-  is(c.none, [true, '|', 0], 'no pen, no writing');
-  check(c.on[2] === 1 && /of $/.test(c.on[0]) && c.on[1] === 'butttt'.slice(0, c.on[1].length), 'a full left page goes on to the right, taking the unfinished word along', c.on);
-  check(c.backOver[0] === 0 && c.backOver[2] === '', 'taken back, it returns to the left', c.backOver);
-  is([c.enterFull, c.stops], [[93, 'taken', 0], [93, 1]], 'with no room left the pen stops');
-  is(c.unbroken, 41, 'a word longer than a line is broken, not lost');
-  is(c.second, 'n', 'a second finger: the stroke is nothing, the letter before it stays');
-  is(c.shut, [false, 'm'], 'pinched shut, the letter just drawn is typed');
-  is(c.call, ['ok', 0, true], 'a phone call loses only the unfinished letter');
-  is([c.penLost, c.penless], [[false, true, 0], 'ok'], 'without the pen one goes on reading');
-  is(c.knocked, [false, 'ok', 0, 0, true], 'the book knocked away in the middle of a letter');
+  check(!a.after[0] && a.after[1] === 0 && a.after[2] && a.after[3] > 0.3 && !a.after[4], 'shut, the pen is back in the hand and the pad gone', a.after);
+  is(a.again, [true, 14, true], 'opened again, all is as it was');
+  is([b.reading, b.left], [true, true], 'the pen in the left hand, the pad on the left');
+  check(b.cut[0][0] >= 12 && b.cut[0][2] === 17 && b.cut[1] < 14, 'a stroke is cut at the edge of the pad', b.cut);
+  is(b.page, [0, 0, 0], 'the page itself takes nothing in write mode');
+  is([b.back, b.down, b.top, b.on, b.elsewhere], [17, 30, 4, 5, 5], 'two fingers on the pad move the pen any way, and only there');
+  is([b.line, b.fold, b.foldBack, b.clean], [13, 169, 168, 0], 'on over the end of a line and the fold, leaving nothing');
+  is(b.over, [5, true, 59, 6], 'moved back, it writes over what is there');
+  is(b.space, 2, 'moved on at once after a scribble, it leaves one cell free');
+  check(b.right === 169 && b.end[0] === 337 && b.end[1] && b.end[2] && b.end[3][0] >= 129, 'left page to right; in the last cell the pen stays and still writes', [b.right, b.end]);
+  check(b.aside > -200 && Math.abs(b.aside) > 150, 'the pen makes way for a turning page', b.aside);
+  is([b.turned, b.wrote, b.returned], [[1, 0], [1, true], [0, 30]], 'every pair of pages has its own cell');
+  is(c.none, [true, false, 0, false, 0], 'no pen, no writing');
+  is(c.mode, [true, false, 0], 'two fingers tapped twice: draw mode, no pad, and no ink from the fingers');
+  check(c.tip && Math.abs(c.across[0] - 60) < 3 && Math.abs(c.across[1] - 60) < 3 && c.across[2] === 147 && c.across[3] === 0, 'the pen follows the finger, also across the fold', [c.tip, c.across]);
+  check(c.clip[0][2] === 147 && Math.abs(c.clip[1] - 96) < 6, 'cut at the edge of the paper, and on when it comes back', c.clip);
+  is([c.corner, c.dot, c.turn, c.pair], [[0, true, true], 1, [1, 1], 1], 'right into the corners; a tap is a dot; pages still turn; two fingers draw nothing');
+  is([c.kept, c.back], [[true, true, false], [false, true, 7, 1]], 'the mode is kept while shut; tapped twice again the pad is back at its cell');
+  is(c.onPad, [true, 0, 3], 'tapped on the pad it leaves nothing');
+  check(c.second[0] > 8 && c.second[1] === 1, 'a second finger: a stroke well begun stays', c.second);
+  is(c.early, [0, 0], 'one just begun is none');
+  is([c.call, c.shut], [[true, 1, true, null], [false, true, 1, false]], 'a phone call, or pinched shut: what was put there stays');
+  is(c.penLost, [false, true, 0, false], 'without the pen one goes on reading');
+  is(c.knocked, [false, true, null, 0, true, false], 'the book knocked away in the middle of a stroke');
   check(c.quiet === 0 && c.loud > 0.01 && c.hush === 0, 'heard only while it writes', [c.quiet, c.loud, c.hush]);
-  check(c.swell === 'swell' && !c.leap.lost.length && c.leap.leap < 0.12, 'and all of it in the swell', [c.swell, c.leap]);
-  is([d.typed, d.more], ["Am I? Yes, 'tis me!  Ok", "Am I? Yes, 'tis me!  Ok\nm"], 'PC: typed as it is pressed; other keys and shortcuts do nothing');
-  check(d.up.includes('X') && d.at, 'PC: arrows move the pen', d);
-  is([d.still, d.penless], [[true, true, true], true], 'PC: nobody walks or mutes; without the pen nothing is typed');
+  check(c.swell[0] === 5 && c.swell[1][3] <= 21 && !c.leap.lost.length && c.leap.leap < 0.12, 'and all of it in the swell', [c.swell, c.leap]);
+  is([d.scribbled, d.space, d.arrows, d.up], [[true, 1], 2, 14, 1], 'PC: the mouse scribbles in the pad, Space and arrows move the pen');
+  is([d.nothing, d.drawing, d.drew, d.back], [[true, 1, false], [true, false], true, [false, 1]], 'PC: other keys do nothing, Tab switches modes');
+  is([d.still, d.penless], [[true, true, true], [false, 1]], 'PC: nobody walks or mutes; without the pen the keys do nothing');
+  if (process.env.SHOTS) await pictures(process.env.SHOTS);
   check(!errors.length, 'no errors', errors);
 } finally { await browser.close(); }
+
+/** Both modes, as a hand would fill them. */
+async function pictures(folder) {
+  const page = await boot(true, true);
+  await page.evaluate(() => {
+    const k = window.kit, R = k.t.sceneState.renderer, paint = R.render;
+    window.paint = (on) => { R.render = on ? paint : (scene, camera) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }; if (on) window.testClock.frame(); };
+    window.paint(false); k.stand(0.1, 2.4, 0, 0); k.sitToWrite();
+    const G = { h: [[[0.15, 0.05], [0.15, 0.95]], [[0.15, 0.6], [0.5, 0.42], [0.8, 0.6], [0.8, 0.95]]], e: [[[0.12, 0.65], [0.85, 0.62], [0.7, 0.42], [0.3, 0.42], [0.1, 0.65], [0.3, 0.92], [0.8, 0.88]]], l: [[[0.45, 0.05], [0.45, 0.85], [0.7, 0.95]]],
+      o: [[[0.5, 0.4], [0.15, 0.55], [0.2, 0.88], [0.6, 0.94], [0.88, 0.7], [0.5, 0.4]]], s: [[[0.8, 0.45], [0.35, 0.42], [0.2, 0.6], [0.75, 0.72], [0.7, 0.93], [0.15, 0.92]]], a: [[[0.8, 0.45], [0.3, 0.42], [0.1, 0.7], [0.35, 0.94], [0.8, 0.7]], [[0.8, 0.42], [0.8, 0.95]]],
+      H: [[[0.1, 0.05], [0.1, 0.95]], [[0.9, 0.05], [0.9, 0.95]], [[0.1, 0.5], [0.9, 0.5]]] };
+    for (const ch of 'Hello sea hello seashell') ch === ' ' ? k.drag(26, 0) : k.scribble(G[ch]);
+    k.stroke(G.h[1].map(k.on), 200, true);
+  });
+  await page.evaluate(() => window.paint(true)); await page.screenshot({ path: path.join(folder, 'write.png') });
+  await page.evaluate(() => { const k = window.kit; window.paint(false); k.up('pen'); k.run(700); k.pairTap(450); k.run(100);
+    k.stroke(Array.from({ length: 40 }, (q, i) => k.px(75 + 40 * Math.cos(i / 6.2), -20 + 40 * Math.sin(i / 6.2))), 900); k.stroke(Array.from({ length: 60 }, (q, i) => k.px(-120 + i * 4, 60 + 10 * Math.sin(i / 3))), 900); k.run(200); window.paint(true); });
+  await page.screenshot({ path: path.join(folder, 'draw.png') });
+}
 console.log(failed ? `\n${failed} WRITING CHECKS FAILED` : '\nALL WRITING CHECKS PASSED!');
 process.exit(failed ? 1 : 0);

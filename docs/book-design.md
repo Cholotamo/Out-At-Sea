@@ -1,8 +1,9 @@
 # Books: reading and writing
 
-Agreed 2026-12-28, built and accepted (v0.33.0 to v0.34.1).
+Reading agreed and accepted 2026-12-28 (v0.33.0 to v0.34.1). Writing reworked round scribbles in place of recognised
+letters, agreed 2026-12-29 (v0.39.0).
 
-The notebook opens before your eyes, its pages turn, and with the pen in the other hand you write in it by drawing letters.
+The notebook opens before your eyes, its pages turn, and with the pen in the other hand your own scribbles go into it.
 
 ## Opening and closing
 
@@ -20,73 +21,65 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 ## While reading
 
 - **The screen belongs to the book.** No walking, looking, grabbing or using. Two fingers never draw: pinched or
-  spread they are the push or pull, dragged they move the pen, whichever comes first, until lifted. They cancel a letter half drawn;
-  one already drawn is typed.
+  spread they are the push or pull, dragged on the writing pad they move the pen, whichever comes first, until lifted.
 - **The world goes on.** You sway, slide and are shoved, and hear everything. The book is carried with the head, so the swell never
-  spoils a letter. A book knocked from the hand, or a chair tipping over, ends reading; what is written stays.
+  spoils a scribble. A book knocked from the hand, or a chair tipping over, ends reading; what is written stays.
 - **The other hand keeps what it holds:** the lantern, to read by, or the pen. Take the pen before opening the book. If that is too
   slow on the phone, one gesture while reading could draw it from its pocket.
 - **The page is lit like everything else,** so a dark corner is harder to read in.
 
 ## The pages
 
-- **Drawn at 240 lines like everything else,** in a pixel font, square to the eye. That can be read, also in the swell.
+- **Drawn at 240 lines like everything else,** square to the eye. Small writing can be read, also in the swell.
 - **Two pages side by side,** for a phone held sideways. Held upright they are cut off at the sides; nothing is done about it, and
   nobody is told to turn the phone.
-- **40 pages, each a sheet of its own.** Text put in the middle never moves another page. A full left page goes on at the top of the
-  right one; when that is full the pen stops until the page is turned.
-- **Turning:** a finger on a bottom outer corner lifts the page and bends it along. Let go past halfway, or flicked, it falls over;
-  otherwise back. Right is forward, left is back. A stroke begun on a corner is never a letter. Works with the other hand full or empty.
+- **40 pages, each a sheet of its own.**
+- **Turning:** one finger swiped from beside the book, on either side: left is forward, right is back. The page goes along with
+  it. Let go past halfway, or flicked, it falls over; otherwise back. Works with the other hand full or empty. Until v0.39.0 a
+  finger on a bottom corner turned it; given up because one could not write or draw there.
+- Where the book fills the screen, the outer strip of the screen counts as beside it.
 
 - **Riffling:** up to four pages can be in the air at once, and one still falling can be caught again.
 - Each page has its number in the bottom outer corner, so that a blank book shows where you are.
 - The page that turns is a little darker while it stands on edge, or it could not be told from the one below.
 - It stays square and on whole lines of the picture, and moves by up to four of them with the boat. That is what keeps
-  letters clean: a page on half lines, or at a slant, breaks them up.
+  ink clean: a page on half lines, or at a slant, breaks them up.
 
 ## Writing
 
-- **A letter is drawn anywhere on the screen,** large, as ordinary printed letters in as many strokes as wanted. It is finished
-  after about half a second without a stroke, or at once when the next stroke starts well away.
-- **The pen is the text cursor.** Its tip rests where the next letter goes. While a letter is drawn it copies the finger in miniature
-  there, with a quiet scratching, and a faint trail shows under the finger. Recognised, the trail goes, the letter stands typed, and the pen moves along.
-- **The hand never leaves the pen.** The hand of the player's figure is on it as on anything held, wherever the pen goes.
-- **Moving the pen** (2026-12-28): drag with two fingers, along for signs, up and down for lines; or tap in the text to put it there, on
-  either page. Holding still and then sliding was tried first. No selecting, copying or undo.
-- **Capitals locked:** two fingers tapped twice, and again to end it. The page marks the place while it is on.
-- The pen leans towards the side of its hand, over the lines below and not over what is written. No pen: no cursor and no writing.
-- **The best guess is nearly always typed** (2026-12-28; first agreed was nothing when in doubt, which felt rough). Only what looks
-  like no letter at all fades.
+What the finger makes is what stands there. Until v0.39.0 drawn letters were recognised and typed in a font; that is gone, with
+its capitals, backspace and keyboard typing (last in v0.38.15).
 
-- **Turned to other pages,** the pen goes to where the writing there ends. While a page is in the air it waits beside the book.
-- **Moved past the end of the left page** it goes on to the right one, and back.
-- **Full:** at the end of a full left page the unfinished word goes along to the right one, if that is empty. Put in the middle
-  of a full page, or at the end of the right one, nothing is typed.
-- **Unfinished letters:** the first of two fingers draws nothing, but a letter already drawn is typed, also as the book is pinched shut.
+- **Ink is only added.** No backspace and no eraser: crossing out is more strokes.
+- **Two modes,** switched by tapping twice with two fingers anywhere. The book remembers which, also while shut.
+- **The hand never leaves the pen,** whose tip copies the finger on the page, with a quiet scratching. No pen: no pad and no writing.
+- **Two fingers leave no ink:** a stroke that a second finger or a phone call cuts short in its first 0.15 s is none. Any other stays as far as it went.
 
-### Letters
+### Write mode
 
-- **Only capitals are drawn, at any size, and typed small** (2026-12-28), unless a capital is asked for, below. First agreed was by
-  shape, and by size for look-alikes, and then either form; with a gesture for capitals the small forms only added look-alikes.
-- **I** is a bare upright line, or one with its two bars.
-- **Numbers** are told apart by their details: 1 with its diagonal tip, 0 with a dash through the middle, 5 with a
-  sharp corner and a flat top, 2 with a round top (Z has corners), 6 with a curved back.
-- **The sign before it settles what looks alike:** which letters go together in English, and numbers after numbers.
-- **Symbols:** comma, `?` and `!`. A comma with a letter straight after it turns into an apostrophe. No hyphen.
+- **A pad on the screen, a cell on the page.** The finger scribbles in the writing pad, fixed in the bottom corner on the side of
+  the pen's hand, beside the page. It lands small in the cell, which is outlined on the page. A box on the page to scribble in
+  directly was the first idea: as large as a finger needs, only some 30 would go on a page.
+- **Only what is in the pad counts.** A stroke is cut at its edge. The page itself takes nothing.
+- **The pad shows only the scribble being made,** not what already stands in the cell. (offered, not wanted)
+- **The pen goes on by itself** to the next cell, 0.6 s after the last stroke. Lifting the finger cannot be the sign: many letters take
+  more than one stroke. A tap is a dot.
+- **Cells are all the same size,** so that moving back lands right on what was written. 10 by 14 dots, 13 by 13 to a page
+  (`CELL` in `src/config/pen.js`), with one dot kept free between scribbles.
+- **Moving the pen:** two fingers dragged on the pad, any way, further for more cells. Along, it goes on over the ends of lines and the fold.
+  That is also how a space is made.
+- **The end:** the left page goes on to the right one. In the last cell of that the pen stays, and can still write there; pages are turned by hand.
+- **Each pair of pages keeps its own cell.** New ones begin at the top left.
 
-### Strokes that are no letters
+### Draw mode
 
-One stroke each. **A line along is a space or backspace however short, slow or bowed** (2026-12-28; it first had to be long, quick and
-straight, and was mostly missed): nothing else is only that. A very long one counts at once; a shorter one after 0.3 s, as it may be
-the bar of a T or E begun first. Drawn straight after a letter, it is a swipe if the letter makes clearly more sense without it.
+- No pad and no cell: the pen follows the finger anywhere on both pages, over the fold and into the corners. Only the outer edges cut it.
+- Back in write mode the cell is where it was.
 
-| Stroke | Does |
-| --- | --- |
-| Along, to the left | Backspace |
-| Along, to the right | Space |
-| A line up (an I is drawn down) | The next letter is a capital; again takes it back. With capitals locked, a small one |
-| Two spaces in a row | Full stop and a space |
-| Down and then left with a sharp corner, as on an Enter key | New line |
+### How it is kept
+
+A page is its grid of dots, 4 KB, however much is put on it. Strokes kept as points were asked for first, thinned out when the book shuts;
+with one colour of ink their order cannot be seen, so there is nothing to keep or to thin. The price: it cannot be played back or drawn sharper.
 
 ## The pen
 
@@ -95,16 +88,13 @@ as thin as it is, nobody would hit it.
 
 ## On PC
 
-Scrolling opens, shuts and pockets, as for the compass. Once open it stays in the hand without the mouse button, also after it is shut. Corners are dragged with the mouse. With the pen in the other hand you type on
-the keyboard, each key just itself (two spaces are two spaces), and the arrow keys move the pen; the mouse can draw letters too. While reading, keys do nothing else: M does not mute, WASD does not walk.
+Scrolling opens, shuts and pockets, as for the compass. Once open it stays in the hand without the mouse button, also after it is shut. Pages are
+dragged with the mouse from beside the book. The mouse scribbles in the pad too, the arrow keys and Space move the pen, and Tab switches
+modes. While reading, keys do nothing else: M does not mute, WASD does not walk.
 
 ## Kept or not
 
-Nothing is saved yet: a reload empties the notebook. The text is plain data per page, so that saving can be added. Lost overboard, the
-notebook comes back dry with its writing. A phone call loses only the unfinished letter.
-
-## Trying it out
-
-A throwaway test came first: is the text readable, and is handwriting understood? Both yes. Its last version is in commit f3d7679, `prototypes/book/`; it could also collect a player's own handwriting (Practice), if letters ever have to be learnt again.
+Nothing is saved yet: a reload empties the notebook. A page is plain data, so that saving can be added. Lost overboard, the
+notebook comes back dry with its writing.
 
 Later: saving, and printed books (a logbook, a manual), which read the same but cannot be written in.
