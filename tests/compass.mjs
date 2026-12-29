@@ -1,7 +1,7 @@
 /**
  * The compass: shut in its drawer and when carried, held up before the eyes and
  * open when pulled right in, pointing north from anywhere, steady while walking and
- * turning, shutting when turned away, lowered, let go or pocketed; against the built
+ * turning and leaning out over the rail, shutting when turned away, lowered, let go or pocketed; against the built
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
@@ -81,6 +81,10 @@ try {
     drop(); step(20); out.dropped = c.lid;
     h = take(); depth(h, 0.2); out.pocketed = t.pocketHeld(h); step(120); out.inPocket = { side: p.pocketedSide, lid: c.lid };
     t.retrievePocket(1, 'hold'); step(120); h = t.holdForProp(p); out.out = h && { ...seen(), lid: c.lid, depth: h.depth };
+    // 7. Leaning out over the high rail at the stern the hand's place is far from its aim: it faces the eye from there too.
+    stand(0, 11.5, Math.PI, 0.2); step(20); depth(take(), 0.2);
+    step(80, (i) => { l.pitch = 0.2 - 1.52 * i / 79; }); step(90);
+    out.rail = { ...seen(), lid: c.lid, peek: l.peek.by, held: !!t.holdForProp(p) };
     drop(); t.respawnProp(p); step(60); out.home = at().distanceTo(q0);
     return out;
   });
@@ -101,6 +105,8 @@ try {
   assert.ok(r.back.lid === 1 && r.back.off < 12 && r.little.lid === 1 && r.little.off > 5, `turned back it opens ${s([r.back, r.little])}`);
   assert.ok(r.dropped === 0 && r.pocketed && r.inPocket.side === 1 && r.inPocket.lid === 0 && r.home < 0.05, `shuts when let go or pocketed ${s([r.dropped, r.inPocket, r.home])}`);
   console.log('[PASS] Turned away, let go or pocketed it shuts; turned back or pulled in again it opens');
+  assert.ok(r.rail.held && r.rail.peek > 0.95 && r.rail.off < 10, `facing the eye over the rail ${s(r.rail)}`);
+  console.log('[PASS] Leaning out over the high rail it still faces you');
   assert.deepEqual(errors, []);
   console.log('\nALL COMPASS CHECKS PASSED!');
 } finally {

@@ -35,7 +35,7 @@ import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { lookDir } from "../player/eyes.js";
-import { handAim } from "../interaction/handPlace.js";
+import { handAim, handPlace } from "../interaction/handPlace.js";
 import { HAND_SPRING } from "./handPhysics.js";
 
 /** Out, from a hand or the sea. The oil stays as it was. */
@@ -137,14 +137,15 @@ function stepLighter(lighter, lantern) {
     or anywhere between, in m: looking at either will do. Too near or too far counts less
     than to the side, so that looking away is what parts them. */
 export function handOff(prop, lamp, hold, place) {
-  var look = lookDir(), goal = handGoal(prop, hold), to = new THREE.Vector3().copy(lamp.body.translation());
+  var look = lookDir(), goal = middleWith(handAim(hold), prop, hold), to = new THREE.Vector3().copy(lamp.body.translation());
   function flat(v) { return v.addScaledVector(look, (DRAW.deep - 1) * v.dot(look)); }
   var off = flat(goal.sub(place)), across = flat(to.sub(place));
   var along = Math.max(0, Math.min(1, off.dot(across) / (across.lengthSq() || 1)));
   return off.addScaledVector(across, -along).length();
 }
-function handGoal(prop, hold) {
-  return handAim(hold).sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
+/** Where its middle is with the grip at `grip`, which it changes. */
+function middleWith(grip, prop, hold) {
+  return grip.sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
 }
 
 /** How much of a held thing the lantern has, 0..1, for a hand `off` from its place. It goes
@@ -159,7 +160,7 @@ export function drawAt(off) {
 export function drawTo(prop, lamp, hold, via, amount) {
   if (amount <= 0) return;
   var v = prop.body.linvel(), w = lamp.body.linvel(), m = prop.mass * amount;
-  prop.body.addForceAtPoint(via.clone().sub(handGoal(prop, hold)).multiplyScalar(m * HAND_SPRING)
+  prop.body.addForceAtPoint(via.clone().sub(middleWith(handPlace(hold), prop, hold)).multiplyScalar(m * HAND_SPRING)
     .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
     prop.body.translation(), true);
 }

@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.4</div>
+      <div class="version" id="version">v0.38.5</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -15107,7 +15107,7 @@ three/build/three.module.js:
     var by = heldUpBy(hold);
     if (by <= 0) return quat;
     var x = new THREE.Vector3(1, 0, 0).applyQuaternion(cameraOrientationQuat());
-    var y = eyePos().sub(handAim(hold)).addScaledVector(x, hold.offsetLat / 2);
+    var y = eyePos().sub(handPlace(hold)).addScaledVector(x, hold.offsetLat / 2);
     x.set(0, 1, 0).applyQuaternion(cameraOrientationQuat());
     y.addScaledVector(x, hold.offsetVert / 2).normalize();
     x.addScaledVector(y, -x.dot(y)).normalize();
@@ -15244,7 +15244,7 @@ three/build/three.module.js:
     }
   }
   function handOff(prop, lamp2, hold, place2) {
-    var look = lookDir(), goal = handGoal(prop, hold), to = new THREE.Vector3().copy(lamp2.body.translation());
+    var look = lookDir(), goal = middleWith(handAim(hold), prop, hold), to = new THREE.Vector3().copy(lamp2.body.translation());
     function flat2(v) {
       return v.addScaledVector(look, (DRAW.deep - 1) * v.dot(look));
     }
@@ -15252,8 +15252,8 @@ three/build/three.module.js:
     var along = Math.max(0, Math.min(1, off2.dot(across) / (across.lengthSq() || 1)));
     return off2.addScaledVector(across, -along).length();
   }
-  function handGoal(prop, hold) {
-    return handAim(hold).sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
+  function middleWith(grip2, prop, hold) {
+    return grip2.sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
   }
   function drawAt(off2) {
     var t = Math.max(0, Math.min(1, (off2 - DRAW.full) / (DRAW.gone - DRAW.full)));
@@ -15263,7 +15263,7 @@ three/build/three.module.js:
     if (amount <= 0) return;
     var v = prop.body.linvel(), w = lamp2.body.linvel(), m = prop.mass * amount;
     prop.body.addForceAtPoint(
-      via.clone().sub(handGoal(prop, hold)).multiplyScalar(m * HAND_SPRING).add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
+      via.clone().sub(middleWith(handPlace(hold), prop, hold)).multiplyScalar(m * HAND_SPRING).add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
       prop.body.translation(),
       true
     );

@@ -89,4 +89,4 @@ Nothing else gets it (decided 2026-12-27): the fore hatch, the bunk, the table a
   first, then across (`overTheRail()`).
 - **Pointing is not having** (2026-12-29). Leaning out, the hand's place is up to 53 cm from its aim (at the stern; 19 amidships).
   Whatever took the one for the other went wrong only there: the pocket (S2 and S9 in [stress-cases.md](stress-cases.md)), the
-  compass's face. So `handPlace()` is the one to ask, and `handAim()` only for what is about the pointing.
+  compass's face (50 degrees off at the stern until v0.38.5; it still hangs shut there, 40 cm from the eyes). So `handPlace()` is the one to ask, and `handAim()` only for what is about the pointing.
