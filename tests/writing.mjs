@@ -76,7 +76,7 @@ try {
       k.stroke(k.SLASH[0].map(k.on)); k.run(60); o.waits = k.cell(); k.run(400); o.waits2 = k.cell(); k.run(200); o.goes = k.cell(); o.slash = [k.ink(0).n, k.box(0)];
       // Several strokes to one scribble; a tap is a dot; then the next cell.
       k.scribble([[[0.5, 0.3], [0.5, 0.95]], [[0.5, 0.05], [0.5, 0.05]]]); o.i = [k.cell(), k.box(0)];
-      k.off = 0; for (let i = 0; i < 12; i++) k.scribble([[[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]]); o.wrapped = [k.cell(), k.box(0)]; o.off = k.off; Object.assign(o, k.report());
+      k.off = 0; for (let i = 0; i < 17; i++) k.scribble([[[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]]); o.wrapped = [k.cell(), k.box(0)]; o.off = k.off; Object.assign(o, k.report());
       k.pinch(-120, 250); k.run(700); o.after = [k.book.reading, k.pen.up, k.held('pen'), k.toEye('pen'), k.pad().on];
       k.pinch(120, 300); k.run(900); o.again = [k.book.reading, k.cell(), k.ink(0).n > 100];
       return o;
@@ -88,13 +88,13 @@ try {
       // Off the pad's edge and back on it: cut there, and only what is inside.
       k.scribble([[[0.5, 0.5], [1.6, 0.5], [1.6, 0.9], [0.5, 0.9]]]); o.cut = [k.box(0), k.ink(0).n];
       k.clear(); k.stroke([k.px(-60, -40), k.px(-20, 30)]); k.tap({ x: k.px(60, 0)[0], y: k.px(60, 0)[1] }); k.run(700); o.page = [k.ink(0).n + k.ink(1).n, k.cell(), b.spread];
-      k.clear(20); k.drag(-22 * 3 - 4, 0); o.back = k.cell(); k.drag(0, 34); o.down = k.cell(); k.drag(0, -200); o.top = k.cell(); k.drag(26, 0); o.on = k.cell(); k.drag(-120, 0, [450, 100]); o.elsewhere = k.cell();
-      k.clear(12); k.drag(26, 0); o.line = k.cell(); k.clear(168); k.drag(26, 0); o.fold = k.cell(); k.drag(-26, 0); o.foldBack = k.cell(); o.clean = k.ink(0).n;
+      k.clear(24); k.drag(-22 * 3 - 4, 0); o.back = k.cell(); k.drag(0, 34); o.down = k.cell(); k.drag(0, -200); o.top = k.cell(); k.drag(26, 0); o.on = k.cell(); k.drag(-120, 0, [450, 100]); o.elsewhere = k.cell();
+      k.clear(17); k.drag(26, 0); o.line = k.cell(); k.clear(323); k.drag(26, 0); o.fold = k.cell(); k.drag(-26, 0); o.foldBack = k.cell(); o.clean = k.ink(0).n;
       // Over what stands there.
-      k.clear(5); k.scribble(k.SLASH); const one = k.ink(0).n; k.drag(-26, 0); o.over = [k.cell()]; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.over.push(k.ink(0).n > one + 4, k.box(0)[0], k.cell());
+      k.clear(5); k.scribble(k.SLASH); const one = k.ink(0).n; k.drag(-26, 0); o.over = [k.cell()]; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.over.push(k.ink(0).n > one + 3, k.box(0)[0], k.cell());
       // Moved before it was done: first the next cell, then one further.
       k.clear(); k.stroke(k.SLASH[0].map(k.on)); k.drag(26, 0); o.space = k.cell();
-      k.clear(168); k.scribble(k.SLASH); o.right = k.cell(); k.clear(337); k.scribble(k.SLASH); const full = k.ink(1).n; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.end = [k.cell(), k.ink(1).n > full, k.pad().on, k.box(1)];
+      k.clear(323); k.scribble(k.SLASH); o.right = k.cell(); k.clear(647); k.scribble(k.SLASH); const full = k.ink(1).n; k.scribble([[[0.05, 0.05], [0.95, 0.95]]]); o.end = [k.cell(), k.ink(1).n > full, k.pad().on, k.box(1)];
       // Each pair of pages has its own cell.
       const [x, y] = k.px(-190, 0); k.clear(30); k.stroke([[x, y], [x - 80, y]], 80); k.run(50); o.aside = pen.point.x; k.run(700); o.turned = [b.spread, k.cell()]; k.scribble(k.SLASH); o.wrote = [k.cell(), k.ink(2).n > 5];
       k.stroke([[x, y], [x + 80, y]], 80); k.run(700); o.returned = [b.spread, k.cell()];
@@ -150,21 +150,21 @@ try {
   check(a.pen[1] && a.book[1], 'pen and notebook are taken out of the drawer by finger, one in each hand', a);
   check(a.reading && a.up === 1 && a.pad[0] && a.pad[1] && !a.none, 'pulled in, the book opens, the pen comes to the page and the pad to its side', a);
   is([a.waits, a.waits2, a.goes], [0, 0, 1], 'the pen goes on 0.6 s after the last stroke');
-  check(a.slash[0] >= 10 && a.slash[0] <= 13 && a.slash[1].every((v, i) => Math.abs(v - [9, 9, 17, 21][i]) <= 1), 'a slanting stroke lands in its cell, one dot thick', a.slash);
-  check(a.i[0] === 2 && a.i[1][2] === 23, 'several strokes make one scribble', a.i);
-  check(a.wrapped[0] === 14 && a.wrapped[1][2] <= 138 && a.wrapped[1][3] > 23 && a.wrapped[1][3] <= 35, 'at the end of a line it goes on to the next', a.wrapped);
+  check(a.slash[0] >= 7 && a.slash[0] <= 9 && a.slash[1].every((v, i) => Math.abs(v - [9, 9, 14, 17][i]) <= 1), 'a slanting stroke lands in its cell, one dot thick', a.slash);
+  check(a.i[0] === 2 && a.i[1][2] === 19, 'several strokes make one scribble', a.i);
+  check(a.wrapped[0] === 19 && a.wrapped[1][2] <= 134 && a.wrapped[1][3] > 19 && a.wrapped[1][3] <= 27, 'at the end of a line it goes on to the next', a.wrapped);
   check(a.off < 0.02 && b.off < 0.02 && c.off < 0.02, "the figure's hand is on the pen all along, either hand", [a.off, b.off, c.off]);
   check(!a.lost.length && a.leap < 0.12 && !a.bad, 'nothing leaps or is lost', a);
   check(!a.after[0] && a.after[1] === 0 && a.after[2] && a.after[3] > 0.3 && !a.after[4], 'shut, the pen is back in the hand and the pad gone', a.after);
-  is(a.again, [true, 14, true], 'opened again, all is as it was');
+  is(a.again, [true, 19, true], 'opened again, all is as it was');
   is([b.reading, b.left], [true, true], 'the pen in the left hand, the pad on the left');
-  check(b.cut[0][0] >= 12 && b.cut[0][2] === 17 && b.cut[1] < 14, 'a stroke is cut at the edge of the pad', b.cut);
+  check(b.cut[0][0] >= 11 && b.cut[0][2] === 14 && b.cut[1] < 10, 'a stroke is cut at the edge of the pad', b.cut);
   is(b.page, [0, 0, 0], 'the page itself takes nothing in write mode');
-  is([b.back, b.down, b.top, b.on, b.elsewhere], [17, 30, 4, 5, 5], 'two fingers on the pad move the pen any way, and only there');
-  is([b.line, b.fold, b.foldBack, b.clean], [13, 169, 168, 0], 'on over the end of a line and the fold, leaving nothing');
-  is(b.over, [5, true, 59, 6], 'moved back, it writes over what is there');
+  is([b.back, b.down, b.top, b.on, b.elsewhere], [21, 39, 3, 4, 4], 'two fingers on the pad move the pen any way, and only there');
+  is([b.line, b.fold, b.foldBack, b.clean], [18, 324, 323, 0], 'on over the end of a line and the fold, leaving nothing');
+  is(b.over, [5, true, 44, 6], 'moved back, it writes over what is there');
   is(b.space, 2, 'moved on at once after a scribble, it leaves one cell free');
-  check(b.right === 169 && b.end[0] === 337 && b.end[1] && b.end[2] && b.end[3][0] >= 129, 'left page to right; in the last cell the pen stays and still writes', [b.right, b.end]);
+  check(b.right === 324 && b.end[0] === 647 && b.end[1] && b.end[2] && b.end[3][0] >= 128, 'left page to right; in the last cell the pen stays and still writes', [b.right, b.end]);
   check(b.aside > -200 && Math.abs(b.aside) > 150, 'the pen makes way for a turning page', b.aside);
   is([b.turned, b.wrote, b.returned], [[1, 0], [1, true], [0, 30]], 'every pair of pages has its own cell');
   is(c.none, [true, false, 0, false, 0], 'no pen, no writing');
@@ -174,14 +174,14 @@ try {
   is([c.corner, c.dot, c.turn, c.pair], [[0, true, true], 1, [1, 1], 1], 'right into the corners; a tap is a dot; pages still turn; two fingers draw nothing');
   is([c.kept, c.back], [[true, true, false], [false, true, 7, 1]], 'the mode is kept while shut; tapped twice again the pad is back at its cell');
   is(c.onPad, [true, 0, 3], 'tapped on the pad it leaves nothing');
-  check(c.second[0] > 8 && c.second[1] === 1, 'a second finger: a stroke well begun stays', c.second);
+  check(c.second[0] > 5 && c.second[1] === 1, 'a second finger: a stroke well begun stays', c.second);
   is(c.early, [0, 0], 'one just begun is none');
   is([c.call, c.shut], [[true, 1, true, null], [false, true, 1, false]], 'a phone call, or pinched shut: what was put there stays');
   is(c.penLost, [false, true, 0, false], 'without the pen one goes on reading');
   is(c.knocked, [false, true, null, 0, true, false], 'the book knocked away in the middle of a stroke');
   check(c.quiet === 0 && c.loud > 0.01 && c.hush === 0, 'heard only while it writes', [c.quiet, c.loud, c.hush]);
-  check(c.swell[0] === 5 && c.swell[1][3] <= 21 && !c.leap.lost.length && c.leap.leap < 0.12, 'and all of it in the swell', [c.swell, c.leap]);
-  is([d.scribbled, d.space, d.arrows, d.up], [[true, 1], 2, 14, 1], 'PC: the mouse scribbles in the pad, Space and arrows move the pen');
+  check(c.swell[0] === 5 && c.swell[1][3] <= 17 && !c.leap.lost.length && c.leap.leap < 0.12, 'and all of it in the swell', [c.swell, c.leap]);
+  is([d.scribbled, d.space, d.arrows, d.up], [[true, 1], 2, 19, 1], 'PC: the mouse scribbles in the pad, Space and arrows move the pen');
   is([d.nothing, d.drawing, d.drew, d.back], [[true, 1, false], [true, false], true, [false, 1]], 'PC: other keys do nothing, Tab switches modes');
   is([d.still, d.penless], [[true, true, true], [false, 1]], 'PC: nobody walks or mutes; without the pen the keys do nothing');
   if (process.env.SHOTS) await pictures(process.env.SHOTS);

@@ -64,8 +64,9 @@ its capitals, backspace and keyboard typing (last in v0.38.15).
 - **The pad shows only the scribble being made,** not what already stands in the cell. (offered, not wanted)
 - **The pen goes on by itself** to the next cell, 0.6 s after the last stroke. Lifting the finger cannot be the sign: many letters take
   more than one stroke. A tap is a dot.
-- **Cells are all the same size,** so that moving back lands right on what was written. 10 by 14 dots, 13 by 13 to a page
-  (`CELL` in `src/config/pen.js`), with one dot kept free between scribbles.
+- **Cells are all the same size,** so that moving back lands right on what was written. 7 by 10 dots, 18 by 18 to a page
+  (`CELL` in `src/config/pen.js`), with one dot kept free between scribbles: as small as the letters were before v0.39.0. 10 by 14
+  was tried first and felt too large (2026-12-29).
 - **Moving the pen:** two fingers dragged on the pad, any way, further for more cells. Along, it goes on over the ends of lines and the fold.
   That is also how a space is made.
 - **The end:** the left page goes on to the right one. In the last cell of that the pen stays, and can still write there; pages are turned by hand.

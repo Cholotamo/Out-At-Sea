@@ -109,7 +109,7 @@ body.reading #stage { cursor: default; }
 #writingPad {
   position: fixed; z-index: 4; pointer-events: none;
   right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(20px + var(--bottom-pad));
-  height: min(175px, 44vh); aspect-ratio: 9 / 13;   /* as its cell: CELL in config/pen.js, less a dot */
+  height: min(175px, 44vh); aspect-ratio: 6 / 9;   /* as its cell: CELL in config/pen.js, less a dot */
   background: rgba(10, 14, 15, 0.34);
   border: 2px solid rgba(232, 228, 216, 0.5);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.39.0</div>
+      <div class="version" id="version">v0.39.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14857,7 +14857,7 @@ three/build/three.module.js:
   var PEN_SPAWN = { drawer: "middle drawer", x: 0, z: -0.09, yaw: 1.8 };
   var PEN_POSE = {
     lean: { side: 0.52, up: -0.8, near: 0.32 },
-    rest: { x: 2, y: 9, over: 3 },
+    rest: { x: 1, y: 6, over: 3 },
     // lines from the corner of its cell, and above the paper
     aside: { x: 178, y: -45, over: 25 },
     // out of the way of a page that turns
@@ -14866,7 +14866,7 @@ three/build/three.module.js:
     upTime: 0.3
     // from the hand to the page, and back
   };
-  var CELL = { w: 10, h: 14 };
+  var CELL = { w: 7, h: 10 };
   CELL.cols = Math.floor((PAGE.w - 2 * PAGE.margin) / CELL.w);
   CELL.rows = Math.floor((PAGE.h - PAGE.margin - 14) / CELL.h);
   var WRITING = {

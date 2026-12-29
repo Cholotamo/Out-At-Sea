@@ -15,14 +15,14 @@ export var PEN_SPAWN = { drawer: "middle drawer", x: 0, z: -0.09, yaw: 1.8 };
 /** On the page: which way it leans from its point (to the side of its hand, up the page, towards you), and where it waits. */
 export var PEN_POSE = {
   lean: { side: 0.52, up: -0.8, near: 0.32 },
-  rest: { x: 2, y: 9, over: 3 },          // lines from the corner of its cell, and above the paper
+  rest: { x: 1, y: 6, over: 3 },          // lines from the corner of its cell, and above the paper
   aside: { x: 178, y: -45, over: 25 },    // out of the way of a page that turns
   follow: 0.035,                          // s behind what it writes
   upTime: 0.3                             // from the hand to the page, and back
 };
 
 /** The small spot on the page that the writing pad stands for, in dots. `cols`, `rows`: as many as a page has room for above its number. */
-export var CELL = { w: 10, h: 14 };
+export var CELL = { w: 7, h: 10 };
 CELL.cols = Math.floor((PAGE.w - 2 * PAGE.margin) / CELL.w);
 CELL.rows = Math.floor((PAGE.h - PAGE.margin - 14) / CELL.h);
 

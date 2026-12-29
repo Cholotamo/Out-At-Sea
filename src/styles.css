@@ -100,7 +100,7 @@ body.reading #stage { cursor: default; }
 #writingPad {
   position: fixed; z-index: 4; pointer-events: none;
   right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(20px + var(--bottom-pad));
-  height: min(175px, 44vh); aspect-ratio: 9 / 13;   /* as its cell: CELL in config/pen.js, less a dot */
+  height: min(175px, 44vh); aspect-ratio: 6 / 9;   /* as its cell: CELL in config/pen.js, less a dot */
   background: rgba(10, 14, 15, 0.34);
   border: 2px solid rgba(232, 228, 216, 0.5);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
