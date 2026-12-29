@@ -150,6 +150,7 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   - The hand does not turn with a thing that is turned in it. That looks fine.
   - The arms may pass through each other while the lantern in the other hand is lit or filled, looking down or up.
   - The crate held overhead stretches one arm to 1.1 m (an arm is 0.63).
+  - Going out over the low rail with a mug held close, hand and mug dip 3 to 4 cm into the cap for about 0.13 s (v0.38.15; left, agreed 2026-12-29).
   - Found by the wider test (v0.37.2): looking up
     while wiping something about or with both hands up close take an arm across the chest; and taking
     out with the left hand, or carrying the lantern in it, while the right holds a low drawer brings it 11 cm from the face.
