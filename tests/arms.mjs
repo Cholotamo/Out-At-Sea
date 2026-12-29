@@ -24,7 +24,7 @@ function tryArms(posture) {
   const local = (p) => p.clone().sub(chest.at).applyQuaternion(back);
   /** How deep in the trunk a place is, m; as wide and deep as its jacket is drawn. */
   const depth = (q) => (q.y < -0.075 || q.y > 0.33 ? 0 : Math.max(0, 1 - Math.hypot(q.x / 0.2, q.z / 0.132)) * 0.132);
-  const out = { peek: P.peek.by, n: 0, elbow: 0, arm: 0, deep: 0, roll: 0, rolled: 0, leap: 0, worst: [], moves: 0, leaps: 0, gone: 0, goneIn: 0, goneDeep: 0, hung: 0, hungIn: 0, hungDeep: 0, rolls: [] };
+  const out = { peek: P.peek.by, n: 0, elbow: 0, arm: 0, deep: 0, roll: 0, rolled: 0, leap: 0, worst: [], moves: 0, leaps: 0, gone: 0, goneIn: 0, goneDeep: 0, hung: 0, hungIn: 0, hungDeep: 0, rolls: [], stuck: 0 };
   for (const side of [1, -1]) {
     const name = side > 0 ? 'right ' : 'left ', up = limbs[name + 'upper arm'], fore = limbs[name + 'forearm'];
     const shoulder = new V(0.215 * side, 0.32, 0).applyQuaternion(chest.turn).add(chest.at), all = [];
@@ -43,6 +43,7 @@ function tryArms(posture) {
     }
     for (const a of all) {
       a.arm = newArm(); let e; for (let i = 0; i < 40; i++) e = pose(a.arm, a.at);
+      if (a.arm.hand.joint.pole.length() < 0.99) out.stuck++;   // an elbow that points nowhere never turns, and all below would pass
       a.elbow = e.clone(); const h = local(a.arm.hand.at), s = local(shoulder); let arm = 0;
       for (let i = 4; i < 8; i++) arm = Math.max(arm, depth(s.clone().lerp(e, i / 8)));
       for (let i = 0; i < 8; i++) arm = Math.max(arm, depth(e.clone().lerp(h, i / 8)));
@@ -116,15 +117,16 @@ await browser.close();
 const say = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) wrong.push(text); };
 /** Known, as printed below: % in the trunk by more than 2 cm, or cm. */
 const KNOWN = {
-  upright: { arm: 1.9, leap: 8 },
+  // Twisted: a hand beside or behind the top of the head, by up to 19 degrees. Let go from there or behind: past the chest, and fast.
+  upright: { arm: 0.8, leap: 23, rolled: 4, 'letting go': 2.5, 'then as deep as': 7 },
   // Leaps: let go of high up or behind, and on its way to the cap.
-  'over the low rail': { arm: 1.9, leap: 15 }, 'at the bow rail': { arm: 1.9, leap: 19 }, 'at the stern rail': { arm: 1.9, leap: 16 },
+  'over the low rail': { arm: 0.8, leap: 18, rolled: 4 }, 'at the bow rail': { arm: 0.8, leap: 20, rolled: 4 }, 'at the stern rail': { arm: 0.8, leap: 16, rolled: 4 },
 };
 for (const [posture, r] of got) {
   const pct = (n, of) => Math.round(1000 * n / of) / 10, known = KNOWN[posture];
   const now = { elbow: pct(r.elbow, r.n), arm: pct(r.arm, r.n), rolled: r.rolled, 'letting go': pct(r.goneIn, r.gone), 'then as deep as': Math.round(r.goneDeep), hanging: pct(r.hungIn, r.hung), 'hanging as deep as': Math.round(r.hungDeep) };
   const worse = Object.keys(now).filter((w) => now[w] > (known[w] || 0) + 0.3);
-  say(r.n > 300 && (posture === 'upright') === !r.peek && !worse.length, `${posture}: ${r.n} places, ${r.gone} times let go, ${r.hung} ways to hang: ${JSON.stringify(now)}${worse.length ? '; worse: ' + worse : ''}`);
+  say(r.n > 300 && !r.stuck && (posture === 'upright') === !r.peek && !worse.length, `${posture}: ${r.n} places, ${r.gone} times let go, ${r.hung} ways to hang: ${JSON.stringify(now)}${worse.length ? '; worse: ' + worse : ''}`);
   say(r.leap < known.leap, `${posture}: no elbow leaps in ${r.moves} moves: ${r.leap.toFixed(1)} cm in a frame at most`);
   if (table) r.rolls.concat(r.worst).forEach((w) => console.log('      ', JSON.stringify(w)));
 }

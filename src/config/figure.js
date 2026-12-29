@@ -379,7 +379,7 @@ export var PLAYER_FIGURE = {
   airStretch: 1.04,      // a foot in the air comes along once its leg is this long
   railUp: 0.3, railBack: 0.35, railRate: 30, railHeels: 6,   // out of the rail at most, 1/s, and rad its heels come up per metre of that
   ontoCap: 0.3,          // s in which the elbow of a hand coming to rest on the cap is over that too
-  elbowOver: [1, 0.1],   // the way the elbow points of an arm reaching out over the rail, from the chest: aside, up
+  elbowOverRail: [1, 0.1],   // the way the elbow points of an arm reaching out over the rail, from the chest: aside, up
   armThick: 0.06,        // an arm lying on the cap: its middle is this far off it
   // Sitting (docs/sitting-design.md). From the middle of the seat, the way it faces.
   sitHip: 0.62, sitBack: 0.05,            // its hips: over the floor, and behind that

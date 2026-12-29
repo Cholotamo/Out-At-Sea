@@ -79,8 +79,8 @@ function nearest() {
 }
 
 /**
- * How much (0..1) an arm that holds something out over the rail has to bend upwards to pass over the cap,
- * not through it: whether the straight line from `shoulder` to `hand` would touch it.
+ * How much (0..1) an arm that holds something reaches out over the rail, so that its elbow belongs at its side, clear of the cap:
+ * whether the straight line from `shoulder` to `hand` would touch it.
  */
 export function overTheEdge(shoulder, hand) {
   var s = atRail(shoulder), h = atRail(hand), low = -1;

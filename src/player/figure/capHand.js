@@ -12,8 +12,8 @@ import { player } from "../../state/player.js";
 import { bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../../world/hull.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../../physics/boatPhysics.js";
 import { changed } from "./hands.js";
-import { outOfTrunk, possibleElbow } from "./joints.js";
-import { bend, FOREARM, UPPER_ARM } from "./limbs.js";
+import { plantArm } from "./joints.js";
+import { FOREARM, UPPER_ARM } from "./limbs.js";
 import { smooth } from "./steps.js";
 import { keepOutOfWalls } from "./walls.js";
 
@@ -53,7 +53,7 @@ function capPoint(s, over) {
 function capUnder(at) {
   var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
   var past = -CAP_HALF - insideBulwark(p.x, p.z);
-  return at.y + railTopNear(p.x, p.z) + C.elbowOver - p.y - 2 * Math.max(0, past);
+  return at.y + railTopNear(p.x, p.z) + C.elbowHigh - p.y - 2 * Math.max(0, past);
 }
 /** Which way that elbow would rather point, seen facing the rail: inboard, a little outwards, and down onto the cap. */
 function capElbow(out, side) { return out.set(C.elbow.aside * side, C.elbow.up, C.elbow.back); }
@@ -128,21 +128,17 @@ function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
   e.lerp(to, 1 - Math.exp(-dt * C.elbowEase));
   keepOutOfWalls(e);
   // Up onto the cap no sooner than the hand is.
-  e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth(1 - (capUnder(hand) - C.elbowOver - hand.y) / 0.15);
+  e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth(1 - (capUnder(hand) - C.elbowHigh - hand.y) / 0.15);
 }
 
-/** That arm, once its hand is placed (`hand.at`), from `socket` (joints.js). `square`: the way the chest faces the rail. */
-export function poseCapArm(hand, upper, fore, socket, square, dt) {
-  var shoulder = socket.at, chestTurn = socket.chest.turn, sea = new V(0, 0, -1).applyAxisAngle(UP, square), aside = new V(hand.side, 0, 0).applyAxisAngle(UP, square);
-  var wish = capElbow(new V(), hand.side).applyAxisAngle(UP, square).normalize(), hang = smooth(hand.cap.hang);
-  hand.pole.applyQuaternion(chestTurn).lerp(wish, 1 - Math.exp(-dt * P.elbowRate * 4)).applyQuaternion(chestTurn.clone().invert());
-  settleElbow(hand.elbow, shoulder, hand.at, wish, sea, aside, hang, smooth(hand.t / P.ontoCap), dt);
+/** That arm, once its hand is placed (`hand.at`); `arm`: see joints.js. `square`: the way the chest faces the rail. */
+export function poseCapArm(hand, arm, square, dt) {
+  var sea = new V(0, 0, -1).applyAxisAngle(UP, square), aside = new V(hand.side, 0, 0).applyAxisAngle(UP, square);
+  var ease = capElbow(new V(), hand.side).applyAxisAngle(UP, square).normalize(), hang = smooth(hand.cap.hang);
+  settleElbow(hand.elbow, arm.at, hand.at, ease, sea, aside, hang, smooth(hand.t / P.ontoCap), dt);
   // On top, palm down whichever way the arm lies: the thumb towards the other hand, ahead on an arm out to its
   // side. Over the edge, palm against the ship: the thumb up.
   var thumb = new V().crossVectors(UP, _v.copy(hand.at).sub(hand.elbow).normalize()).multiplyScalar(hand.side)
     .addScaledVector(aside, -0.3).lerp(UP, hang);
-  possibleElbow(hand.elbow, P.elbowSpin * dt, socket, hand.at, P.rollPlanted * smooth(player.peek.by * 2 - 1));
-  outOfTrunk(hand.elbow, socket);
-  bend(upper, fore, shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, wish.negate(), thumb);
-  hand.capped = true;
+  plantArm(arm, hand, P.rollPlanted * smooth(player.peek.by * 2 - 1), ease.negate(), thumb, dt);
 }

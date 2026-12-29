@@ -36,7 +36,7 @@ export var PEEK = {
   // lifted, to land as far ahead. One hand at a time.
   handOff: 0.15, handTime: 0.26, handLift: 0.06,
   handLong: 3,                         // a longer move takes longer, by this share for every metre over 20 cm
-  elbowOver: 0.05, elbowEase: 18,      // its elbow: this high over the cap; 1/s, trailing into place
+  elbowHigh: 0.05, elbowEase: 18,      // its elbow: this high over the cap; 1/s, trailing into place
   elbowFirm: 0.16,                     // hand at least this far from the shoulder: it bends square to the line between them
   elbowInside: 0.08,                   // and at least this far inboard of the hand
   restReach: 0.6,                      // from the shoulder at most

@@ -8,6 +8,7 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
 
 - All of an arm is in `arm.js`: say where the hand goes (`hand.grip`), as `restOnThigh()` does. The elbow then follows by itself,
   within what a shoulder allows and out of walls. Setting an arm's angles directly skips all that.
+- Shoulder and elbow are `joints.js`: it takes the hand's place and the way the elbow would like to point, and does the rest in the right order.
 - If the elbow should point some way of its own, say so in `elbowWish()`, **from the chest**, not the world (`elbowHeld` is an example).
 - `npm run test:arms` tries thousands of places for a hand around the body in each posture: look there first whether a new one is asking for trouble.
 - Only elbows are looked after. Knees, neck, wrists and spine have no such limit: look at them with `?body=1`.
@@ -84,15 +85,16 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   counts as a wall does, for the elbow, the arm on both sides of it and an empty hand; if there is no way round, the shoulder keeps its limit and the bones
   stretch: **a stretched arm shows less than an elbow in the chest.** Nearly all of it was empty arms, letting go or hanging beside a chest that turned.
   A rule, not physics: arms that push off a body would jitter. A forearm that must cross the chest to the hand still may.
-- **Out over the rail the elbow points out to the side of the chest** (v0.38.12, `elbowOver`), and turns with it. It used to point out and up from the
+- **Out over the rail the elbow points out to the side of the chest** (v0.38.12, `elbowOverRail`), and turns with it. It used to point out and up from the
   rail; looking to the other side that was behind the arm, as far one way round as the other, so the elbow flipped over the top, up by the face, and back.
   Turned down: letting it hang with the rail as an obstacle. Bent over, down is inboard, into the cap, and it flipped more.
-- **An elbow that can get there neither way round stays where it can be** (v0.38.11, `swingElbow()`). Something held out over the low rail, looking down
+- **An elbow that can get there neither way round stays where it can be** (v0.38.11, `swing()` in `joints.js`). Something held out over the low rail, looking down
   and to the other side: it pushed against the shoulder's limit every frame and hung there twisted, up to 143°. Neck and head count as in the way
   too (`head`), for the elbow's choice only: the place it wanted was at the throat, and so were most elbows across the chest with book and pen.
 - **A shoulder slides after its hand,** up to 8 cm up and forward, like a real one (agreed 2026-12-29, v0.38.10, `slideShoulder()`). It begins a little before
   the arm is straight, and fades out for a hand on the other side: there it folded the upper arm across the chest. Only of an arm that holds or throws: hands on the rail were tuned by eye and stay as they are. What is held still goes by the unslid
   shoulder, so first person does not notice, and hand and shoulder do not run after each other. The top of the sleeve stays on the chest, or the arm comes off the jacket.
+  So looking down with something held out the elbow stays bent, about 45°; over the rail up to 90°, as the hand is lifted to clear the edge ([peek-design.md](peek-design.md)). Seen and left so (2026-12-29).
 - **Letting go, a hand comes down in front of its shoulder,** not through it, and the elbow eases to where it swings.
 - **With its hand up before its face the elbow goes out and forward, not back** (v0.37.1, `elbowUp`). An elbow that wants down and
   back is right for carrying, but up there that is the way away from the hand: what was left of it put the upper arm across the

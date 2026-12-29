@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.12</div>
+      <div class="version" id="version">v0.38.13</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -10530,7 +10530,7 @@ three/build/three.module.js:
     handLift: 0.06,
     handLong: 3,
     // a longer move takes longer, by this share for every metre over 20 cm
-    elbowOver: 0.05,
+    elbowHigh: 0.05,
     elbowEase: 18,
     // its elbow: this high over the cap; 1/s, trailing into place
     elbowFirm: 0.16,
@@ -12740,7 +12740,7 @@ three/build/three.module.js:
     // out of the rail at most, 1/s, and rad its heels come up per metre of that
     ontoCap: 0.3,
     // s in which the elbow of a hand coming to rest on the cap is over that too
-    elbowOver: [1, 0.1],
+    elbowOverRail: [1, 0.1],
     // the way the elbow points of an arm reaching out over the rail, from the chest: aside, up
     armThick: 0.06,
     // an arm lying on the cap: its middle is this far off it
@@ -12819,7 +12819,7 @@ three/build/three.module.js:
     "right foot",
     "left foot"
   ];
-  var _q$f = new THREE.Quaternion(), _p$c = new THREE.Quaternion();
+  var _q$f = new THREE.Quaternion(), _p$d = new THREE.Quaternion();
   function addLoop(motion, loop, phase, weight) {
     if (weight < 1e-3) return;
     var frames2 = loop.frames, at = phase % 1 * frames2.length, i = Math.floor(at), u = at - i;
@@ -12829,8 +12829,8 @@ three/build/three.module.js:
     ORDER.forEach(function(name, k) {
       var sum = motion.turns[name], j = 2 + 4 * k;
       _q$f.set(a[j], a[j + 1], a[j + 2], a[j + 3]);
-      _p$c.set(b[j], b[j + 1], b[j + 2], b[j + 3]);
-      _q$f.slerp(_p$c, u);
+      _p$d.set(b[j], b[j + 1], b[j + 2], b[j + 3]);
+      _q$f.slerp(_p$d, u);
       var w = _q$f.x * sum.x + _q$f.y * sum.y + _q$f.z * sum.z + _q$f.w * sum.w < 0 ? -weight : weight;
       sum.set(sum.x + _q$f.x * w, sum.y + _q$f.y * w, sum.z + _q$f.z * w, sum.w + _q$f.w * w);
     });
@@ -12892,7 +12892,7 @@ three/build/three.module.js:
   var RISES = { front: LOOPS.front, back: LOOPS.back, side: LOOPS.side };
   var UP$e = new THREE.Vector3(0, 1, 0), RIGHT$1 = new THREE.Vector3(1, 0, 0);
   var DOWN$2 = new THREE.Vector3(0, -1, 0), OUT = new THREE.Vector3(0, 0, 1);
-  var _q$d = new THREE.Quaternion(), _p$b = new THREE.Quaternion(), _v$e = new THREE.Vector3(), _hips$1 = new THREE.Vector3();
+  var _q$d = new THREE.Quaternion(), _p$c = new THREE.Quaternion(), _v$e = new THREE.Vector3(), _hips$1 = new THREE.Vector3();
   function newMotion() {
     var turns = {};
     ORDER.forEach(function(name) {
@@ -12934,8 +12934,8 @@ three/build/three.module.js:
     ORDER.forEach(function(limb, k) {
       var j = 3 + 4 * (mirror ? OTHER[k] : k);
       _q$d.set(a[j], a[j + 1] * s, a[j + 2] * s, a[j + 3]);
-      _p$b.set(b[j], b[j + 1] * s, b[j + 2] * s, b[j + 3]);
-      m.from[k].copy(m.turns[limb].copy(_q$d).slerp(_p$b, u));
+      _p$c.set(b[j], b[j + 1] * s, b[j + 2] * s, b[j + 3]);
+      m.from[k].copy(m.turns[limb].copy(_q$d).slerp(_p$c, u));
     });
     return _hips$1.set((a[0] + (b[0] - a[0]) * u) * s, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
   }
@@ -13556,7 +13556,7 @@ three/build/three.module.js:
   }
   var X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), DOWN$1 = new THREE.Vector3(0, -1, 0), UP$b = new THREE.Vector3(0, 1, 0);
   var SHOULDER$1 = { x: 0.215, y: 0.13 }, UPPER = 0.29, LOWER = 0.37;
-  var _q$9 = new THREE.Quaternion(), _p$a = new THREE.Quaternion(), _best = new THREE.Quaternion(), _chest = new THREE.Quaternion(), _body = new THREE.Quaternion();
+  var _q$9 = new THREE.Quaternion(), _p$b = new THREE.Quaternion(), _best = new THREE.Quaternion(), _chest = new THREE.Quaternion(), _body = new THREE.Quaternion();
   var _v$a = new THREE.Vector3(), _to$3 = new THREE.Vector3(), _dir$2 = new THREE.Vector3(), _pole = new THREE.Vector3(), _hold = new THREE.Vector3();
   var _x$1 = new THREE.Vector3(), _y$2 = new THREE.Vector3(), _z$2 = new THREE.Vector3(), _m$4 = new THREE.Matrix4();
   function nurse(figure) {
@@ -13591,7 +13591,7 @@ three/build/three.module.js:
       _to$3.copy(sore.at).addScaledVector(sore.out, 0.04);
       _to$3.x += hand.off;
       _to$3.y += 0.015 * Math.sin(figure.pain.clock * 8);
-      _to$3.applyQuaternion(_body).add(b).sub(c).applyQuaternion(_p$a.copy(_chest).invert());
+      _to$3.applyQuaternion(_body).add(b).sub(c).applyQuaternion(_p$b.copy(_chest).invert());
       var side2 = i ? -1 : 1, most = _to$3.x * side2 > 0.02 ? 0.2 : _to$3.y > 0.12 ? 0.06 : -0.04, close2 = _to$3.z <= most;
       _to$3.z = Math.min(_to$3.z, most);
       if (close2) grip(figure.byName[HANDS[i] + "forearm"], limb, _dir$2.copy(_to$3).applyQuaternion(_chest).add(c), hand.w * figure.brace);
@@ -13632,11 +13632,11 @@ three/build/three.module.js:
       _z$2.copy(_dir$2).multiplyScalar(far).addScaledVector(_y$2, -UPPER).normalize();
       var angle = Math.acos(Math.max(-1, Math.min(1, _z$2.dot(_y$2)))), inside2 = Math.max(0, 0.05 - _y$2.x * side2) + Math.max(0, _y$2.z - 0.6);
       _z$2.addScaledVector(_y$2, -_z$2.dot(_y$2)).normalize().negate();
-      _p$a.setFromUnitVectors(DOWN$1, _y$2);
+      _p$b.setFromUnitVectors(DOWN$1, _y$2);
       _y$2.negate();
       _x$1.crossVectors(_y$2, _z$2);
       _q$9.setFromRotationMatrix(_m$4.makeBasis(_x$1, _y$2, _z$2));
-      var cost2 = _q$9.angleTo(_p$a) + 4 * inside2 + 0.1 * Math.abs(i);
+      var cost2 = _q$9.angleTo(_p$b) + 4 * inside2 + 0.1 * Math.abs(i);
       if (cost2 < best) {
         best = cost2;
         bend2 = angle;
@@ -13646,7 +13646,7 @@ three/build/three.module.js:
     _best.premultiply(turns.chest);
     var name = side2 > 0 ? "right " : "left ";
     turns[name + "upper arm"].slerp(_best, part2);
-    turns[name + "forearm"].slerp(_best.multiply(_p$a.setFromAxisAngle(X, bend2)), part2);
+    turns[name + "forearm"].slerp(_best.multiply(_p$b.setFromAxisAngle(X, bend2)), part2);
   }
   function stepCurl(figure, weight, able) {
     var N2 = FIGURE_NURSE, pain = figure.pain, down = pain.down, pelvis2 = figure.byName.pelvis, chest2 = figure.byName.chest;
@@ -13899,7 +13899,7 @@ three/build/three.module.js:
     });
   }
   var UP$9 = new THREE.Vector3(0, 1, 0);
-  var _q$7 = new THREE.Quaternion(), _p$9 = new THREE.Quaternion();
+  var _q$7 = new THREE.Quaternion(), _p$a = new THREE.Quaternion();
   var _v$8 = new THREE.Vector3(), _w$3 = new THREE.Vector3(), _at$1 = new THREE.Vector3(), _turn$5 = new THREE.Vector3();
   function onFloor(hips) {
     var under = floorBelow(hips, 1);
@@ -14025,7 +14025,7 @@ three/build/three.module.js:
     [pelvis2, figure.byName.chest].forEach(function(limb) {
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var r = limb.body.rotation(), w = limb.body.angvel(), b = boatState.angVel;
-      wantedInWorld(figure, limb, _q$7).multiply(_p$9.set(-r.x, -r.y, -r.z, r.w));
+      wantedInWorld(figure, limb, _q$7).multiply(_p$a.set(-r.x, -r.y, -r.z, r.w));
       var half = Math.acos(Math.min(1, Math.abs(_q$7.w))), sin = Math.max(1e-4, Math.sin(half));
       worst = Math.max(worst, 2 * half);
       _turn$5.set(_q$7.x, _q$7.y, _q$7.z).multiplyScalar((_q$7.w < 0 ? -1 : 1) * 2 * half / sin * R.turn);
@@ -14080,7 +14080,7 @@ three/build/three.module.js:
     var isSteady = Math.hypot(slipX, slipZ) < G.steadySpeed && past < reach2;
     figure.calm = isSteady ? figure.calm + PHYS_DT : 0;
     if (figure.calm > G.recover) figure.stagger = 0;
-    if (figure.step) swing(figure, G);
+    if (figure.step) swing$1(figure, G);
     if (!figure.step && figure.motion.legs > 0.3) carryFeet(figure, height);
     else figure.carry[0] = figure.carry[1] = 0;
     if (!figure.step && feet.length === 2 && figure.brace === 1) {
@@ -14179,7 +14179,7 @@ three/build/three.module.js:
     figure.steps++;
     if (catching) figure.stagger++;
   }
-  function swing(figure, G) {
+  function swing$1(figure, G) {
     var step = figure.step, foot2 = step.foot.body;
     step.t += PHYS_DT / step.time;
     var u = Math.min(1, step.t), ease = u * u * (3 - 2 * u);
@@ -14265,7 +14265,7 @@ three/build/three.module.js:
   }
   var STOOD = 0.98;
   var UP$8 = new THREE.Vector3(0, 1, 0);
-  var _up = new THREE.Vector3(), _spine = new THREE.Vector3(), _turn$4 = new THREE.Vector3(), _side = new THREE.Vector3(), _q$5 = new THREE.Quaternion(), _p$8 = new THREE.Quaternion();
+  var _up = new THREE.Vector3(), _spine = new THREE.Vector3(), _turn$4 = new THREE.Vector3(), _side = new THREE.Vector3(), _q$5 = new THREE.Quaternion(), _p$9 = new THREE.Quaternion();
   function stepBalance(figure) {
     var B = FIGURE_BRACE, pelvis2 = figure.byName.pelvis, chest2 = figure.byName.chest;
     figure.daze = Math.max(0, figure.daze - PHYS_DT);
@@ -14367,7 +14367,7 @@ three/build/three.module.js:
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var w = limb.body.angvel(), b = boatState.angVel, r = limb.body.rotation();
       _turn$4.crossVectors(upOf(limb, _up), UP$8).multiplyScalar(S.turn * (1 - sure));
-      wantedInWorld(figure, limb, _q$5).multiply(_p$8.set(-r.x, -r.y, -r.z, r.w));
+      wantedInWorld(figure, limb, _q$5).multiply(_p$9.set(-r.x, -r.y, -r.z, r.w));
       var half = Math.acos(Math.min(1, Math.abs(_q$5.w))), sin = Math.max(1e-4, Math.sin(half));
       var pull = (_q$5.w < 0 ? -1 : 1) * 2 * half / sin * M.turn * sure, slow2 = mix2(S.turnDrag, M.turnDrag);
       _turn$4.x += _q$5.x * pull - (w.x - b.x) * slow2;
@@ -14765,16 +14765,16 @@ three/build/three.module.js:
     mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), prop.boundRadius * 2);
     prop.skin = { mesh, rest };
   }
-  var _inv = new THREE.Quaternion(), _p$7 = new THREE.Vector3(), _v$4 = new THREE.Vector3();
+  var _inv = new THREE.Quaternion(), _p$8 = new THREE.Vector3(), _v$4 = new THREE.Vector3();
   function syncSkin(prop, alpha) {
     if (!prop.skin) return;
     var pieces = prop.pieces, blend = prop.tuning.floppy.blend;
     var rest = prop.skin.rest, attr = prop.skin.mesh.geometry.attributes.position, out = attr.array;
     _inv.copy(prop.group.quaternion).invert();
     var mats = pieces.map(function(piece) {
-      _p$7.lerpVectors(piece.prevPos, piece.currPos, alpha).sub(prop.group.position).applyQuaternion(_inv);
+      _p$8.lerpVectors(piece.prevPos, piece.currPos, alpha).sub(prop.group.position).applyQuaternion(_inv);
       var q = new THREE.Quaternion().copy(piece.prevQuat).slerp(piece.currQuat, alpha).premultiply(_inv);
-      return { q, p: _p$7.clone() };
+      return { q, p: _p$8.clone() };
     });
     for (var i = 0; i < rest.length; i += 3) {
       var x = rest[i], k = 0;
@@ -24927,7 +24927,7 @@ three/build/three.module.js:
     f.hips = view2 + clamp(wrap(f.hips - view2), -most, most);
   }
   var V$9 = THREE.Vector3, Q$2 = THREE.Quaternion;
-  var _look = new THREE.Euler(0, 0, 0, "YXZ"), _q$4 = new Q$2(), _p$6 = new V$9();
+  var _look = new THREE.Euler(0, 0, 0, "YXZ"), _q$4 = new Q$2(), _p$7 = new V$9();
   var off = new V$9(), turn$1 = new Q$2();
   function noteFace(head2) {
     off.set(0, NECK_TO_EYES.up, -0.09).applyQuaternion(head2.turn).add(head2.at).add(playerFeetWorld()).sub(viewPos());
@@ -24954,8 +24954,8 @@ three/build/three.module.js:
     return true;
   }
   function heldPoint(prop, local, out) {
-    var held = bodyPlace(prop, _p$6, _q$4);
-    return out.copy(local).multiply(prop.group.scale).applyQuaternion(held ? _q$4 : prop.group.quaternion).add(held ? _p$6 : prop.group.position);
+    var held = bodyPlace(prop, _p$7, _q$4);
+    return out.copy(local).multiply(prop.group.scale).applyQuaternion(held ? _q$4 : prop.group.quaternion).add(held ? _p$7 : prop.group.position);
   }
   function drawAsHeld(draw2) {
     var moved2 = [];
@@ -25353,28 +25353,251 @@ three/build/three.module.js:
     }
   }
   var V$8 = THREE.Vector3;
-  var UP$4 = new V$8(0, 1, 0);
+  var _v$3 = new V$8(), _w$2 = new V$8(), _m$1 = new THREE.Matrix4();
+  var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32];
+  var UPPER_ARM = 0.29, FOREARM = 0.34, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, HEEL = 0.07;
+  function point(limb, a, b, front2) {
+    var y = _v$3.copy(a).sub(b).normalize(), z = _w$2.copy(front2).addScaledVector(y, -front2.dot(y)).normalize().negate();
+    _m$1.makeBasis(new V$8().crossVectors(y, z), y, z);
+    limb.at.copy(a);
+    limb.turn.setFromRotationMatrix(_m$1);
+  }
+  function reach(upper, lower, a, b, l1, l2, front2, faces) {
+    var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
+    l1 *= long;
+    l2 *= long;
+    var along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    var dir = b.clone().sub(a).normalize();
+    var side2 = front2.clone().addScaledVector(dir, -front2.dot(dir)).normalize();
+    var joint = a.clone().addScaledVector(dir, along).addScaledVector(side2, out);
+    point(upper, a, joint, faces || front2);
+    point(lower, joint, b, faces || front2);
+    upper.long = lower.long = long;
+  }
+  function bend(upper, lower, a, joint, b, l1, l2, front2, lowerFront) {
+    point(upper, a, joint, front2);
+    point(lower, joint, b, lowerFront);
+    upper.long = joint.distanceTo(a) / l1;
+    lower.long = joint.distanceTo(b) / l2;
+  }
+  var _w$1 = new THREE.Vector3(), _q$3 = new THREE.Quaternion();
+  function clearOfWalls(at) {
+    var x = player.x + at.x, z = player.z + at.z, c = PLAYER_FIGURE.armClear, moved2 = false;
+    worldState.colliders.forEach(function(w) {
+      if (w.low) return;
+      var x0 = w.minX - c, x1 = w.maxX + c, z0 = w.minZ - c, z1 = w.maxZ + c;
+      if (x <= x0 || x >= x1 || z <= z0 || z >= z1) return;
+      var dx = player.x < x0 ? x0 - x : player.x > x1 ? x1 - x : Infinity;
+      var dz = player.z < z0 ? z0 - z : player.z > z1 ? z1 - z : Infinity;
+      if (dx === Infinity && dz === Infinity) return;
+      if (Math.abs(dx) < Math.abs(dz)) x += dx;
+      else z += dz;
+      moved2 = true;
+    });
+    at.x = x - player.x;
+    at.z = z - player.z;
+    return moved2;
+  }
+  function keepOutOfWalls(at) {
+    _w$1.copy(at).applyQuaternion(_q$3.copy(activeBoatQuat()).invert());
+    if (!clearOfWalls(_w$1)) return false;
+    at.copy(_w$1.applyQuaternion(activeBoatQuat()));
+    return true;
+  }
+  var _in = new THREE.Vector3();
+  function inWall(at) {
+    return keepOutOfWalls(_in.copy(at)) ? _in.distanceTo(at) : 0;
+  }
+  var V$7 = THREE.Vector3, Q$1 = THREE.Quaternion;
+  var DOWN = new V$7(0, -1, 0);
+  var _p$6 = new V$7(), _u = new V$7(), _f = new V$7(), _q$2 = new Q$1(), _back$1 = new Q$1();
+  function newJoint() {
+    return { pole: DOWN.clone(), push: new V$7(), slid: new V$7(), lift: new V$7(), planted: false, apart: false };
+  }
+  function newArm(side2, limbs) {
+    var name = side2 > 0 ? "right " : "left ", upper = limbs[name + "upper arm"], fore = limbs[name + "forearm"];
+    upper.root.set(0, 0, 0);
+    return { side: side2, chest: limbs.chest, upper, fore, at: upper.at.clone(), natural: fore.at.clone() };
+  }
+  function shoulderRoll(arm, elbow, hand) {
+    _back$1.copy(arm.chest.turn).invert();
+    _u.copy(elbow).sub(arm.at).normalize().applyQuaternion(_back$1);
+    _f.copy(hand).sub(elbow).normalize().applyQuaternion(_back$1);
+    _f.applyQuaternion(_q$2.setFromUnitVectors(DOWN, _u).invert());
+    return Math.atan2(-_f.x * arm.side, -_f.z);
+  }
+  function beyondShoulder(roll) {
+    return Math.max(0, roll - PLAYER_FIGURE.rollIn, -1.15 - roll);
+  }
+  var _c = new V$7(), _s = new V$7();
+  function fromChest(arm, at, out) {
+    return out.copy(at).sub(arm.chest.at).applyQuaternion(_back$1.copy(arm.chest.turn).invert());
+  }
+  function inTrunk(c) {
+    var T2 = PLAYER_FIGURE.trunk;
+    return Math.max(0, Math.min((1 - Math.hypot(c.x / T2.wide, c.z / T2.deep)) * T2.deep, T2.top - c.y, c.y - T2.bottom));
+  }
+  function inHead(c) {
+    var H2 = PLAYER_FIGURE.head;
+    return Math.max(0, Math.min(H2.round - Math.hypot(c.x, c.z - H2.front), H2.top - c.y, c.y - H2.bottom));
+  }
+  function inBody(arm, elbow, hand) {
+    function at(from, u) {
+      fromChest(arm, _s.copy(elbow).lerp(from, u), _c);
+      return Math.max(inTrunk(_c), inHead(_c));
+    }
+    return Math.max(at(arm.at, 0), at(arm.at, 0.25), at(hand, 0.25), at(hand, 0.5));
+  }
+  function outOfTrunk(arm, at) {
+    var deep = inTrunk(fromChest(arm, at, _c)), T2 = PLAYER_FIGURE.trunk;
+    if (!deep) return at;
+    var r = Math.hypot(_c.x / T2.wide, _c.z / T2.deep), more = deep / T2.deep;
+    if (r < 0.05) {
+      _c.x += arm.side * more * T2.wide;
+    } else {
+      _c.x *= (r + more) / r;
+      _c.z *= (r + more) / r;
+    }
+    return at.copy(_c.applyQuaternion(arm.chest.turn)).add(arm.chest.at);
+  }
+  function handClear(arm, at) {
+    keepOutOfWalls(at);
+    outOfTrunk(arm, at);
+  }
+  function circle(arm, hand, along, out, slack, walls) {
+    var line = hand.clone().sub(arm.at).normalize(), at = new V$7();
+    return {
+      line,
+      square: function(way) {
+        return way.addScaledVector(line, -way.dot(line)).normalize();
+      },
+      /** How far beyond what is possible, or in a wall, with the elbow that way, turned `a` further round. */
+      off: function(way, a) {
+        at.copy(way).applyAxisAngle(line, a).multiplyScalar(out).addScaledVector(line, along).add(arm.at);
+        return Math.max(0, beyondShoulder(shoulderRoll(arm, at, hand)) - (slack || 0)) + (walls ? 20 * inWall(at) : 0) + PLAYER_FIGURE.trunkCounts * inBody(arm, at, hand);
+      }
+    };
+  }
+  var STEPS = 24;
+  function turnBack(c, way) {
+    if (!c.off(way, 0)) return 0;
+    var step = Math.PI / STEPS, best = 0, least = Infinity;
+    for (var i = 1; i <= STEPS && least > 0; i++) for (var a = i * step, n = 0; n < 2; n++, a = -a) {
+      var o = c.off(way, a);
+      if (o < least - 1e-6) {
+        least = o;
+        best = a;
+      }
+    }
+    if (!least) for (var from = best - Math.sign(best) * step, k = 0; k < 7; k++) {
+      var mid = (from + best) / 2;
+      if (c.off(way, mid)) from = mid;
+      else best = mid;
+    }
+    return best;
+  }
+  function swing(way, want, share, most, arm, hand) {
+    var d = Math.max(0.05, arm.at.distanceTo(hand)), long = Math.max(1, d / ((UPPER_ARM + FOREARM) * 0.999));
+    var along = ((UPPER_ARM * UPPER_ARM - FOREARM * FOREARM) * long * long + d * d) / (2 * d);
+    var c = circle(arm, hand, along, Math.sqrt(Math.max(1e-6, UPPER_ARM * UPPER_ARM * long * long - along * along)), 0, true);
+    c.square(way);
+    var to = c.square(want.clone()), start = way.clone();
+    to.applyAxisAngle(c.line, turnBack(c, to));
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
+    var turn2 = Math.atan2(_u.crossVectors(way, to).dot(c.line), way.dot(to));
+    function free(a) {
+      for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return a * (i - 1) / 8;
+      return a;
+    }
+    if (Math.abs(turn2) > 0.3 && free(turn2) !== turn2) {
+      var round = turn2 - Math.sign(turn2) * 2 * Math.PI;
+      turn2 = free(round) === round ? round : free(turn2);
+    }
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share)));
+    var past = turnBack(c, way);
+    if (Math.abs(past) < most) way.applyAxisAngle(c.line, past);
+    var all = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
+    return Math.abs(all) > most ? way.copy(start).applyAxisAngle(c.line, Math.sign(all) * most) : way;
+  }
+  function makePossible(elbow, most, arm, hand, slack) {
+    var way = elbow.clone().sub(arm.at), line = hand.clone().sub(arm.at).normalize(), along = way.dot(line);
+    way.addScaledVector(line, -along);
+    var out = way.length();
+    if (out < 1e-3) return elbow;
+    var c = circle(arm, hand, along, out, slack);
+    c.square(way);
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
+    return elbow.copy(arm.at).addScaledVector(line, along).addScaledVector(way, out);
+  }
+  function hangs(arm, hand, hanging, swinging) {
+    var joint = hand.joint;
+    if (!joint.apart) joint.pole.copy(hanging).normalize().applyQuaternion(_back$1.copy(arm.chest.turn).invert());
+    var free = !keepOutOfWalls(arm.fore.at.clone()) && inBody(arm, arm.fore.at, swinging) <= 5e-3;
+    if (keepOutOfWalls(swinging) || !free || joint.apart || joint.slid.lengthSq()) return false;
+    hand.elbow.copy(arm.fore.at);
+    joint.lift.set(0, 0, 0);
+    joint.push.set(0, 0, 0);
+    joint.planted = false;
+    return true;
+  }
+  function slideShoulder(arm, hand, dt) {
+    var want = new V$7(), S = PLAYER_FIGURE.slide, slid = hand.joint.slid;
+    if (hand.hold || hand.thrown) {
+      want.copy(hand.at).sub(hand.shoulder).applyQuaternion(_back$1.copy(arm.chest.turn).invert());
+      var far = want.length(), over = Math.max(0, far - S.from);
+      var across = smooth$1(-want.x * arm.side / Math.max(0.01, far) / S.across);
+      want.multiplyScalar((1 - across) * S.most * (1 - Math.exp(-over / S.most)) / Math.max(0.01, far));
+      want.set(arm.side * Math.max(0, Math.min(S.out, want.x * arm.side)), Math.max(0, want.y), Math.min(S.back, want.z));
+    }
+    slid.lerp(want, dt > 0 ? 1 - Math.exp(-dt * S.rate) : 1);
+    if (slid.lengthSq() < 1e-7 && !want.lengthSq()) slid.set(0, 0, 0);
+    want.copy(slid).applyQuaternion(arm.chest.turn);
+    arm.at.add(want);
+    arm.upper.root.copy(want).negate();
+  }
+  function swingArm(arm, hand, wish, dt) {
+    var joint = hand.joint, turn2 = arm.chest.turn, toChest = turn2.clone().invert(), upper = arm.upper, fore = arm.fore;
+    var pole = joint.pole.clone().applyQuaternion(turn2), most = PLAYER_FIGURE.elbowSpin * dt;
+    if (joint.planted) pole.copy(hand.elbow).sub(arm.at);
+    swing(pole, wish, 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate), most, arm, hand.at);
+    joint.pole.copy(pole).applyQuaternion(toChest);
+    var away = pole.clone().negate();
+    reach(upper, fore, arm.at, hand.at, UPPER_ARM, FOREARM, pole, away);
+    if (joint.planted) joint.lift.copy(hand.elbow).sub(fore.at);
+    hand.elbow.copy(fore.at);
+    joint.lift.multiplyScalar(dt > 0 ? Math.exp(-dt * PEEK.elbowEase) : 0);
+    if (joint.lift.lengthSq() > 1e-6) makePossible(hand.elbow.add(joint.lift), most, arm, hand.at);
+    outOfTrunk(arm, _p$6.copy(hand.elbow)).sub(hand.elbow).applyQuaternion(toChest).sub(joint.push);
+    joint.push.add(dt > 0 ? _p$6.clampLength(0, PLAYER_FIGURE.elbowPush * dt) : _p$6);
+    hand.elbow.add(_p$6.copy(joint.push).applyQuaternion(turn2));
+    if (hand.elbow.distanceToSquared(fore.at) > 1e-8) bend(upper, fore, arm.at, hand.elbow, hand.at, UPPER_ARM, FOREARM, away, away);
+    joint.planted = false;
+    joint.apart = !!hand.grip || hand.elbow.distanceTo(arm.natural) > PLAYER_FIGURE.elbowBack;
+  }
+  function plantArm(arm, hand, slack, front2, thumb, dt) {
+    makePossible(hand.elbow, PLAYER_FIGURE.elbowSpin * dt, arm, hand.at, slack);
+    outOfTrunk(arm, hand.elbow);
+    bend(arm.upper, arm.fore, arm.at, hand.elbow, hand.at, UPPER_ARM, FOREARM, front2, thumb);
+    hand.joint.planted = hand.joint.apart = true;
+  }
+  var V$6 = THREE.Vector3;
+  var UP$4 = new V$6(0, 1, 0);
   function newHand(side2) {
     return {
       side: side2,
       hold: null,
-      spot: new V$8(),
+      spot: new V$6(),
       grip: null,
       onThigh: false,
       cap: null,
       t: 9,
-      from: new V$8(),
-      at: new V$8(),
-      pole: new V$8(),
-      elbow: new V$8(),
-      lift: new V$8(),
-      push: new V$8(),
-      slid: new V$8(),
-      capped: false,
-      apart: false,
-      shoulder: new V$8(),
+      from: new V$6(),
+      at: new V$6(),
+      elbow: new V$6(),
+      joint: newJoint(),
+      shoulder: new V$6(),
       goal: null,
-      took: new V$8(),
+      took: new V$6(),
       since: 9,
       fromHip: false,
       on: PLAYER_FIGURE.handOn,
@@ -25384,14 +25607,14 @@ three/build/three.module.js:
   function newHands() {
     return {
       all: [newHand(1), newHand(-1)],
-      reach: new V$8(),
+      reach: new V$6(),
       turn: 0,
       rise: 0,
-      soon: { reach: new V$8(), turn: 0, rise: 0 },
+      soon: { reach: new V$6(), turn: 0, rise: 0 },
       tip: 0,
       crouch: 0,
       hips: 0,
-      dir: new V$8(0, 0, -1),
+      dir: new V$6(0, 0, -1),
       brace: { side: 1, by: 0 }
     };
   }
@@ -25411,7 +25634,7 @@ three/build/three.module.js:
     hand.t = 0;
     hand.from.copy(hand.at).sub(hand.shoulder).applyAxisAngle(UP$4, -player.yaw);
   }
-  var _p$5 = new V$8();
+  var _p$5 = new V$6();
   function gripOf(spot, prop, feet, out) {
     return heldPoint(prop, spot, out).sub(feet);
   }
@@ -25446,11 +25669,11 @@ three/build/three.module.js:
       ));
     });
     all.forEach(function(hand) {
-      hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$8()) : null;
+      hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$6()) : null;
     });
     var r = all[0], l = all[1];
     if (r.hold && r.hold.pairPartner && r.hold.pairPartner === l.hold) {
-      if (_p$5.copy(r.grip).sub(l.grip).dot(new V$8(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -0.12) {
+      if (_p$5.copy(r.grip).sub(l.grip).dot(new V$6(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -0.12) {
         var spot = r.spot, grip2 = r.grip;
         r.spot = l.spot;
         l.spot = spot;
@@ -25465,15 +25688,15 @@ three/build/three.module.js:
       if (pocketing) {
         hand.goal = null;
         hand.fromHip = pocketing.dir === "out";
-      } else if (hand.grip && hand.fromHip) hand.goal = (hand.goal || new V$8()).copy(hand.grip);
+      } else if (hand.grip && hand.fromHip) hand.goal = (hand.goal || new V$6()).copy(hand.grip);
       else if (hand.grip) {
-        hand.goal = (hand.goal || new V$8()).copy(hand.took).applyAxisAngle(UP$4, player.yaw).lerp(hand.grip, 1 - PLAYER_FIGURE.dipShare * (1 - smooth$1((hand.since - PLAYER_FIGURE.dipTime) / PLAYER_FIGURE.riseTime)));
+        hand.goal = (hand.goal || new V$6()).copy(hand.took).applyAxisAngle(UP$4, player.yaw).lerp(hand.grip, 1 - PLAYER_FIGURE.dipShare * (1 - smooth$1((hand.since - PLAYER_FIGURE.dipTime) / PLAYER_FIGURE.riseTime)));
       } else if (hand.thrown && hand.t < PLAYER_FIGURE.throwLean) {
         hand.goal = shoulder(hand.side).addScaledVector(throwDir(hand), PLAYER_FIGURE.armEasy + PLAYER_FIGURE.throwBody * (0.4 + 0.6 * hand.thrown.by));
       } else hand.goal = null;
     });
   }
-  var _dir = new V$8();
+  var _dir = new V$6();
   function throwDir(hand) {
     return _dir.copy(hand.thrown.dir).applyAxisAngle(UP$4, player.yaw);
   }
@@ -25483,7 +25706,7 @@ three/build/three.module.js:
     });
   }
   function leanToGrips(hands, shoulder, dt) {
-    var want = new V$8(), turn2 = 0, count = 0, side2 = 0, rise = 0, steady2 = 1, quick = false;
+    var want = new V$6(), turn2 = 0, count = 0, side2 = 0, rise = 0, steady2 = 1, quick = false;
     hands.all.forEach(function(hand) {
       if (!hand.goal) return;
       var to = _p$5.copy(hand.goal).sub(shoulder(hand.side)), far = Math.max(0, to.length() - PLAYER_FIGURE.armEasy);
@@ -25537,173 +25760,6 @@ three/build/three.module.js:
     if (side2) hands.brace.side = -side2;
     hands.brace.by = smooth$1((flat2 + hands.crouch - 0.14) / 0.25) * steady2;
   }
-  var V$7 = THREE.Vector3, Q$1 = THREE.Quaternion;
-  var DOWN = new V$7(0, -1, 0);
-  var _u = new V$7(), _f = new V$7(), _q$3 = new Q$1(), _back$1 = new Q$1();
-  function shoulderRoll(socket, elbow, hand) {
-    var side2 = socket.side;
-    _back$1.copy(socket.chest.turn).invert();
-    _u.copy(elbow).sub(socket.at).normalize().applyQuaternion(_back$1);
-    _f.copy(hand).sub(elbow).normalize().applyQuaternion(_back$1);
-    _f.applyQuaternion(_q$3.setFromUnitVectors(DOWN, _u).invert());
-    return Math.atan2(-_f.x * side2, -_f.z);
-  }
-  function beyondShoulder(roll) {
-    return Math.max(0, roll - PLAYER_FIGURE.rollIn, -1.15 - roll);
-  }
-  var _c = new V$7();
-  function inTrunk(socket, at) {
-    _c.copy(at).sub(socket.chest.at).applyQuaternion(_back$1.copy(socket.chest.turn).invert());
-    var T2 = PLAYER_FIGURE.trunk;
-    return Math.max(0, Math.min((1 - Math.hypot(_c.x / T2.wide, _c.z / T2.deep)) * T2.deep, T2.top - _c.y, _c.y - T2.bottom));
-  }
-  function inHead() {
-    var H2 = PLAYER_FIGURE.head;
-    return Math.max(0, Math.min(H2.round - Math.hypot(_c.x, _c.z - H2.front), H2.top - _c.y, _c.y - H2.bottom));
-  }
-  function throughTrunk(socket, elbow, hand) {
-    return trunkOnWay(socket, elbow, hand) > 5e-3;
-  }
-  var _s = new V$7();
-  function trunkOnWay(socket, elbow, hand) {
-    function at(from, u) {
-      return Math.max(inTrunk(socket, _s.copy(elbow).lerp(from, u)), inHead());
-    }
-    return Math.max(at(socket.at, 0), at(socket.at, 0.25), at(hand, 0.25), at(hand, 0.5));
-  }
-  function outOfTrunk(at, socket) {
-    var deep = inTrunk(socket, at), T2 = PLAYER_FIGURE.trunk;
-    if (!deep) return at;
-    var r = Math.hypot(_c.x / T2.wide, _c.z / T2.deep), more = deep / T2.deep;
-    if (r < 0.05) {
-      _c.x += socket.side * more * T2.wide;
-    } else {
-      _c.x *= (r + more) / r;
-      _c.z *= (r + more) / r;
-    }
-    return at.copy(_c.applyQuaternion(socket.chest.turn)).add(socket.chest.at);
-  }
-  function circle(socket, hand, along, out, slack, inWall2) {
-    var line = hand.clone().sub(socket.at).normalize(), at = new V$7();
-    return {
-      line,
-      square: function(way) {
-        return way.addScaledVector(line, -way.dot(line)).normalize();
-      },
-      /** How far beyond what is possible, or in a wall, with the elbow that way, turned `a` further round. */
-      off: function(way, a) {
-        at.copy(way).applyAxisAngle(line, a).multiplyScalar(out).addScaledVector(line, along).add(socket.at);
-        return Math.max(0, beyondShoulder(shoulderRoll(socket, at, hand)) - (slack || 0)) + (inWall2 ? 20 * inWall2(at) : 0) + PLAYER_FIGURE.trunkCounts * trunkOnWay(socket, at, hand);
-      }
-    };
-  }
-  var STEPS = 24;
-  function turnBack(c, way) {
-    if (!c.off(way, 0)) return 0;
-    var step = Math.PI / STEPS, best = 0, least = Infinity;
-    for (var i = 1; i <= STEPS && least > 0; i++) for (var a = i * step, n = 0; n < 2; n++, a = -a) {
-      var o = c.off(way, a);
-      if (o < least - 1e-6) {
-        least = o;
-        best = a;
-      }
-    }
-    if (!least) for (var from = best - Math.sign(best) * step, k = 0; k < 7; k++) {
-      var mid = (from + best) / 2;
-      if (c.off(way, mid)) from = mid;
-      else best = mid;
-    }
-    return best;
-  }
-  function swingElbow(way, want, share, most, socket, hand, upper, lower, inWall2) {
-    var d = Math.max(0.05, socket.at.distanceTo(hand)), long = Math.max(1, d / ((upper + lower) * 0.999));
-    var along = ((upper * upper - lower * lower) * long * long + d * d) / (2 * d);
-    var c = circle(socket, hand, along, Math.sqrt(Math.max(1e-6, upper * upper * long * long - along * along)), 0, inWall2);
-    c.square(way);
-    var to = c.square(want.clone()), start = way.clone();
-    to.applyAxisAngle(c.line, turnBack(c, to));
-    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
-    var turn2 = Math.atan2(_u.crossVectors(way, to).dot(c.line), way.dot(to));
-    function free(a) {
-      for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return a * (i - 1) / 8;
-      return a;
-    }
-    if (Math.abs(turn2) > 0.3 && free(turn2) !== turn2) {
-      var round = turn2 - Math.sign(turn2) * 2 * Math.PI;
-      turn2 = free(round) === round ? round : free(turn2);
-    }
-    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share)));
-    var past = turnBack(c, way);
-    if (Math.abs(past) < most) way.applyAxisAngle(c.line, past);
-    var all = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
-    return Math.abs(all) > most ? way.copy(start).applyAxisAngle(c.line, Math.sign(all) * most) : way;
-  }
-  function possibleElbow(elbow, most, socket, hand, slack) {
-    var way = elbow.clone().sub(socket.at), line = hand.clone().sub(socket.at).normalize(), along = way.dot(line);
-    way.addScaledVector(line, -along);
-    var out = way.length();
-    if (out < 1e-3) return elbow;
-    var c = circle(socket, hand, along, out, slack);
-    c.square(way);
-    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
-    return elbow.copy(socket.at).addScaledVector(line, along).addScaledVector(way, out);
-  }
-  var V$6 = THREE.Vector3;
-  var _v$3 = new V$6(), _w$2 = new V$6(), _m$1 = new THREE.Matrix4();
-  var HIP = [0.09, -0.08], WAIST = 0.1, NECK = 0.4, SHOULDER = [0.215, 0.32];
-  var UPPER_ARM = 0.29, FOREARM = 0.34, THIGH = 0.42, SHIN = 0.415, ANKLE = 0.085, HEEL = 0.07;
-  function point(limb, a, b, front2) {
-    var y = _v$3.copy(a).sub(b).normalize(), z = _w$2.copy(front2).addScaledVector(y, -front2.dot(y)).normalize().negate();
-    _m$1.makeBasis(new V$6().crossVectors(y, z), y, z);
-    limb.at.copy(a);
-    limb.turn.setFromRotationMatrix(_m$1);
-  }
-  function reach(upper, lower, a, b, l1, l2, front2, faces) {
-    var d = Math.max(0.05, a.distanceTo(b)), long = Math.max(1, d / ((l1 + l2) * 0.999));
-    l1 *= long;
-    l2 *= long;
-    var along = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-    var dir = b.clone().sub(a).normalize();
-    var side2 = front2.clone().addScaledVector(dir, -front2.dot(dir)).normalize();
-    var joint = a.clone().addScaledVector(dir, along).addScaledVector(side2, out);
-    point(upper, a, joint, faces || front2);
-    point(lower, joint, b, faces || front2);
-    upper.long = lower.long = long;
-  }
-  function bend(upper, lower, a, joint, b, l1, l2, front2, lowerFront) {
-    point(upper, a, joint, front2);
-    point(lower, joint, b, lowerFront);
-    upper.long = joint.distanceTo(a) / l1;
-    lower.long = joint.distanceTo(b) / l2;
-  }
-  var _w$1 = new THREE.Vector3(), _q$2 = new THREE.Quaternion();
-  function clearOfWalls(at) {
-    var x = player.x + at.x, z = player.z + at.z, c = PLAYER_FIGURE.armClear, moved2 = false;
-    worldState.colliders.forEach(function(w) {
-      if (w.low) return;
-      var x0 = w.minX - c, x1 = w.maxX + c, z0 = w.minZ - c, z1 = w.maxZ + c;
-      if (x <= x0 || x >= x1 || z <= z0 || z >= z1) return;
-      var dx = player.x < x0 ? x0 - x : player.x > x1 ? x1 - x : Infinity;
-      var dz = player.z < z0 ? z0 - z : player.z > z1 ? z1 - z : Infinity;
-      if (dx === Infinity && dz === Infinity) return;
-      if (Math.abs(dx) < Math.abs(dz)) x += dx;
-      else z += dz;
-      moved2 = true;
-    });
-    at.x = x - player.x;
-    at.z = z - player.z;
-    return moved2;
-  }
-  function keepOutOfWalls(at) {
-    _w$1.copy(at).applyQuaternion(_q$2.copy(activeBoatQuat()).invert());
-    if (!clearOfWalls(_w$1)) return false;
-    at.copy(_w$1.applyQuaternion(activeBoatQuat()));
-    return true;
-  }
-  var _in = new THREE.Vector3();
-  function inWall(at) {
-    return keepOutOfWalls(_in.copy(at)) ? _in.distanceTo(at) : 0;
-  }
   var V$5 = THREE.Vector3;
   var UP$3 = new V$5(0, 1, 0);
   var _p$4 = new V$5(), _v$2 = new V$5();
@@ -25729,7 +25785,7 @@ three/build/three.module.js:
   function capUnder(at) {
     var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
     var past = -CAP_HALF - insideBulwark(p.x, p.z);
-    return at.y + railTopNear(p.x, p.z) + PEEK.elbowOver - p.y - 2 * Math.max(0, past);
+    return at.y + railTopNear(p.x, p.z) + PEEK.elbowHigh - p.y - 2 * Math.max(0, past);
   }
   function capElbow(out, side2) {
     return out.set(PEEK.elbow.aside * side2, PEEK.elbow.up, PEEK.elbow.back);
@@ -25804,18 +25860,14 @@ three/build/three.module.js:
     }
     e.lerp(to, 1 - Math.exp(-dt * PEEK.elbowEase));
     keepOutOfWalls(e);
-    e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth$1(1 - (capUnder(hand) - PEEK.elbowOver - hand.y) / 0.15);
+    e.y += Math.max(0, capUnder(e) - e.y) * onto * smooth$1(1 - (capUnder(hand) - PEEK.elbowHigh - hand.y) / 0.15);
   }
-  function poseCapArm(hand, upper, fore, socket, square, dt) {
-    var shoulder = socket.at, chestTurn = socket.chest.turn, sea = new V$5(0, 0, -1).applyAxisAngle(UP$3, square), aside = new V$5(hand.side, 0, 0).applyAxisAngle(UP$3, square);
-    var wish = capElbow(new V$5(), hand.side).applyAxisAngle(UP$3, square).normalize(), hang = smooth$1(hand.cap.hang);
-    hand.pole.applyQuaternion(chestTurn).lerp(wish, 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate * 4)).applyQuaternion(chestTurn.clone().invert());
-    settleElbow(hand.elbow, shoulder, hand.at, wish, sea, aside, hang, smooth$1(hand.t / PLAYER_FIGURE.ontoCap), dt);
+  function poseCapArm(hand, arm, square, dt) {
+    var sea = new V$5(0, 0, -1).applyAxisAngle(UP$3, square), aside = new V$5(hand.side, 0, 0).applyAxisAngle(UP$3, square);
+    var ease = capElbow(new V$5(), hand.side).applyAxisAngle(UP$3, square).normalize(), hang = smooth$1(hand.cap.hang);
+    settleElbow(hand.elbow, arm.at, hand.at, ease, sea, aside, hang, smooth$1(hand.t / PLAYER_FIGURE.ontoCap), dt);
     var thumb = new V$5().crossVectors(UP$3, _v$2.copy(hand.at).sub(hand.elbow).normalize()).multiplyScalar(hand.side).addScaledVector(aside, -0.3).lerp(UP$3, hang);
-    possibleElbow(hand.elbow, PLAYER_FIGURE.elbowSpin * dt, socket, hand.at, PLAYER_FIGURE.rollPlanted * smooth$1(player.peek.by * 2 - 1));
-    outOfTrunk(hand.elbow, socket);
-    bend(upper, fore, shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, wish.negate(), thumb);
-    hand.capped = true;
+    plantArm(arm, hand, PLAYER_FIGURE.rollPlanted * smooth$1(player.peek.by * 2 - 1), ease.negate(), thumb, dt);
   }
   var V$4 = THREE.Vector3;
   var _p$3 = new V$4(), _q$1 = new THREE.Quaternion();
@@ -25940,72 +25992,25 @@ three/build/three.module.js:
   function handUp(from) {
     return smooth$1((from.y - PLAYER_FIGURE.elbowUpFrom) / (PLAYER_FIGURE.elbowUpBy - PLAYER_FIGURE.elbowUpFrom)) * smooth$1((PLAYER_FIGURE.elbowUpFar - from.length()) / (PLAYER_FIGURE.elbowUpFar - PLAYER_FIGURE.elbowUpNear));
   }
-  function elbowWish(hand, hanging, chestTurn, toChest) {
+  function elbowWish(hand, hanging, chestTurn) {
     if (!hand.grip) return hanging;
-    return hanging.set(PLAYER_FIGURE.elbowHeld[0] * hand.side, PLAYER_FIGURE.elbowHeld[1], PLAYER_FIGURE.elbowHeld[2]).lerp(_v$1.set(PLAYER_FIGURE.elbowUp[0] * hand.side, PLAYER_FIGURE.elbowUp[1], PLAYER_FIGURE.elbowUp[2]), handUp(_w.copy(hand.at).sub(hand.shoulder).applyQuaternion(toChest))).lerp(_p$2.set(PLAYER_FIGURE.elbowOver[0] * hand.side, PLAYER_FIGURE.elbowOver[1], 0), overTheEdge(hand.shoulder, hand.at)).applyQuaternion(chestTurn);
-  }
-  function slideShoulder(hand, toChest, dt) {
-    var want = _v$1.set(0, 0, 0), S = PLAYER_FIGURE.slide;
-    if (hand.hold && !hand.cap || hand.thrown) {
-      want.copy(hand.at).sub(hand.shoulder).applyQuaternion(toChest);
-      var far = want.length(), over = Math.max(0, far - S.from);
-      var across = smooth$1(-want.x * hand.side / Math.max(0.01, far) / S.across);
-      want.multiplyScalar((1 - across) * S.most * (1 - Math.exp(-over / S.most)) / Math.max(0.01, far));
-      want.set(hand.side * Math.max(0, Math.min(S.out, want.x * hand.side)), Math.max(0, want.y), Math.min(S.back, want.z));
-    }
-    hand.slid.lerp(want, dt > 0 ? 1 - Math.exp(-dt * S.rate) : 1);
-    if (hand.slid.lengthSq() < 1e-7 && !want.lengthSq()) hand.slid.set(0, 0, 0);
-  }
-  function poseFreeArm(hand, upper, fore, wish, socket, toChest, dt) {
-    var chestTurn = socket.chest.turn;
-    var pole = hand.pole.clone().applyQuaternion(chestTurn), most = PLAYER_FIGURE.elbowSpin * dt;
-    if (hand.capped) pole.copy(hand.elbow).sub(socket.at);
-    swingElbow(pole, wish, 1 - Math.exp(-dt * PLAYER_FIGURE.elbowRate), most, socket, hand.at, UPPER_ARM, FOREARM, inWall);
-    hand.pole.copy(pole).applyQuaternion(toChest);
-    var away = pole.clone().negate();
-    reach(upper, fore, socket.at, hand.at, UPPER_ARM, FOREARM, pole, away);
-    if (hand.capped) hand.lift.copy(hand.elbow).sub(fore.at);
-    hand.elbow.copy(fore.at);
-    hand.lift.multiplyScalar(dt > 0 ? Math.exp(-dt * PEEK.elbowEase) : 0);
-    hand.capped = false;
-    if (hand.lift.lengthSq() > 1e-6) possibleElbow(hand.elbow.add(hand.lift), most, socket, hand.at);
-    _p$2.copy(hand.elbow);
-    outOfTrunk(_p$2, socket).sub(hand.elbow).applyQuaternion(toChest).sub(hand.push);
-    hand.push.add(dt > 0 ? _p$2.clampLength(0, PLAYER_FIGURE.elbowPush * dt) : _p$2);
-    hand.elbow.add(_p$2.copy(hand.push).applyQuaternion(chestTurn));
-    if (hand.elbow.distanceToSquared(fore.at) > 1e-8) bend(upper, fore, socket.at, hand.elbow, hand.at, UPPER_ARM, FOREARM, away, away);
+    var toChest = chestTurn.clone().invert();
+    return hanging.set(PLAYER_FIGURE.elbowHeld[0] * hand.side, PLAYER_FIGURE.elbowHeld[1], PLAYER_FIGURE.elbowHeld[2]).lerp(_v$1.set(PLAYER_FIGURE.elbowUp[0] * hand.side, PLAYER_FIGURE.elbowUp[1], PLAYER_FIGURE.elbowUp[2]), handUp(_w.copy(hand.at).sub(hand.shoulder).applyQuaternion(toChest))).lerp(_p$2.set(PLAYER_FIGURE.elbowOverRail[0] * hand.side, PLAYER_FIGURE.elbowOverRail[1], 0), overTheEdge(hand.shoulder, hand.at)).applyQuaternion(chestTurn);
   }
   function poseArm(hands, hand, limbs, feet, square, walk2, dt) {
-    var side2 = hand.side > 0 ? "right " : "left ", upper = limbs[side2 + "upper arm"], fore = limbs[side2 + "forearm"], thigh2 = limbs[side2 + "thigh"];
-    var chestTurn = limbs.chest.turn, toChest = chestTurn.clone().invert(), sit = player.sit;
-    var swinging = new V$3(0, -FOREARM, 0).applyQuaternion(fore.turn).add(fore.at);
+    var arm = newArm(hand.side, limbs), thigh2 = limbs[(hand.side > 0 ? "right " : "left ") + "thigh"], sit = player.sit;
+    var chestTurn = limbs.chest.turn, swinging = new V$3(0, -FOREARM, 0).applyQuaternion(arm.fore.turn).add(arm.fore.at);
     restOnThigh(hands, hand, sit.phase && sit.by > PLAYER_FIGURE.sitHands ? restSeated(hand.side, thigh2) : new V$3(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at), walk2);
     restOnCap(hands, hand, feet, dt);
-    var natural = fore.at.clone(), socket = { side: hand.side, chest: limbs.chest, at: upper.at.clone() };
-    var hanging = fore.at.clone().sub(upper.at).addScaledVector(_v$1.copy(swinging).sub(upper.at), -0.46);
-    upper.root.set(0, 0, 0);
-    if (!placeHand(hand, swinging, upper.at, chestTurn)) {
-      if (!hand.apart) hand.pole.copy(hanging).normalize().applyQuaternion(toChest);
-      var kept = keepOutOfWalls(fore.at.clone()) || throughTrunk(socket, fore.at, swinging);
-      if (!keepOutOfWalls(swinging) && !kept && !hand.apart && !hand.slid.lengthSq()) {
-        hand.elbow.copy(fore.at);
-        hand.lift.set(0, 0, 0);
-        hand.push.set(0, 0, 0);
-        hand.capped = false;
-        return;
-      }
+    var hanging = arm.natural.clone().sub(arm.at).addScaledVector(_v$1.copy(swinging).sub(arm.at), -0.46);
+    if (!placeHand(hand, swinging, arm.at, chestTurn)) {
+      if (hangs(arm, hand, hanging, swinging)) return;
       hand.at.copy(swinging);
-    } else if (!hand.grip) {
-      keepOutOfWalls(hand.at);
-      outOfTrunk(hand.at, socket);
-    }
-    hand.at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
-    slideShoulder(hand, toChest, dt);
-    socket.at.add(_p$2.copy(hand.slid).applyQuaternion(chestTurn));
-    upper.root.copy(_p$2).negate();
-    if (hand.cap) poseCapArm(hand, upper, fore, socket, square, dt);
-    else poseFreeArm(hand, upper, fore, elbowWish(hand, hanging, chestTurn, toChest), socket, toChest, dt);
-    hand.apart = !!hand.grip || hand.elbow.distanceTo(natural) > PLAYER_FIGURE.elbowBack;
+    } else if (!hand.grip) handClear(arm, hand.at);
+    hand.at.sub(arm.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(arm.at);
+    slideShoulder(arm, hand, dt);
+    if (hand.cap) poseCapArm(hand, arm, square, dt);
+    else swingArm(arm, hand, elbowWish(hand, hanging, chestTurn), dt);
   }
   var V$2 = THREE.Vector3, Q = THREE.Quaternion;
   var UP$1 = new V$2(0, 1, 0), RIGHT = new V$2(1, 0, 0);
