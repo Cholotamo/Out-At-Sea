@@ -5,74 +5,16 @@
  * commit lock-in, and reducedMotion handling against ./index.html.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function installHelpers(page) {
   await page.evaluate(() => {
+    const { step } = window.game;
+    /** Until whatever is on its way into or out of a pocket is there. */
+    const settle = () => { for (let i = 0; i < 120 && [-1, 1].some((k) => window.game.t.getPocketAnims()[k]); i++) step(); };
     const resetSceneHold = (propName = 'wrench', mode = 'rotate', depth = null) => {
       const t = window.__littleTugTest;
-      t.startPlay(false);
-      for (const s of [-1, 1]) {
-        let pa = t.getPocketAnims()[String(s)];
-        if (pa && pa.phase === 'scrub') {
-          t.updatePocketAnims(pa.startT + Math.max(pa.dur, t.pocketLimits.scrubWheelAbortMs) + 100);
-          pa = t.getPocketAnims()[String(s)];
-        }
-        if (pa) {
-          t.updatePocketAnims(pa.startT + pa.dur + 500);
-        }
-      }
+      settle();
       const curHeld = t.getHeld();
       if (curHeld) t.releaseGrab(false, curHeld, true);
       const hands = t.getHands();
@@ -84,8 +26,7 @@ async function installHelpers(page) {
         if (pockets[String(s)]) {
           t.setActiveHand(s);
           t.retrievePocket(s, 'desktop');
-          const pa = t.getPocketAnims()[String(s)];
-          if (pa) t.updatePocketAnims(pa.startT + pa.dur + 500);
+          settle();
           t.releaseGrab(false, t.getHeld(), true);
         }
       }
@@ -118,9 +59,7 @@ async function installHelpers(page) {
       prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       prop.group.position.copy(target);
       while (hold.clutchMode !== mode) t.cycleClutchMode(hold);
-      for (let i = 0; i < 40; i++) {
-        t.stepPhysics(1 / 60, t.player.x, t.player.z);
-      }
+      step(40);
       const settledTarget = t.computeHandTarget(hold);
       if (!t.pocketReadyAtHip(hold)) {
         prop.body.setTranslation({ x: settledTarget.x, y: settledTarget.y, z: settledTarget.z }, true);
@@ -138,51 +77,29 @@ async function installHelpers(page) {
       if (!cond) throw new Error(msg);
     };
 
-    window.__pocketTestHelpers = { resetSceneHold, assertCond };
+    window.__pocketTestHelpers = { resetSceneHold, assertCond, settle };
   });
 }
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
+  const errors = [], small = { viewport: { width: 960, height: 640 }, errors };
 
   try {
-    const context = await browser.newContext({ viewport: { width: 960, height: 640 } });
-    const page = await context.newPage();
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(60);
+    const { page } = await openGame(browser, small);
     await installHelpers(page);
 
     const pass = (name) => console.log(`[PASS] ${name}`);
 
     // 1. Pocket-in reverse-cancel past hip: zero teleport, scale recovery, outward depth preserved
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       const prop = hold.prop;
       const dMin = t.reachLimits.depthMin;
-      let now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.36, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin - 0.36, 'wheel', performance.now(), hold);
       h.assertCond(t.getPocketAnims()['1']?.phase === 'scrub', 'expected active scrub');
-      for (let i = 0; i < 12; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
-      }
+      step(12);
       const animMid = t.getPocketAnims()['1'];
       h.assertCond(animMid && animMid.shownP > 0.5, `expected shownP > 0.5, got ${animMid?.shownP}`);
       const posBefore = prop.group.position.clone();
@@ -190,7 +107,7 @@ async function run() {
       h.assertCond(scaleBefore < 0.99, `expected scale < 0.99 during mid-pocket, got ${scaleBefore}`);
 
       // Reverse past hip
-      t.setHeldDepthTarget(dMin + 0.55, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin + 0.55, 'wheel', performance.now(), hold);
       h.assertCond(t.getPocketAnims()['1'] === null, 'reverse past hip must hand off immediately');
       h.assertCond(prop.body.isEnabled(), 'body must be enabled after reverse handoff');
       const bodyPos = prop.body.translation();
@@ -200,10 +117,7 @@ async function run() {
       h.assertCond(Math.abs(prop.group.scale.x - scaleBefore) < 0.01, 'residual scale must be preserved on handoff');
       h.assertCond(hold.depthTarget > dMin + 0.1, `expected outward depth preserved, got ${hold.depthTarget}`);
 
-      for (let i = 0; i < 25; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
-      }
+      step(25);
       h.assertCond(prop.group.scale.x > scaleBefore && prop.group.scale.x >= 0.99,
         `expected residual scale recovery to ~1.0, got ${prop.group.scale.x}`);
     });
@@ -211,16 +125,13 @@ async function run() {
 
     // 2. Scrub -> abort settle C1 velocity continuity & zero overshoot
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       const dMin = t.reachLimits.depthMin;
-      let now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.44, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin - 0.44, 'wheel', performance.now(), hold);
       const samples = [];
       for (let i = 0; i < 2; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
+        step();
         samples.push(t.getPocketAnims()['1'].shownP);
       }
       const prevStep = samples[1] - samples[0];
@@ -233,8 +144,7 @@ async function run() {
         'expected abort settle after hand switch');
       const pAtAbort = afterAbort.shownP;
 
-      now += 16;
-      t.updatePocketAnims(now);
+      step();
       const a1 = t.getPocketAnims()['1'];
       h.assertCond(a1, 'abort settle must not vanish in 1 frame');
       // Because shownVel > 0 on abort entry, it smoothly decelerates before turning back (no instant snap back)
@@ -245,8 +155,7 @@ async function run() {
       let maxP = a1.shownP;
       let minP = a1.shownP;
       for (let i = 0; i < 40; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
+        step();
         const cur = t.getPocketAnims()['1'];
         if (!cur) break;
         if (cur.shownP > maxP) maxP = cur.shownP;
@@ -260,36 +169,29 @@ async function run() {
 
     // 3. Retrieval reverse-cancel past pocket glides back via abort settle (no 1-frame vanish)
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       const prop = hold.prop;
-      let now = performance.now();
       t.pocketHeld(hold);
-      const pa = t.getPocketAnims()['1'];
-      t.updatePocketAnims(pa.startT + pa.dur + 50);
+      h.settle();
       h.assertCond(t.getPockets()['1'] === 'wrench', 'wrench must be pocketed');
 
-      now = performance.now() + 700;
-      const retHold = t.tryPocketRetrieve(-0.22, 'desktop', now, {});
+      step(42);
+      const retHold = t.tryPocketRetrieve(-0.22, 'desktop', performance.now(), {});
       h.assertCond(retHold, 'retrieval scrub must start');
-      for (let i = 0; i < 6; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
-      }
+      step(6);
       h.assertCond(prop.group.visible && t.getPocketAnims()['1'].shownP < 0.85,
         'wrench must be visibly sliding out before reverse');
 
       // Reverse past pocket mouth
-      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.50, 'wheel', now, retHold);
+      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.50, 'wheel', performance.now(), retHold);
       const anim = t.getPocketAnims()['1'];
       h.assertCond(anim && anim.phase === 'settle' && anim.outcome === 'abort',
         'retrieval reverse past pocket must enter abort settle');
       h.assertCond(prop.group.visible, 'wrench must remain visible during retrieval abort settle');
 
       for (let i = 0; i < 40; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
+        step();
         if (!t.getPocketAnims()['1']) break;
       }
       h.assertCond(t.getPocketAnims()['1'] === null, 'retrieval abort settle must finish');
@@ -300,31 +202,28 @@ async function run() {
 
     // 4. Interruptible abort settles (4a re-scrub in, 4b push out, 4c re-pinch out, 4d clutch & drop)
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const dMin = t.reachLimits.depthMin;
 
       // 4a: Re-scrub IN catches pocket-in abort settle in-flight
       let hold = h.resetSceneHold('wrench', 'rotate');
-      let now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.35, 'wheel', now, hold);
-      for (let i = 0; i < 5; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.35, 'wheel', performance.now(), hold);
+      step(5);
       const posBeforeCatch = hold.prop.group.position.clone();
       t.setActiveHand(-1); // starts abort settle on hand 1
       h.assertCond(t.getPocketAnims()['1']?.phase === 'settle', '4a: expected abort settle');
-      t.setHeldDepthTarget(dMin - 0.20, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin - 0.20, 'wheel', performance.now(), hold);
       const caught = t.getPocketAnims()['1'];
       h.assertCond(caught && caught.phase === 'scrub' && caught.outcome === null, '4a: must catch back into scrub');
       h.assertCond(posBeforeCatch.distanceTo(hold.prop.group.position) < 0.02, '4a: catch must not jump');
 
       // 4b: Pushing OUT mid pocket-in abort hands off immediately and advances depthTarget
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.35, 'wheel', now, hold);
-      for (let i = 0; i < 5; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.35, 'wheel', performance.now(), hold);
+      step(5);
       t.setActiveHand(-1);
       h.assertCond(t.getPocketAnims()['1']?.outcome === 'abort', '4b: expected abort settle');
-      t.setHeldDepthTarget(dMin + 0.25, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin + 0.25, 'wheel', performance.now(), hold);
       h.assertCond(t.getPocketAnims()['1'] === null, '4b: push out must hand off immediately');
       h.assertCond(hold.prop.body.isEnabled(), '4b: body must be enabled');
       h.assertCond(hold.depthTarget > dMin + 0.1, `4b: depthTarget must advance, got ${hold.depthTarget}`);
@@ -332,14 +231,14 @@ async function run() {
       // 4c: Re-pinch OUT catches retrieval abort settle in-flight
       hold = h.resetSceneHold('wrench', 'rotate');
       t.pocketHeld(hold);
-      t.updatePocketAnims(t.getPocketAnims()['1'].startT + t.getPocketAnims()['1'].dur + 50);
-      now = performance.now() + 700;
-      const retHold = t.tryPocketRetrieve(-0.22, 'desktop', now, {});
-      for (let i = 0; i < 6; i++) { now += 16; t.updatePocketAnims(now); }
-      t.setHeldDepthTarget(dMin - 0.45, 'wheel', now, retHold);
+      h.settle();
+      step(42);
+      const retHold = t.tryPocketRetrieve(-0.22, 'desktop', performance.now(), {});
+      step(6);
+      t.setHeldDepthTarget(dMin - 0.45, 'wheel', performance.now(), retHold);
       h.assertCond(t.getPocketAnims()['1']?.phase === 'settle' && t.getPocketAnims()['1']?.outcome === 'abort',
         '4c: expected retrieval abort settle');
-      t.setHeldDepthTarget(dMin + 0.18, 'wheel', now, retHold);
+      t.setHeldDepthTarget(dMin + 0.18, 'wheel', performance.now(), retHold);
       const retCaught = t.getPocketAnims()['1'];
       h.assertCond(retCaught && retCaught.phase === 'scrub' && retCaught.outcome === null,
         '4c: re-pinch out must catch retrieval back into scrub');
@@ -347,9 +246,8 @@ async function run() {
 
       // 4d: beginClutch and releaseGrab mid pocket-in abort hand off immediately
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.35, 'wheel', now, hold);
-      for (let i = 0; i < 5; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.35, 'wheel', performance.now(), hold);
+      step(5);
       t.setActiveHand(-1);
       t.setActiveHand(1);
       h.assertCond(t.getPocketAnims()['1']?.outcome === 'abort', '4d-1: expected abort settle');
@@ -358,9 +256,8 @@ async function run() {
       t.endClutch(hold);
 
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.35, 'wheel', now, hold);
-      for (let i = 0; i < 5; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.35, 'wheel', performance.now(), hold);
+      step(5);
       t.setActiveHand(-1);
       h.assertCond(t.getPocketAnims()['1']?.outcome === 'abort', '4d-2: expected abort settle');
       t.releaseGrab(false, hold, true);
@@ -371,19 +268,16 @@ async function run() {
 
     // 5. Live hip anchor tracks camera pitch & gripClutchQuat with zero finish snap
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       t.beginClutch(hold);
       t.applyClutchDrag(50, 30, 'desktop', hold);
       t.endClutch(hold);
-      let now = performance.now();
-      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.25, 'wheel', now, hold);
-      for (let i = 0; i < 8; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.25, 'wheel', performance.now(), hold);
+      step(8);
       const beforePitchPos = hold.prop.group.position.clone();
       t.player.pitch += 0.35;
-      now += 16;
-      t.updatePocketAnims(now);
+      step();
       const afterPitchPos = hold.prop.group.position.clone();
       h.assertCond(afterPitchPos.distanceTo(beforePitchPos) > 0.03,
         `expected hip anchor to track live pitch, delta=${afterPitchPos.distanceTo(beforePitchPos)}`);
@@ -392,11 +286,10 @@ async function run() {
       let lastPos = hold.prop.group.position.clone();
       let maxFinishJump = 0;
       for (let i = 0; i < 45; i++) {
-        now += 16;
-        t.updatePocketAnims(now);
-        const step = hold.prop.group.position.distanceTo(lastPos);
+        step();
+        const moved = hold.prop.group.position.distanceTo(lastPos);
         if (!t.getPocketAnims()['1']) {
-          maxFinishJump = step;
+          maxFinishJump = moved;
           break;
         }
         lastPos = hold.prop.group.position.clone();
@@ -408,46 +301,41 @@ async function run() {
 
     // 6. Physics handoff continuity: gripBlend=1, walking velocity seeded, restore cap (not throw)
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
 
       // 6a: gripBlend === 1 after retrieve commit
       let hold = h.resetSceneHold('wrench', 'rotate');
       t.pocketHeld(hold);
-      t.updatePocketAnims(t.getPocketAnims()['1'].startT + t.getPocketAnims()['1'].dur + 50);
+      h.settle();
       const retHold = t.retrievePocket(1, 'desktop');
-      const rAnim = t.getPocketAnims()['1'];
-      t.updatePocketAnims(rAnim.startT + rAnim.dur + 50);
+      h.settle();
       h.assertCond(retHold.gripBlend === 1, `6a: expected gripBlend === 1 after retrieve, got ${retHold.gripBlend}`);
 
       // 6b: walking velocity seeds restored linvel
       hold = h.resetSceneHold('wrench', 'rotate');
-      let now = performance.now();
-      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.30, 'wheel', now, hold);
+      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.30, 'wheel', performance.now(), hold);
       for (let i = 0; i < 6; i++) {
-        now += 16;
         t.player.x += 0.032; // ~2 m/s
-        t.updatePocketAnims(now);
+        step();
       }
-      t.setHeldDepthTarget(t.reachLimits.depthMin + 0.50, 'wheel', now, hold);
+      t.setHeldDepthTarget(t.reachLimits.depthMin + 0.50, 'wheel', performance.now(), hold);
       const seededLv = hold.prop.body.linvel();
       h.assertCond(seededLv.x > 0.25, `6b: expected seeded walking linvel.x > 0.25, got ${seededLv.x}`);
 
       // 6c: post-restore depenetration velocity guard caps violent spike while held
       hold.prop.body.setLinvel({ x: 30, y: 0, z: 0 }, true);
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+      step();
       const cappedLv = hold.prop.body.linvel();
       const cappedSpeed = Math.hypot(cappedLv.x, cappedLv.y, cappedLv.z);
       h.assertCond(cappedSpeed <= 5.05, `6c: expected restore guard cap <= 5.05, got ${cappedSpeed}`);
 
       // 6d: throw immediately after restore is NOT capped by depenetration guard
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.25, 'wheel', now, hold);
-      t.setHeldDepthTarget(t.reachLimits.depthMin + 0.40, 'wheel', now, hold);
+      t.setHeldDepthTarget(t.reachLimits.depthMin - 0.25, 'wheel', performance.now(), hold);
+      t.setHeldDepthTarget(t.reachLimits.depthMin + 0.40, 'wheel', performance.now(), hold);
       const ok = t.throwHeld({ strength: 0.85 }, hold);
       h.assertCond(ok, '6d: throwHeld must succeed after restore');
-      t.stepPhysics(1 / 60, t.player.x, t.player.z);
+      step();
       const thrownLv = hold.prop.body.linvel();
       const thrownSpeed = Math.hypot(thrownLv.x, thrownLv.y, thrownLv.z);
       h.assertCond(thrownSpeed > 5.2, `6d: throw must bypass restore guard (> 5.2), got ${thrownSpeed}`);
@@ -456,14 +344,12 @@ async function run() {
 
     // 7. Conflicting inputs (LMB release, active clutch end, Q/E hand switch, blur)
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const dMin = t.reachLimits.depthMin;
 
       // 7a: desktop LMB release mid pocket-in scrub drops cleanly
       let hold = h.resetSceneHold('wrench', 'rotate');
-      let now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.30, 'wheel', now, hold);
+      t.setHeldDepthTarget(dMin - 0.30, 'wheel', performance.now(), hold);
       h.assertCond(t.getPocketAnims()['1']?.phase === 'scrub', '7a: expected active scrub');
       t.releaseGrab(false, hold, true);
       h.assertCond(t.getPocketAnims()['1'] === null && t.getHeld() === null && hold.prop.body.isEnabled(),
@@ -478,9 +364,8 @@ async function run() {
 
       // 7c: Q/E (setActiveHand) mid-scrub aborts scrub while switching active hand
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.25, 'wheel', now, hold);
-      for (let i = 0; i < 3; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.25, 'wheel', performance.now(), hold);
+      step(3);
       t.setActiveHand(-1);
       h.assertCond(t.getActiveHand() === -1, '7c: activeHand must switch to -1');
       h.assertCond(t.getPocketAnims()['1']?.phase === 'settle' && t.getPocketAnims()['1']?.outcome === 'abort',
@@ -488,9 +373,8 @@ async function run() {
 
       // 7d: window blur aborts active wheel scrub
       hold = h.resetSceneHold('wrench', 'rotate');
-      now = performance.now();
-      t.setHeldDepthTarget(dMin - 0.25, 'wheel', now, hold);
-      for (let i = 0; i < 3; i++) { now += 16; t.updatePocketAnims(now); }
+      t.setHeldDepthTarget(dMin - 0.25, 'wheel', performance.now(), hold);
+      step(3);
       h.assertCond(t.getPocketAnims()['1']?.phase === 'scrub', '7d: expected active wheel scrub');
       window.dispatchEvent(new Event('blur'));
       h.assertCond(t.getPocketAnims()['1']?.phase === 'settle' && t.getPocketAnims()['1']?.outcome === 'abort',
@@ -500,21 +384,16 @@ async function run() {
 
     // 8. Wrench pocket orientation: local +Z aligned with +pocketRight() across [0, 1]
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       const prop = hold.prop;
       const dMin = t.reachLimits.depthMin;
-      let now = performance.now();
       const rightX = Math.cos(t.player.yaw);
       const rightZ = -Math.sin(t.player.yaw);
       const probe = prop.group.position.clone();
       for (const frac of [0.1, 0.25, 0.45, 0.65, 0.85, 0.98]) {
-        t.setHeldDepthTarget(dMin - frac * t.pocketLimits.overshoot, 'wheel', now, hold);
-        for (let i = 0; i < 14; i++) {
-          now += 16;
-          t.updatePocketAnims(now);
-        }
+        t.setHeldDepthTarget(dMin - frac * t.pocketLimits.overshoot, 'wheel', performance.now(), hold);
+        step(14);
         probe.set(0, 0, 1).applyQuaternion(prop.group.quaternion);
         const dot = probe.x * rightX + probe.z * rightZ;
         h.assertCond(dot > 0.7, `expected wrench local +Z aligned with +pocketRight at frac=${frac}, got dot=${dot}`);
@@ -527,11 +406,10 @@ async function run() {
 
     // 9. Commit settle lock-in: reverse depth input cannot cancel retrieval commit
     await page.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       t.pocketHeld(hold);
-      t.updatePocketAnims(t.getPocketAnims()['1'].startT + t.getPocketAnims()['1'].dur + 50);
+      h.settle();
       const retHold = t.retrievePocket(1, 'desktop');
       const commitAnim = t.getPocketAnims()['1'];
       h.assertCond(commitAnim && commitAnim.phase === 'settle' && commitAnim.outcome === 'commit',
@@ -544,49 +422,27 @@ async function run() {
     });
     pass('9. Commit settle lock-in (cannot interrupt sealed commit)');
 
-    await context.close();
-
     // 10. reducedMotion settles cleanly without errors
-    const rmCtx = await browser.newContext({
-      viewport: { width: 960, height: 640 },
-      reducedMotion: 'reduce',
-    });
-    const rmPage = await rmCtx.newPage();
-    rmPage.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    rmPage.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-    await rmPage.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await rmPage.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await rmPage.waitForTimeout(60);
+    const { page: rmPage } = await openGame(browser, { ...small, reducedMotion: 'reduce' });
     await installHelpers(rmPage);
     await rmPage.evaluate(() => {
-      const h = window.__pocketTestHelpers;
-      const t = window.__littleTugTest;
+      const h = window.__pocketTestHelpers, { t, step } = window.game;
       const hold = h.resetSceneHold('wrench', 'rotate');
       t.pocketHeld(hold);
       let pa = t.getPocketAnims()['1'];
       h.assertCond(pa && pa.dur === 60, `expected reducedMotion dur=60, got ${pa?.dur}`);
-      t.updatePocketAnims(pa.startT + pa.dur + 20);
+      h.settle();
       h.assertCond(t.getPockets()['1'] === 'wrench' && t.getPocketAnims()['1'] === null, 'rm pocket-in must finish');
       t.retrievePocket(1, 'desktop');
-      pa = t.getPocketAnims()['1'];
-      t.updatePocketAnims(pa.startT + pa.dur + 20);
+      h.settle();
       h.assertCond(t.getHeld()?.prop.name === 'wrench' && t.getPocketAnims()['1'] === null, 'rm retrieve must finish');
     });
-    await rmCtx.close();
     pass('10. reducedMotion settles cleanly with zero errors');
   } finally {
-    server.close();
     await browser.close();
   }
 
-  assert.deepEqual(pageErrors, [], `pageErrors: ${pageErrors.join('; ')}`);
-  assert.deepEqual(consoleErrors, [], `consoleErrors: ${consoleErrors.join('; ')}`);
+  assert.deepEqual(errors, []);
   console.log('\nALL 10 POCKET SMOOTHNESS SCENARIOS PASSED!');
 }
 

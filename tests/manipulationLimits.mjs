@@ -6,122 +6,29 @@
  * ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser);
 
     await page.evaluate(() => {
-      const t = window.__littleTugTest;
-      const dt = 1 / 60;
-      t.startPlay(false);
-
-      const getProp = (name) => t.props.find((p) => p.name === name);
-      const getCon = (name) => t.constrained.find((c) => c.name === name);
+      const { t, stand, step: stepFrames, prop: getProp, fixture: getCon } = window.game;
+      /** Until whatever is on its way into or out of a pocket is there. */
+      const settle = () => { for (let i = 0; i < 120 && [-1, 1].some((k) => t.getPocketAnims()[k]); i++) stepFrames(); };
       const clearHolds = () => {
         for (const side of ['1', '-1']) {
           const h = t.getHands()[side];
           if (h) t.releaseGrab(false, h, true);
         }
-        const pa = t.getPocketAnims();
-        for (const side of ['-1', '1']) {
-          const a = pa[String(side)];
-          if (a) t.updatePocketAnims(a.startT + a.dur + 500);
-        }
-        const pockets = t.getPockets();
-        for (const side of [-1, 1]) {
-          if (pockets[String(side)]) {
-            t.setActiveHand(side);
-            t.retrievePocket(side, 'desktop');
-            const a = t.getPocketAnims()[String(side)];
-            if (a) t.updatePocketAnims(a.startT + a.dur + 500);
-            t.releaseGrab(true);
-          }
+        settle();
+        for (const side of [-1, 1]) if (t.getPockets()[side]) {
+          t.setActiveHand(side); t.retrievePocket(side, 'desktop'); settle(); t.releaseGrab(true);
         }
         t.setActiveHand(1);
       };
-      const placePlayerOpenDeck = (yaw = 0, pitch = 0) => {
-        t.player.x = 0;
-        t.player.z = 7.6;
-        t.player.yaw = yaw;
-        t.player.pitch = pitch;
-        t.player.vx = 0;
-        t.player.vz = 0;
-        t.updatePlayer(dt);
-      };
+      const placePlayerOpenDeck = (yaw = 0, pitch = 0) => stand(0, 7.6, yaw, pitch);
       const placePropAt = (prop, dist, dy = 0) => {
         const eye = t.eyePos();
         const dir = t.lookDir();
@@ -140,16 +47,8 @@ async function run() {
         const pt = t.eyePos().clone().set(pos.x, pos.y, pos.z);
         return t.grabProp({ prop, point: pt, dist }, mode, 1);
       };
-      const stepFrames = (n) => {
-        for (let i = 0; i < n; i++) {
-          const px = t.player.x, pz = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, px, pz);
-        }
-      };
 
-      window.__ml = { dt, getProp, getCon, clearHolds, placePlayerOpenDeck, placePropAt, grab, stepFrames };
+      window.__ml = { stand, settle, getProp, getCon, clearHolds, placePlayerOpenDeck, placePropAt, grab, stepFrames };
     });
 
     // M1: Far-grab smooth reel-in (crate at 1.85m, wrench at 1.35m)
@@ -217,11 +116,13 @@ async function run() {
         const hold = ml.grab(prop, 0.75);
         t.setHeldDepthTarget(0.05, 'wheel', performance.now(), hold);
         const minTarget = hold.depthTarget;
-        t.setHeldDepthTarget(2.5, 'wheel', performance.now() + 2000, hold);
+        ml.stepFrames(120);
+        t.setHeldDepthTarget(2.5, 'wheel', performance.now(), hold);
         const maxTarget = hold.depthTarget;
         let nearClear = true;
         if (name === 'crate') {
-          t.setHeldDepthTarget(0.1, 'wheel', performance.now() + 4000, hold);
+          ml.stepFrames(120);
+          t.setHeldDepthTarget(0.1, 'wheel', performance.now(), hold);
           ml.stepFrames(50);
           const eye = t.eyePos();
           const pos = prop.body.translation();
@@ -249,26 +150,28 @@ async function run() {
 
       const hatch = ml.getCon('fore hatch');
       ml.clearHolds();
-      t.player.x = 0; t.player.z = -5.5; t.player.yaw = 0; t.player.pitch = -0.35; t.updatePlayer(ml.dt);
+      ml.stand(0, -5.5, 0, -0.35);
       const hp = hatch.group.position;
       const hh = t.grabProp({ prop: hatch, point: t.eyePos().clone().set(hp.x, hp.y, hp.z - 0.8), dist: 1.25 }, 'desktop', 1);
       const hatchInit = hh.depth;
       const hatchTarget = hh.depthTarget;
       t.setHeldDepthTarget(0.2, 'wheel', performance.now(), hh);
       const hatchMin = hh.depthTarget;
-      t.setHeldDepthTarget(2.0, 'wheel', performance.now() + 2000, hh);
+      ml.stepFrames(120);
+      t.setHeldDepthTarget(2.0, 'wheel', performance.now(), hh);
       const hatchMax = hh.depthTarget;
 
       const door = ml.getCon('cabin door');
       ml.clearHolds();
-      t.player.x = -0.9; t.player.z = 5.2; t.player.yaw = 0; t.player.pitch = 0; t.updatePlayer(ml.dt);
+      ml.stand(-0.9, 5.2, 0, 0);
       const dp = door.group.position;
       const hd = t.grabProp({ prop: door, point: t.eyePos().clone().set(dp.x + 0.4, dp.y, dp.z), dist: 1.3 }, 'desktop', 1);
       const doorInit = hd.depth;
       const doorTarget = hd.depthTarget;
       t.setHeldDepthTarget(0.2, 'wheel', performance.now(), hd);
       const doorMin = hd.depthTarget;
-      t.setHeldDepthTarget(2.0, 'wheel', performance.now() + 2000, hd);
+      ml.stepFrames(120);
+      t.setHeldDepthTarget(2.0, 'wheel', performance.now(), hd);
       const doorMax = hd.depthTarget;
 
       return { hatchInit, hatchTarget, hatchMin, hatchMax, doorInit, doorTarget, doorMin, doorMax };
@@ -311,11 +214,9 @@ async function run() {
 
       // Pocket in & retrieve cleanly settles at 0.36m
       const pOk = t.pocketHeld(hold);
-      const aIn = t.getPocketAnims()['1'];
-      if (aIn) t.updatePocketAnims(aIn.startT + aIn.dur + 50);
+      ml.settle();
       const rHold = t.retrievePocket(1, 'desktop');
-      const aOut = t.getPocketAnims()['1'];
-      if (aOut) t.updatePocketAnims(aOut.startT + aOut.dur + 50);
+      ml.settle();
       const retrievedDepth = rHold ? rHold.depth : null;
 
       return { driftFar, driftClose, readyAt55, readyAt36, pOk, retrievedDepth };
@@ -341,7 +242,7 @@ async function run() {
       const hw = ml.grab(wrench, 0.75);
       const wt = t.computeHandTarget(hw);
       wrench.body.setTranslation({ x: wt.x, y: wt.y, z: wt.z - 1.45 }, true);
-      t.stepPhysics(ml.dt, t.player.x, t.player.z);
+      ml.stepFrames(1);
       const freeImmediateBreak = !t.holdForProp(wrench);
 
       // Free prop at 0.90m (between 0.75m strain and 1.35m break) accumulates breakTimer
@@ -351,17 +252,17 @@ async function run() {
       const hw2 = ml.grab(wrench, 0.75);
       const wt2 = t.computeHandTarget(hw2);
       wrench.body.setTranslation({ x: wt2.x, y: wt2.y, z: wt2.z - 0.90 }, true);
-      t.stepPhysics(ml.dt, t.player.x, t.player.z);
+      ml.stepFrames(1);
       const freeStrained = hw2.breakTimer > 0 && !!t.holdForProp(wrench);
 
       // Constrained hatch at 0.90m (< 1.12m) does NOT strain; at 1.45m (< 1.70m) stays held 1 step
       const hatch = ml.getCon('fore hatch');
       ml.clearHolds();
-      t.player.x = 0; t.player.z = -5.5; t.player.yaw = 0; t.player.pitch = -0.35; t.updatePlayer(ml.dt);
+      ml.stand(0, -5.5, 0, -0.35);
       const hp = hatch.group.position;
       const hh = t.grabProp({ prop: hatch, point: t.eyePos().clone().set(hp.x, hp.y, hp.z - 0.8), dist: 1.0 }, 'desktop', 1);
       t.player.z = -4.55; // pull player back slightly so target sits past 0.9m? Check breakTimer safely
-      t.updatePlayer(ml.dt);
+      ml.stepFrames(1);
       const conHeld = !!t.holdForProp(hatch);
 
       return { freeImmediateBreak, freeStrained, conHeld, conBreakTimer: hh.breakTimer };
@@ -433,7 +334,7 @@ async function run() {
 
       const hatch = ml.getCon('fore hatch');
       ml.clearHolds();
-      t.player.x = 0; t.player.z = -5.5; t.player.yaw = 0; t.player.pitch = 0; t.updatePlayer(ml.dt);
+      ml.stand(0, -5.5, 0, 0);
       const hp = hatch.group.position;
       const hh = t.grabProp({ prop: hatch, point: t.eyePos().clone().set(hp.x, hp.y, hp.z - 0.8), dist: 1.4 }, 'desktop', 1);
       hh.depth = 1.4;
@@ -449,11 +350,9 @@ async function run() {
     assert.ok(m7.conCombined > 1.35 && m7.conCombined <= 1.80 + 1e-4, `M7 constrained combined reach should stay >1.35m and <=1.80m: ${m7.conCombined}`);
     console.log(`[PASS] M7 manipulationLimits (free combined=${m7.freeCombined.toFixed(2)}m <= 1.10m, constrained=${m7.conCombined.toFixed(2)}m <= 1.80m)`);
 
-    assert.deepEqual(pageErrors, [], `pageErrors: ${pageErrors.join('; ')}`);
-    assert.deepEqual(consoleErrors, [], `consoleErrors: ${consoleErrors.join('; ')}`);
+    assert.deepEqual(errors, []);
     console.log('\nALL MANIPULATION LIMITS CHECKS PASSED!');
   } finally {
-    server.close();
     await browser.close();
   }
 }
