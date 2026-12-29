@@ -725,7 +725,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
     frames(120);
 
     // Close the door from ajar: gently it latches, hard it only slams.
-    const closeDoor = (omega) => {
+    const closeDoor = async (omega) => {
+      // Simulated faster than sounds play, earlier hits still fill the voice limit: hear them out.
+      for (let i = 0; i < 60 && t.getAudioState().impacts.activeVoices > 0; i++) await clock.real(50);
       const ay = door.joint.axis.y;
       const start = 0.12;
       frames(30);   // past the last click
@@ -740,11 +742,9 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
       });
       return { ...d, angle: t.jointAngle(door), slams: t.getAudioState().impacts.counts.doorSlam - slams };
     };
-    // Simulated faster than sounds play, earlier hits still fill the voice limit: hear them out.
-    for (let i = 0; i < 60 && t.getAudioState().impacts.activeVoices > 0; i++) await clock.real(50);
     stand(-0.93, 5.6);
-    out.gentleClose = closeDoor(0);   // left ajar: the latch spring pulls it in
-    out.hardClose = closeDoor(4);
+    out.gentleClose = await closeDoor(0);   // left ajar: the latch spring pulls it in
+    out.hardClose = await closeDoor(4);
 
     // Shoulder the shut door open from inside the cabin.
     stand(-0.93, 3.0, Math.PI);

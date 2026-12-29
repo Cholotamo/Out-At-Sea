@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.5</div>
+      <div class="version" id="version">v0.38.6</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -15133,6 +15133,35 @@ three/build/three.module.js:
     var up = hold.prop.tuning && hold.prop.tuning.heldUp;
     return !up ? 1 : 1 + (hold.depth / up.as - 1) * heldUpBy(hold);
   }
+  function gripPitch(hold) {
+    var grip2 = hold.prop.grip;
+    if (grip2.level) return 0;
+    return Math.max(-1, Math.min(
+      1.1,
+      player.pitch * grip2.pitchFollow + grip2.headPitch + hold.offsetVert * 0.25
+    ));
+  }
+  function gripPose(hold) {
+    var grip2 = hold.prop.grip, pitch = gripPitch(hold), cp = Math.cos(pitch);
+    var yaw = player.yaw - hold.handBlend * grip2.outward - Math.max(-0.8, Math.min(0.8, hold.offsetLat)) * 0.3;
+    var head2 = new THREE.Vector3(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
+    var z = new THREE.Vector3().crossVectors(head2, new THREE.Vector3(0, 1, 0)).normalize();
+    var y = new THREE.Vector3().crossVectors(z, head2);
+    var pose = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(head2, y, z));
+    pose.premultiply(new THREE.Quaternion().setFromAxisAngle(head2, hold.handBlend * grip2.roll));
+    faceTheEye(hold, pose);
+    var ahead = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+    return pose.premultiply(ahead.clone().multiply(hold.gripClutchQuat).multiply(ahead.invert()));
+  }
+  function tipOver(prop, pose) {
+    var tip = prop.tip;
+    if (tip && tip.quat) pose.slerp(tip.quat, tip.amount);
+    else if (tip && tip.amount > 1e-3) {
+      var up = new THREE.Vector3(0, 1, 0).applyQuaternion(pose);
+      pose.premultiply(new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(up, tip.neck), tip.amount));
+    }
+    return pose;
+  }
   function onHips(at, out) {
     var hips = player.figure.pose.limbs.pelvis;
     return out.copy(at).applyQuaternion(hips.turn).add(hips.at).add(playerFeetWorld());
@@ -16469,7 +16498,7 @@ three/build/three.module.js:
     var hipPoint = atHip(anim.hold);
     var hipQuat;
     if (prop.grip) {
-      hipQuat = gripPoseQuat(anim.hold);
+      hipQuat = gripPose(anim.hold);
     } else if (anim.hipQuatRel) {
       hipQuat = playerYawQuat().multiply(anim.hipQuatRel);
     } else {
@@ -16908,7 +16937,7 @@ three/build/three.module.js:
     var initAng = clampVecMag(new THREE.Vector3(av.x, av.y, av.z), POCKET_HANDOFF_ANG_CAP);
     var fromGrab = hold.local.clone().applyQuaternion(prop.group.quaternion).add(prop.group.position);
     var livePoint = atHip(hold);
-    var liveQuat = prop.grip ? gripPoseQuat(hold) : prop.group.quaternion.clone();
+    var liveQuat = prop.grip ? gripPose(hold) : prop.group.quaternion.clone();
     var startQuatOff = liveQuat.clone().invert().multiply(prop.group.quaternion).normalize();
     if (startQuatOff.w < 0) {
       startQuatOff.set(
@@ -16986,36 +17015,6 @@ three/build/three.module.js:
       now,
       now - POCKET_DWELL_MS
     );
-  }
-  function gripPoseQuat(hold) {
-    var grip2 = hold.prop.grip;
-    var yaw = player.yaw - hold.handBlend * grip2.outward - Math.max(-0.8, Math.min(0.8, hold.offsetLat || 0)) * 0.3;
-    var pitch = gripPitch(hold);
-    var cp = Math.cos(pitch);
-    var headDir = new THREE.Vector3(
-      -Math.sin(yaw) * cp,
-      Math.sin(pitch),
-      -Math.cos(yaw) * cp
-    );
-    var zAxis = new THREE.Vector3().crossVectors(headDir, new THREE.Vector3(0, 1, 0)).normalize();
-    var yAxis = new THREE.Vector3().crossVectors(zAxis, headDir);
-    var target = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis)
-    );
-    target.premultiply(new THREE.Quaternion().setFromAxisAngle(
-      headDir,
-      hold.handBlend * grip2.roll
-    ));
-    faceTheEye(hold, target);
-    if (hold.gripClutchQuat) {
-      var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
-        new THREE.Vector3(0, 1, 0),
-        player.yaw
-      );
-      var worldClutch = qPlayerYaw.clone().multiply(hold.gripClutchQuat).multiply(qPlayerYaw.clone().invert());
-      target.premultiply(worldClutch);
-    }
-    return target;
   }
   function startPocketOutScrub(side2, mode, initialPinch, source, now) {
     var prop = handState.pockets[side2];
@@ -19711,39 +19710,7 @@ three/build/three.module.js:
     hold.gripBlend = Math.min(1, hold.gripBlend + PHYS_DT / 0.35);
     easeTurning(hold);
     if (hold.rotating) return;
-    var yaw = player.yaw - hold.handBlend * grip2.outward - Math.max(-0.8, Math.min(0.8, hold.offsetLat)) * 0.3;
-    var pitch = gripPitch(hold);
-    var cp = Math.cos(pitch);
-    var headDir = new THREE.Vector3(
-      -Math.sin(yaw) * cp,
-      Math.sin(pitch),
-      -Math.cos(yaw) * cp
-    );
-    var zAxis = new THREE.Vector3().crossVectors(headDir, new THREE.Vector3(0, 1, 0)).normalize();
-    var yAxis = new THREE.Vector3().crossVectors(zAxis, headDir);
-    var target = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis)
-    );
-    target.premultiply(new THREE.Quaternion().setFromAxisAngle(
-      headDir,
-      hold.handBlend * grip2.roll
-    ));
-    faceTheEye(hold, target);
-    var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      player.yaw
-    );
-    var worldClutch = qPlayerYaw.clone().multiply(hold.gripClutchQuat).multiply(qPlayerYaw.clone().invert());
-    target.premultiply(worldClutch);
-    var tip = hold.prop.tip;
-    if (tip && tip.quat) target.slerp(tip.quat, tip.amount);
-    else if (tip && tip.amount > 1e-3) {
-      var up = new THREE.Vector3(0, 1, 0).applyQuaternion(target);
-      target.premultiply(new THREE.Quaternion().slerp(
-        new THREE.Quaternion().setFromUnitVectors(up, tip.neck),
-        tip.amount
-      ));
-    }
+    var target = tipOver(hold.prop, gripPose(hold));
     var current = new THREE.Quaternion(r.x, r.y, r.z, r.w);
     var qErr = target.multiply(current.invert());
     if (qErr.w < 0) qErr.set(-qErr.x, -qErr.y, -qErr.z, -qErr.w);
@@ -21893,14 +21860,6 @@ three/build/three.module.js:
     if (!prop.centerOffset) return prop.group.position;
     return prop.centerOffset.clone().applyQuaternion(prop.group.quaternion).add(prop.group.position);
   }
-  function gripPitch(hold) {
-    var grip2 = hold.prop.grip;
-    if (grip2.level) return 0;
-    return Math.max(-1, Math.min(
-      1.1,
-      player.pitch * grip2.pitchFollow + grip2.headPitch + (hold.offsetVert || 0) * 0.25
-    ));
-  }
   var UP$3 = new THREE.Vector3(0, 1, 0);
   function clamp01$1(t) {
     return Math.max(0, Math.min(1, t));
@@ -23318,7 +23277,7 @@ three/build/three.module.js:
       // carry a grip spec in tuning: the hand takes
       // the handle grip zone and a capped orientation
       // servo eases the tool to its natural held pose
-      // (see applyGripServo). Class convention: head
+      // (interaction/gripPose.js). Class convention: head
       // toward local +X, flat face normal local +Y,
       // handle along local X.
       holdClass: tuning.holdClass || "free",

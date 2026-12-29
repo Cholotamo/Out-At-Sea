@@ -41,7 +41,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // carry a grip spec in tuning: the hand takes
     // the handle grip zone and a capped orientation
     // servo eases the tool to its natural held pose
-    // (see applyGripServo). Class convention: head
+    // (interaction/gripPose.js). Class convention: head
     // toward local +X, flat face normal local +Y,
     // handle along local X.
     holdClass: tuning.holdClass || "free",
@@ -653,7 +653,7 @@ export function buildProps() {
     // "gripped-tool" hold class prop: tap anywhere and
     // the hand settles onto the handle grip zone, then
     // the grip servo holds it head-forward like a tool
-    // in a fist (see applyGripServo).
+    // in a fist (interaction/gripPose.js).
     var g = new THREE.Group();
     var steelMat = psxMaterial({ color: 0xa7b0b5 });
     var steelSideMat = psxMaterial({ color: 0x59636a });

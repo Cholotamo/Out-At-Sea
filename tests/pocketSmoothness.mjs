@@ -2,7 +2,7 @@
  * Automated Playwright regression suite verifying the unified critically-damped
  * pocket animation engine, live hip tracking, wrench orientation, velocity-seeded
  * physics handoff, interruptible abort settles, conflicting-input resolution,
- * commit lock-in, and reducedMotion handling against ./index.html.
+ * commit lock-in, reducedMotion handling, and pocketing what is tipped over the lantern, against ./index.html.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -438,12 +438,35 @@ async function run() {
       h.assertCond(t.getHeld()?.prop.name === 'wrench' && t.getPocketAnims()['1'] === null, 'rm retrieve must finish');
     });
     pass('10. reducedMotion settles cleanly with zero errors');
+
+    // 11. The bottle while it pours and the lighter leaning in to the burner turn on their way to the pocket, and do not snap
+    const { page: tipPage } = await openGame(browser, small);
+    const turned = await tipPage.evaluate(() => {
+      const { t, stand, step, hand, drop, lookAt, prop } = window.game, lamp = t.lantern, out = {};
+      for (const name of ['oil bottle', 'lighter']) {
+        const thing = prop(name);
+        drop(); t.respawnProp(lamp.prop); lamp.lit = false; lamp.oil = name === 'lighter' ? 1 : 0;
+        stand(0.1, 0.4, 1.5, -0.1); step(5); const hold = hand(thing, 0.6); step(80);
+        const { x, y, z } = lamp.prop.body.translation();
+        hold.depth = hold.depthTarget = lookAt({ x, y: y - 0.04, z }) - 0.2;
+        for (let i = 0; i < 400 && thing.tip.amount < 0.9; i++) step();
+        const o = out[name] = { tipped: thing.tip.amount, most: 0 };
+        let was = thing.group.quaternion.clone();
+        t.pocketHeld(hold);
+        step(40, () => { o.most = Math.max(o.most, was.angleTo(thing.group.quaternion) * 180 / Math.PI); was = thing.group.quaternion.clone(); });
+        o.pocketed = t.getPockets()['1'] === name;
+        t.retrievePocket(1, 'desktop'); step(60);
+      }
+      return out;
+    });
+    for (const [name, o] of Object.entries(turned)) assert.ok(o.tipped >= 0.9 && o.most < 30 && o.pocketed, `${name} snaps upright: ${JSON.stringify(o)}`);
+    pass('11. Pocketed while tipped over the lantern, bottle and lighter do not snap upright');
   } finally {
     await browser.close();
   }
 
   assert.deepEqual(errors, []);
-  console.log('\nALL 10 POCKET SMOOTHNESS SCENARIOS PASSED!');
+  console.log('\nALL 11 POCKET SMOOTHNESS SCENARIOS PASSED!');
 }
 
 run().catch((err) => {

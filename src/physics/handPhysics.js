@@ -28,7 +28,6 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import {
   clampDepth,
-  gripPitch,
   holdList,
   holdMaxDepth,
   holdMinDepth,
@@ -37,7 +36,8 @@ import {
   syncPairFrom
 } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
-import { easeTurning, faceTheEye, followHead, heldUpBy } from "../interaction/heldUp.js";
+import { gripPose, tipOver } from "../interaction/gripPose.js";
+import { easeTurning, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
 import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";
 import {
@@ -56,39 +56,7 @@ export function applyGripServo(hold, body, r) {
   hold.gripBlend = Math.min(1, hold.gripBlend + PHYS_DT / 0.35);
   easeTurning(hold);
   if (hold.rotating) return;   // the wrist owns it now
-  var yaw = player.yaw
-    - hold.handBlend * grip.outward
-    - Math.max(-0.8, Math.min(0.8, hold.offsetLat)) * 0.3;
-  var pitch = gripPitch(hold);
-  var cp = Math.cos(pitch);
-  var headDir = new THREE.Vector3(
-    -Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
-  // Local axes: +X head, +Y flat-face normal, +Z width.
-  var zAxis = new THREE.Vector3()
-    .crossVectors(headDir, new THREE.Vector3(0, 1, 0))
-    .normalize();
-  var yAxis = new THREE.Vector3().crossVectors(zAxis, headDir);
-  var target = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis));
-  // Slight roll toward the holding hand's side.
-  target.premultiply(new THREE.Quaternion().setFromAxisAngle(
-    headDir, hold.handBlend * grip.roll));
-  faceTheEye(hold, target);
-  // Player's clutch reorientation lives in the player-yaw
-  // frame so manual turns follow camera yaw cleanly.
-  var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
-    new THREE.Vector3(0, 1, 0), player.yaw);
-  var worldClutch = qPlayerYaw.clone()
-    .multiply(hold.gripClutchQuat)
-    .multiply(qPlayerYaw.clone().invert());
-  target.premultiply(worldClutch);
-  var tip = hold.prop.tip;
-  if (tip && tip.quat) target.slerp(tip.quat, tip.amount);   // the lighter, leaning in to the burner (physics/fire.js)
-  else if (tip && tip.amount > 0.001) {   // the oil bottle, tipped over the lantern (physics/pour.js)
-    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(target);
-    target.premultiply(new THREE.Quaternion().slerp(
-      new THREE.Quaternion().setFromUnitVectors(up, tip.neck), tip.amount));
-  }
+  var target = tipOver(hold.prop, gripPose(hold));
   var current = new THREE.Quaternion(r.x, r.y, r.z, r.w);
   var qErr = target.multiply(current.invert());
   if (qErr.w < 0) qErr.set(-qErr.x, -qErr.y, -qErr.z, -qErr.w);

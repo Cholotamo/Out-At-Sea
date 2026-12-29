@@ -32,10 +32,9 @@ import { GROUPS_PROP_HELD } from "../state/physics.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { snapshotProp } from "../physics/world.js";
 import { handAim } from "./handPlace.js";
-import { faceTheEye } from "./heldUp.js";
+import { gripPose } from "./gripPose.js";
 import {
   anyHeld,
-  gripPitch,
   holdMinDepth,
   pocketAnimForProp
 } from "./handHelpers.js";
@@ -142,7 +141,7 @@ function liveHipPose(anim) {
   var hipPoint = atHip(anim.hold);
   var hipQuat;
   if (prop.grip) {
-    hipQuat = gripPoseQuat(anim.hold);
+    hipQuat = gripPose(anim.hold);
   } else if (anim.hipQuatRel) {
     hipQuat = playerYawQuat().multiply(anim.hipQuatRel);
   } else {
@@ -624,7 +623,7 @@ export function startPocketInScrub(hold, initialPull,
     .applyQuaternion(prop.group.quaternion)
     .add(prop.group.position);
   var livePoint = atHip(hold);
-  var liveQuat = prop.grip ? gripPoseQuat(hold) : prop.group.quaternion.clone();
+  var liveQuat = prop.grip ? gripPose(hold) : prop.group.quaternion.clone();
   var startQuatOff = liveQuat.clone().invert()
     .multiply(prop.group.quaternion).normalize();
   if (startQuatOff.w < 0) {
@@ -688,38 +687,6 @@ export function pocketHeld(hold) {
   }
   return !!startPocketInScrub(hold, POCKET_OVERSHOOT,
     "direct", now, now - POCKET_DWELL_MS);
-}
-// The natural gripped pose for a tool in this hand,
-// mirroring applyGripServo's target verbatim (including
-// wipe offsets and player-yaw-frame clutch rotation).
-export function gripPoseQuat(hold) {
-  var grip = hold.prop.grip;
-  var yaw = player.yaw
-    - hold.handBlend * grip.outward
-    - Math.max(-0.8, Math.min(0.8, hold.offsetLat || 0)) * 0.3;
-  var pitch = gripPitch(hold);
-  var cp = Math.cos(pitch);
-  var headDir = new THREE.Vector3(
-    -Math.sin(yaw) * cp, Math.sin(pitch),
-    -Math.cos(yaw) * cp);
-  var zAxis = new THREE.Vector3()
-    .crossVectors(headDir, new THREE.Vector3(0, 1, 0))
-    .normalize();
-  var yAxis = new THREE.Vector3().crossVectors(zAxis, headDir);
-  var target = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(headDir, yAxis, zAxis));
-  target.premultiply(new THREE.Quaternion().setFromAxisAngle(
-    headDir, hold.handBlend * grip.roll));
-  faceTheEye(hold, target);
-  if (hold.gripClutchQuat) {
-    var qPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0), player.yaw);
-    var worldClutch = qPlayerYaw.clone()
-      .multiply(hold.gripClutchQuat)
-      .multiply(qPlayerYaw.clone().invert());
-    target.premultiply(worldClutch);
-  }
-  return target;
 }
 // Begin retrieval: the first pinch (scroll out) with that
 // hand empty.
