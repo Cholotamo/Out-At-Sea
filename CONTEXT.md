@@ -166,8 +166,28 @@ Having a book held up and open, so that the fingers work its pages and no longer
 _Avoid_: Book mode, reading mode, inspect
 
 **Writing**:
-Putting letters in the notebook, by reading it with the pen in the other hand. A letter is drawn anywhere, then goes, and stands typed at the tip of the pen, which rests where a text cursor would be.
-_Avoid_: Drawing, typing, inking
+Putting ink in the notebook, by reading it with the pen in the other hand. The ink is what the player's finger made, never a printed letter. It is done in write mode or in draw mode.
+_Avoid_: Typing, inking
+
+**Write mode**:
+Writing scribble by scribble: what is made in the writing pad lands small in the cell, and the pen goes on to the next.
+_Avoid_: Text mode, typing mode
+
+**Draw mode**:
+Writing with the finger on the page itself, anywhere on it. There is no writing pad and no cell.
+_Avoid_: Sketch mode, free mode
+
+**Writing pad**:
+The fixed place on the screen where the finger scribbles in write mode. It is not a thing in the world.
+_Avoid_: Box, writing zone, joystick
+
+**Cell**:
+The small spot on the page that the writing pad stands for, and where the pen is in write mode. All cells are the same size.
+_Avoid_: Box, text cursor, slot
+
+**Scribble**:
+What is put in one cell before the pen goes on, in as many strokes as wanted. It need not be a letter.
+_Avoid_: Letter, glyph, sign
 
 **Notebook**:
 The one book that can be written in. Any other book is printed and can only be read.
