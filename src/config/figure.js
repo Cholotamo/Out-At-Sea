@@ -357,6 +357,11 @@ export var PLAYER_FIGURE = {
   elbowUpFrom: -0.05, elbowUpBy: 0.12, elbowUpNear: 0.5, elbowUpFar: 0.62,
   rollIn: 1.6, rollOut: 1.15,           // rad an upper arm rolls about its length at most, forearm inwards and outwards (player/figure/joints.js)
   rollPlanted: 0.4,      // that much more for an arm leaning on the rail: the body turns over it
+  trunk: { wide: 0.2, deep: 0.135, top: 0.36, bottom: -0.12 },   // the chest as arms go round it: half as wide and deep as that, heights from its joint
+  trunkCounts: 3,        // rad beyond what a shoulder can do that a metre in there is as bad as: the shoulder first, and the arm stretches
+  elbowPush: 5,          // m/s an elbow is pushed out of there at most
+  handRound: 0.32,       // on its way a hand passes its own shoulder at least this far in front
+  elbowBack: 0.01,       // m from where it swings by itself, an elbow is back there
   elbowSpin: 20,         // rad/s an elbow swings round the line from shoulder to hand at most
   torso: 0.38, tipMost: 0.95, tipLeast: 0.1, tipLevel: 0.3, tipLow: 1, tipDown: 0.7, tipHips: 0.6, crouchMost: 0.45, hipsAhead: 0.2, hipsFirst: 0.6, hipsBack: 0.26,
   // Taking something from afar the body goes down for `dipTime`, then comes up over `riseTime`.

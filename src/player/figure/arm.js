@@ -15,7 +15,7 @@ import { player } from "../../state/player.js";
 import { boatLocalToWorldDir } from "../../physics/boatPhysics.js";
 import { poseCapArm, restOnCap } from "./capHand.js";
 import { changed, throwDir } from "./hands.js";
-import { possibleElbow, swingElbow } from "./joints.js";
+import { outOfTrunk, possibleElbow, swingElbow, throughTrunk } from "./joints.js";
 import { bend, FOREARM, reach, THIGH, UPPER_ARM } from "./limbs.js";
 import { overTheEdge } from "./rail.js";
 import { smooth } from "./steps.js";
@@ -45,7 +45,7 @@ function restOnThigh(hands, hand, thigh, walk) {
 }
 
 /** Where the hand is now: `swinging` when free, else on its grip, moving over in between. Null: just swing. */
-function placeHand(hand, swinging, shoulder) {
+function placeHand(hand, swinging, shoulder, chestTurn) {
   hand.shoulder.copy(shoulder);
   if (hand.thrown && !hand.grip) {
     if (hand.t < P.throwOut + P.throwBack) return followThrough(hand, swinging, shoulder);
@@ -57,6 +57,9 @@ function placeHand(hand, swinging, shoulder) {
   if (!hand.grip && u >= 1) { hand.at.copy(swinging); return null; }
   _p.copy(hand.from).applyAxisAngle(UP, player.yaw).add(shoulder);
   hand.at.copy(_p.lerp(hand.grip || swinging, u));
+  // In front of its shoulder, not through it: from overhead down to its side, the elbow would whip round.
+  var near = !hand.grip && u < 1 ? hand.at.distanceTo(shoulder) : P.handRound;
+  if (near < P.handRound) hand.at.add(_p.set(0, 0, -Math.sin(Math.PI * u) * Math.sqrt(P.handRound * P.handRound - near * near)).applyQuaternion(chestTurn));
   return hand.at;
 }
 /** Out along the throw to the arm's full length, then down across the body and back to its side. */
@@ -104,15 +107,17 @@ function poseFreeArm(hand, upper, fore, wish, chestTurn, toChest, dt) {
   hand.pole.copy(pole).applyQuaternion(toChest);   // kept from the chest, and turns with it
   var away = pole.clone().negate();   // the thumb away from the elbow
   reach(upper, fore, hand.shoulder, hand.at, UPPER_ARM, FOREARM, pole, away);
-  // The elbow comes off the cap in a moment.
+  // The elbow comes off the cap in a moment; and out of the chest, should there have been no way round it.
   if (hand.capped) hand.lift.copy(hand.elbow).sub(fore.at);
   hand.elbow.copy(fore.at);
   hand.lift.multiplyScalar(dt > 0 ? Math.exp(-dt * PEEK.elbowEase) : 0);
   hand.capped = false;
-  if (hand.lift.lengthSq() > 1e-6) {
-    possibleElbow(hand.elbow.add(hand.lift), most, chestTurn, hand.side, hand.shoulder, hand.at);
-    bend(upper, fore, hand.shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, away, away);
-  }
+  if (hand.lift.lengthSq() > 1e-6) possibleElbow(hand.elbow.add(hand.lift), most, chestTurn, hand.side, hand.shoulder, hand.at);
+  // That push changes only so fast: from before the chest to behind it the elbow goes, and does not leap.
+  _p.copy(hand.elbow); outOfTrunk(_p, chestTurn, hand.side, hand.shoulder).sub(hand.elbow).applyQuaternion(toChest).sub(hand.push);
+  hand.push.add(dt > 0 ? _p.clampLength(0, P.elbowPush * dt) : _p);
+  hand.elbow.add(_p.copy(hand.push).applyQuaternion(chestTurn));
+  if (hand.elbow.distanceToSquared(fore.at) > 1e-8) bend(upper, fore, hand.shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, away, away);
 }
 
 /**
@@ -126,15 +131,17 @@ export function poseArm(hands, hand, limbs, feet, square, walk, dt) {
   restOnThigh(hands, hand, sit.phase && sit.by > P.sitHands ? restSeated(hand.side, thigh)
     : new V(0, -THIGH * 0.72, -0.1).applyQuaternion(thigh.turn).add(thigh.at), walk);
   restOnCap(hands, hand, feet, dt);
+  var natural = fore.at.clone();
   // The elbow hangs down, out and back; it comes over from where it swung, and trails a little.
   var hanging = fore.at.clone().sub(upper.at).addScaledVector(_v.copy(swinging).sub(upper.at), -0.46);
-  if (!placeHand(hand, swinging, upper.at)) {
-    hand.pole.copy(hanging).normalize().applyQuaternion(toChest);
-    var walled = keepOutOfWalls(fore.at.clone());
-    if (!keepOutOfWalls(swinging) && !walled) { hand.elbow.copy(fore.at); hand.lift.set(0, 0, 0); hand.capped = false; return; }
+  if (!placeHand(hand, swinging, upper.at, chestTurn)) {
+    if (!hand.apart) hand.pole.copy(hanging).normalize().applyQuaternion(toChest);
+    var kept = keepOutOfWalls(fore.at.clone()) || throughTrunk(chestTurn, hand.side, upper.at, fore.at, swinging);
+    if (!keepOutOfWalls(swinging) && !kept && !hand.apart) { hand.elbow.copy(fore.at); hand.lift.set(0, 0, 0); hand.push.set(0, 0, 0); hand.capped = false; return; }
     hand.at.copy(swinging);
-  } else if (!hand.grip) keepOutOfWalls(hand.at);
+  } else if (!hand.grip) { keepOutOfWalls(hand.at); outOfTrunk(hand.at, chestTurn, hand.side, upper.at); }
   hand.at.sub(upper.at).clampLength(0, (UPPER_ARM + FOREARM) * armMost(hand)).add(upper.at);
   if (hand.cap) poseCapArm(hand, upper, fore, chestTurn, square, dt);
   else poseFreeArm(hand, upper, fore, elbowWish(hand, hanging, chestTurn, toChest, square), chestTurn, toChest, dt);
+  hand.apart = !!hand.grip || hand.elbow.distanceTo(natural) > P.elbowBack;
 }

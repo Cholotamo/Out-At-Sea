@@ -91,10 +91,9 @@ await browser.close();
 const say = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) wrong.push(text); };
 /** Known, as printed below: % in the trunk by more than 2 cm, or cm. */
 const KNOWN = {
-  upright: { arm: 1.9, 'letting go': 6.3, 'then as deep as': 9, hanging: 14.2, 'hanging as deep as': 12, leap: 44 },
-  'over the low rail': { arm: 1.9, 'letting go': 0.7, 'then as deep as': 12, 'hanging as deep as': 1, leap: 13 },
-  'at the bow rail': { arm: 1.9, 'letting go': 1.6, 'then as deep as': 8, hanging: 0.6, 'hanging as deep as': 4, leap: 19 },
-  'at the stern rail': { arm: 1.9, 'letting go': 1.5, 'then as deep as': 4, 'hanging as deep as': 1, leap: 15 },
+  upright: { arm: 1.9, leap: 8 },
+  // Leaps: let go of high up or behind, and on its way to the cap.
+  'over the low rail': { arm: 1.9, leap: 15 }, 'at the bow rail': { arm: 1.9, leap: 19 }, 'at the stern rail': { arm: 1.9, leap: 16 },
 };
 for (const [posture, r] of got) {
   const pct = (n, of) => Math.round(1000 * n / of) / 10, known = KNOWN[posture];

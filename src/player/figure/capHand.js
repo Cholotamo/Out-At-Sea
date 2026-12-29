@@ -12,7 +12,7 @@ import { player } from "../../state/player.js";
 import { bulwarkAt, bulwarkRound, CAP_HALF, insideBulwark, railTopNear } from "../../world/hull.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../../physics/boatPhysics.js";
 import { changed } from "./hands.js";
-import { possibleElbow } from "./joints.js";
+import { outOfTrunk, possibleElbow } from "./joints.js";
 import { bend, FOREARM, UPPER_ARM } from "./limbs.js";
 import { smooth } from "./steps.js";
 import { keepOutOfWalls } from "./walls.js";
@@ -142,6 +142,7 @@ export function poseCapArm(hand, upper, fore, chestTurn, square, dt) {
   var thumb = new V().crossVectors(UP, _v.copy(hand.at).sub(hand.elbow).normalize()).multiplyScalar(hand.side)
     .addScaledVector(aside, -0.3).lerp(UP, hang);
   possibleElbow(hand.elbow, P.elbowSpin * dt, chestTurn, hand.side, shoulder, hand.at, P.rollPlanted * smooth(player.peek.by * 2 - 1));
+  outOfTrunk(hand.elbow, chestTurn, hand.side, shoulder);
   bend(upper, fore, shoulder, hand.elbow, hand.at, UPPER_ARM, FOREARM, wish.negate(), thumb);
   hand.capped = true;
 }
