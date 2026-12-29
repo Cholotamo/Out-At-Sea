@@ -51,7 +51,6 @@ import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { handState } from "../state/hands.js";
 import { boatState } from "../state/boat.js";
 import {
   GROUPS_CONSTRAINED,
@@ -68,7 +67,8 @@ import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
-import { heldAsWhole, holdForProp, holdList, pocketAnimForProp, sameThing } from "../interaction/handHelpers.js";
+import { forgetPocketed, pocketHas } from "../interaction/pocket.js";
+import { heldAsWhole, holdForProp, holdList, sameThing } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
 import {
@@ -556,7 +556,7 @@ export function syncPropMeshes() {
   if (!physicsState.ready) return;
   var alpha = Math.max(0, Math.min(1, physicsState.acc / PHYS_DT));
   allInteractables().forEach(function (prop) {
-    if (prop.pocketedSide || pocketAnimForProp(prop)) return;
+    if (pocketHas(prop)) return;
     prop.group.position.lerpVectors(prop.prevPos, prop.currPos, alpha);
     prop.group.quaternion.copy(prop.prevQuat).slerp(prop.currQuat, alpha);
     syncSkin(prop, alpha);
@@ -567,7 +567,7 @@ export function syncPropMeshes() {
 function applyWaterForces(prop) {
   prop.waterForceActive = false;
   if (!prop.body || !prop.buoyancy || prop.pocketedSide ||
-      pocketAnimForProp(prop) || holdForProp(prop)) {
+      pocketHas(prop) || holdForProp(prop)) {
     prop.inWater = false;
     prop.overboardTimer = 0;
     return;
@@ -641,22 +641,8 @@ export function respawnProp(prop) {
   if (prop.whole) prop.whole.forEach(respawnOne); else respawnOne(prop);
 }
 function respawnOne(prop) {
-  // A respawn mid-slide cancels the slide outright.
-  [-1, 1].forEach(function (side) {
-    if (handState.pocketAnims[side] &&
-        handState.pocketAnims[side].prop === prop) {
-      handState.pocketAnims[side] = null;
-    }
-  });
-  prop.pocketScale = 1;
-  prop.pocketRestoreGuardUntil = 0;
-  prop.group.scale.setScalar(1);
-  prop.group.visible = true;
+  forgetPocketed(prop);
   if (prop.body) prop.body.setEnabled(true);
-  if (prop.pocketedSide) {
-    handState.pockets[prop.pocketedSide] = null;
-    prop.pocketedSide = 0;
-  }
   var respawnHold = holdForProp(prop);
   if (respawnHold) releaseGrab(false, respawnHold, true);
   takeOffHook(prop);
@@ -754,7 +740,7 @@ function updateAudioMotion() {
     var prop = props[i];
     var am = prop.audioMotion;
     if (!am) continue;
-    if (!prop.body || prop.pocketedSide || pocketAnimForProp(prop) || prop.inWater) {
+    if (!prop.body || pocketHas(prop) || prop.inWater) {
       am.contactActive = false;
       am.slideSpeed = 0;
       am.rollSpeed = 0;
@@ -961,7 +947,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       worldState.props.forEach(function (prop) {
         applyPropBodyPush(prop, subPlayerX, subPlayerZ);
         applyWaterForces(prop);
-        if (prop.pocketedSide || pocketAnimForProp(prop) || !prop.body) {
+        if (pocketHas(prop) || !prop.body) {
           prop.hasPreVel = false;
           return;
         }
@@ -1029,10 +1015,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
             return;
           }
           var pA = mA.prop;
-          if (!pA || !pA.body || !pA.hasPreVel || pA.pocketedSide || pocketAnimForProp(pA)) return;
+          if (!pA || !pA.body || !pA.hasPreVel || pocketHas(pA)) return;
           var pB = (mB && mB.kind === "prop") ? mB.prop : null;
           if (pB && sameThing(pA, pB)) return;   // folded onto itself
-          if (pB && (!pB.body || !pB.hasPreVel || pB.pocketedSide || pocketAnimForProp(pB))) return;
+          if (pB && (!pB.body || !pB.hasPreVel || pocketHas(pB))) return;
 
           var partA = mA.part || pA, partB = pB && (mB.part || pB);
           var blow = evt.totalForceMagnitude() * PHYS_DT;
@@ -1133,7 +1119,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
         if (prop.pocketRestoreGuardUntil) {
           if (stepNow < prop.pocketRestoreGuardUntil && holdForProp(prop) &&
-              !prop.pocketedSide && !pocketAnimForProp(prop) && prop.body) {
+              !pocketHas(prop) && prop.body) {
             var rlv = prop.body.linvel();
             var rSpeed = Math.hypot(rlv.x, rlv.y, rlv.z);
             if (rSpeed > POCKET_RESTORE_LIN_CAP) {
@@ -1159,7 +1145,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       });
       snapshotBoat(false);
       allInteractables().forEach(function (prop) {
-        if (!prop.pocketedSide && !pocketAnimForProp(prop)) {
+        if (!pocketHas(prop)) {
           snapshotProp(prop, false);
         }
       });
@@ -1175,7 +1161,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
   // (keep props awake while the boat rocks; sleep only on a calm sea).
   var pFeetW = playerFeetWorld();
   worldState.props.forEach(function (prop) {
-    if (prop.pocketedSide || pocketAnimForProp(prop)) return;
+    if (pocketHas(prop)) return;
     // Collision grace: restore player collision only
     // once a released prop is fully outside the player
     // capsule in world space.

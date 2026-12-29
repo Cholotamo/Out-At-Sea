@@ -1,7 +1,7 @@
 /**
  * @module interaction/handHelpers
  * Dual-hand lookup, free-hand selection, active-hand switching/passing,
- * pair-hold syncing, depth clamping, pocket-ready checks, and mode-cue timing.
+ * pair-hold syncing, depth clamping, and mode-cue timing.
  */
 
 import { THREE } from "../lib/three.js";
@@ -11,34 +11,12 @@ import {
   DEPTH_MAX,
   DEPTH_MIN,
   MODE_CUE_FADE_MS,
-  MODE_CUE_HOLD_MS,
-  POCKET_DEPTH_EPS,
-  POCKET_GRAB_EPS
+  MODE_CUE_HOLD_MS
 } from "../config/interaction.js";
 import { handState } from "../state/hands.js";
-import { worldState } from "../state/world.js";
-import { atHandPlace } from "./handPlace.js";
 import { endClutch } from "./clutch.js";
-import { abortPocketScrub } from "./pocket.js";
-import { reading } from "./reading.js";
+import { cancelPocketing, pocketAnimatingHold } from "./pocket.js";
 
-// Is this hold mid pocket scrub/settle? Clutch,
-// throw, release and hand-passing all wait until
-// it lands; depth input is the scrub itself and
-// is routed to it in setHeldDepthTarget.
-export function pocketAnimatingHold(hold) {
-  return !!(hold && handState.pocketAnims[hold.handSide] &&
-    handState.pocketAnims[hold.handSide].hold === hold);
-}
-export function pocketAnimForProp(prop) {
-  if (handState.pocketAnims[-1] && handState.pocketAnims[-1].prop === prop) {
-    return handState.pocketAnims[-1];
-  }
-  if (handState.pocketAnims[1] && handState.pocketAnims[1].prop === prop) {
-    return handState.pocketAnims[1];
-  }
-  return null;
-}
 export function holdMinDepth(prop) {
   if (prop && prop.tuning && prop.tuning.minDepth != null) return prop.tuning.minDepth;
   if (prop && prop.kind === "constrained") return CONSTRAINED_DEPTH_MIN;
@@ -52,30 +30,6 @@ export function holdMaxDepth(prop) {
 export function clampDepth(d, prop) {
   return Math.max(holdMinDepth(prop), Math.min(holdMaxDepth(prop), d));
 }
-// Has the held thing ACTUALLY arrived at the hip?
-// depthTarget alone says only where it is headed:
-// the hand depth chases it with a lag and the prop
-// chases the hand, so a fast spread can pin the
-// target at the clamp while the thing is still
-// visibly out in front. Pocket progress may only
-// begin once the lagged depth is at the clamp AND
-// the real grab point has caught up with the hand
-// target there (distance to the target, not depth
-// along the look ray — looking down at your hip
-// must not count against you): atHandPlace().
-export function pocketReadyAtHip(hold) {
-  if (!hold) return false;
-  var minD = holdMinDepth(hold.prop);
-  if (hold.depthTarget > minD + 0.001) {
-    return false;
-  }
-  if (hold.depth > minD + POCKET_DEPTH_EPS) {
-    return false;
-  }
-  if (hold.prop === worldState.notebook.prop) return reading();   // it opens first: the pull stops there
-  return atHandPlace(hold, POCKET_GRAB_EPS);
-}
-
 export function activeHeld() { return handState.hands[handState.activeHand] || null; }
 export function holdList() {
   var out = [];
@@ -151,12 +105,7 @@ export function setActiveHand(side) {
   // even when side is already the active (empty) hand,
   // so a repeat switch gesture still rescues that
   // state. Both hands full: no pass, just select.
-  if (side !== handState.activeHand) {
-    var oldAnim = handState.pocketAnims[handState.activeHand];
-    if (oldAnim && oldAnim.phase === "scrub") {
-      abortPocketScrub(oldAnim, performance.now());
-    }
-  }
+  if (side !== handState.activeHand) cancelPocketing(handState.activeHand);
   if (!handState.hands[side] && handState.hands[-side] && handState.pockets[side] &&
       handState.activeHand !== side) {
     // That hand is empty but its pocket is full:

@@ -14,7 +14,8 @@ import { worldState } from "../../state/world.js";
 import { bodyPeek } from "../peek.js";
 import { cameraOrientationQuat, eyePos, viewPos } from "../eyes.js";
 import { playerFeetWorld } from "../silhouette.js";
-import { holdForProp, pocketAnimForProp } from "../../interaction/handHelpers.js";
+import { holdForProp } from "../../interaction/handHelpers.js";
+import { pocketAnimForProp } from "../../interaction/pocket.js";
 import { smooth } from "./steps.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;

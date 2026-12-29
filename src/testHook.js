@@ -56,7 +56,6 @@ import {
   holdForProp,
   holdList,
   holdsForProp,
-  pocketReadyAtHip,
   setActiveHand
 } from "./interaction/handHelpers.js";
 import {
@@ -70,6 +69,7 @@ import {
 } from "./interaction/grab.js";
 import {
   pocketHeld,
+  pocketReadyAtHip,
   retrievePocket,
   tryPocketRetrieve,
   poseActivePocketAnims

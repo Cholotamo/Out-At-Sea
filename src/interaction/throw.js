@@ -10,9 +10,6 @@ import { partsOf, setMotion } from "../physics/floppy.js";
 import {
   DEPTH_MAX,
   DEPTH_MIN,
-  POCKET_DWELL_MS,
-  POCKET_GAP_MS,
-  POCKET_OVERSHOOT,
   THROW_PUSH_MIN_SPEED,
   THROW_PUSH_RANGE_FRAC,
   THROW_SPEED_WINDOW_MS,
@@ -37,19 +34,10 @@ import {
   holdMaxDepth,
   holdMinDepth,
   holdsForProp,
-  pocketAnimatingHold,
-  pocketAnimForProp,
-  pocketReadyAtHip,
   syncPairFrom
 } from "./handHelpers.js";
 import { releaseGrab } from "./grab.js";
-import {
-  abortPocketScrubForHold,
-  drivePocketScrub,
-  handoffPocketInNow,
-  resumePocketScrubFromAbort,
-  startPocketInScrub
-} from "./pocket.js";
+import { pocketAnimatingHold, pullToPocket } from "./pocket.js";
 
 export function evaluateThrowGesture(samples, minDepth, maxDepth) {
   if (!samples || samples.length < 3) return null;
@@ -321,6 +309,12 @@ export function throwHeld(gesture, hold) {
   return true;
 }
 
+/** Pulling on at the hip, or into the pocket, is holding the windup of a throw and no pause; unless it was one already. */
+export function keepWindup(hold, now) {
+  var last = hold.depthSamples[hold.depthSamples.length - 1];
+  if (last && Math.abs(last.d - hold.depthTarget) < 0.001 && now - last.t <= THROW_WINDUP_MAX_GAP_MS) last.t = now;
+}
+
 // Single funnel for pinch and scroll depth changes, so both
 // feed the throw detector identically. nowOverride lets the
 // two-touch classifier replay the pinch samples it buffered
@@ -332,123 +326,11 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   var now = nowOverride != null ? nowOverride : performance.now();
   var minD = holdMinDepth(hold.prop);
   var maxD = holdMaxDepth(hold.prop);
+  var pocket = pullToPocket(hold, rawNext, source, now);
+  if (pocket.to === null) return pocket.took;
+  rawNext = pocket.to;
   var next = clampDepth(rawNext, hold.prop);
   var prev = hold.depthTarget;
-  // Mid pocket scrub, depth input IS the scrub:
-  // depthTarget stays at the hip clamp and the
-  // signed travel past it drives the slide —
-  // spread/scroll-in pockets, pinch/scroll-out
-  // retraces, either direction. Reversing a
-  // pocket-in scrub past the hip cancels it and
-  // hands the leftover push travel back here, so
-  // the same motion carries on below as an
-  // ordinary push (throw detector included).
-  // During the short commit/abort settle, input
-  // waits — the tail of the deciding gesture
-  // must not depth, throw or re-pocket anything.
-  var scrubAnim = handState.pocketAnims[hold.handSide];
-  if (scrubAnim && scrubAnim.hold === hold) {
-    if (scrubAnim.phase === "settle") {
-      if (scrubAnim.outcome === "commit") return false;
-      if (scrubAnim.outcome === "abort") {
-        if (scrubAnim.dir === "in") {
-          if (rawNext < prev) {
-            resumePocketScrubFromAbort(scrubAnim, prev - rawNext, source, now);
-            if (hold.depthSamples.length) {
-              var lastAbortSample =
-                hold.depthSamples[hold.depthSamples.length - 1];
-              if (Math.abs(lastAbortSample.d - prev) < 0.001 &&
-                  now - lastAbortSample.t <= THROW_WINDUP_MAX_GAP_MS) {
-                lastAbortSample.t = now;
-              }
-            }
-            return true;
-          }
-          if (rawNext > prev) {
-            handoffPocketInNow(scrubAnim, now, true);
-          } else {
-            return false;
-          }
-        } else {
-          if (rawNext > prev) {
-            resumePocketScrubFromAbort(scrubAnim, prev - rawNext, source, now);
-          }
-          return true;
-        }
-      } else {
-        return false;
-      }
-    } else {
-      var leftoverPush = drivePocketScrub(scrubAnim,
-        prev - rawNext, source, now);
-      if (leftoverPush <= 0) {
-        // Spreading into the pocket counts as
-        // holding the throw windup, not a pause —
-        // the same clamp-spread refresh as below.
-        // (Unwinding does not refresh it: a slow
-        // undo then a push is no throw.)
-        if (rawNext < prev && hold.depthSamples.length) {
-          var lastScrubSample =
-            hold.depthSamples[hold.depthSamples.length - 1];
-          if (Math.abs(lastScrubSample.d - prev) < 0.001 &&
-              now - lastScrubSample.t <=
-                THROW_WINDUP_MAX_GAP_MS) {
-            lastScrubSample.t = now;
-          }
-        }
-        return true;
-      }
-      rawNext = minD + leftoverPush;
-      next = clampDepth(rawNext, hold.prop);
-      prev = hold.depthTarget;
-    }
-  }
-  // Tail of the retrieving pinch/scroll, just
-  // after it lands: no depth yet.
-  if (now < (hold.pocketDepthGuardUntil || 0)) return false;
-  // Pocket overshoot: spreading/scrolling further
-  // once the thing has ACTUALLY arrived at the hip
-  // starts the pocket-in scrub, this motion's extra
-  // travel its first slice of progress. The target
-  // sitting at the clamp is not enough — the lagged
-  // hand depth and the prop itself must be there
-  // too (pocketReadyAtHip), so overspread while the
-  // thing is still travelling in only pulls it in
-  // and banks no pocket progress at all. A long
-  // pause at the hip restarts the dwell the commit
-  // must satisfy — close inspection never pockets
-  // by surprise, it only dips the thing toward the
-  // pocket and back. A full pocket (or an
-  // unpocketable thing, or the retrieval guard)
-  // just stops at the hip; nothing lies in wait.
-  if (rawNext < prev) {
-    if (prev <= minD + 0.001 &&
-        pocketReadyAtHip(hold)) {
-      if (!hold.pocketClampSince ||
-          now - hold.pocketLastSpreadT > POCKET_GAP_MS) {
-        hold.pocketClampSince = now;
-      }
-      hold.pocketLastSpreadT = now;
-      if (now >= (hold.pocketGuardUntil || 0) &&
-          startPocketInScrub(hold, prev - rawNext,
-            source, now, hold.pocketClampSince)) {
-        return true;
-      }
-      hold.pocketOvershoot = 0;
-    } else if (next <= minD + 0.001) {
-      // Heading for (or overspreading toward) the
-      // hip, but the thing has not actually arrived:
-      // this motion's excess past the clamp does not
-      // count toward pocketing, and the dwell does
-      // not start until updateHandDepth sees the
-      // real depth reach the clamp.
-      hold.pocketLastSpreadT = now;
-      hold.pocketOvershoot = 0;
-    }
-  } else if (rawNext > prev) {
-    hold.pocketOvershoot = 0;
-    hold.pocketClampSince = 0;
-  }
   if (Math.abs(next - prev) < 0.000001) {
     // Still spreading against the close clamp counts as
     // holding the windup, not as a long pause — but only

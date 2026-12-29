@@ -8,7 +8,8 @@
 import { worldState } from "../state/world.js";
 import { putOut } from "../physics/fire.js";
 import { handState } from "../state/hands.js";
-import { holdForProp, pocketAnimatingHold } from "./handHelpers.js";
+import { holdForProp } from "./handHelpers.js";
+import { pocketAnimatingHold } from "./pocket.js";
 import { canSit, sitDown } from "../player/sit.js";
 import { pickAtTap } from "./grab.js";
 

@@ -31,7 +31,8 @@ import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
 import { miniature, writingHold } from "./writing.js";
 import { cameraOrientationQuat, eyePos, lookDir } from "../player/eyes.js";
-import { holdForProp, holdList, holdMinDepth, pocketAnimForProp } from "./handHelpers.js";
+import { pocketHas } from "./pocket.js";
+import { holdForProp, holdList, holdMinDepth } from "./handHelpers.js";
 
 var LAST = PAGE.count / 2 - 1;
 function smooth(t) { return t * t * (3 - 2 * t); }
@@ -41,7 +42,7 @@ export function reading() { return !!worldState.notebook && worldState.notebook.
 /** The hold it can be read in: pulled right in, and really there. */
 function heldClose(book) {
   var prop = book.prop, hold = prop.body && holdForProp(prop);
-  if (!hold || prop.pocketedSide || pocketAnimForProp(prop)) return null;
+  if (!hold || pocketHas(prop)) return null;
   var min = holdMinDepth(prop);
   if (hold.depthTarget > min + 0.001 || hold.depth > min + 0.02) return null;
   return eyePos().distanceTo(prop.body.translation()) < min + 0.15 ? hold : null;
@@ -238,7 +239,7 @@ export function updateReading(dt) {
   book.up = Math.max(0, Math.min(1, book.up + way * dt / READING.upTime));
   book.lid = Math.max(0, Math.min(1, book.lid + way * dt / READING.lidTime));
   // On its way into the pocket or there, it is seen where that puts it (interaction/pocket.js).
-  if (book.prop.pocketedSide || pocketAnimForProp(book.prop)) book.up = 0;
+  if (pocketHas(book.prop)) book.up = 0;
   stepSheets(book, dt);
   swayNow(book, dt);
   zoom(book, dt);

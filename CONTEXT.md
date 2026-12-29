@@ -149,6 +149,14 @@ _Avoid_: Hand target, wish
 Where the hand really takes what it holds. The same as its aim, but leaning out it goes over the rail and stays within an arm's reach.
 _Avoid_: Hand target, hold position
 
+**Pocketed**:
+In one of the two pockets, at the player's hips: not seen and not solid, until an empty hand takes it out again. A pocket holds one thing.
+_Avoid_: Stowed, inventory
+
+**Pocketing**:
+On its way from the hand into a pocket, or out of it. It can still be undone, by going back or letting go, until it is nearly there.
+_Avoid_: Pocket scrub, stowing
+
 **Held up**:
 Held close with its face turned to the player's eyes, as the compass is when pulled right in. Any other object pulled in goes to the hip. It is a place in the hand's reach, not a hold style.
 _Avoid_: Inspect, zoom, examine mode

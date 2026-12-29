@@ -15,9 +15,8 @@ import { activeHeld, holdForProp } from "../interaction/handHelpers.js";
 import { pickProp, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
 import {
-  abortPocketScrub,
-  abortPocketScrubForHold,
-  resetPocketRetrieveState,
+  cancelPocketing,
+  pocketAnimatingHold,
   tryPocketRetrieve
 } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
@@ -103,8 +102,8 @@ export function endStagePointer(e, cancelled) {
     // back into the pocket (retrieving). A scrub
     // that already committed is settling and
     // ignores this.
-    abortPocketScrubForHold(gestureHold(inputState.twoTouch),
-      performance.now());
+    var pulled = gestureHold(inputState.twoTouch);
+    if (pocketAnimatingHold(pulled)) cancelPocketing(pulled.handSide);
     inputState.twoTouch = null;
   }
   if (wasMultiTouch) {

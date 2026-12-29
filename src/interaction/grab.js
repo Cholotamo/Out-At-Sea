@@ -44,12 +44,10 @@ import {
   holdMinDepth,
   holdsForProp,
   interactableCenter,
-  pocketAnimatingHold,
-  pocketAnimForProp,
   setActiveHand,
   syncPairFrom
 } from "./handHelpers.js";
-import { abortPocketScrubForHold, handoffPocketInNow } from "./pocket.js";
+import { backInHand } from "./pocket.js";
 import { leadWithMiddle, leadWithNearest, partsOf } from "../physics/floppy.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
@@ -214,12 +212,10 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     // follows where the player turned the tool.
     gripBlend: 0,
     gripClutchQuat: new THREE.Quaternion(),
-    // Pocket overshoot bookkeeping (see
-    // setHeldDepthTarget): extra spread past the
-    // hip clamp, when the clamp was reached, and
-    // a guard after retrieval so the tail of the
-    // retrieving pinch cannot re-pocket it.
-    pocketOvershoot: 0, pocketClampSince: 0,
+    // For the pocket (pocket.js): since when it is at
+    // the hip, the last pull on it there, and until
+    // when the pinch that brought it out does nothing.
+    pocketClampSince: 0,
     pocketLastSpreadT: 0, pocketGuardUntil: 0,
     pocketDepthGuardUntil: 0,
     beyond: false,     // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
@@ -388,14 +384,7 @@ export function releaseGrab(throwing, hold, releasePair) {
   // Still sliding out of the pocket: physics has
   // not resumed yet, so there is nothing to drop.
   // (respawnProp clears the animation first.)
-  if (pocketAnimatingHold(hold)) {
-    var pAnim = handState.pocketAnims[hold.handSide];
-    if (pAnim && pAnim.dir === "in" && pAnim.outcome !== "commit") {
-      handoffPocketInNow(pAnim, performance.now(), true);
-    } else {
-      return;
-    }
-  }
+  if (!backInHand(hold, true)) return;
   var prop = hold.prop;
   var releasing = [hold];
   if (hold.pairPartner &&

@@ -36,13 +36,11 @@ import {
 } from "../config/interaction.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
-import { handState } from "../state/hands.js";
 import { playerFeetY } from "../player/silhouette.js";
 import {
   activeHeld,
   clampDepth,
   holdsForProp,
-  pocketAnimatingHold,
   setActiveHand,
   syncPairFrom,
   wakeModeCue
@@ -51,7 +49,7 @@ import { isDragged } from "../physics/dragHold.js";
 import { eyeHeight } from "../player/eyes.js";
 import { handDrift } from "./handPlace.js";
 import { wipeScale } from "./heldUp.js";
-import { handoffPocketInNow, isPocketInAbortSettle } from "./pocket.js";
+import { backInHand } from "./pocket.js";
 
 export function beginRotate(hold) {
   hold = hold || activeHeld();
@@ -215,13 +213,7 @@ export function clampOffsets(hold) {
 export function cycleClutchMode(hold) {
   hold = hold || activeHeld();
   if (!hold) return;
-  if (pocketAnimatingHold(hold)) {
-    if (isPocketInAbortSettle(hold)) {
-      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
-    } else {
-      return;
-    }
-  }
+  if (!backInHand(hold)) return;
   var next = CLUTCH_MODES[
     (CLUTCH_MODES.indexOf(hold.clutchMode) + 1) % CLUTCH_MODES.length];
   hold.clutchMode = next;
@@ -237,13 +229,7 @@ export function cycleClutchMode(hold) {
 export function beginClutch(hold) {
   hold = hold || activeHeld();
   if (!hold) return;
-  if (pocketAnimatingHold(hold)) {
-    if (isPocketInAbortSettle(hold)) {
-      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
-    } else {
-      return;
-    }
-  }
+  if (!backInHand(hold)) return;
   hold.clutchEngaged = true;
   syncPairFrom(hold);
   // No wakeModeCue here: clutching never shows the cue.
@@ -263,13 +249,7 @@ export function endClutch(hold) {
 export function applyClutchDrag(dxPx, dyPx, input, hold) {
   hold = hold || activeHeld();
   if (!hold) return;
-  if (pocketAnimatingHold(hold)) {
-    if (isPocketInAbortSettle(hold)) {
-      handoffPocketInNow(handState.pocketAnims[hold.handSide], performance.now(), true);
-    } else {
-      return;
-    }
-  }
+  if (!backInHand(hold)) return;
   // Doing the motion never wakes/extends the cue; a
   // still-fading switch cue fades on schedule mid-drag.
   if (hold.clutchMode === "rotate") {

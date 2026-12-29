@@ -19,8 +19,7 @@ import {
   DRAG_LIFT_RAMP,
   FREE_BREAK_DIST,
   FREE_STRAIN_DIST,
-  PHYS_DT,
-  POCKET_DEPTH_EPS
+  PHYS_DT
 } from "../config/interaction.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
@@ -32,11 +31,11 @@ import {
   holdMaxDepth,
   holdMinDepth,
   holdsForProp,
-  pocketAnimatingHold,
   syncPairFrom
 } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { gripPose, tipOver } from "../interaction/gripPose.js";
+import { noteAtHip, pocketAnimatingHold } from "../interaction/pocket.js";
 import { easeTurning, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
 import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";
@@ -219,18 +218,7 @@ export function updateHandDepth(dt, hold) {
   }
   var minD = holdMinDepth(hold.prop);
   hold.depth = Math.max(minD, hold.depth);
-  // The pocket dwell clock starts when the ACTUAL
-  // depth reaches the hip clamp, not when the
-  // target first pins there — the thing must have
-  // sat at the hip, not merely been aimed at it.
-  if (hold.depthTarget <= minD + 0.001 &&
-      hold.depth <= minD + POCKET_DEPTH_EPS) {
-    if (!hold.pocketClampSince) {
-      hold.pocketClampSince = performance.now();
-    }
-  } else if (hold.depthTarget > minD + 0.001) {
-    hold.pocketClampSince = 0;
-  }
+  noteAtHip(hold);
   // Hand blend chases the active side (~0.5s swing), so a
   // close grab drifts to the hip and a mid-carry switch
   // carries the item across the body, never a snap.

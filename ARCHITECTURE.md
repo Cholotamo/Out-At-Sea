@@ -71,7 +71,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Where a hand has what it holds: aim and place, over the rail | `interaction/handPlace.js` | peek-design |
 | How a gripped thing sits in the hand | `interaction/gripPose.js` | |
 | The hand's pull on what it holds, carry yaw | `physics/handPhysics.js` | |
-| Pocket: in, out, where it is | `interaction/pocket.js`, `player/figure/places.js` | player-figure |
+| Pocket: in, out, what is in it, where it is | `interaction/pocket.js`, `player/figure/places.js` | player-figure |
 | Throwing loose things; doors, hatch, drawers | `interaction/throw.js`; `physics/jointThrow.js` | special-interactions |
 | Grab modes: wipe, table, rotate | `interaction/clutch.js` | |
 | Mode cue, reticles, glow in reach | `interaction/cues.js` | |

@@ -11,7 +11,8 @@ import { PHYS_DT } from "../config/interaction.js";
 import { DRAW, FILLER, LANTERN } from "../config/lantern.js";
 import { BOTTLE, FILL_S, POUR, REFILL_BELOW } from "../config/oilBottle.js";
 import { worldState } from "../state/world.js";
-import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { pocketHas } from "../interaction/pocket.js";
+import { holdForProp } from "../interaction/handHelpers.js";
 import { drawAt, drawTo, handOff, quatOf, wayOut } from "./fire.js";
 
 /** Where the bottle's middle goes and where its neck points. */
@@ -44,7 +45,7 @@ function goRound(prop, lamp, goal) {
 export function stepPour() {
   var bottle = worldState.oilBottle, lantern = worldState.lantern;
   var prop = bottle.prop, lamp = lantern.prop, hold = holdForProp(prop), tip = prop.tip;
-  var ready = !!hold && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater && !lamp.inWater;
+  var ready = !!hold && !pocketHas(prop) && !prop.inWater && !lamp.inWater;
   var dist = Infinity, pull = 0;
   if (ready) {
     var pose = pourPose(lamp);

@@ -6,11 +6,10 @@
  */
 
 import { runtimeState } from "../state/runtime.js";
-import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
-import { abortPocketScrub } from "../interaction/pocket.js";
+import { cancelPocketing } from "../interaction/pocket.js";
 import { reading } from "../interaction/reading.js";
 import { writeKey } from "../interaction/writing.js";
 import { useHeld } from "../interaction/use.js";
@@ -75,10 +74,7 @@ export function initKeyboard() {
       }
     });
     [-1, 1].forEach(function (side) {
-      var anim = handState.pocketAnims[side];
-      if (anim && anim.phase === "scrub" && anim.source === "wheel") {
-        abortPocketScrub(anim, performance.now());
-      }
+      cancelPocketing(side, "wheel");
     });
   });
 }

@@ -12,7 +12,8 @@ import { COMPASS_LID, NEEDLE, NORTH } from "../config/compass.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { worldState } from "../state/world.js";
 import { eyePos } from "../player/eyes.js";
-import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { pocketHas } from "../interaction/pocket.js";
+import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyCompassLid } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 
@@ -22,7 +23,7 @@ function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 /** Is it close and facing the eye? A little less will do once it is open. */
 function inView(compass, face) {
   var prop = compass.prop, L = COMPASS_LID;
-  if (!holdForProp(prop) || prop.pocketedSide || pocketAnimForProp(prop)) return false;
+  if (!holdForProp(prop) || pocketHas(prop)) return false;
   var to = eyePos().sub(prop.body.translation()), dist = to.length();
   return dist < (compass.open ? L.far : L.near) &&
     face.angleTo(to) < (compass.open ? L.away : L.facing);

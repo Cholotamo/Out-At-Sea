@@ -15,7 +15,8 @@ import { RT_H } from "../config/boat.js";
 import { inputState } from "../state/input.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { pocketHas } from "../interaction/pocket.js";
+import { holdForProp } from "../interaction/handHelpers.js";
 import { dropCorner, moveCorner, reading, shutBook, stopReading, takeCorner } from "../interaction/reading.js";
 import { lockCapitals, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, writingHold } from "../interaction/writing.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
@@ -179,7 +180,7 @@ function pullOn(wider) {
   pair.mode = "spread";
   if (hold.mode !== "touch") return;
   setHeldDepthTarget(hold.depthTarget - wider * PINCH_K, "pinch", performance.now(), hold);
-  if (!pocketAnimForProp(book.prop)) return;   // that pocket is full
+  if (!pocketHas(book.prop)) return;   // that pocket is full
   inputState.twoTouch = newTwoTouch(pair.a, pair.b, hold);
   inputState.twoTouch.mode = "pinch";
   inputState.twoTouch.hasClassified = true;
@@ -199,7 +200,7 @@ export function bookWheel(dy) {
     wheel.out = 0;
     if (wheel.stopped || !hold || hold.mode !== "desktop") return true;
     setHeldDepthTarget(hold.depthTarget - dy * 0.0018, "wheel", null, hold);
-    if (pocketAnimForProp(book.prop)) stopReading();
+    if (pocketHas(book.prop)) stopReading();
   }
   return true;
 }

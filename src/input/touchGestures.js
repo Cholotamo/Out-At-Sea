@@ -36,13 +36,12 @@ import {
   handSideForTapX,
   holdForProp,
   holdList,
-  pocketAnimatingHold,
   setActiveHand
 } from "../interaction/handHelpers.js";
 import { grabProp, itemFirst, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
 import { usableAt, useHeld } from "../interaction/use.js";
-import { isPocketInAbortSettle, tryPocketRetrieve } from "../interaction/pocket.js";
+import { pocketBusy, tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import {
   applyClutchDrag,
@@ -507,7 +506,7 @@ export function updateTwoTouchBreakout(now) {
   // Never pause-reopen or break out during an active pocket
   // scrub or settle; keep anchors fresh so releasing the
   // settle does not trigger a spurious reopen.
-  if (hold && pocketAnimatingHold(hold) && !isPocketInAbortSettle(hold)) {
+  if (pocketBusy(hold)) {
     g.stillAnchor = cur;
     g.motionWindow = [cur];
     return false;

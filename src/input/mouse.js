@@ -10,16 +10,9 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
-import {
-  activeHeld,
-  pocketAnimForProp
-} from "../interaction/handHelpers.js";
+import { activeHeld } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
-import {
-  abortPocketScrub,
-  resetPocketRetrieveState,
-  tryPocketRetrieve
-} from "../interaction/pocket.js";
+import { tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import { applyClutchDrag } from "../interaction/clutch.js";
 import { reading } from "../interaction/reading.js";

@@ -31,7 +31,8 @@ import {
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { worldState } from "../state/world.js";
-import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
+import { pocketHas } from "../interaction/pocket.js";
+import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { lookDir } from "../player/eyes.js";
@@ -100,7 +101,7 @@ function fusePose(lighter, lamp) {
 function stepLighter(lighter, lantern) {
   var prop = lighter.prop, lamp = lantern.prop;
   var hold = holdForProp(prop), tip = prop.tip;
-  var inHand = !!hold && !prop.pocketedSide && !pocketAnimForProp(prop) && !prop.inWater;
+  var inHand = !!hold && !pocketHas(prop) && !prop.inWater;
   var pose = inHand && fusePose(lighter, lamp);
   if (pose) tip.quat.copy(pose.quat);
   var dist = pose ? pose.middle.distanceTo(prop.body.translation()) : Infinity;
