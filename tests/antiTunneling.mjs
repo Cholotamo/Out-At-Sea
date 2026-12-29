@@ -6,111 +6,26 @@
  *  T3: Real throwHeld() throws directly into closed cabin door
  *  T4: Held props whipped violently into closed cabin door & deckhouse wall
  *  T5: Wrench inside 6-sided hexagon bucket (collider counts, rimCollider toggle,
- *      containment during vigorous swinging, and stepPhysics timing)
+ *      containment during vigorous swinging, and the time a frame takes)
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
-
-async function openReadyPage(browser, url) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const page = await context.newPage();
-  const pageErrors = [];
-  const consoleErrors = [];
-  page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
-  });
-  await page.goto(url, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForFunction(
-    () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-    null,
-    { timeout: 15000 }
-  );
-  await page.waitForTimeout(100);
-  return { context, page, pageErrors, consoleErrors };
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-  const baseUrl = `http://127.0.0.1:${port}/index.html?test=1`;
 
   try {
-    const main = await openReadyPage(browser, baseUrl);
-    const { page } = main;
+    const { page, errors } = await openGame(browser);
 
     const results = await page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
       const findProp = (name) => t.props.find((p) => p.name === name);
       const findCon = (name) => t.constrained.find((c) => c.name === name);
 
       function clearHolds() {
         t.holdList().slice().forEach((h) => t.releaseGrab(h.handSide));
       }
-      function setPlayer(x, z, yaw = 0, pitch = 0) {
-        t.player.x = x;
-        t.player.z = z;
-        t.player.yaw = yaw;
-        t.player.pitch = pitch;
-        t.player.vx = 0;
-        t.player.vz = 0;
-        t.player.knockVx = 0;
-        t.player.knockVz = 0;
-        t.syncCameraAndShadow();
-      }
+      const setPlayer = window.game.stand, stepFrames = window.game.step;
       function closeDoor() {
         const door = findCon('cabin door');
         const a = door.joint.anchor;
@@ -142,20 +57,6 @@ async function run() {
         if (active !== wrench) setPropWorld(wrench, -2.2, 1.72, 7.6);
         if (active !== bucket) setPropWorld(bucket, -2.2, 1.91, 6.4);
       }
-      function stepFrames(n, onStep) {
-        for (let i = 0; i < n; i++) {
-          const px = t.player.x, pz = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, px, pz);
-          t.syncBoatVisual();
-          t.syncCameraAndShadow();
-          if (onStep) onStep(i);
-        }
-      }
-
-      t.startPlay(false);
-      t.setSeaCalm(true);
       clearHolds();
       const bucket = findProp('bucket');
       const wrench = findProp('wrench');
@@ -289,7 +190,6 @@ async function run() {
         stepFrames(120, (i) => {
           t.player.yaw = Math.sin(i * 0.28) * 0.9;
           t.player.pitch = -0.1 + Math.cos(i * 0.23) * 0.45;
-          t.syncCameraAndShadow();
           minZ = Math.min(minZ, prop.body.translation().z);
         });
         clearHolds();
@@ -321,15 +221,9 @@ async function run() {
       for (let i = 0; i < 180; i++) {
         t.player.yaw = Math.sin(i * 0.13) * 0.65;
         t.player.pitch = -0.22 + Math.cos(i * 0.17) * 0.22;
-        t.syncCameraAndShadow();
-        const px = t.player.x, pz = t.player.z;
-        t.updatePlayer(dt);
-        t.updateHandDepth(dt);
-        const t0 = performance.now();
-        t.stepPhysics(dt, px, pz);
-        const t1 = performance.now();
-        t.syncBoatVisual();
-        t.syncCameraAndShadow();
+        const t0 = window.game.clock.realNow();
+        stepFrames(1);
+        const t1 = window.game.clock.realNow();
         times.push(t1 - t0);
         const bp = bucket.body.translation(), br = bucket.body.rotation(), wp = wrench.body.translation();
         const inv = t.boatState.quat.clone().set(br.x, br.y, br.z, br.w).invert();
@@ -415,16 +309,13 @@ async function run() {
     assert.equal(results.t5.rimAfterRelease, true, 'T5: bucket rimCollider should re-enable after release');
     assert.equal(results.t5.sideWallEscape, false, `T5: wrench tunneled hex bucket side wall (${results.t5.exitInfo})`);
     assert.equal(results.t5.floorEscape, false, `T5: wrench tunneled hex bucket floor (${results.t5.exitInfo})`);
-    assert.ok(results.t5.meanMs < 5.0, `T5: stepPhysics meanMs too high (${results.t5.meanMs.toFixed(2)}ms)`);
+    assert.ok(results.t5.meanMs < 5.0, `T5: a frame's meanMs too high (${results.t5.meanMs.toFixed(2)}ms)`);
     console.log(`[PASS] T5 hex bucket + 5-box wrench swing (cols=${results.t5.bucketCols}/${results.t5.wrenchCols}, rim=${results.t5.rimWhileHeld}->${results.t5.rimAfterRelease}, in=${results.t5.inBucketFrames}/180 exit=${results.t5.exitInfo}, mean=${results.t5.meanMs.toFixed(2)}ms p95=${results.t5.p95Ms.toFixed(2)}ms max=${results.t5.maxMs.toFixed(2)}ms)`);
 
-    assert.deepEqual(main.pageErrors, [], `pageErrors: ${main.pageErrors.join('; ')}`);
-    assert.deepEqual(main.consoleErrors, [], `consoleErrors: ${main.consoleErrors.join('; ')}`);
-    await main.context.close();
+    assert.deepEqual(errors, []);
 
     console.log('\nALL ANTI-TUNNELING & TIMING CHECKS PASSED!');
   } finally {
-    server.close();
     await browser.close();
   }
 }

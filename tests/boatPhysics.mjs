@@ -11,91 +11,16 @@
  *  T9: Unified boatRoot hierarchy and boat-local fore-hatch cutout occlusion
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
-
-async function openReadyPage(browser, url, contextOpts = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...contextOpts });
-  const page = await context.newPage();
-  const pageErrors = [];
-  const consoleErrors = [];
-  page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
-  });
-  await page.goto(url, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForFunction(
-    () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-    null,
-    { timeout: 15000 }
-  );
-  await page.waitForTimeout(100);
-  return { context, page, pageErrors, consoleErrors };
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-  const baseUrl = `http://127.0.0.1:${port}/index.html?test=1`;
 
   try {
-    const main = await openReadyPage(browser, baseUrl);
-    const { page } = main;
+    const { page, errors } = await openGame(browser);
 
     const results = await page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
       const DEG = Math.PI / 180;
       const findProp = (name) => t.props.find((p) => p.name === name);
       const findCon = (name) => t.constrained.find((c) => c.name === name);
@@ -114,22 +39,7 @@ async function run() {
         t.camera.updateMatrixWorld(true);
       }
 
-      function stepFrames(n, onStep) {
-        for (let i = 0; i < n; i++) {
-          const prevX = t.player.x;
-          const prevZ = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, prevX, prevZ);
-          t.syncBoatVisual();
-          t.syncCameraAndShadow();
-          syncVisualMeshes();
-          if (onStep) onStep(i);
-        }
-      }
-      function pressKey(key, down) {
-        window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key }));
-      }
+      const stepFrames = window.game.step, pressKey = window.game.key;
       function releaseKeys() {
         ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].forEach((k) => pressKey(k, false));
       }
@@ -163,7 +73,6 @@ async function run() {
         return t.eyePos().clone().set(p.x, p.y, p.z).sub(t.boatState.pos).applyQuaternion(inv);
       }
 
-      t.startPlay(false);
       const out = {};
 
       // ---- T1: Sheltered-water swell amplitudes, mooring bounds, finite stability (18 s) ----
@@ -528,22 +437,15 @@ async function run() {
     assert.equal(results.t9.occludedPickName, null, `T9: bucket beneath tilted solid deck should be occluded, got ${results.t9.occludedPickName}`);
     console.log('[PASS] T9 unified boatRoot hierarchy & tilted fore-hatch cutout occlusion');
 
-    assert.deepEqual(main.pageErrors, [], `pageErrors: ${main.pageErrors.join('; ')}`);
-    assert.deepEqual(main.consoleErrors, [], `consoleErrors: ${main.consoleErrors.join('; ')}`);
-    await main.context.close();
+    assert.deepEqual(errors, []);
 
     // ---- T8: prefers-reduced-motion calm sea & stationary boat ----
-    const rm = await openReadyPage(browser, baseUrl, { reducedMotion: 'reduce' });
+    const rm = await openGame(browser, { reducedMotion: 'reduce', calm: false });
     const t8 = await rm.page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
-      t.startPlay(false);
       let maxRoll = 0, maxPitch = 0, maxY = 0, maxCamZ = 0;
       for (let i = 0; i < 180; i++) {
-        t.updatePlayer(dt);
-        t.stepPhysics(dt, t.player.x, t.player.z);
-        t.syncBoatVisual();
-        t.syncCameraAndShadow();
+        window.game.step();
         maxRoll = Math.max(maxRoll, Math.abs(t.boatState.roll));
         maxPitch = Math.max(maxPitch, Math.abs(t.boatState.pitch));
         maxY = Math.max(maxY, Math.abs(t.boatState.pos.y));
@@ -554,14 +456,11 @@ async function run() {
     assert.equal(t8.seaCalm, true, 'T8: boatState.seaCalm should be true under prefers-reduced-motion');
     assert.ok(t8.maxRoll < 1e-4 && t8.maxPitch < 1e-4 && t8.maxY < 1e-4, `T8: boat moved under reduced motion: ${JSON.stringify(t8)}`);
     assert.equal(t8.maxCamZ, 0, `T8: camera roll must be 0 under reduced motion, got ${t8.maxCamZ}`);
-    assert.deepEqual(rm.pageErrors, [], `T8 pageErrors: ${rm.pageErrors.join('; ')}`);
-    assert.deepEqual(rm.consoleErrors, [], `T8 consoleErrors: ${rm.consoleErrors.join('; ')}`);
+    assert.deepEqual(rm.errors, []);
     console.log('[PASS] T8 prefers-reduced-motion calm sea & stationary boat');
-    await rm.context.close();
 
     console.log('\nALL BOAT PHYSICS CHECKS PASSED!');
   } finally {
-    server.close();
     await browser.close();
   }
 }

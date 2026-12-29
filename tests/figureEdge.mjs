@@ -1,31 +1,17 @@
 /**
  * Edge cases of the player's figure and the hip pocket: odd places, moments and frame rates. In each, nothing
  * jumps or goes missing, hands are on what they hold, legs do not stretch and free arms stay out of walls.
- * Clocks are stepped by hand, so every run is the same. Four pages at once keep it short.
+ * Four pages at once keep it short.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(process.env.EDGE_PAGE || path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
-
+const browser = await launchBrowser();
 /** Runs in the page: `edge(name)` plays one case and returns what went on. `rough`: with `?roughwaves=1`. */
 function setup(rough) {
-  const t = window.__littleTugTest, l = t.player, S = t.sceneState, F = l.figure, L = F.pose.limbs, T = S.camera.position.constructor;
-  const V = (x, y, z) => new T(x, y, z), D = 1 / 60;
-  let dt = D, m, was;
-  const live = () => {
-    window.__tick(dt * 1000);
-    const x = l.x, z = l.z;
-    t.updatePlayer(dt); t.updateHandDepth(dt); t.updatePocketAnims(performance.now()); t.stepPhysics(dt, x, z);
-    t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(dt);
-  };
+  const { t, step, clock } = window.game, l = t.player, S = t.sceneState, F = l.figure, L = F.pose.limbs, T = S.camera.position.constructor;
+  const V = (x, y, z) => new T(x, y, z);
+  let m, was;
   const inWall = (p) => {
     const at = S.boat.worldToLocal(p.clone().add(S.playerFigure.position)).multiply(S.boat.scale);
     return Math.max(0, ...t.colliders.filter((c) => !c.low).map((c) => Math.min(at.x - c.minX, c.maxX - at.x, at.z - c.minZ, c.maxZ - at.z)));
@@ -33,12 +19,12 @@ function setup(rough) {
   const run = (n, each) => {
     for (let i = 0; i < n; i++) {
       if (each) each(i);
-      live();
+      step();
       F.hands.all.forEach((h, k) => {
         const side = k ? 'left ' : 'right ';
         if (!(h.at.length() < 9)) m.lost++;
         if (h.hold && h.since > 0.65) m.off = Math.max(m.off, h.at.distanceTo(h.grip));
-        if (was[k]) m.hand = Math.max(m.hand, h.at.distanceTo(was[k]) / dt);
+        if (was[k]) m.hand = Math.max(m.hand, h.at.distanceTo(was[k]) / clock.ms * 1000);
         was[k] = h.at.clone();
         m.leg = Math.max(m.leg, L[side + 'shin'].long);
         if (!h.hold) m.wall = Math.max(m.wall, inWall(h.at), inWall(L[side + 'forearm'].at));
@@ -50,7 +36,7 @@ function setup(rough) {
   };
   const prop = (name) => t.props.find((p) => p.name === name), joint = (name) => t.constrained.find((p) => p.name === name);
   const joy = (x, z) => { Object.assign(t.input.joyVec, { x, z, mag: Math.hypot(x, z) }); };
-  const go = (x, z, yaw, pitch) => { Object.assign(l, { x, z, yaw, pitch, vx: 0, vz: 0, bobAmp: 0 }); for (let i = 0; i < 40; i++) live(); };
+  const go = (x, z, yaw, pitch) => { Object.assign(l, { x, z, yaw, pitch, vx: 0, vz: 0, bobAmp: 0 }); step(40); };
   const take = (name, d, side = 1) => {
     const q = prop(name), at = t.eyePos().addScaledVector(t.lookDir(), d), still = { x: 0, y: 0, z: 0 };
     const from = q.body.translation(), by = V(at.x - from.x, at.y - from.y, at.z - from.z);
@@ -62,7 +48,7 @@ function setup(rough) {
     t.syncPropMeshes();
     const h = t.grabProp({ prop: q, point: name === 'bucket' ? at.clone().add(V(0, 0.4, 0)) : at, dist: d }, 'touch', side);
     h.depth = h.depthTarget = d;
-    for (let i = 0; i < 45; i++) live();
+    step(45);
     return h;
   };
   const jointGrab = (q, local) => {
@@ -95,7 +81,7 @@ function setup(rough) {
       }));
     },
     // The pocket goes by the figure's hips, and those by the player's feet, which the boat carries about: the thing keeps to
-    // the player, not to the sea, but for the little the hips sway. Played by the game's own frame loop, for it has to be placed again after the boat has moved (`lag`).
+    // the player, not to the sea, but for the little the hips sway. It has to be placed again after the boat has moved (`lag`).
     'held halfway into the pocket in the normal swell': () => {
       t.setSeaCalm(false); go(2.6, 9, 0, -0.3);
       const h = take('wrench', 0.45), least = t.reachLimits.depthMin;
@@ -104,9 +90,8 @@ function setup(rough) {
       const span = () => { const lo = V(1e9, 1e9, 1e9), hi = V(-1e9, -1e9, -1e9); return { add: (p) => { lo.min(p); hi.max(p); }, size: () => hi.distanceTo(lo) }; };
       const feet = span(), thing = span();
       m.halfway = 0; m.follow = 0; m.lag = 0;
-      S.renderer.render = () => {};   // nothing to look at
       for (let i = 0; i < 480; i++) {
-        window.__tick(1000 / 60); window.__frame();
+        step();
         const a = t.getPocketAnims()[1], at = t.playerFeetWorld();
         if (a && a.shownP > 0.4 && a.shownP < 0.7) m.halfway++;
         feet.add(at); thing.add(h.prop.group.localToWorld(h.local.clone()).sub(at));
@@ -125,7 +110,7 @@ function setup(rough) {
     'turning right about at full speed': () => { go(1.4, 9, 0, 0); run(240, (i) => { if (i % 40 === 0) { const a = i / 40; joy(a % 3 === 1 ? 1 : 0, a % 2 ? -1 : 1); } }); },
     'the bucket up and down the steps': () => { go(-0.93, 3.6, 0, -0.5); take('bucket', 0.8); joy(0, 1); run(70); joy(0, -1); run(110); m.held = t.holdList().length; },
     'the normal swell': () => { t.setSeaCalm(false); go(1.4, 8.4, 0, -0.4); take('bucket', 0.8); run(360, (i) => { if (i % 120 === 0) joy(i % 240 ? 0.5 : 0, 0.5); if (i % 120 === 60) joy(0, 0); }); m.held = t.holdList().length; },
-    'few and uneven frames': () => { go(1.4, 9, 0, -0.4); const h = take('bucket', 0.8); joy(0, 1); run(50, (i) => { dt = i % 7 === 0 ? 0.05 : 1 / 120; }); dt = 0.05; run(20); joy(0, 0); t.throwHeld({ strength: 1 }, h); run(20); },
+    'few and uneven frames': () => { go(1.4, 9, 0, -0.4); const h = take('bucket', 0.8); joy(0, 1); run(50, (i) => { clock.ms = i % 7 === 0 ? 50 : 1000 / 120; }); clock.ms = 50; run(20); joy(0, 0); t.throwHeld({ strength: 1 }, h); run(20); },
     'taking something else right after a throw': () => {
       go(1.4, 8.4, 0, -0.3); t.throwHeld({ strength: 0.9 }, take('mug', 0.6)); run(6);
       const q = prop('wrench'), at = t.eyePos().addScaledVector(t.lookDir(), 0.9); q.body.setTranslation(at, true); q.body.setLinvel({ x: 0, y: 0, z: 0 }, true); t.syncPropMeshes();
@@ -150,9 +135,9 @@ function setup(rough) {
     'the door held from too far': () => { go(-0.7, 4.9, 0, -0.2); jointGrab(joint('cabin door'), [0.7, -0.05, 0.08]); joy(0, -1); run(50); joy(0, 0); run(30); m.strained = Math.max(L['right forearm'].long); m.off = 0; },
   };
   window.edge = (name) => {
-    m = { lost: 0, off: 0, hand: 0, leg: 0, wall: 0, hip: 0, eye: 0 }; was = []; dt = D;
+    m = { lost: 0, off: 0, hand: 0, leg: 0, wall: 0, hip: 0, eye: 0 }; was = [];
     t.setSeaCalm(!rough); joy(0, 0);
-    if (rough) for (let i = 0; i < 12000 && Math.abs(S.boatRoot.rotation.z) < 0.065; i++) { t.stepPhysics(D, l.x, l.z); t.syncBoatVisual(); }   // well over
+    if (rough) for (let i = 0; i < 12000 && Math.abs(S.boatRoot.rotation.z) < 0.065; i++) step();   // well over
     m.roll = Math.abs(S.boatRoot.rotation.z);
     try { cases[name](); } catch (e) { m.failed = String(e.stack).slice(0, 300); }
     return m;
@@ -164,15 +149,7 @@ try {
   const errors = [], results = {}, left = [];
   let names = null;
   const fresh = async (rough) => {
-    const page = await browser.newPage({ viewport: { width: 300, height: 150 } });
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      window.requestAnimationFrame = (frame) => { window.__frame = frame; return 0; };
-      let now = 1000; window.__tick = (ms) => { now += ms; }; performance.now = () => now;
-    });
-    await page.goto(pageUrl + '?test=1' + (rough ? '&roughwaves=1' : ''));
-    await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
-    await page.evaluate(() => window.__littleTugTest.startPlay(false));
+    const { page } = await openGame(browser, { viewport: { width: 300, height: 150 }, mode: 'touch', query: rough ? '&roughwaves=1' : '', errors });
     return { page, all: await page.evaluate(setup, !!rough) };
   };
   const first = await fresh();
@@ -180,12 +157,12 @@ try {
     'turning right about at full speed', 'the bucket up and down the steps', 'taking something else right after a throw',
     'the crate in both hands, thrown', 'the chair and the pillow', 'the door held, and flung'];
   ROUGH.forEach((n) => assert.ok(first.all.includes(n), n));
-  names = [...first.all, ...ROUGH.map((n) => n + ' (rough waves)')]; left.push(...names); await first.page.close();
+  names = [...first.all, ...ROUGH.map((n) => n + ' (rough waves)')]; left.push(...names); await first.page.context().close();
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (left.length) {
       const name = left.shift(), rough = name.endsWith(' (rough waves)'), { page } = await fresh(rough);   // each case on a boat of its own
       results[name] = await page.evaluate((n) => window.edge(n), name.replace(' (rough waves)', ''));
-      await page.close();
+      await page.context().close();
     }
   }));
   if (process.env.EDGE_SHOW) names.forEach((n) => console.log(n.padEnd(44), JSON.stringify(results[n], (k, v) => typeof v === 'number' ? +v.toFixed(2) : v)));

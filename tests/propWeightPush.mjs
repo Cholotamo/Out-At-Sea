@@ -9,91 +9,16 @@
  *  S6: Very heavy slow cargo (>= 15 kg) yields a standing player by mass ratio
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
-
-async function openReadyPage(browser, url) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const page = await context.newPage();
-  const pageErrors = [];
-  const consoleErrors = [];
-  page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
-  });
-  await page.goto(url, { waitUntil: 'load', timeout: 30000 });
-  await page.waitForFunction(
-    () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-    null,
-    { timeout: 15000 }
-  );
-  await page.waitForTimeout(100);
-  return { context, page, pageErrors, consoleErrors };
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-  const baseUrl = `http://127.0.0.1:${port}/index.html?test=1`;
 
   try {
-    const main = await openReadyPage(browser, baseUrl);
-    const { page } = main;
+    const { page, errors } = await openGame(browser);
 
     const results = await page.evaluate(() => {
       const t = window.__littleTugTest;
-      const dt = 1 / 60;
       const DEG = Math.PI / 180;
       const findProp = (name) => t.props.find((p) => p.name === name);
 
@@ -103,17 +28,7 @@ async function run() {
       function releaseKeys() {
         ['w', 'a', 's', 'd'].forEach((k) => pressKey(k, false));
       }
-      function setPlayer(x, z, yaw = 0) {
-        t.player.x = x;
-        t.player.z = z;
-        t.player.yaw = yaw;
-        t.player.pitch = 0;
-        t.player.vx = 0;
-        t.player.vz = 0;
-        t.player.knockVx = 0;
-        t.player.knockVz = 0;
-        t.syncCameraAndShadow();
-      }
+      const setPlayer = window.game.stand, stepFrames = window.game.step;
       function clearHolds() {
         t.holdList().slice().forEach((h) => t.releaseGrab(h.handSide));
       }
@@ -139,20 +54,6 @@ async function run() {
         const inv = t.boatState.quat.clone().invert();
         return t.eyePos().clone().set(p.x, p.y, p.z).sub(t.boatState.pos).applyQuaternion(inv);
       }
-      function stepFrames(n, onStep) {
-        for (let i = 0; i < n; i++) {
-          const prevX = t.player.x;
-          const prevZ = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, prevX, prevZ);
-          t.syncBoatVisual();
-          t.syncCameraAndShadow();
-          if (onStep) onStep(i);
-        }
-      }
-
-      t.startPlay(false);
       clearHolds();
 
       const bucket = findProp('bucket');
@@ -336,13 +237,10 @@ async function run() {
     assert.ok(results.s6.playerX > 0.015, `S6: heavy slow cargo (>=15kg) did not yield standing player (playerX=${results.s6.playerX.toFixed(4)}m)`);
     console.log(`[PASS] S6 heavy slow cargo yield (playerX=${results.s6.playerX.toFixed(3)}m, knockVel=${results.s6.knockSpeed.toFixed(4)}m/s)`);
 
-    assert.deepEqual(main.pageErrors, [], `pageErrors: ${main.pageErrors.join('; ')}`);
-    assert.deepEqual(main.consoleErrors, [], `consoleErrors: ${main.consoleErrors.join('; ')}`);
-    await main.context.close();
+    assert.deepEqual(errors, []);
 
     console.log('\nALL PROP WEIGHT PUSH CHECKS PASSED!');
   } finally {
-    server.close();
     await browser.close();
   }
 }

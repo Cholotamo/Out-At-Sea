@@ -6,98 +6,20 @@
  * reach, blocks hands and feet, and the chair is loose (more in chair.mjs); against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const builtHtmlPath = path.join(repoRoot, 'index.html');
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
-
-function startStaticServer(rootDir) {
-  return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
-      const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-      const filePath = path.join(rootDir, safePath === '/' ? 'index.html' : safePath);
-      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        res.statusCode = 404;
-        res.end('Not found');
-        return;
-      }
-      const ext = path.extname(filePath).toLowerCase();
-      res.statusCode = 200;
-      res.setHeader('Content-Type', MIME[ext] || 'application/octet-stream');
-      fs.createReadStream(filePath).pipe(res);
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port });
-    });
-  });
-}
-
-async function launchBrowser() {
-  return chromium.launch({
-    channel: 'chrome',
-    headless: true,
-    args: [
-      '--disable-gpu-sandbox',
-      '--ignore-gpu-blocklist',
-      '--enable-webgl',
-      '--use-gl=angle',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-    ],
-  });
-}
+import { launchBrowser, openGame } from './kit.js';
 
 async function run() {
-  assert.ok(fs.existsSync(builtHtmlPath), 'index.html missing — run npm run build first');
-  const { server, port } = await startStaticServer(repoRoot);
   const browser = await launchBrowser();
-
-  const pageErrors = [];
-  const consoleErrors = [];
-
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => pageErrors.push(err.message || String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
-    });
-
-    await page.goto(`http://127.0.0.1:${port}/index.html?test=1`, { waitUntil: 'load', timeout: 30000 });
-    await page.waitForFunction(
-      () => window.__littleTugTest && window.__littleTugTest.physicsReady(),
-      null,
-      { timeout: 15000 }
-    );
-    await page.waitForTimeout(100);
+    const { page, errors } = await openGame(browser, { draw: true });
 
     const r = await page.evaluate(() => {
-      const t = window.__littleTugTest;
-      const dt = 1 / 60;
-      const DECK = 1.68, FLOOR = 1.33;
+      const { t, DECK, FLOOR, prop, step, key, stand } = window.game, dt = 1 / 60;
       const door = t.constrained.find((c) => c.name === 'cabin door');
-      const prop = (n) => t.props.find((p) => p.name === n);
       const wrench = prop('wrench'), crate = prop('crate'), bucket = prop('bucket');
       const chair = prop('chair');
       // Off the table and shelf, which these checks use themselves.
       ['mug', 'can'].forEach((n, i) => prop(n).body.setTranslation({ x: -2.6, y: 2.0, z: 5.2 + i * 0.4 }, true));
-      t.startPlay(false);
-      t.setSeaCalm(true);
-
-      const key = (k, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k }));
       function setDoor(th) {
         door.body.setRotation({ x: 0, y: -Math.sin(th / 2), z: 0, w: Math.cos(th / 2) }, true);
         door.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -105,25 +27,7 @@ async function run() {
         door.latchEngaged = th < 0.1;
         door.openDetent = th > 1.6;
       }
-      function setPlayer(x, z, yaw = 0, pitch = 0) {
-        Object.assign(t.player, { x, z, yaw, pitch, vx: 0, vz: 0, knockVx: 0, knockVz: 0 });
-        t.updatePlayer(0);
-      }
-      function place(p, x, y, z, v = { x: 0, y: 0, z: 0 }) {
-        p.body.setTranslation({ x, y, z }, true);
-        p.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
-        p.body.setLinvel(v, true);
-        p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      }
-      function step(n, each) {
-        for (let i = 0; i < n; i++) {
-          const px = t.player.x, pz = t.player.z;
-          t.updatePlayer(dt);
-          t.updateHandDepth(dt);
-          t.stepPhysics(dt, px, pz);
-          if (each) each(i);
-        }
-      }
+      const place = (p, x, y, z, vel) => window.game.place(p, x, y, z, { vel });
       function walk(n, yaw) {
         let last = t.playerFeetY(), maxStep = 0, reversals = 0, dir = 0;
         t.player.yaw = yaw;
@@ -138,39 +42,23 @@ async function run() {
         return { x: t.player.x, z: t.player.z, feet: last, maxStep, reversals };
       }
       // Aim the camera at a boat-local point and ask what the hand would take.
-      function pickAt(x, y, z) {
-        const e = t.eyePos();
-        t.player.yaw = Math.atan2(-(x - e.x), -(z - e.z));
-        t.player.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z));
-        t.syncBoatVisual();
-        t.syncCameraAndShadow();
-        t.camera.updateMatrixWorld(true);
-        t.boatRoot.updateMatrixWorld(true);
-        t.props.concat(t.constrained).forEach((p) => {
-          const q = p.body.translation(), o = p.body.rotation();
-          p.group.position.set(q.x, q.y, q.z);
-          p.group.quaternion.set(o.x, o.y, o.z, o.w);
-          p.group.updateMatrixWorld(true);
-        });
-        const hit = t.pickProp(0, 0);
-        return hit ? hit.prop.name : null;
-      }
+      const pickAt = (x, y, z) => { const hit = window.game.pickAt({ x, y, z }); return hit ? hit.prop.name : null; };
       const out = {};
 
       // 1. In over the steps to the bow end, then back out.
       place(crate, 2.5, 2.0, 7.5); place(bucket, -2.5, 2.0, 7.5); place(wrench, 2.5, 2.0, 6.5);
       place(chair, -2.5, 2.21, 5.5);
       setDoor(1.84);
-      setPlayer(-0.93, 5.0);
+      stand(-0.93, 5.0);
       // The funnel casing stands in line with the door: step round its corner.
       const legs = (...list) => list.map(([n, yaw]) => walk(n, yaw)).reduce((a, b) => ({
         ...b, maxStep: Math.max(a.maxStep, b.maxStep), reversals: a.reversals + b.reversals }));
       out.walkIn = legs([130, 0], [35, -Math.PI / 2], [220, 0]);
-      setPlayer(-0.3, t.player.z);
+      stand(-0.3, t.player.z);
       out.walkOut = legs([170, Math.PI], [25, Math.PI / 2], [200, Math.PI]);
 
       // 2. Lean on every wall and round the step boards; feet never jump.
-      setPlayer(0, 0);
+      stand(0, 0);
       out.roam = { maxStep: 0, minX: 9, maxX: -9, minZ: 9, maxZ: -9 };
       setDoor(0);
       for (let i = 0; i < 24; i++) {
@@ -181,7 +69,7 @@ async function run() {
         o.minZ = Math.min(o.minZ, w.z); o.maxZ = Math.max(o.maxZ, w.z);
       }
       // Wedged between shelf and steps: pushing in must not buzz.
-      setPlayer(-1.42, 2.6);
+      stand(-1.42, 2.6);
       walk(90, Math.PI);
       key('w', true);
       let lo = 9, hi = -9;
@@ -192,25 +80,25 @@ async function run() {
       // 3. The wrench rests on each tread and is grabbable from both ends.
       setDoor(1.84);
       out.treads = [3.59, 3.31].map((z) => {
-        setPlayer(1.5, -1);
+        stand(1.5, -1);
         place(wrench, -0.93, 2.0, z);
         step(150);
         const p = wrench.body.translation();
-        setPlayer(-0.93, 4.1);   // in the doorway, feet still at deck level
+        stand(-0.93, 4.1);   // in the doorway, feet still at deck level
         const fromDeck = pickAt(p.x, p.y, p.z);
-        setPlayer(-0.93, 2.6);
+        stand(-0.93, 2.6);
         const fromCabin = pickAt(p.x, p.y, p.z);
         return { y: p.y, z: p.z, fromDeck, fromCabin };
       });
       // Tossed in from the deck it tumbles down and settles inside.
-      setPlayer(1.5, -1);
+      stand(1.5, -1);
       place(wrench, -0.93, 2.3, 4.2, { x: 0, y: 0, z: -1.6 });
       step(240);
       out.tumble = { ...wrench.body.translation() };
 
       // 4. Carry the crate in with both hands.
       place(wrench, 2.5, 2.0, 6.5);
-      setPlayer(-0.93, 5.6);
+      stand(-0.93, 5.6);
       place(crate, -0.93, 1.98, 4.75);
       step(30);
       const c0 = crate.body.translation();
@@ -235,7 +123,7 @@ async function run() {
 
       // 5. No reaching through a wall or the porthole glass; the same reach
       //    works with nothing between. Porthole at world z 2.25, y 2.88.
-      const grab = (px, pz, wx, wy, wz) => { setPlayer(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
+      const grab = (px, pz, wx, wy, wz) => { stand(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
       out.reach = {
         clear: grab(0.9, 2.25, 1.85, 2.88, 2.25),
         glass: grab(1.7, 2.25, 2.5, 2.86, 2.25),
@@ -245,7 +133,7 @@ async function run() {
       };
 
       // 6. Hard throws at walls, corners, glass, floor and ceiling stay inside.
-      setPlayer(0, 0); setDoor(0);
+      stand(0, 0); setDoor(0);
       out.escaped = [];
       const dirs = [[1, 0, 0], [-1, 0, 0], [0, 0, -1], [1, 0, -1], [-1, 0, 1], [0.6, 0, 1], [0, -1, 0], [0, 1, 0], [1, 0.31, 0.49], [0.1, 0, 1]];   // never at the door: a hard hit rightly bursts it open
       for (const p of [wrench, bucket, crate, chair]) {
@@ -263,9 +151,9 @@ async function run() {
 
       // 7. Every surface holds the wrench, even at its far edge, and gives it back.
       const spot = (name, x, z, y, px, pz) => {
-        setPlayer(1.5, 5); place(wrench, x, y + 0.12, z); step(110);
+        stand(1.5, 5); place(wrench, x, y + 0.12, z); step(110);
         const q = { ...wrench.body.translation() };
-        setPlayer(px, pz);
+        stand(px, pz);
         return { name, dy: q.y - y, moved: Math.hypot(q.x - x, q.z - z), stood: Math.hypot(t.player.x - px, t.player.z - pz), got: pickAt(q.x, q.y, q.z) };
       };
       out.spots = [
@@ -281,7 +169,7 @@ async function run() {
       ];
       // The bucket stands upright on the deeper tops.
       out.bucketUp = [['counter', -1.7, -2.0, 0.85], ['table', 0.8, 0.4, 0.75], ['drawers', 1.765, 3.2, 0.9], ['shelf', -1.77, 2.0, 1.15]].map(([n, x, z, h]) => {
-        place(wrench, 2.5, 2.0, 6.5); setPlayer(1.5, 5);
+        place(wrench, 2.5, 2.0, 6.5); stand(1.5, 5);
         place(bucket, x, FLOOR + h + 0.26, z); step(150);
         const o = bucket.body.rotation(), q = bucket.body.translation();
         return { n, up: 1 - 2 * (o.x * o.x + o.z * o.z), dy: q.y - (FLOOR + h) };
@@ -289,7 +177,7 @@ async function run() {
       place(bucket, -2.5, 2.0, 7.5);
 
       // 8. No hand reaches through furniture; bedding is felt as bedding.
-      const through = (px, pz, wx, wy, wz) => { setPlayer(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
+      const through = (px, pz, wx, wy, wz) => { stand(px, pz); place(wrench, wx, wy, wz); return pickAt(wx, wy, wz); };
       out.through = {
         casing: through(-1.15, 1.76, -1.15, 2.6, 0.42),
         bunk: through(0.95, -1.8, 1.6, FLOOR + 0.3, -1.8),
@@ -304,7 +192,7 @@ async function run() {
       place(wrench, 2.5, 2.0, 6.5);
 
       // 9. Walk right round the table with the chair out of the way.
-      setPlayer(0.1, 1.7);
+      stand(0.1, 1.7);
       out.lap = [[1.6, 1.6], [1.6, 0.4], [1.45, -0.48], [0.8, -0.55], [0.1, -0.5], [0.1, 1.7]].map(([x, z]) => {
         key('w', true);
         let n = 0;
@@ -319,12 +207,12 @@ async function run() {
       // 10. The chair stands at the table and can be seen and reached.
       place(chair, chair.spawn.x, chair.spawn.y, chair.spawn.z);
       chair.body.setRotation({ x: 0, y: 1, z: 0, w: 0 }, true);   // facing the table, as it starts
-      setPlayer(0.8, 2.2);
+      stand(0.8, 2.2);
       out.chair = pickAt(chair.spawn.x, FLOOR + 1.0, chair.spawn.z + 0.2);
       // A 20 degree list (the boat's limit), as a sideways pull on each prop:
       // fiddles hold what is on a surface while the loose chair slides.
       place(crate, 2.5, 2.0, 7.5);
-      setPlayer(0, 2.4);
+      stand(0, 2.4);
       t.setBoatPose({}, {}); t.setSeaCalm(false);   // level and awake
       out.list = [1, -1].map((sign) => {
         place(wrench, 0.8, FLOOR + 0.78, 0.4); place(bucket, -1.72, FLOOR + 1.09, -2.0);
@@ -341,17 +229,17 @@ async function run() {
       t.setBoatPose(null); t.setSeaCalm(true); step(5);
 
       // 11. Muffling: full when shut everywhere, deeper toward the bow when open.
-      const enc = (z, th) => { setDoor(th); setPlayer(0.4, z); t.updateAudio(dt); return t.getAudioState().metrics.enclosure; };
+      const enc = (z, th) => { setDoor(th); stand(0.4, z); return t.getAudioState().metrics.enclosure; };
       out.enc = { openAft: enc(3.2, 1.84), openMid: enc(0.5, 1.84), openFore: enc(-2.5, 1.84), shutAft: enc(3.2, 0), shutFore: enc(-2.5, 0) };
-      setPlayer(2.65, 0); t.updateAudio(dt);
+      stand(2.65, 0);
       out.enc.sideDeck = t.getAudioState().metrics.enclosure;
       return out;
     });
 
     // Light shafts, measured on screen: mean brightness of the wainscot behind the
     // shaft from the third starboard porthole, with the haze on and off.
-    const light = await page.evaluate(async () => {
-      const t = window.__littleTugTest, haze = t.lightShafts.material.uniforms.uStrength;
+    const light = await page.evaluate(() => {
+      const { t, step } = window.game, haze = t.lightShafts.material.uniforms.uStrength;
       const crate = t.props.find((p) => p.name === 'crate'), full = haze.value;
       const canvas = document.querySelector('#stage canvas');
       const copy = document.createElement('canvas');
@@ -359,9 +247,9 @@ async function run() {
       const ctx = copy.getContext('2d', { willReadFrequently: true });
       const at = t.camera.position.clone();
       let block = null;
-      t.setSeaCalm(true);
+      window.game.drawing = true;
       Object.assign(t.player, { x: -0.6, z: 0.975, yaw: -Math.PI / 2, pitch: -0.25, vx: 0, vz: 0 });
-      async function measure(strength) {
+      function measure(strength) {
         haze.value = strength;
         for (let i = 0; i < 4; i++) {
           if (block) {
@@ -369,7 +257,7 @@ async function run() {
             crate.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
             crate.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
           }
-          await new Promise(requestAnimationFrame);
+          step();
         }
         ctx.drawImage(canvas, 0, 0);
         // A point 0.8m below the porthole's centre along the sun's way.
@@ -380,10 +268,10 @@ async function run() {
         for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
         return sum / (px.length / 4) / 3;
       }
-      const off = await measure(0), on = await measure(full);
+      const off = measure(0), on = measure(full);
       // Hold the crate in the sun's way outside that porthole.
       block = { x: 2.145 + 0.7 * 0.641, y: 2.88 + 0.7, z: 0.975 + 0.7 * 0.449 };
-      const blockedOff = await measure(0), blockedOn = await measure(full);
+      const blockedOff = measure(0), blockedOn = measure(full);
       haze.value = full;
       return { off, on, blockedOff, blockedOn, dust: t.shaftDust.geometry.attributes.position.count,
         moving: t.shaftDust.material.uniforms.uTime.value > 0 };
@@ -461,12 +349,10 @@ async function run() {
     assert.equal(r.enc.sideDeck, 0, 'side deck is outside');
     console.log('[PASS] Cabin muffling');
 
-    assert.deepEqual(pageErrors, []);
-    assert.deepEqual(consoleErrors, []);
+    assert.deepEqual(errors, []);
     console.log('\nALL CABIN CHECKS PASSED!');
   } finally {
     await browser.close();
-    server.close();
   }
 }
 

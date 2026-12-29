@@ -12,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
-const built = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
+// GAME=<index.html of another build> tries the tests on that one, to see whether a fault is new.
+const built = pathToFileURL(process.env.GAME || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 
 export const launchBrowser = () => chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu-sandbox',
   '--ignore-gpu-blocklist', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
@@ -25,12 +26,11 @@ async function ready(page, test) {
 
 /**
  * The game, started, on a calm sea and standing still until stepped. In the page `window.game` is what `installGame`
- * makes. `query`: more for the address; `audio`: wait until every sound is loaded; `mode`: how things are held,
- * 'mouse' or 'touch'; `draw`: a frame is drawn too
- * while `game.drawing` is true. `errors` fills with whatever goes wrong
- * on the page; several pages can share one.
+ * makes. `query`: more for the address; `calm`: false leaves the sea as the game starts it; `audio`: wait until every
+ * sound is loaded; `mode`: how things are held, 'mouse' or 'touch'; `draw`: a frame is drawn too while `game.drawing`
+ * is true. `errors` fills with whatever goes wrong on the page; several pages can share one.
  */
-export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, mode = 'mouse', errors = [], ...more } = {}) {
+export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, calm = true, mode = 'mouse', errors = [], ...more } = {}) {
   const context = await browser.newContext({ viewport, ...more });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message || String(e)));
@@ -44,7 +44,7 @@ export async function openGame(browser, { viewport = { width: 1280, height: 720 
     await page.click('#startBtn');
     await ready(page, () => { const a = window.__littleTugTest.getAudioState(); return a.impactBuffersReady && a.continuousBuffersReady && a.playerBuffersReady; });
   }
-  await page.evaluate(installGame, mode);
+  await page.evaluate(installGame, { mode, calm });
   return { page, errors };
 }
 
@@ -58,8 +58,9 @@ export function installClock() {
     for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) if (C.prototype[k]) C.prototype[k] = () => {};
   }
   const raf = window.requestAnimationFrame.bind(window), later = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window);
-  const clock = window.testClock = { on: false, t: 0, frames: [], timers: new Map(), next: 1e6 };
+  const clock = window.testClock = { on: false, t: 0, ms: 1000 / 60, frames: [], timers: new Map(), next: 1e6 };
   const real = performance.now.bind(performance);
+  clock.realNow = real;
   clock.real = (ms) => new Promise((done) => later(done, ms));   // for sound, which plays in real time
   performance.now = () => (clock.on ? clock.t : real());
   window.requestAnimationFrame = (f) => (clock.on ? clock.frames.push(f) : raf(() => (clock.on ? clock.frames.push(f) : f(performance.now()))));
@@ -76,7 +77,7 @@ export function installClock() {
     later(wait, 200);
   });
   clock.frame = () => {
-    clock.t += 1000 / 60;
+    clock.t += clock.ms;   // changed only for a test of slow or uneven frames
     [...clock.timers].sort((a, b) => a[1].at - b[1].at).forEach(([id, v]) => { if (v.at <= clock.t && clock.timers.delete(id)) v.f(); });
     clock.frames.splice(0).forEach((f) => f(clock.t));
     // The loop catches its own errors and only shows them on the screen.
@@ -86,7 +87,7 @@ export function installClock() {
 }
 
 /** Makes `window.game`: the game's frames, and setting the scene for a test. */
-export function installGame(mode) {
+export function installGame({ mode, calm }) {
   const t = window.__littleTugTest, P = t.player, clock = window.testClock, V = t.eyePos().constructor;
   const R = t.sceneState.renderer, paint = R.render;
   R.render = function (scene, camera) {
@@ -139,5 +140,6 @@ export function installGame(mode) {
   window.game = { drawing: false, t, P, V, FLOOR: 1.33, DECK: 1.68, clock, prop, fixture, step, key, press, place, stand, lookAt, take, hand, pickAt, drop, holds };
   // Half a frame ahead, or rounding would now and then give a frame no physics step and the next one two.
   clock.t += 1000 / 120;
-  t.setSeaCalm(true); t.startPlay(false); step();
+  if (calm) t.setSeaCalm(true);
+  t.startPlay(false); step();
 }

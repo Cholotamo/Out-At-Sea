@@ -4,44 +4,30 @@
  * its eyes stay at the camera; its hands hold, take, pocket and throw what the player does; and nothing let go of straight below the player jumps or sinks.
  */
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openGame } from './kit.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'index.html')).href;
-const browser = await chromium.launch({
-  channel: 'chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const browser = await launchBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 900, height: 415 } });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
-  await page.goto(pageUrl + '?test=1');
-  await page.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
+  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, mode: 'touch' });
   const r = await page.evaluate(() => {
-    const t = window.__littleTugTest, l = t.player, S = t.sceneState, F = l.figure, out = {};
-    t.startPlay(false); t.setSeaCalm(true);
+    const { t, step } = window.game, l = t.player, S = t.sceneState, F = l.figure, out = {};
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code.slice(3).toLowerCase(), bubbles: true }));
     const put = (x, z, yaw) => {
       Object.assign(l, { x: 0, z: -5, yaw, pitch: 0, vx: 0, vz: 0, knockVx: 0, knockVz: 0, bobAmp: 0 });
-      frame();   // from far off, so it starts afresh
-      l.x = x; l.z = z; frame();
+      step();   // from far off, so it starts afresh
+      l.x = x; l.z = z; step();
     };
-    const frame = () => { t.updatePlayer(1 / 60); t.syncCameraAndShadow(); t.updatePlayerFigure(1 / 60); };
     const feet = () => F.steps.feet.map((f) => ({ x: f.at.x, y: f.at.y, z: f.at.z, up: !!f.swing }));
     // Walk so many frames; note what the feet do, and where each lands.
     const walk = (code, n) => {
       const o = { slip: 0, landed: [], falls: 0, late: 0, reach: 0, fastest: 0, eye: 0 };
       key('keydown', code);
-      let was = feet(), step = Math.floor(l.bobPhase / Math.PI), since = 9, z = l.z;
+      let was = feet(), fell = Math.floor(l.bobPhase / Math.PI), since = 9, z = l.z;
       for (let i = 0; i < n; i++) {
-        frame();
+        step();
         const now = feet(), s = Math.floor(l.bobPhase / Math.PI);
-        if (s > step) { o.falls++; since = 0; } else since++;
-        step = s;
+        if (s > fell) { o.falls++; since = 0; } else since++;
+        fell = s;
         now.forEach((f, k) => {
           if (!f.up && !was[k].up) o.slip = Math.max(o.slip, Math.hypot(f.x - was[k].x, f.z - was[k].z));
           if (!f.up && was[k].up) { o.landed.push([k, +f.z.toFixed(2), +f.y.toFixed(3)]); o.late = Math.max(o.late, since); }
@@ -51,7 +37,7 @@ try {
         was = now;
       }
       key('keyup', code);
-      for (let i = 0; i < 90; i++) frame();
+      step(90);
       o.rest = feet();
       return o;
     };
@@ -65,12 +51,12 @@ try {
 
     // Slower, sideways or backwards, shorter steps: how far it went per footfall.
     const stride = (x, z, side, ahead) => {
-      put(x, z, 0); let n = 0, step = 0, from = null;
+      put(x, z, 0); let n = 0, fell = 0, from = null;
       t.input.joyVec.x = side; t.input.joyVec.z = ahead;
       for (let i = 0; i < 400 && n < 4; i++) {
-        frame(); const s = Math.floor(l.bobPhase / Math.PI);
-        if (i > 30 && s > step) { n++; from = from || { x: l.x, z: l.z }; }
-        step = s;
+        step(); const s = Math.floor(l.bobPhase / Math.PI);
+        if (i > 30 && s > fell) { n++; from = from || { x: l.x, z: l.z }; }
+        fell = s;
       }
       t.input.joyVec.x = t.input.joyVec.z = 0;
       return Math.hypot(l.x - from.x, l.z - from.z) / 3;
@@ -79,15 +65,10 @@ try {
     out.strides = { slow: stride(1.6, 9, 0, 0.4), back: stride(1.6, 5, 0, -1), side: stride(-1.6, 8.3, 1, 0) };
 
     // Holding: each hand stays on what it holds, wherever that is, and first person is none the wiser.
-    const live = () => {
-      const x = l.x, z = l.z;
-      t.updatePlayer(1 / 60); t.updateHandDepth(1 / 60); t.stepPhysics(1 / 60, x, z);
-      t.syncBoatVisual(); t.syncCameraAndShadow(); t.syncPropMeshes(); t.updatePlayerFigure(1 / 60);
-    };
     const neckUp = () => 0.14 * Math.cos(l.pitch) + 0.09 * Math.sin(l.pitch) - 0.14;   // looking down
     const hold = (name, pitch, depth, at, walk) => {
       const q = t.props.find((p) => p.name === name);
-      put(1.4, 8.4, 0); l.pitch = pitch; live();
+      put(1.4, 8.4, 0); l.pitch = pitch; step();
       const e = t.eyePos().addScaledVector(t.lookDir(), depth);
       q.body.setTranslation(e, true); q.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       q.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -96,7 +77,7 @@ try {
       const o = { off: 0, eye: 0, hands: t.holdsForProp(q).length };
       for (let i = 0; i < 90; i++) {
         if (walk && i > 40) { t.input.joyVec.z = 1; t.input.joyVec.mag = 1; }
-        live();
+        step();
         o.eye = Math.max(o.eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - neckUp() - l.bobY));
         if (i > 20) t.holdsForProp(q).forEach((k) => {
           const hand = F.hands.all.find((a) => a.side === k.handSide), spot = hand.spot.clone();
@@ -110,13 +91,13 @@ try {
       Object.assign(o, { crouch: F.hands.crouch, tip: F.hands.tip, thigh: F.hands.all[1].onThigh });
       t.releaseGrab(false, h, true);
       const was = new THREE.Vector3(), now = new THREE.Vector3(); o.leap = 0;
-      for (let i = 0; i < 60; i++) { was.copy(F.hands.all[0].at); live(); o.leap = Math.max(o.leap, now.copy(F.hands.all[0].at).distanceTo(was)); }
+      for (let i = 0; i < 60; i++) { was.copy(F.hands.all[0].at); step(); o.leap = Math.max(o.leap, now.copy(F.hands.all[0].at).distanceTo(was)); }
       o.swings = !F.hands.all[0].grip && F.hands.crouch < 0.01;
       return o;
     };
     // The camera is where its painted eyes are, and swings round its neck with the gaze alone.
     out.gaze = [0, -0.35, -0.7, -1.2, -1.45, 0.7, 1.45].map((p) => {
-      put(1.4, 8.4, 0); l.pitch = p; for (let i = 0; i < 40; i++) live();
+      put(1.4, 8.4, 0); l.pitch = p; step(40);
       const feet = S.playerFigure.position, L = F.pose.limbs.head, eyes = new THREE.Vector3(0, 0.14, -0.09).applyQuaternion(L.turn).add(L.at).add(feet);
       return { p, off: eyes.distanceTo(S.camera.position), up: S.camera.position.y - feet.y - 1.65 - l.bobY, ahead: Math.hypot(S.camera.position.x - feet.x, S.camera.position.z - feet.z) };
     });
@@ -128,11 +109,11 @@ try {
     // Actions. The body goes down for something on the floor and is up again soon after; the hand goes into
     // the pocket with the thing and comes back empty; and a throw is followed through.
     const wrench = t.props.find((p) => p.name === 'wrench'), right = F.hands.all[0], shoulder = () => F.pose.limbs['right upper arm'].at;
-    const act = (n, each) => { let was = right.at.clone(), fast = 0; for (let i = 0; i < n; i++) { live(); t.updatePocketAnims(performance.now()); fast = Math.max(fast, right.at.distanceTo(was)); was = right.at.clone(); each(i); } return fast; };
+    const act = (n, each) => { let was = right.at.clone(), fast = 0; for (let i = 0; i < n; i++) { step(); fast = Math.max(fast, right.at.distanceTo(was)); was = right.at.clone(); each(i); } return fast; };
     // The crate dropped just before is moved off, or it can lie on the wrench.
     t.props.find((p) => p.name === 'crate').body.setTranslation({ x: 0, y: 1.6, z: 0 }, true);
     const take = (y, pitch) => {
-      put(1.4, 8.4, 0); l.pitch = pitch; for (let i = 0; i < 30; i++) live();
+      put(1.4, 8.4, 0); l.pitch = pitch; step(30);
       const e = t.eyePos(), d = t.lookDir(), k = y ? 0.6 : (e.y - S.playerFigure.position.y - 0.05) / -d.y, at = e.clone().addScaledVector(d, k);
       wrench.body.setTranslation(at, true); wrench.body.setLinvel({ x: 0, y: 0, z: 0 }, true); wrench.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       wrench.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
@@ -143,12 +124,12 @@ try {
     A.dipFast = act(70, (i) => { if (head() < low) { low = head(); lowAt = i; } eye = Math.max(eye, Math.abs(S.camera.position.y - S.playerFigure.position.y - 1.65 - neckUp() - l.bobY)); });
     A.dip = stood - low; A.lowAt = lowAt; A.left = head() - low; A.eye = eye; A.caught = right.at.distanceTo(right.grip);
     h.depth = h.depthTarget = 0.45; l.pitch = -0.3; act(40, () => {});
-    const clock = performance.now(); let now = clock; performance.now = () => now;
+    
     t.pocketHeld(h); A.gone = 0; A.follow = 0;
-    A.pocketFast = act(80, () => { now += 1000 / 60; if (right.hold) { A.follow = Math.max(A.follow, right.at.distanceTo(right.grip)); if (!wrench.group.visible) A.gone++; else { const k = F.pose.limbs['right thigh'].at; A.hip = right.at.distanceTo(k); A.small = wrench.group.scale.x; } } });
+    A.pocketFast = act(80, () => { if (right.hold) { A.follow = Math.max(A.follow, right.at.distanceTo(right.grip)); if (!wrench.group.visible) A.gone++; else { const k = F.pose.limbs['right thigh'].at; A.hip = right.at.distanceTo(k); A.small = wrench.group.scale.x; } } });
     A.empty = !right.hold && !right.grip && shoulder().y - right.at.y > 0.4;
-    now += 2000; A.took = !!t.retrievePocket(1);
-    act(60, () => { now += 1000 / 60; }); A.back = right.hold && right.at.distanceTo(right.grip) < 0.01;
+    A.took = !!t.retrievePocket(1);
+    act(60, () => {}); A.back = right.hold && right.at.distanceTo(right.grip) < 0.01;
     h = t.getHands()[1]; h.depth = h.depthTarget = 0.8; act(20, () => {}); 
     t.throwHeld({ strength: 0.8 }, h); let ahead = 0, straight = 0;
     A.throwFast = act(60, (i) => { if (i < 14) { ahead = Math.max(ahead, -right.at.z); straight = Math.max(straight, right.at.distanceTo(shoulder())); } });
@@ -157,15 +138,15 @@ try {
     // Turning on the spot: a small look moves no foot, a big one brings both round, and no footfall.
     put(0, 7.5, 0);
     const from = feet(), phase = l.bobPhase;
-    l.yaw = 0.3; for (let i = 0; i < 60; i++) frame();
+    l.yaw = 0.3; step(60);
     out.glance = Math.max(...feet().map((f, k) => Math.hypot(f.x - from[k].x, f.z - from[k].z)));
-    l.yaw = 2.2; for (let i = 0; i < 90; i++) frame();
+    l.yaw = 2.2; step(90);
     out.turned = F.steps.feet.map((f) => Math.abs(f.yaw - 2.2));
     out.quiet = l.bobPhase === phase;
 
     // The head is where the camera is, looking anywhere.
     out.head = [-1.45, -0.9, 0, 1.45].map((pitch) => {
-      l.pitch = pitch; for (let i = 0; i < 90; i++) frame();
+      l.pitch = pitch; step(90);
       const h = F.pose.limbs.head.at, g = S.playerFigure.position;
       return S.camera.position.distanceTo(h.clone().add(g));
     });
@@ -177,17 +158,17 @@ try {
     out.finite = Array.from(F.character.geometry.attributes.position.array).every(Number.isFinite);
 
     // Let go of a mug straight below the eyes.
-    l.pitch = -1.45; l.yaw = 0; frame();
+    l.pitch = -1.45; l.yaw = 0; step();
     const mug = t.props.find((p) => p.name === 'mug');
     const e = t.eyePos();
     mug.body.setTranslation({ x: e.x, y: e.y - 0.5, z: e.z - 0.1 }, true); mug.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     t.syncPropMeshes();
     t.grabProp({ prop: mug, point: mug.group.position.clone(), dist: 0.5 }, 'pointer', 1);
     const px = l.x, pz = l.z; let top = 0;
-    for (let i = 0; i < 40; i++) { frame(); t.updateHandDepth(1 / 60); t.stepPhysics(1 / 60, l.x, l.z); }
+    step(40);
     t.releaseGrab(false);
     for (let i = 0; i < 150; i++) {
-      frame(); t.stepPhysics(1 / 60, l.x, l.z);
+      step();
       const v = mug.body.linvel(); top = Math.max(top, Math.hypot(v.x, v.z), v.y);
     }
     out.mug = { y: mug.body.translation().y - t.playerFeetWorld().y, top, moved: Math.hypot(l.x - px, l.z - pz) };
