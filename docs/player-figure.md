@@ -84,6 +84,9 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   counts as a wall does, for the elbow, the arm on both sides of it and an empty hand; if there is no way round, the shoulder keeps its limit and the bones
   stretch: **a stretched arm shows less than an elbow in the chest.** Nearly all of it was empty arms, letting go or hanging beside a chest that turned.
   A rule, not physics: arms that push off a body would jitter. A forearm that must cross the chest to the hand still may.
+- **Out over the rail the elbow points out to the side of the chest** (v0.38.12, `elbowOver`), and turns with it. It used to point out and up from the
+  rail; looking to the other side that was behind the arm, as far one way round as the other, so the elbow flipped over the top, up by the face, and back.
+  Turned down: letting it hang with the rail as an obstacle. Bent over, down is inboard, into the cap, and it flipped more.
 - **An elbow that can get there neither way round stays where it can be** (v0.38.11, `swingElbow()`). Something held out over the low rail, looking down
   and to the other side: it pushed against the shoulder's limit every frame and hung there twisted, up to 143°. Neck and head count as in the way
   too (`head`), for the elbow's choice only: the place it wanted was at the throat, and so were most elbows across the chest with book and pen.

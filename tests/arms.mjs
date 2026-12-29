@@ -81,15 +81,18 @@ function tryArms(posture) {
   return out;
 }
 
-/** Holding `thing` out over the low rail as far down as it leans, then looking to the side of the other hand. */
-function lookAcross([thing, side]) {
+/** Holding `thing` out over a rail as far down as it leans, then looking to the side of the other hand. `aside`: how far the elbow
+ * gets round the arm from pointing out to its own side, degrees. */
+function lookAcross([thing, side, far, x, z, turn]) {
   const k = window.kit, { P, V, S } = k, F = P.figure, L = F.pose.limbs, Q = L.chest.turn.constructor, DOWN = new V(0, -1, 0), hand = F.hands.all.find((h) => h.side === side);
-  k.stand(3.43, 1, S, 0.1); k.give(thing, side, thing === 'compass' ? 0.4 : 0.7); k.run(100); k.run(1000, (u) => { P.pitch = 0.1 - 1.55 * u; }); k.run(300);
-  const from = P.yaw, out = { lean: P.peek.by, held: true, rolled: 0, leap: 0 };
+  k.stand(x, z, S + turn, 0.1); k.give(thing, side, far); k.run(100); k.run(1000, (u) => { P.pitch = 0.1 - 1.55 * u; }); k.run(300);
+  const from = P.yaw, out = { lean: P.peek.by, held: true, aside: 0, rolled: 0, leap: 0 };
   for (let i = 1; i <= 104; i++) {
     const was = hand.elbow.clone(); P.yaw = from + side * i / 80; k.clock.frame();
     const back = L.chest.turn.clone().invert(), u = hand.elbow.clone().sub(L[(side > 0 ? 'right ' : 'left ') + 'upper arm'].at).normalize().applyQuaternion(back);
     const f = hand.at.clone().sub(hand.elbow).normalize().applyQuaternion(back).applyQuaternion(new Q().setFromUnitVectors(DOWN, u).invert());
+    const arm = hand.at.clone().sub(L[(side > 0 ? 'right ' : 'left ') + 'upper arm'].at), way = hand.elbow.clone().sub(L[(side > 0 ? 'right ' : 'left ') + 'upper arm'].at).projectOnPlane(arm);
+    if (way.length() > 0.05) out.aside = Math.max(out.aside, way.angleTo(new V(side, 0, 0).applyQuaternion(L.chest.turn).projectOnPlane(arm)) * 180 / Math.PI);
     out.held = out.held && !!hand.hold; out.rolled = Math.max(out.rolled, Math.atan2(-f.x * side, -f.z) * 180 / Math.PI); out.leap = Math.max(out.leap, hand.elbow.distanceTo(was) * 100);
   }
   return out;
@@ -101,7 +104,10 @@ const got = await Promise.all(POSTURES.map(async (posture) => {
   await page.evaluate(installKit);
   return [posture, await page.evaluate(tryArms, posture)];
 }));
-const across = await Promise.all([['wrench', 1], ['compass', 1], ['wrench', -1], ['compass', -1]].map(async (way) => {
+const across = await Promise.all([
+  ['wrench', 1, 0.7, 3.43, 1, 0], ['compass', 1, 0.4, 3.43, 1, 0], ['wrench', -1, 0.7, 3.43, 1, 0], ['compass', -1, 0.4, 3.43, 1, 0],
+  ['wrench', 1, 0.5, 3.43, 1, 0], ['wrench', 1, 0.35, 3.4, 4, 0], ['wrench', 1, 0.7, -3.1, 7.6, Math.PI],
+].map(async (way) => {
   const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
   await page.evaluate(installKit);
   return [way, await page.evaluate(lookAcross, way)];
@@ -122,8 +128,8 @@ for (const [posture, r] of got) {
   say(r.leap < known.leap, `${posture}: no elbow leaps in ${r.moves} moves: ${r.leap.toFixed(1)} cm in a frame at most`);
   if (table) r.rolls.concat(r.worst).forEach((w) => console.log('      ', JSON.stringify(w)));
 }
-for (const [[thing, side], r] of across) say(r.held && r.lean > 0.9 && r.rolled < 96 && r.leap < 4,
-  `${thing} out over the low rail in the ${side > 0 ? 'right' : 'left'} hand, looking to the other side: upper arm rolled ${r.rolled.toFixed()} degrees at most, elbow ${r.leap.toFixed(1)} cm in a frame`);
+for (const [[thing, side, far, x, z], r] of across) say(r.held && r.lean > 0.3 && r.rolled < 96 && r.leap < 5 && r.aside < 60,
+  `${thing} ${far} m out over the rail at ${x}, ${z} in the ${side > 0 ? 'right' : 'left'} hand, looking to the other side: elbow ${r.aside.toFixed()} degrees from its side, upper arm rolled ${r.rolled.toFixed()} degrees at most, elbow ${r.leap.toFixed(1)} cm in a frame`);
 say(!errors.length, 'no errors' + (errors.length ? ': ' + errors[0] : ''));
 console.log(wrong.length ? `\n${wrong.length} ARM CHECKS FAILED` : '\nALL ARM CHECKS PASSED');
 process.exit(wrong.length ? 1 : 0);

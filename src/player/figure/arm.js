@@ -87,15 +87,16 @@ function handUp(from) {
 }
 
 /** Which way the elbow would like to point, from the shoulder; `hanging`: as it does by itself. */
-function elbowWish(hand, hanging, chestTurn, toChest, square) {
+function elbowWish(hand, hanging, chestTurn, toChest) {
   if (!hand.grip) return hanging;
   // From the chest, not the world: bent over, straight down would be in front of it.
   return hanging.set(P.elbowHeld[0] * hand.side, P.elbowHeld[1], P.elbowHeld[2])
     // Up before the face that is the way away from the hand: what is left of it would be across the chest, or behind.
     .lerp(_v.set(P.elbowUp[0] * hand.side, P.elbowUp[1], P.elbowUp[2]), handUp(_w.copy(hand.at).sub(hand.shoulder).applyQuaternion(toChest)))
-    .applyQuaternion(chestTurn)
-    // Reaching out over the rail the elbow comes up and out to its side.
-    .lerp(_p.set(P.elbowOver[0] * hand.side, P.elbowOver[1], 0).applyAxisAngle(UP, square), overTheEdge(hand.shoulder, hand.at));
+    // Reaching out over the rail the elbow comes out to its side, over the cap. From the chest that too: from the rail, looking
+    // across, it was behind the arm, as far one way round as the other.
+    .lerp(_p.set(P.elbowOver[0] * hand.side, P.elbowOver[1], 0), overTheEdge(hand.shoulder, hand.at))
+    .applyQuaternion(chestTurn);
 }
 
 /**
@@ -166,6 +167,6 @@ export function poseArm(hands, hand, limbs, feet, square, walk, dt) {
   socket.at.add(_p.copy(hand.slid).applyQuaternion(chestTurn));
   upper.root.copy(_p).negate();
   if (hand.cap) poseCapArm(hand, upper, fore, socket, square, dt);
-  else poseFreeArm(hand, upper, fore, elbowWish(hand, hanging, chestTurn, toChest, square), socket, toChest, dt);
+  else poseFreeArm(hand, upper, fore, elbowWish(hand, hanging, chestTurn, toChest), socket, toChest, dt);
   hand.apart = !!hand.grip || hand.elbow.distanceTo(natural) > P.elbowBack;
 }
