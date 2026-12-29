@@ -43,7 +43,7 @@ over something.
   something in both hands, such as the crate.
 - **Taking hold of a drawer ends the lean over it** (2026-12-27; peeking while still pulling was dropped as needless).
   Coming up must not move the hand, or it would pull the drawer along: a held drawer is measured from where the eyes were
-  when it was taken, and "away" is from the feet to the drawer, the view being nearly straight down (`leanNow()`).
+  when it was taken, and "away" is from the feet to the drawer, the view being nearly straight down (`awayTurn()`, `eyesMark()`).
 - **You grab only what you can see and reach** from where your eyes are.
 - **The player's figure does the same:** bent at the hips, its head where the eyes are.
 - **A lifted chair is no dragged chair:** it goes out over the rail like anything carried, and can only be set down

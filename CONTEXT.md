@@ -59,6 +59,10 @@ _Avoid_: Ragdoll, dummy, mannequin, body
 The figure that is someone else: it moves by physics, balances, feels pain and takes orders. The words from Limp to Order are said of it.
 _Avoid_: Crewmate, ragdoll, the figure (when the player's figure could be meant)
 
+**Eyes**:
+Where the player sees and reaches from. The neck, a peek and sitting move them; the feet stay. The camera is at the eyes and also bobs with each step; the hands go by the eyes without the bob.
+_Avoid_: Head (the figure's limb), view position
+
 **Player's figure**:
 The player's own body. In play it is never seen itself, only by the shadow it casts, which shows what the player is doing and holding. It follows the player and never moves the player, the view or anything held.
 _Avoid_: Shadow body, silhouette, avatar

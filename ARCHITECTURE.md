@@ -89,8 +89,8 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Compass; held up before the eyes | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design |
 | Reading, zoom, turning pages | `interaction/reading.js`, `input/bookInput.js`, `world/notebook.js`, `render/bookPages.js`, `config/book.js` | book-design |
 | Writing, letters, the pen | `interaction/writing.js`, `interaction/letters.js`, `interaction/penOnPage.js`, `input/bookInput.js`, `config/pen.js` | book-design |
-| Where the eyes are; neck | `config/boat.js` (`EYE`), `player/neck.js`, `player/peek.js` (`peekWorld()`) | player-figure |
-| Camera with the boat's roll | `player/silhouette.js` | |
+| Where the eyes are, which way they look; camera; neck | `player/eyes.js`; `player/neck.js`; `config/boat.js` (`EYE`) | player-figure |
+| Where the feet are | `player/silhouette.js` | |
 | Peeking over the rail; into a drawer | `player/peek.js`; `player/drawerPeek.js`; `config/peek.js` | peek-design |
 | The rail's outline, what keeps you aboard | `world/hull.js` (`keepInside()`, `insideBulwark()`, `bulwarkAt()`) | |
 | Sitting | `player/sit.js`, `physics/seat.js`, `config/sit.js` | sitting-design |

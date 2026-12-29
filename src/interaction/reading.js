@@ -30,8 +30,7 @@ import { bendPage } from "../world/notebook.js";
 import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
 import { miniature, writingHold } from "./writing.js";
-import { cameraOrientationQuat } from "../player/silhouette.js";
-import { eyePos, lookDir } from "./grab.js";
+import { cameraOrientationQuat, eyePos, lookDir } from "../player/eyes.js";
 import { holdForProp, holdList, holdMinDepth, pocketAnimForProp } from "./handHelpers.js";
 
 var LAST = PAGE.count / 2 - 1;

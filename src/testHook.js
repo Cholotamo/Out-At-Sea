@@ -33,7 +33,8 @@ import { physicsState } from "./state/physics.js";
 import { inputState } from "./state/input.js";
 import { boatState } from "./state/boat.js";
 import { audioState } from "./state/audio.js";
-import { playerFeetWorld, playerFeetY, syncCameraAndShadow } from "./player/silhouette.js";
+import { eyePos, lookDir, syncCameraAndShadow } from "./player/eyes.js";
+import { playerFeetWorld, playerFeetY } from "./player/silhouette.js";
 import { buildDeckhand } from "./character/deckhand.js";
 import { checkModel } from "./character/model.js";
 import { characterScreen } from "./character/screen.js";
@@ -58,10 +59,8 @@ import {
   setActiveHand
 } from "./interaction/handHelpers.js";
 import {
-  eyePos,
   grabProp,
   inOblong,
-  lookDir,
   itemFirst,
   pickAtTap,
   pickProp,

@@ -34,7 +34,7 @@ import { worldState } from "../state/world.js";
 import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { lookDir } from "../interaction/grab.js";
+import { lookDir } from "../player/eyes.js";
 import { computeHandTarget, HAND_SPRING } from "./handPhysics.js";
 
 /** Out, from a hand or the sea. The oil stays as it was. */

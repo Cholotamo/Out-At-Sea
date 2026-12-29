@@ -10,7 +10,8 @@ import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { allInteractables } from "../world/interactables.js";
 import { orderFigure } from "../physics/figure/index.js";
-import { eyePos, grabOccluded, raycaster } from "./grab.js";
+import { eyePos } from "../player/eyes.js";
+import { grabOccluded, raycaster } from "./grab.js";
 
 /** Is the figure the first thing seen at this spot, or within a fingertip of it? */
 export function figureAt(ndcX, ndcY) {

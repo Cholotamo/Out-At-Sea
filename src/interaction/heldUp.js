@@ -12,9 +12,8 @@
 
 import { THREE } from "../lib/three.js";
 import { computeHandTarget } from "../physics/handPhysics.js";
-import { cameraOrientationQuat } from "../player/silhouette.js";
+import { cameraOrientationQuat, eyePos } from "../player/eyes.js";
 import { holdMinDepth } from "./handHelpers.js";
-import { eyePos } from "./grab.js";
 
 /** How far up a held thing is, 0..1, by how far in it has been pulled. */
 export function heldUpBy(hold) {

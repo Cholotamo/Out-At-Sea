@@ -44,12 +44,11 @@ import {
   pocketAnimatingHold,
   syncPairFrom
 } from "../interaction/handHelpers.js";
-import { eyePos, lookDir, releaseGrab } from "../interaction/grab.js";
+import { releaseGrab } from "../interaction/grab.js";
 import { easeTurning, faceTheEye, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets, manipulationLimits } from "../interaction/clutch.js";
-import { neckAboard, neckNow } from "../player/neck.js";
 import { overTheRail } from "../player/peek.js";
-import { cameraTiltQuat } from "../player/silhouette.js";
+import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
 import {
   boatLocalToWorldDir,
   boatLocalToWorldPoint,
@@ -361,14 +360,12 @@ export function computeHandTarget(hold) {
     // Pulled level. Along the look, down at a low drawer, the hand would mostly rise.
     reach = hold.reach;
     level = hold.depth - hold.tookDepth;
-    away += hold.lean.turn;
+    away += hold.awayTurn;
   }
   var from = eyePos();
   if (hold.prop.kind === "constrained") {
     // Taking a drawer ends the lean over it. That must not move the hand, or the drawer; nor must the swing of the neck.
-    var now = player.peek.drawer, then = hold.lean, swung = neckNow();
-    var neck = neckAboard({ ahead: then.neck.ahead - swung.ahead, up: then.neck.up - swung.up });
-    from.add(boatLocalToWorldDir({ x: then.x - now.x + neck.x, y: then.y - now.y + neck.y, z: then.z - now.z + neck.z }));
+    from.add(backToMark(hold.eyesThen));
   }
   var target = from.addScaledVector(lookDir(), reach)
     .addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level)

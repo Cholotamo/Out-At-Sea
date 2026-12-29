@@ -11,7 +11,7 @@ import { THREE } from "../lib/three.js";
 import { COMPASS_LID, NEEDLE, NORTH } from "../config/compass.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { worldState } from "../state/world.js";
-import { eyePos } from "../interaction/grab.js";
+import { eyePos } from "../player/eyes.js";
 import { holdForProp, pocketAnimForProp } from "../interaction/handHelpers.js";
 import { notifyCompassLid } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";

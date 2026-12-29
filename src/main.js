@@ -25,7 +25,7 @@ import { buildDrawers } from "./world/drawers.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
 import { buildFigure } from "./world/figure.js";
-import { syncCameraAndShadow } from "./player/silhouette.js";
+import { syncCameraAndShadow } from "./player/eyes.js";
 import { drawAsHeld } from "./player/figure/nearFace.js";
 import { buildPlayerFigure, updatePlayerFigure } from "./player/figure/index.js";
 import { aimBodyView, drawBodyView, initBodyView } from "./player/bodyView.js";

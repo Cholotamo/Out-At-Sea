@@ -11,6 +11,7 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
+import { eyePos, lookDir } from "../player/eyes.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { allInteractables } from "../world/interactables.js";
 import {
@@ -23,7 +24,7 @@ import {
   interactableCenter,
   modeCueAlpha
 } from "./handHelpers.js";
-import { eyePos, floorReachAllowed, itemFirst, lookDir, pickProp } from "./grab.js";
+import { floorReachAllowed, itemFirst, pickProp } from "./grab.js";
 import { reading } from "./reading.js";
 
 export function initModeCue() {

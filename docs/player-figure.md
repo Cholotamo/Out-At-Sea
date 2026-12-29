@@ -45,6 +45,9 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
     it, and the body follows what is held, which follows the camera. Camera movement stays deliberate.
   - Looking up, only half of it: the back bends for the rest, or the eyes would go into the wall behind.
   - Over the rail the bending back moves the eyes instead; over a drawer they still go down with the nod. A held door or drawer does not notice it.
+  - Sitting and the rail peek are not taken out of the hold on a door or drawer (agreed 2026-12-29). They cannot begin while one is
+    held, and standing up with one raised the hand's goal 45 cm (drawer) and 76 cm (door): both moved only as far as was walked.
+- **The bob of walking is the camera's alone;** the hands go by steady eyes, so what is held does not bob along (`player/eyes.js`).
 - **You can look down as far as up (83°),** no longer only 55°. Bowed to look at its own feet, its hips and
   feet shift back under a head that stays near the camera, so a thing held there hangs in front of it.
 - **Leaning takes its head off the camera.** With the head pinned there, bending forward could only push the hips

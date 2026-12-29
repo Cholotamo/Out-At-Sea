@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { EYE, LAYER_NO_SHADOW } from "../config/boat.js";
+import { LAYER_NO_SHADOW } from "../config/boat.js";
 import {
   CLUTCH_MODES,
   FLOOR_POINT_MAX_H,
@@ -25,9 +25,9 @@ import { handState } from "../state/hands.js";
 import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
 import { inputState } from "../state/input.js";
 import { allInteractables } from "../world/interactables.js";
-import { leanNow } from "../player/drawerPeek.js";
-import { peekWorld } from "../player/peek.js";
-import { cameraOrientationQuat, playerFeetWorld } from "../player/silhouette.js";
+import { awayTurn } from "../player/drawerPeek.js";
+import { eyePos, eyesMark } from "../player/eyes.js";
+import { playerFeetWorld } from "../player/silhouette.js";
 import { sittingOn } from "../player/sit.js";
 import { restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
@@ -65,13 +65,6 @@ export function buildGrabOccluders() {
   });
 }
 
-export function eyePos() {
-  var feet = playerFeetWorld();
-  return new THREE.Vector3(feet.x, feet.y + EYE, feet.z).add(peekWorld());
-}
-export function lookDir() {
-  return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
-}
 // Floor reach eligibility for one tapped point (see the
 // constants by GRAB_REACH). Heights are measured from
 // the standing level under the player's feet in world space.
@@ -231,7 +224,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     pocketLastSpreadT: 0, pocketGuardUntil: 0,
     pocketDepthGuardUntil: 0,
     beyond: false,     // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
-    lean: leanNow(),   // over a drawer as it was taken (player/drawerPeek.js)
+    eyesThen: eyesMark(), awayTurn: awayTurn(),   // as it was taken: only a door, hatch or drawer goes by them
     outboard: false,   // carried out over the rail in a peek, and not back yet (player/peek.js)
     // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
     thrown: null

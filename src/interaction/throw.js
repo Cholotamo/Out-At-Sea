@@ -23,7 +23,7 @@ import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { physicsState } from "../state/physics.js";
-import { cameraTiltQuat } from "../player/silhouette.js";
+import { cameraTiltQuat } from "../player/eyes.js";
 import {
   boatPointVelocityWorld
 } from "../physics/boatPhysics.js";
@@ -43,7 +43,7 @@ import {
   pocketReadyAtHip,
   syncPairFrom
 } from "./handHelpers.js";
-import { eyePos, lookDir, releaseGrab } from "./grab.js";
+import { releaseGrab } from "./grab.js";
 import {
   abortPocketScrubForHold,
   drivePocketScrub,

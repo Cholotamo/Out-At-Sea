@@ -18,7 +18,7 @@ import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { jointAngle } from "../physics/jointForces.js";
 import { sittingOn } from "./sit.js";
-import { neckAboard, neckNow, neckSwing } from "./neck.js";
+import { eyesAboard } from "./eyes.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
 
@@ -48,11 +48,10 @@ function openBy(row) {
 /** The row to peek into now, or -1. Once in it, looking about in it from where the eyes are keeps it. */
 function rowWanted(k) {
   if (Math.abs(player.feetY - CABIN_FLOOR_Y) > 0.1 || handsForbid()) return -1;
-  var n = neckAboard(neckSwing()), eye = { x: player.x + n.x, y: player.feetY + EYE + n.y, z: player.z + n.z }, was = k.into;
+  var eye = eyesAboard(true), was = k.into;
   var row = rowSeen(eye, 0);
   if (was !== null) {
-    var now = neckAboard(neckNow());
-    var there = rowSeen({ x: player.x + now.x + k.x, y: player.feetY + EYE + now.y + k.y, z: player.z + now.z + k.z }, P.slack);
+    var there = rowSeen(eyesAboard(), P.slack);
     var yaw = player.yaw - boatState.yaw, facing = -Math.sin(yaw) * k.rail.x - Math.cos(yaw) * k.rail.z;
     if (facing > P.facing && (there === was || row < 0 && rowSeen(eye, P.slack) === was)) row = was;
   }
@@ -83,13 +82,11 @@ export function updateDrawerPeek(spring) {
   k.tip = k.by ? Math.acos(Math.max(0, 1 - Math.max(0, -k.y) / P.back)) : 0;
 }
 
-/** For a hand taking something now: where the eyes are, also from the neck, and how far from the view (rad) the way from the player to the
- * drawer is. Right over it the view is nearly straight down, and says little about which way is away. */
-export function leanNow() {
-  var k = player.peek.drawer, turn = 0;
-  if (k.by) {
-    turn = Math.atan2(-k.rail.x, -k.rail.z) + boatState.yaw - player.yaw;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * k.by;
-  }
-  return { x: k.x, y: k.y, z: k.z, turn: turn, neck: neckNow() };
+/** For a hand taking something now: how far from the view (rad) the way from the player to the drawer is. Right over it the
+ * view is nearly straight down, and says little about which way is away. */
+export function awayTurn() {
+  var k = player.peek.drawer;
+  if (!k.by) return 0;
+  var turn = Math.atan2(-k.rail.x, -k.rail.z) + boatState.yaw - player.yaw;
+  return Math.atan2(Math.sin(turn), Math.cos(turn)) * k.by;
 }

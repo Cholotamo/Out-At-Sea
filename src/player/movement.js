@@ -51,7 +51,7 @@ import { doorSegmentEnds, playerPropContact, propPushTier, propPushWeight } from
 import { keyAxis } from "../input/keyboard.js";
 import { peekWalkFactor, updatePeek } from "./peek.js";
 import { bodyRadius, sitWalkFactor, steerSit, updateSit } from "./sit.js";
-import { syncCameraAndShadow } from "./silhouette.js";
+import { syncCameraAndShadow } from "./eyes.js";
 
 export function clampToBulwarks() {
   // A radius clear of the wall all the way round, so it

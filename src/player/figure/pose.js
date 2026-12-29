@@ -7,7 +7,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
-import { EYE, NECK_TO_EYES } from "../../config/boat.js";
+import { NECK_TO_EYES } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { PEEK } from "../../config/peek.js";
 import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
@@ -15,7 +15,8 @@ import { eachLimb } from "../../figure/shape.js";
 import { player } from "../../state/player.js";
 import { boatState } from "../../state/boat.js";
 import { activeBoatQuat, boatLocalToWorldDir, boatLocalToWorldPoint } from "../../physics/boatPhysics.js";
-import { bodyPeek, capElbow, capUnder, peekWorld } from "../peek.js";
+import { viewFromFeet } from "../eyes.js";
+import { bodyPeek, capElbow, capUnder } from "../peek.js";
 import { armMost, findGrips, followFace, leanToGrips, placeHand, restOnCap, restOnThigh } from "./hands.js";
 import { possibleElbow, swingElbow } from "./joints.js";
 import { noteFace } from "./nearFace.js";
@@ -190,8 +191,7 @@ export function poseBody(pose, steps, hands, feet, dt) {
   L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
   L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
   var shift = new V(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(L.head.turn).add(L.head.at).negate();
-  shift.y += EYE + player.bobY;
-  shift.add(peekWorld());
+  shift.add(viewFromFeet());
 
   // Towards what is held. This may take the head off the camera: only the shadow shows it.
   [L.pelvis, L.chest, L.head].forEach(function (limb) { limb.at.add(shift); });

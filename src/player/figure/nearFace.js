@@ -12,8 +12,8 @@ import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { player } from "../../state/player.js";
 import { worldState } from "../../state/world.js";
 import { bodyPeek } from "../peek.js";
-import { cameraOrientationQuat, playerFeetWorld } from "../silhouette.js";
-import { eyePos } from "../../interaction/grab.js";
+import { cameraOrientationQuat, eyePos, viewPos } from "../eyes.js";
+import { playerFeetWorld } from "../silhouette.js";
 import { holdForProp, pocketAnimForProp } from "../../interaction/handHelpers.js";
 import { smooth } from "./steps.js";
 
@@ -24,8 +24,7 @@ var off = new V(), turn = new Q();
 
 /** `head`: the limb, from the feet, in world directions. */
 export function noteFace(head) {
-  off.set(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(head.turn).add(head.at).add(playerFeetWorld()).sub(eyePos());
-  off.y -= player.bobY;
+  off.set(0, NECK_TO_EYES.up, -NECK_TO_EYES.ahead).applyQuaternion(head.turn).add(head.at).add(playerFeetWorld()).sub(viewPos());
   // The tilt of the boat in the view is no turn of the head: left out of both.
   var view = _q.setFromEuler(_look.set(player.pitch, player.yaw, 0, "YXZ")), tilt = cameraOrientationQuat().multiply(view.clone().invert());
   turn.copy(tilt).multiply(head.turn).multiply(view.invert()).multiply(tilt.invert());
@@ -47,8 +46,7 @@ function bodyPlace(prop, at, turned) {
   var by = close(prop), pen = worldState.pen;
   if (pen && prop === pen.prop && pen.up) by += (close(worldState.notebook.prop) - by) * smooth(pen.up);   // it stays on the page
   if (!by) return false;
-  var eye = eyePos();
-  eye.y += player.bobY;
+  var eye = viewPos();
   at.copy(prop.group.position).sub(eye).applyQuaternion(turn).add(eye).add(off);
   at.lerp(prop.group.position, 1 - by);
   turned.copy(turn).multiply(prop.group.quaternion).slerp(prop.group.quaternion, 1 - by);

@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.2</div>
+      <div class="version" id="version">v0.38.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5714,110 +5714,6 @@ three/build/three.module.js:
     buoyancyPoints: [],
     propPrevDeckVy: /* @__PURE__ */ new WeakMap()
   };
-  var PEEK = {
-    railLow: 1.02,
-    railHigh: 1.45,
-    // heights of the cap those two are for
-    railBlur: 0.8,
-    // m along it, either way, that count for that
-    out: { low: 0.78, high: 0.34 },
-    // how far the eyes go out
-    drop: { low: 0.4, high: -0.1 },
-    // and down; at the high rail, up on the toes
-    tip: { low: 1.1, high: 0.08 },
-    // how far the figure's back bends forward
-    toes: 1,
-    // and stands up on its toes, at the high rail
-    // How far down the gaze is for the whole of it. It starts this share of the way from level
-    // to where the cap would cover what is looked at.
-    full: { low: 1.2, high: 0.75 },
-    startShare: 0.75,
-    near: 0.36,
-    far: 0.75,
-    // from the cap's inner edge: all of it, none of it
-    facing: 0.45,
-    aside: 0.1,
-    // cosine between the gaze and straight outboard: the same
-    spring: 11,
-    springGentle: 6,
-    // 1/s, critically damped: about 0.4 s; with reduced motion
-    walk: 0.5,
-    // share of the walking speed left, unless walking away
-    stem: { z: -9.9, none: 0.15, all: 0.4 },
-    // forward of `z`, none right over the stem, all of it this far beside it
-    // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
-    // that much wider leaning right out), and this far from the cap's outer edge then.
-    restFrom: 0.3,
-    restAside: 0.31,
-    restWider: 0.2,
-    restEdge: 0.07,
-    restAlong: 0.35,
-    // looking aside, the hand on that side reaches this much further
-    elbow: { aside: 0.5, back: 0.8, up: -0.6 },
-    // the way its elbow points: outwards, inboard, up
-    // Looking this far aside, the arm on the other side goes over the outer edge, in `overTime`: the hand holds that
-    // edge from outside, this far past it and below the top, in front of the body (0: the middle); the elbow hangs
-    // under its shoulder, this far out to its side, past the edge and below the top.
-    overFrom: 0.3,
-    overTime: 0.5,
-    overAlong: -0.07,
-    overOut: 0.04,
-    overDown: 0.16,
-    overAside: 0.02,
-    overElbow: 0.09,
-    overHang: 0.3,
-    overRound: 0.17,
-    // on the way there, hand and elbow swing this wide round the edge
-    // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
-    // lifted, to land as far ahead. One hand at a time.
-    handOff: 0.15,
-    handTime: 0.26,
-    handLift: 0.06,
-    handLong: 3,
-    // a longer move takes longer, by this share for every metre over 20 cm
-    elbowOver: 0.05,
-    elbowEase: 18,
-    // its elbow: this high over the cap; 1/s, trailing into place
-    elbowFirm: 0.16,
-    // hand at least this far from the shoulder: it bends square to the line between them
-    elbowInside: 0.08,
-    // and at least this far inboard of the hand
-    restReach: 0.6,
-    // from the shoulder at most
-    armReach: 0.69,
-    // a held thing is taken no further than this from the shoulder: an arm, hardly stretched
-    armsReach: 0.78,
-    // in both hands, a little further: it is big
-    armSpare: 0.16,
-    // and this much more before leaning out, or to keep clear of the face
-    faceClear: 0.08,
-    // held above the cap, a thing is this far in front of the eyes
-    armOver: 0.05,
-    // the arm itself passes this far above the cap's outer edge
-    overClear: 0.08,
-    // a held thing passes this far above the cap
-    beside: 0.1
-    // and, lying against the rail, its grip is up to this far off the cap
-  };
-  var DRAWER_PEEK = {
-    open: 0.9,
-    shut: 0.6,
-    near: 0.85,
-    // the player this far at most from where the eyes would go
-    facing: 0.1,
-    // and stays turned to it: cosine between the view and the way there
-    slack: 0.08,
-    // once in, the gaze may stray this far past the drawer's edges
-    inside: 0.04,
-    // the eyes go over this place, in from the front
-    out: 0.36,
-    // this far at most
-    over: 0.5,
-    dropMost: 0.45,
-    // and down to this far above the drawer, but no further than this
-    back: 0.62
-    // from hips to eyes: how much it bends for that
-  };
   var CABIN_X = 2.04;
   var CABIN_Z_FORE = -2.83;
   var CABIN_Z_AFT = 3.73;
@@ -7070,7 +6966,7 @@ three/build/three.module.js:
     var initOffset = loopStart + initFrac * maxInitShift;
     var activeVoice = null;
     var nextSwitchTime = 0;
-    function spawnVoice(startTime, offset, fadeInDur) {
+    function spawnVoice(startTime, offset2, fadeInDur) {
       var src = ctx.createBufferSource();
       src.buffer = buffer;
       var gain = ctx.createGain();
@@ -7086,13 +6982,13 @@ three/build/three.module.js:
       }
       src.connect(gain);
       gain.connect(destNode);
-      src.start(startTime, offset);
+      src.start(startTime, offset2);
       return { src, gain };
     }
-    function startFresh(now, offset, fadeInDur) {
+    function startFresh(now, offset2, fadeInDur) {
       var t0 = now + 0.02;
-      activeVoice = spawnVoice(t0, offset, fadeInDur);
-      nextSwitchTime = t0 + Math.max(0.2, loopEnd - offset - xfade);
+      activeVoice = spawnVoice(t0, offset2, fadeInDur);
+      nextSwitchTime = t0 + Math.max(0.2, loopEnd - offset2 - xfade);
     }
     startFresh(ctx.currentTime, initOffset, 0);
     return {
@@ -7163,7 +7059,7 @@ three/build/three.module.js:
     var now = ctx.currentTime;
     var targetGain = Math.max(0, gainVal);
     var fadeIn = opts.fadeIn > 0 ? opts.fadeIn : 0;
-    var offset = opts.offset > 0 ? Math.min(opts.offset, Math.max(0, buffer.duration - 0.05)) : 0;
+    var offset2 = opts.offset > 0 ? Math.min(opts.offset, Math.max(0, buffer.duration - 0.05)) : 0;
     var src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = Math.max(0.25, rate);
@@ -7239,9 +7135,9 @@ three/build/three.module.js:
         var end = now + opts.duration / src.playbackRate.value;
         g2.gain.setValueAtTime(targetGain, Math.max(now + fadeIn, end - 0.03));
         g2.gain.linearRampToValueAtTime(0, end);
-        src.start(now, offset, opts.duration);
+        src.start(now, offset2, opts.duration);
       } else {
-        src.start(now, offset);
+        src.start(now, offset2);
       }
     } catch (err) {
       finish();
@@ -7989,6 +7885,27 @@ three/build/three.module.js:
     }
     snapshotBoat(true);
     syncBoatVisual();
+  }
+  function neckSwing() {
+    var a = player.pitch * (player.pitch > 0 ? NECK_BACK : 1), c = Math.cos(a), s = Math.sin(a);
+    return { ahead: NECK_TO_EYES.ahead * c - NECK_TO_EYES.up * s - NECK_TO_EYES.ahead, up: NECK_TO_EYES.up * c + NECK_TO_EYES.ahead * s - NECK_TO_EYES.up };
+  }
+  function neckNow() {
+    var n = neckSwing(), share = 1 - Math.max(0, Math.min(1, player.peek.by));
+    return { ahead: n.ahead * share * (1 - player.peek.drawer.by), up: n.up * share };
+  }
+  function neckAboard(n) {
+    var yaw = player.yaw - boatState.yaw;
+    return { x: -Math.sin(yaw) * n.ahead, y: n.up, z: -Math.cos(yaw) * n.ahead };
+  }
+  function playerFeetY() {
+    return player.feetY != null ? player.feetY : DECK_WORLD_Y;
+  }
+  function playerFeetWorld(out) {
+    return boatLocalToWorldPoint(
+      { x: player.x, y: playerFeetY(), z: player.z },
+      out
+    );
   }
   var F = CABIN_FLOOR_Y, W$1 = CABIN_X, FORE = CABIN_Z_FORE, AFT = CABIN_Z_AFT;
   var BUNK = { x0: 1.26, x1: W$1, z0: FORE, z1: FORE + 2 };
@@ -10305,6 +10222,110 @@ three/build/three.module.js:
   var DRAWER_SHUT_WAIT_S = 0.6;
   var NOTEBOOK = { w: 0.14, h: 0.022, d: 0.2, mass: 0.28 };
   var NOTEBOOK_SPAWN = { drawer: "middle drawer", x: -0.06, z: 0.12, yaw: 1.75 + Math.PI / 2 };
+  var PEEK = {
+    railLow: 1.02,
+    railHigh: 1.45,
+    // heights of the cap those two are for
+    railBlur: 0.8,
+    // m along it, either way, that count for that
+    out: { low: 0.78, high: 0.34 },
+    // how far the eyes go out
+    drop: { low: 0.4, high: -0.1 },
+    // and down; at the high rail, up on the toes
+    tip: { low: 1.1, high: 0.08 },
+    // how far the figure's back bends forward
+    toes: 1,
+    // and stands up on its toes, at the high rail
+    // How far down the gaze is for the whole of it. It starts this share of the way from level
+    // to where the cap would cover what is looked at.
+    full: { low: 1.2, high: 0.75 },
+    startShare: 0.75,
+    near: 0.36,
+    far: 0.75,
+    // from the cap's inner edge: all of it, none of it
+    facing: 0.45,
+    aside: 0.1,
+    // cosine between the gaze and straight outboard: the same
+    spring: 11,
+    springGentle: 6,
+    // 1/s, critically damped: about 0.4 s; with reduced motion
+    walk: 0.5,
+    // share of the walking speed left, unless walking away
+    stem: { z: -9.9, none: 0.15, all: 0.4 },
+    // forward of `z`, none right over the stem, all of it this far beside it
+    // The empty hand on the cap: comes when leaning this far, this far to its side of the body (and
+    // that much wider leaning right out), and this far from the cap's outer edge then.
+    restFrom: 0.3,
+    restAside: 0.31,
+    restWider: 0.2,
+    restEdge: 0.07,
+    restAlong: 0.35,
+    // looking aside, the hand on that side reaches this much further
+    elbow: { aside: 0.5, back: 0.8, up: -0.6 },
+    // the way its elbow points: outwards, inboard, up
+    // Looking this far aside, the arm on the other side goes over the outer edge, in `overTime`: the hand holds that
+    // edge from outside, this far past it and below the top, in front of the body (0: the middle); the elbow hangs
+    // under its shoulder, this far out to its side, past the edge and below the top.
+    overFrom: 0.3,
+    overTime: 0.5,
+    overAlong: -0.07,
+    overOut: 0.04,
+    overDown: 0.16,
+    overAside: 0.02,
+    overElbow: 0.09,
+    overHang: 0.3,
+    overRound: 0.17,
+    // on the way there, hand and elbow swing this wide round the edge
+    // Moving along the rail it stays put until this far off, then goes over in `handTime`, a little
+    // lifted, to land as far ahead. One hand at a time.
+    handOff: 0.15,
+    handTime: 0.26,
+    handLift: 0.06,
+    handLong: 3,
+    // a longer move takes longer, by this share for every metre over 20 cm
+    elbowOver: 0.05,
+    elbowEase: 18,
+    // its elbow: this high over the cap; 1/s, trailing into place
+    elbowFirm: 0.16,
+    // hand at least this far from the shoulder: it bends square to the line between them
+    elbowInside: 0.08,
+    // and at least this far inboard of the hand
+    restReach: 0.6,
+    // from the shoulder at most
+    armReach: 0.69,
+    // a held thing is taken no further than this from the shoulder: an arm, hardly stretched
+    armsReach: 0.78,
+    // in both hands, a little further: it is big
+    armSpare: 0.16,
+    // and this much more before leaning out, or to keep clear of the face
+    faceClear: 0.08,
+    // held above the cap, a thing is this far in front of the eyes
+    armOver: 0.05,
+    // the arm itself passes this far above the cap's outer edge
+    overClear: 0.08,
+    // a held thing passes this far above the cap
+    beside: 0.1
+    // and, lying against the rail, its grip is up to this far off the cap
+  };
+  var DRAWER_PEEK = {
+    open: 0.9,
+    shut: 0.6,
+    near: 0.85,
+    // the player this far at most from where the eyes would go
+    facing: 0.1,
+    // and stays turned to it: cosine between the view and the way there
+    slack: 0.08,
+    // once in, the gaze may stray this far past the drawer's edges
+    inside: 0.04,
+    // the eyes go over this place, in from the front
+    out: 0.36,
+    // this far at most
+    over: 0.5,
+    dropMost: 0.45,
+    // and down to this far above the drawer, but no further than this
+    back: 0.62
+    // from hips to eyes: how much it bends for that
+  };
   function slides(item) {
     return item.joint.type === "prismatic";
   }
@@ -10401,18 +10422,6 @@ three/build/three.module.js:
     }
     if (slides(item)) torque += slideFriction(item, omega, torque);
     addJointEffort(item, torque);
-  }
-  function neckSwing() {
-    var a = player.pitch * (player.pitch > 0 ? NECK_BACK : 1), c = Math.cos(a), s = Math.sin(a);
-    return { ahead: NECK_TO_EYES.ahead * c - NECK_TO_EYES.up * s - NECK_TO_EYES.ahead, up: NECK_TO_EYES.up * c + NECK_TO_EYES.ahead * s - NECK_TO_EYES.up };
-  }
-  function neckNow() {
-    var n = neckSwing(), share = 1 - Math.max(0, Math.min(1, player.peek.by));
-    return { ahead: n.ahead * share * (1 - player.peek.drawer.by), up: n.up * share };
-  }
-  function neckAboard(n) {
-    var yaw = player.yaw - boatState.yaw;
-    return { x: -Math.sin(yaw) * n.ahead, y: n.up, z: -Math.cos(yaw) * n.ahead };
   }
   var MAGNETS = [{
     name: "chair wedge",
@@ -12391,11 +12400,10 @@ three/build/three.module.js:
   }
   function rowWanted(k) {
     if (Math.abs(player.feetY - CABIN_FLOOR_Y) > 0.1 || handsForbid$1()) return -1;
-    var n = neckAboard(neckSwing()), eye = { x: player.x + n.x, y: player.feetY + EYE + n.y, z: player.z + n.z }, was = k.into;
+    var eye = eyesAboard(true), was = k.into;
     var row = rowSeen(eye, 0);
     if (was !== null) {
-      var now = neckAboard(neckNow());
-      var there = rowSeen({ x: player.x + now.x + k.x, y: player.feetY + EYE + now.y + k.y, z: player.z + now.z + k.z }, DRAWER_PEEK.slack);
+      var there = rowSeen(eyesAboard(), DRAWER_PEEK.slack);
       var yaw = player.yaw - boatState.yaw, facing = -Math.sin(yaw) * k.rail.x - Math.cos(yaw) * k.rail.z;
       if (facing > DRAWER_PEEK.facing && (there === was || row < 0 && rowSeen(eye, DRAWER_PEEK.slack) === was)) row = was;
     }
@@ -12423,13 +12431,11 @@ three/build/three.module.js:
     k.by = f2 ? Math.max(0, Math.min(1, (k.x * f2.x + k.y * f2.y + k.z * f2.z) / (f2.x * f2.x + f2.y * f2.y + f2.z * f2.z))) : 0;
     k.tip = k.by ? Math.acos(Math.max(0, 1 - Math.max(0, -k.y) / DRAWER_PEEK.back)) : 0;
   }
-  function leanNow() {
-    var k = player.peek.drawer, turn2 = 0;
-    if (k.by) {
-      turn2 = Math.atan2(-k.rail.x, -k.rail.z) + boatState.yaw - player.yaw;
-      turn2 = Math.atan2(Math.sin(turn2), Math.cos(turn2)) * k.by;
-    }
-    return { x: k.x, y: k.y, z: k.z, turn: turn2, neck: neckNow() };
+  function awayTurn() {
+    var k = player.peek.drawer;
+    if (!k.by) return 0;
+    var turn2 = Math.atan2(-k.rail.x, -k.rail.z) + boatState.yaw - player.yaw;
+    return Math.atan2(Math.sin(turn2), Math.cos(turn2)) * k.by;
   }
   function hasRapier() {
     return typeof globalThis.RAPIER !== "undefined";
@@ -17197,7 +17203,7 @@ three/build/three.module.js:
     up = Math.min(offVertMax, up);
     down = Math.min(-offVertMin, down);
     down = Math.max(down, Math.abs(Math.min(drift.vert, 0)));
-    var centreH = EYE - sitDrop() + player.peek.y + player.peek.drawer.y + neckNow().up + depth * sinP;
+    var centreH = eyeHeight() + depth * sinP;
     up = Math.min(up, Math.max(
       MANIP_CEIL_MIN_UP,
       ceilH - centreH
@@ -19250,13 +19256,6 @@ three/build/three.module.js:
       if (o.isMesh && o.parent !== sceneState.flagGroup && !o.userData.intangible) worldState.grabOccluders.push(o);
     });
   }
-  function eyePos() {
-    var feet = playerFeetWorld();
-    return new THREE.Vector3(feet.x, feet.y + EYE, feet.z).add(peekWorld());
-  }
-  function lookDir() {
-    return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
-  }
   function floorReachAllowed(prop, point2, horizOverride) {
     var drawer = !!prop && prop.kind === "constrained" && slides(prop);
     if (!prop || prop.kind !== "free" && !drawer) return false;
@@ -19396,8 +19395,9 @@ three/build/three.module.js:
       pocketDepthGuardUntil: 0,
       beyond: false,
       // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
-      lean: leanNow(),
-      // over a drawer as it was taken (player/drawerPeek.js)
+      eyesThen: eyesMark(),
+      awayTurn: awayTurn(),
+      // as it was taken: only a door, hatch or drawer goes by them
       outboard: false,
       // carried out over the rail in a peek, and not back yet (player/peek.js)
       // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
@@ -19705,6 +19705,223 @@ three/build/three.module.js:
     }
     return !!grabProp(pick, mode, preferred);
   }
+  function clamp01$1(t) {
+    return Math.max(0, Math.min(1, t));
+  }
+  function smooth$4(t) {
+    t = clamp01$1(t);
+    return t * t * (3 - 2 * t);
+  }
+  function mix(pair2, high) {
+    return pair2.low + (pair2.high - pair2.low) * high;
+  }
+  function railHigh(s) {
+    var top = 0;
+    for (var i = -4; i <= 4; i++) top += bulwarkAt(s + i * PEEK.railBlur / 4).top / 9;
+    return clamp01$1((top - player.feetY - PEEK.railLow) / (PEEK.railHigh - PEEK.railLow));
+  }
+  function railAhead(lx, lz) {
+    var at = bulwarkAt(bulwarkAlong(player.x, player.z, lx, lz));
+    var off2 = (at.x - player.x) * at.nx + (at.z - player.z) * at.nz;
+    return {
+      x: at.nx,
+      y: 0,
+      z: at.nz,
+      s: bulwarkAlong(player.x, player.z, at.nx, at.nz),
+      inner: off2 - CAP_HALF,
+      outer: off2 + CAP_HALF,
+      top: at.top - player.feetY,
+      // Right over the stem the forestay is in the way of the face.
+      free: at.z > PEEK.stem.z ? 1 : smooth$4((Math.abs(at.x) - PEEK.stem.none) / (PEEK.stem.all - PEEK.stem.none))
+    };
+  }
+  function handsForbid() {
+    return !!sittingOn() || holdList().some(function(hold) {
+      return hold.prop.kind === "constrained" || isDragged(hold);
+    });
+  }
+  function wanted$1(rail, down, lx, lz) {
+    var facing = lx * rail.x + lz * rail.z;
+    rail.gate = smooth$4((PEEK.far - rail.inner) / (PEEK.far - PEEK.near)) * smooth$4((facing - PEEK.aside) / (PEEK.facing - PEEK.aside)) * rail.free;
+    rail.high = railHigh(rail.s);
+    rail.from = PEEK.startShare * Math.atan2(Math.max(0, EYE - rail.top) * Math.max(PEEK.facing, facing), rail.outer);
+    rail.by = rail.gate * smooth$4((down - rail.from) / (mix(PEEK.full, rail.high) - rail.from));
+    return rail;
+  }
+  function updatePeek(dt) {
+    var k = player.peek, yaw = player.yaw - boatState.yaw, down = -player.pitch;
+    var lx = -Math.sin(yaw), lz = -Math.cos(yaw);
+    if (!(Math.hypot(player.x - k.lastX, player.z - k.lastZ) < 0.5)) {
+      k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = k.toes = 0;
+      k.over = false;
+      var d = k.drawer;
+      d.x = d.y = d.z = d.vx = d.vy = d.vz = d.by = d.tip = 0;
+      d.into = null;
+    }
+    k.lastX = player.x;
+    k.lastZ = player.z;
+    var rail = wanted$1(railAhead(lx, lz), down, lx, lz);
+    if (rail.gate <= 0 || handsForbid()) k.over = false;
+    else if (down <= rail.from) k.over = true;
+    var by = k.over ? rail.by : 0;
+    if (by > 0) k.rail = rail;
+    if (dt <= 0) return;
+    var out = mix(PEEK.out, rail.high) * by, w = runtimeState.reducedMotion ? PEEK.springGentle : PEEK.spring;
+    spring(k, "x", rail.x * out);
+    spring(k, "z", rail.z * out);
+    spring(k, "y", -mix(PEEK.drop, rail.high) * by * (rail.high > 0.5 ? 1 : by));
+    updateDrawerPeek(spring);
+    function spring(k2, axis, to) {
+      var v = "v" + axis, off2 = k2[axis] - to, c = k2[v] + w * off2, e = Math.exp(-w * dt);
+      k2[axis] = to + (off2 + c * dt) * e;
+      k2[v] = (k2[v] - w * c * dt) * e;
+      if (to === 0 && Math.abs(k2[axis]) < 1e-4 && Math.abs(k2[v]) < 1e-3) k2[axis] = k2[v] = 0;
+    }
+    k.by = k.rail ? clamp01$1((k.x * k.rail.x + k.z * k.rail.z) / mix(PEEK.out, k.rail.high)) : 0;
+    k.toes = k.by && k.rail.high > 0.5 ? k.by * PEEK.toes * smooth$4(k.rail.high * 2 - 1) : 0;
+    k.tip = k.by ? k.by * mix(PEEK.tip, k.rail.high) : 0;
+  }
+  function peekWalkFactor(x, z) {
+    var k = player.peek;
+    if (!k.by) return 1;
+    return 1 - (1 - PEEK.walk) * k.by * (1 - clamp01$1(-(x * k.rail.x + z * k.rail.z)));
+  }
+  function bodyPeek() {
+    return player.peek.drawer.by ? player.peek.drawer : player.peek;
+  }
+  function lookAside() {
+    var yaw = player.yaw - boatState.yaw, rail = player.peek.rail;
+    return Math.sin(yaw) * rail.z - Math.cos(yaw) * rail.x;
+  }
+  function capOver(side2, was) {
+    var k = player.peek;
+    return k.by > (was ? 0.7 : 0.85) && k.rail.high < 0.5 && -side2 * lookAside() > (was ? PEEK.overFrom / 2 : PEEK.overFrom);
+  }
+  function capRest(side2, near, over) {
+    var k = player.peek, round = bulwarkRound();
+    if (k.by < PEEK.restFrom) return null;
+    var s = k.rail.s + side2 * (over ? PEEK.overAlong : PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high) + PEEK.restAlong * Math.max(0, side2 * lookAside()));
+    return s + Math.round((near - s) / round) * round;
+  }
+  function capPoint(s, over) {
+    var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - PEEK.restEdge) * k.by * (1 - k.rail.high), u = over || 0, h = smooth$4(u);
+    out += (CAP_HALF + PEEK.overOut - out) * h + PEEK.overRound * Math.sin(Math.PI * u);
+    return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03 - PEEK.overDown * h + PEEK.overRound / 2 * Math.sin(Math.PI * u), z: at.z + at.nz * out });
+  }
+  function capUnder(at) {
+    var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
+    var past = -CAP_HALF - insideBulwark(p.x, p.z);
+    return at.y + railTopNear(p.x, p.z) + PEEK.elbowOver - p.y - 2 * Math.max(0, past);
+  }
+  function capElbow(out, side2) {
+    return out.set(PEEK.elbow.aside * side2, PEEK.elbow.up, PEEK.elbow.back);
+  }
+  function alongRail() {
+    return player.z * player.peek.rail.x - player.x * player.peek.rail.z;
+  }
+  function capWithin(s, far) {
+    if (!far(s)) return s;
+    var round = bulwarkRound(), near = player.peek.rail.s;
+    near += Math.round((s - near) / round) * round;
+    if (far(near)) return s;
+    for (var n = 0; n < 6; n++) {
+      var mid = (s + near) / 2;
+      if (far(mid)) s = mid;
+      else near = mid;
+    }
+    return near;
+  }
+  function overTheRail(hold, target, at) {
+    var k = player.peek;
+    var held = player.figure && player.figure.pose.railBack > 0.02;
+    if (!k.by && !hold.outboard && !held || !k.rail && !held) return;
+    var to = boatWorldToLocalPoint(target), arm = shoulderOf(hold);
+    if (!k.by || !k.rail) {
+      if (held && arm && insideBulwark(to.x, to.z) <= CAP_HALF) reachable(to, arm, PEEK.armReach + PEEK.armSpare, 0);
+      if (!hold.outboard) {
+        target.copy(boatLocalToWorldPoint(to));
+        return;
+      }
+      arm = null;
+    }
+    var from = boatWorldToLocalPoint(at);
+    var body = hold.prop.body.translation(), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
+    var was = hold.outboard = insideBulwark(from.x, from.z) < 0, out = -insideBulwark(to.x, to.z);
+    var top = railTopNear(from.x, from.z), clear = top + Math.max(0, at.y - body.y + half.y) + PEEK.overClear;
+    var most = (hold.pairPartner ? PEEK.armsReach : PEEK.armReach) + PEEK.armSpare * (1 - smooth$4(k.by * 2));
+    if (arm) {
+      var middle2 = boatWorldToLocalPoint(body), n = k.rail;
+      var least = CAP_HALF + 0.03 + Math.max(0, (from.x - middle2.x) * n.x + (from.z - middle2.z) * n.z + Math.min(half.x, half.z));
+      var lead = hold.pairPartner && hold.handSide < 0 ? hold.pairPartner : hold;
+      if (lead === hold) hold.beyond = Math.hypot(least + insideBulwark(arm.x, arm.z), arm.y - top) < PEEK.armReach + (hold.beyond ? 0.12 : 0.08);
+      if (out > -CAP_HALF) {
+        if (!lead.beyond) to.y = Math.max(to.y, clear);
+        reachable(to, arm, most, lead.beyond ? 1 : 0);
+        if (!lead.beyond) {
+          var eyes = -insideBulwark(player.x + k.x, player.z + k.z), wide = Math.max(half.x, half.z);
+          var near = eyes + wide + PEEK.faceClear + insideBulwark(to.x, to.z) - ((middle2.x - from.x) * n.x + (middle2.z - from.z) * n.z);
+          if (near > 0) {
+            to.x += n.x * near;
+            to.z += n.z * near;
+            reachable(to, arm, PEEK.armReach + PEEK.armSpare, 0);
+          }
+        }
+        if (lead.beyond && (was || out > 0)) {
+          var short = least + insideBulwark(to.x, to.z);
+          if (short > 0) {
+            to.x += n.x * short;
+            to.z += n.z * short;
+            reachable(to, arm, most, -1);
+          }
+          var a = -insideBulwark(arm.x, arm.z), past = -insideBulwark(to.x, to.z);
+          if (a < CAP_HALF) to.y = Math.max(to.y, arm.y + (top + PEEK.armOver - arm.y) * (past - a) / (CAP_HALF - a));
+        }
+        out = -insideBulwark(to.x, to.z);
+      }
+    }
+    if (was !== out > 0 && to.y < clear || arm && !lead.beyond && out > -CAP_HALF && from.y < clear - 0.12) {
+      var up = clamp01$1(1 - (clear - from.y) / 0.12);
+      to.x = from.x + (to.x - from.x) * up;
+      to.z = from.z + (to.z - from.z) * up;
+      to.y = Math.max(to.y, clear + 0.04);
+    }
+    target.copy(boatLocalToWorldPoint(to));
+  }
+  function besideRail(target, at) {
+    var k = player.peek;
+    if (!k.by || !k.rail) return target;
+    var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
+    var short = Math.min(insideBulwark(from.x, from.z), CAP_HALF + PEEK.beside) - insideBulwark(to.x, to.z);
+    if (short <= 0 || insideBulwark(to.x, to.z) < 0) return target;
+    to.x -= k.rail.x * short;
+    to.z -= k.rail.z * short;
+    return target.copy(boatLocalToWorldPoint(to));
+  }
+  function shoulderOf(hold) {
+    var hand = player.figure && player.figure.hands.all.find(function(h) {
+      return h.hold === hold;
+    });
+    if (!hand || !hand.shoulder.lengthSq()) return null;
+    return boatWorldToLocalPoint(boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }).add(hand.shoulder));
+  }
+  function reachable(to, arm, most, way) {
+    var x = to.x - arm.x, y = to.y - arm.y, z = to.z - arm.z, flat2 = Math.hypot(x, z), far = Math.hypot(flat2, y);
+    if (far <= most) return;
+    if (way > 0) {
+      x *= most / far;
+      y *= most / far;
+      z *= most / far;
+    } else if (way < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat2 * flat2));
+    else {
+      y = Math.min(y, most * 0.95);
+      var less = Math.min(1, Math.sqrt(most * most - y * y) / Math.max(1e-3, flat2));
+      x *= less;
+      z *= less;
+    }
+    to.x = arm.x + x;
+    to.y = arm.y + y;
+    to.z = arm.z + z;
+  }
   function applyGripServo(hold, body, r) {
     var grip2 = hold.prop.grip;
     if (!grip2) return;
@@ -19963,19 +20180,17 @@ three/build/three.module.js:
     if (hold.prop.kind === "constrained" && slides(hold.prop)) {
       reach2 = hold.reach;
       level = hold.depth - hold.tookDepth;
-      away += hold.lean.turn;
+      away += hold.awayTurn;
     }
     var from = eyePos();
     if (hold.prop.kind === "constrained") {
-      var now = player.peek.drawer, then = hold.lean, swung = neckNow();
-      var neck = neckAboard({ ahead: then.neck.ahead - swung.ahead, up: then.neck.up - swung.up });
-      from.add(boatLocalToWorldDir({ x: then.x - now.x + neck.x, y: then.y - now.y + neck.y, z: then.z - now.z + neck.z }));
+      from.add(backToMark(hold.eyesThen));
     }
     var target = from.addScaledVector(lookDir(), reach2).addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level).addScaledVector(camRight, effLat).addScaledVector(camUp, effVert);
     if (hold.pairPartner && hold.pairCentreLocal) {
-      var offset = hold.local.clone().sub(hold.pairCentreLocal);
+      var offset2 = hold.local.clone().sub(hold.pairCentreLocal);
       if (hold.rotating || hold.rotateSettleUntil) {
-        offset.applyQuaternion(hold.targetQuat);
+        offset2.applyQuaternion(hold.targetQuat);
       } else {
         var br = hold.prop.body.rotation();
         var bodyQuat = new THREE.Quaternion(br.x, br.y, br.z, br.w);
@@ -19989,9 +20204,9 @@ three/build/three.module.js:
             lead
           ));
         }
-        offset.applyQuaternion(bodyQuat);
+        offset2.applyQuaternion(bodyQuat);
       }
-      target.add(offset);
+      target.add(offset2);
     }
     return target;
   }
@@ -21403,7 +21618,7 @@ three/build/three.module.js:
     return true;
   }
   var LAST = PAGE.count / 2 - 1;
-  function smooth$4(t) {
+  function smooth$3(t) {
     return t * t * (3 - 2 * t);
   }
   function reading() {
@@ -21567,7 +21782,7 @@ three/build/three.module.js:
       if (Math.abs(room - book.awayTo) > READING.slack || room === least || room === READING.away) book.awayTo = room;
       book.away += (book.awayTo - book.away) * (1 - Math.exp(-dt * READING.zoomEase * (book.awayTo < book.away ? 3 : 1)));
     } else if (!book.zoom) book.away = 0;
-    var away = book.zoom ? least + (book.away - least) * smooth$4(book.zoom) : least;
+    var away = book.zoom ? least + (book.away - least) * smooth$3(book.zoom) : least;
     var fov = book.zoom ? 2 * Math.atan(LINE * RT_H / 2 / away) * 180 / Math.PI : wide;
     if (cam.fov !== fov) {
       cam.fov = fov;
@@ -21614,8 +21829,8 @@ three/build/three.module.js:
     stepSheets(book, dt);
     swayNow(book, dt);
     zoom(book, dt);
-    if (book.up > 0) poseBeforeEyes(book, smooth$4(book.up));
-    var lid = smooth$4(book.lid);
+    if (book.up > 0) poseBeforeEyes(book, smooth$3(book.up));
+    var lid = smooth$3(book.lid);
     book.left.rotation.x = Math.PI * (1 - lid);
     book.spine.rotation.x = Math.PI / 2 * lid;
     book.band.visible = book.lid === 0;
@@ -21785,11 +22000,11 @@ three/build/three.module.js:
     ));
   }
   var UP$3 = new THREE.Vector3(0, 1, 0);
-  function clamp01$1(t) {
+  function clamp01(t) {
     return Math.max(0, Math.min(1, t));
   }
-  function smooth$3(t) {
-    t = clamp01$1(t);
+  function smooth$2(t) {
+    t = clamp01(t);
     return t * t * (3 - 2 * t);
   }
   function wrap$1(a) {
@@ -21803,7 +22018,7 @@ three/build/three.module.js:
     return RADIUS$1 - (RADIUS$1 - SIT.radius) * player.sit.low;
   }
   function sitWalkFactor() {
-    return player.sit.phase === "up" ? 0.1 + 0.9 * smooth$3((1 - player.sit.by) * 1.4) : 1;
+    return player.sit.phase === "up" ? 0.1 + 0.9 * smooth$2((1 - player.sit.by) * 1.4) : 1;
   }
   function canSit(hold) {
     var s = player.sit, prop = hold.prop;
@@ -21906,21 +22121,21 @@ three/build/three.module.js:
     }
     s.t += dt;
     var u = s.t / s.time;
-    var out = smooth$3(u / 0.36), inn = smooth$3((u - 0.68) / 0.3);
+    var out = smooth$2(u / 0.36), inn = smooth$2((u - 0.68) / 0.3);
     moveChair(mixPose(mixPose(s.start, plan.back, out), plan.seat, inn), dt);
-    s.by = smooth$3((u - 0.42) / 0.45);
+    s.by = smooth$2((u - 0.42) / 0.45);
     if (s.hold && u > SIT.letGo) {
       if (handState.hands[s.hold.handSide] === s.hold) releaseGrab(false, s.hold);
       s.hold = null;
     }
-    var k = smooth$3((u - 0.1) / 0.72), about = pose.yaw + s.round + (s.roundTo - s.round) * k;
-    var r = s.far * (1 - smooth$3((k - 0.3) / 0.7));
+    var k = smooth$2((u - 0.1) / 0.72), about = pose.yaw + s.round + (s.roundTo - s.round) * k;
+    var r = s.far * (1 - smooth$2((k - 0.3) / 0.7));
     var tx = pose.x + Math.sin(about) * r - player.x, tz = pose.z + Math.cos(about) * r - player.z;
     var speed = Math.hypot(tx, tz) / dt, slow2 = Math.min(1, SIT.fastest / Math.max(1e-6, speed));
     player.vx = tx / dt * slow2;
     player.vz = tz / dt * slow2;
     player.walking = s.by < 0.6;
-    var seen = smooth$3((u - 0.06) / 0.8);
+    var seen = smooth$2((u - 0.06) / 0.8);
     player.yaw += s.swing * (seen - s.seen);
     player.pitch += s.nod * (seen - s.seen);
     s.seen = seen;
@@ -21988,7 +22203,7 @@ three/build/three.module.js:
       player.vz += (9 * (pose.z - player.z) - player.vz) * k;
     }
     if (s.from) {
-      var back2 = s.back * smooth$3((1 - s.by) / 0.75), to = fromSeat(s.from, -back2, 0);
+      var back2 = s.back * smooth$2((1 - s.by) / 0.75), to = fromSeat(s.from, -back2, 0);
       moveChair({ x: to.x, z: to.z, yaw: s.from.yaw }, dt);
     }
     if (s.by >= 1 && Math.hypot(pose.x - s.want.x, pose.z - s.want.z) < 0.015 && Math.hypot(pose.x - player.x, pose.z - player.z) < 0.02) {
@@ -22019,7 +22234,7 @@ three/build/three.module.js:
       return;
     }
     if (s.aside && !push && s.by < 0.7) {
-      var to = fromSeat(pose, 0, -s.aside), k = SIT.asideSpeed * smooth$3((0.7 - s.by) / 0.5);
+      var to = fromSeat(pose, 0, -s.aside), k = SIT.asideSpeed * smooth$2((0.7 - s.by) / 0.5);
       player.vx = (to.x - pose.x) * k;
       player.vz = (to.z - pose.z) * k;
       player.walking = true;
@@ -22058,8 +22273,8 @@ three/build/three.module.js:
     if (s.phase === "down" || s.phase === "seated") s.face = wrap$1(seatPose(s.chair).yaw + Math.PI);
     if (s.phase === "seated" || s.phase === "up" && !s.fast) {
       var pose = seatPose(s.chair), rel = wrap$1(player.yaw - boatState.yaw - pose.yaw - Math.PI);
-      var over = SIT.shoulderShift * smooth$3((Math.abs(rel) - SIT.shoulders) / (SIT.neck - SIT.shoulders)) * Math.sign(rel);
-      var lean = s.plan.table ? smooth$3((-player.pitch - SIT.leanFrom) / (SIT.leanFull - SIT.leanFrom)) * smooth$3((1.2 - Math.abs(rel)) / 0.5) : 0;
+      var over = SIT.shoulderShift * smooth$2((Math.abs(rel) - SIT.shoulders) / (SIT.neck - SIT.shoulders)) * Math.sign(rel);
+      var lean = s.plan.table ? smooth$2((-player.pitch - SIT.leanFrom) / (SIT.leanFull - SIT.leanFrom)) * smooth$2((1.2 - Math.abs(rel)) / 0.5) : 0;
       var at = fromSeat(pose, SIT.leanAhead * lean, -over);
       x = (at.x - pose.x) * down;
       z = (at.z - pose.z) * down;
@@ -22096,227 +22311,6 @@ three/build/three.module.js:
     var axis = boatLocalToWorldDir({ x: q.x, y: q.y, z: q.z });
     return new THREE.Quaternion(axis.x, axis.y, axis.z, q.w);
   }
-  function clamp01(t) {
-    return Math.max(0, Math.min(1, t));
-  }
-  function smooth$2(t) {
-    t = clamp01(t);
-    return t * t * (3 - 2 * t);
-  }
-  function mix(pair2, high) {
-    return pair2.low + (pair2.high - pair2.low) * high;
-  }
-  function railHigh(s) {
-    var top = 0;
-    for (var i = -4; i <= 4; i++) top += bulwarkAt(s + i * PEEK.railBlur / 4).top / 9;
-    return clamp01((top - player.feetY - PEEK.railLow) / (PEEK.railHigh - PEEK.railLow));
-  }
-  function railAhead(lx, lz) {
-    var at = bulwarkAt(bulwarkAlong(player.x, player.z, lx, lz));
-    var off2 = (at.x - player.x) * at.nx + (at.z - player.z) * at.nz;
-    return {
-      x: at.nx,
-      y: 0,
-      z: at.nz,
-      s: bulwarkAlong(player.x, player.z, at.nx, at.nz),
-      inner: off2 - CAP_HALF,
-      outer: off2 + CAP_HALF,
-      top: at.top - player.feetY,
-      // Right over the stem the forestay is in the way of the face.
-      free: at.z > PEEK.stem.z ? 1 : smooth$2((Math.abs(at.x) - PEEK.stem.none) / (PEEK.stem.all - PEEK.stem.none))
-    };
-  }
-  function handsForbid() {
-    return !!sittingOn() || holdList().some(function(hold) {
-      return hold.prop.kind === "constrained" || isDragged(hold);
-    });
-  }
-  function wanted$1(rail, down, lx, lz) {
-    var facing = lx * rail.x + lz * rail.z;
-    rail.gate = smooth$2((PEEK.far - rail.inner) / (PEEK.far - PEEK.near)) * smooth$2((facing - PEEK.aside) / (PEEK.facing - PEEK.aside)) * rail.free;
-    rail.high = railHigh(rail.s);
-    rail.from = PEEK.startShare * Math.atan2(Math.max(0, EYE - rail.top) * Math.max(PEEK.facing, facing), rail.outer);
-    rail.by = rail.gate * smooth$2((down - rail.from) / (mix(PEEK.full, rail.high) - rail.from));
-    return rail;
-  }
-  function updatePeek(dt) {
-    var k = player.peek, yaw = player.yaw - boatState.yaw, down = -player.pitch;
-    var lx = -Math.sin(yaw), lz = -Math.cos(yaw);
-    if (!(Math.hypot(player.x - k.lastX, player.z - k.lastZ) < 0.5)) {
-      k.x = k.y = k.z = k.vx = k.vy = k.vz = k.by = k.tip = k.toes = 0;
-      k.over = false;
-      var d = k.drawer;
-      d.x = d.y = d.z = d.vx = d.vy = d.vz = d.by = d.tip = 0;
-      d.into = null;
-    }
-    k.lastX = player.x;
-    k.lastZ = player.z;
-    var rail = wanted$1(railAhead(lx, lz), down, lx, lz);
-    if (rail.gate <= 0 || handsForbid()) k.over = false;
-    else if (down <= rail.from) k.over = true;
-    var by = k.over ? rail.by : 0;
-    if (by > 0) k.rail = rail;
-    if (dt <= 0) return;
-    var out = mix(PEEK.out, rail.high) * by, w = runtimeState.reducedMotion ? PEEK.springGentle : PEEK.spring;
-    spring(k, "x", rail.x * out);
-    spring(k, "z", rail.z * out);
-    spring(k, "y", -mix(PEEK.drop, rail.high) * by * (rail.high > 0.5 ? 1 : by));
-    updateDrawerPeek(spring);
-    function spring(k2, axis, to) {
-      var v = "v" + axis, off2 = k2[axis] - to, c = k2[v] + w * off2, e = Math.exp(-w * dt);
-      k2[axis] = to + (off2 + c * dt) * e;
-      k2[v] = (k2[v] - w * c * dt) * e;
-      if (to === 0 && Math.abs(k2[axis]) < 1e-4 && Math.abs(k2[v]) < 1e-3) k2[axis] = k2[v] = 0;
-    }
-    k.by = k.rail ? clamp01((k.x * k.rail.x + k.z * k.rail.z) / mix(PEEK.out, k.rail.high)) : 0;
-    k.toes = k.by && k.rail.high > 0.5 ? k.by * PEEK.toes * smooth$2(k.rail.high * 2 - 1) : 0;
-    k.tip = k.by ? k.by * mix(PEEK.tip, k.rail.high) : 0;
-  }
-  function peekWalkFactor(x, z) {
-    var k = player.peek;
-    if (!k.by) return 1;
-    return 1 - (1 - PEEK.walk) * k.by * (1 - clamp01(-(x * k.rail.x + z * k.rail.z)));
-  }
-  function peekWorld() {
-    var k = player.peek, d = k.drawer, s = player.sit, n = neckAboard(neckNow());
-    return boatLocalToWorldDir({ x: k.x + d.x + s.x + n.x, y: k.y + d.y - sitDrop() + n.y, z: k.z + d.z + s.z + n.z });
-  }
-  function bodyPeek() {
-    return player.peek.drawer.by ? player.peek.drawer : player.peek;
-  }
-  function lookAside() {
-    var yaw = player.yaw - boatState.yaw, rail = player.peek.rail;
-    return Math.sin(yaw) * rail.z - Math.cos(yaw) * rail.x;
-  }
-  function capOver(side2, was) {
-    var k = player.peek;
-    return k.by > (was ? 0.7 : 0.85) && k.rail.high < 0.5 && -side2 * lookAside() > (was ? PEEK.overFrom / 2 : PEEK.overFrom);
-  }
-  function capRest(side2, near, over) {
-    var k = player.peek, round = bulwarkRound();
-    if (k.by < PEEK.restFrom) return null;
-    var s = k.rail.s + side2 * (over ? PEEK.overAlong : PEEK.restAside + PEEK.restWider * k.by * (1 - k.rail.high) + PEEK.restAlong * Math.max(0, side2 * lookAside()));
-    return s + Math.round((near - s) / round) * round;
-  }
-  function capPoint(s, over) {
-    var k = player.peek, at = bulwarkAt(s), out = (CAP_HALF - PEEK.restEdge) * k.by * (1 - k.rail.high), u = over || 0, h = smooth$2(u);
-    out += (CAP_HALF + PEEK.overOut - out) * h + PEEK.overRound * Math.sin(Math.PI * u);
-    return boatLocalToWorldPoint({ x: at.x + at.nx * out, y: at.top + 0.03 - PEEK.overDown * h + PEEK.overRound / 2 * Math.sin(Math.PI * u), z: at.z + at.nz * out });
-  }
-  function capUnder(at) {
-    var feet = boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }), p = boatWorldToLocalPoint(at.clone().add(feet));
-    var past = -CAP_HALF - insideBulwark(p.x, p.z);
-    return at.y + railTopNear(p.x, p.z) + PEEK.elbowOver - p.y - 2 * Math.max(0, past);
-  }
-  function capElbow(out, side2) {
-    return out.set(PEEK.elbow.aside * side2, PEEK.elbow.up, PEEK.elbow.back);
-  }
-  function alongRail() {
-    return player.z * player.peek.rail.x - player.x * player.peek.rail.z;
-  }
-  function capWithin(s, far) {
-    if (!far(s)) return s;
-    var round = bulwarkRound(), near = player.peek.rail.s;
-    near += Math.round((s - near) / round) * round;
-    if (far(near)) return s;
-    for (var n = 0; n < 6; n++) {
-      var mid = (s + near) / 2;
-      if (far(mid)) s = mid;
-      else near = mid;
-    }
-    return near;
-  }
-  function overTheRail(hold, target, at) {
-    var k = player.peek;
-    var held = player.figure && player.figure.pose.railBack > 0.02;
-    if (!k.by && !hold.outboard && !held || !k.rail && !held) return;
-    var to = boatWorldToLocalPoint(target), arm = shoulderOf(hold);
-    if (!k.by || !k.rail) {
-      if (held && arm && insideBulwark(to.x, to.z) <= CAP_HALF) reachable(to, arm, PEEK.armReach + PEEK.armSpare, 0);
-      if (!hold.outboard) {
-        target.copy(boatLocalToWorldPoint(to));
-        return;
-      }
-      arm = null;
-    }
-    var from = boatWorldToLocalPoint(at);
-    var body = hold.prop.body.translation(), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 };
-    var was = hold.outboard = insideBulwark(from.x, from.z) < 0, out = -insideBulwark(to.x, to.z);
-    var top = railTopNear(from.x, from.z), clear = top + Math.max(0, at.y - body.y + half.y) + PEEK.overClear;
-    var most = (hold.pairPartner ? PEEK.armsReach : PEEK.armReach) + PEEK.armSpare * (1 - smooth$2(k.by * 2));
-    if (arm) {
-      var middle2 = boatWorldToLocalPoint(body), n = k.rail;
-      var least = CAP_HALF + 0.03 + Math.max(0, (from.x - middle2.x) * n.x + (from.z - middle2.z) * n.z + Math.min(half.x, half.z));
-      var lead = hold.pairPartner && hold.handSide < 0 ? hold.pairPartner : hold;
-      if (lead === hold) hold.beyond = Math.hypot(least + insideBulwark(arm.x, arm.z), arm.y - top) < PEEK.armReach + (hold.beyond ? 0.12 : 0.08);
-      if (out > -CAP_HALF) {
-        if (!lead.beyond) to.y = Math.max(to.y, clear);
-        reachable(to, arm, most, lead.beyond ? 1 : 0);
-        if (!lead.beyond) {
-          var eyes = -insideBulwark(player.x + k.x, player.z + k.z), wide = Math.max(half.x, half.z);
-          var near = eyes + wide + PEEK.faceClear + insideBulwark(to.x, to.z) - ((middle2.x - from.x) * n.x + (middle2.z - from.z) * n.z);
-          if (near > 0) {
-            to.x += n.x * near;
-            to.z += n.z * near;
-            reachable(to, arm, PEEK.armReach + PEEK.armSpare, 0);
-          }
-        }
-        if (lead.beyond && (was || out > 0)) {
-          var short = least + insideBulwark(to.x, to.z);
-          if (short > 0) {
-            to.x += n.x * short;
-            to.z += n.z * short;
-            reachable(to, arm, most, -1);
-          }
-          var a = -insideBulwark(arm.x, arm.z), past = -insideBulwark(to.x, to.z);
-          if (a < CAP_HALF) to.y = Math.max(to.y, arm.y + (top + PEEK.armOver - arm.y) * (past - a) / (CAP_HALF - a));
-        }
-        out = -insideBulwark(to.x, to.z);
-      }
-    }
-    if (was !== out > 0 && to.y < clear || arm && !lead.beyond && out > -CAP_HALF && from.y < clear - 0.12) {
-      var up = clamp01(1 - (clear - from.y) / 0.12);
-      to.x = from.x + (to.x - from.x) * up;
-      to.z = from.z + (to.z - from.z) * up;
-      to.y = Math.max(to.y, clear + 0.04);
-    }
-    target.copy(boatLocalToWorldPoint(to));
-  }
-  function besideRail(target, at) {
-    var k = player.peek;
-    if (!k.by || !k.rail) return target;
-    var to = boatWorldToLocalPoint(target), from = boatWorldToLocalPoint(at);
-    var short = Math.min(insideBulwark(from.x, from.z), CAP_HALF + PEEK.beside) - insideBulwark(to.x, to.z);
-    if (short <= 0 || insideBulwark(to.x, to.z) < 0) return target;
-    to.x -= k.rail.x * short;
-    to.z -= k.rail.z * short;
-    return target.copy(boatLocalToWorldPoint(to));
-  }
-  function shoulderOf(hold) {
-    var hand = player.figure && player.figure.hands.all.find(function(h) {
-      return h.hold === hold;
-    });
-    if (!hand || !hand.shoulder.lengthSq()) return null;
-    return boatWorldToLocalPoint(boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }).add(hand.shoulder));
-  }
-  function reachable(to, arm, most, way) {
-    var x = to.x - arm.x, y = to.y - arm.y, z = to.z - arm.z, flat2 = Math.hypot(x, z), far = Math.hypot(flat2, y);
-    if (far <= most) return;
-    if (way > 0) {
-      x *= most / far;
-      y *= most / far;
-      z *= most / far;
-    } else if (way < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat2 * flat2));
-    else {
-      y = Math.min(y, most * 0.95);
-      var less = Math.min(1, Math.sqrt(most * most - y * y) / Math.max(1e-3, flat2));
-      x *= less;
-      z *= less;
-    }
-    to.x = arm.x + x;
-    to.y = arm.y + y;
-    to.z = arm.z + z;
-  }
   var _tiltEuler = new THREE.Euler(0, 0, 0, "YXZ");
   var _tiltYawInv = new THREE.Quaternion();
   var _tiltPure = new THREE.Quaternion();
@@ -22324,6 +22318,41 @@ three/build/three.module.js:
   var _lookEuler = new THREE.Euler(0, 0, 0, "YXZ");
   var _lookQuat = new THREE.Quaternion();
   var _yAxis = new THREE.Vector3(0, 1, 0);
+  function offset() {
+    var k = player.peek, d = k.drawer, s = player.sit, n = neckAboard(neckNow());
+    return { x: k.x + d.x + s.x + n.x, y: k.y + d.y - sitDrop() + n.y, z: k.z + d.z + s.z + n.z };
+  }
+  function eyePos() {
+    var at = playerFeetWorld();
+    at.y += EYE;
+    return at.add(boatLocalToWorldDir(offset()));
+  }
+  function viewPos() {
+    var at = eyePos();
+    at.y += player.bobY;
+    return at;
+  }
+  function viewFromFeet() {
+    var at = boatLocalToWorldDir(offset());
+    at.y += EYE + player.bobY;
+    return at;
+  }
+  function eyeHeight() {
+    return EYE + offset().y;
+  }
+  function eyesAboard(upright) {
+    var o = upright ? neckAboard(neckSwing()) : offset();
+    return { x: player.x + o.x, y: player.feetY + EYE + o.y, z: player.z + o.z };
+  }
+  function eyesMark() {
+    var d = player.peek.drawer;
+    return { x: d.x, y: d.y, z: d.z, neck: neckNow() };
+  }
+  function backToMark(mark) {
+    var d = player.peek.drawer, now = neckNow();
+    var neck = neckAboard({ ahead: mark.neck.ahead - now.ahead, up: mark.neck.up - now.up });
+    return boatLocalToWorldDir({ x: mark.x - d.x + neck.x, y: mark.y - d.y + neck.y, z: mark.z - d.z + neck.z });
+  }
   function cameraTiltQuat(out) {
     out = out || new THREE.Quaternion();
     if (boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) {
@@ -22347,29 +22376,18 @@ three/build/three.module.js:
     if (seat) out.premultiply(seat);
     return out.multiply(_lookQuat);
   }
-  function playerFeetY() {
-    return player.feetY != null ? player.feetY : DECK_WORLD_Y;
-  }
-  function playerFeetWorld(out) {
-    return boatLocalToWorldPoint(
-      { x: player.x, y: playerFeetY(), z: player.z },
-      out
-    );
+  function lookDir() {
+    return new THREE.Vector3(0, 0, -1).applyQuaternion(cameraOrientationQuat());
   }
   function syncCameraAndShadow() {
-    var feet = playerFeetWorld();
     if (sceneState.camera) {
-      sceneState.camera.position.set(
-        feet.x,
-        feet.y + EYE + player.bobY,
-        feet.z
-      ).add(peekWorld());
+      sceneState.camera.position.copy(viewPos());
       cameraOrientationQuat(sceneState.camera.quaternion);
       if ((boatState.seaCalm || CAMERA_TILT_FOLLOW <= 0) && !sitTilt()) {
         sceneState.camera.rotation.z = 0;
       }
     }
-    if (sceneState.playerFigure) sceneState.playerFigure.position.copy(feet);
+    if (sceneState.playerFigure) playerFeetWorld(sceneState.playerFigure.position);
   }
   function initModeCue() {
     sceneState.modeCue = new THREE.Group();
@@ -25059,8 +25077,7 @@ three/build/three.module.js:
   var _look = new THREE.Euler(0, 0, 0, "YXZ"), _q$3 = new Q$2(), _p$4 = new V$6();
   var off = new V$6(), turn$1 = new Q$2();
   function noteFace(head2) {
-    off.set(0, NECK_TO_EYES.up, -0.09).applyQuaternion(head2.turn).add(head2.at).add(playerFeetWorld()).sub(eyePos());
-    off.y -= player.bobY;
+    off.set(0, NECK_TO_EYES.up, -0.09).applyQuaternion(head2.turn).add(head2.at).add(playerFeetWorld()).sub(viewPos());
     var view2 = _q$3.setFromEuler(_look.set(player.pitch, player.yaw, 0, "YXZ")), tilt = cameraOrientationQuat().multiply(view2.clone().invert());
     turn$1.copy(tilt).multiply(head2.turn).multiply(view2.invert()).multiply(tilt.invert());
   }
@@ -25077,8 +25094,7 @@ three/build/three.module.js:
     var by = close(prop), pen = worldState.pen;
     if (pen && prop === pen.prop && pen.up) by += (close(worldState.notebook.prop) - by) * smooth$1(pen.up);
     if (!by) return false;
-    var eye = eyePos();
-    eye.y += player.bobY;
+    var eye = viewPos();
     at.copy(prop.group.position).sub(eye).applyQuaternion(turn$1).add(eye).add(off);
     at.lerp(prop.group.position, 1 - by);
     turned.copy(turn$1).multiply(prop.group.quaternion).slerp(prop.group.quaternion, 1 - by);
@@ -26038,8 +26054,7 @@ three/build/three.module.js:
     L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn);
     L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
     var shift = new V$2(0, NECK_TO_EYES.up, -0.09).applyQuaternion(L.head.turn).add(L.head.at).negate();
-    shift.y += EYE + player.bobY;
-    shift.add(peekWorld());
+    shift.add(viewFromFeet());
     [L.pelvis, L.chest, L.head].forEach(function(limb) {
       limb.at.add(shift);
     });

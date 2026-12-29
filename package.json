@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.38.2",
+  "version": "0.38.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "test:door": "node tests/cabinDoor.mjs",
     "test:cabin": "node tests/cabin.mjs",
     "test:pillow": "node tests/pillow.mjs",
+    "test:eyes": "node tests/eyes.mjs",
     "test:figure": "node tests/figure.mjs",
     "test:body": "node tests/playerFigure.mjs",
     "test:postures": "node tests/postures.mjs",
