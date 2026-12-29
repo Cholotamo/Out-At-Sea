@@ -1,7 +1,7 @@
 # Stress cases
 
 Agreed 2026-12-27. Status: **all 24 run against v0.32.0, where 13 failed. v0.32.1 fixes S1, S2, S3, S5, S9, S11 and S12, and v0.32.2 S4;
-S20, S21 and S23 are accepted as they are; S6 and S13 are left for now; S25, found later, is open.**
+S20, S21 and S23 are accepted as they are; S6, S13 and S25 (found later) are left for now.**
 Words are defined in [CONTEXT.md](../CONTEXT.md). Numbers are never reused or changed; new cases go at the end.
 
 ## What fluid means
@@ -48,7 +48,7 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 | S20 Something in the drawer as it shuts | The mug is shut in, still held, then lost | Accepted |
 | S21 Compass out of the drawer | Hidden behind the front from 0.9 m | Accepted: a blind spot is natural |
 | S23 The crate to the bow | Torn from the hands at the very bow | Accepted: an awkward place to be |
-| S25 Leaning out quickly with the compass up | Caught behind the high rail, 15 of 42 times | Open |
+| S25 Leaning out quickly with the compass up | Caught behind the high rail, 15 of 42 times | Left: benign |
 
 "Found" and "Measured" below tell how it was on v0.32.0.
 
@@ -268,4 +268,6 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 - **Fluid:** it goes over the rail and stays before the eyes.
 - **Failure:** it stays behind the rail, pressed against the wood and turned away.
 - **Found** (v0.38.3, 2026-12-29): 6 of 21 times at the bow and 9 of 21 at the stern; never amidships. The place it belongs at is
-  right beside the eyes and barely over the cap, so it is not taken up and across (`overTheRail()`).
+  right beside the eyes and barely over the cap, so it is not taken up and across (`overTheRail()`). Leaning out slowly it does
+  go over, but looking right down it is then above the view, at the end of the arm.
+- **Left** (agreed 2026-12-29): benign. If it ever matters: keep a held-up thing before the face, above the cap, not out over the rail.
