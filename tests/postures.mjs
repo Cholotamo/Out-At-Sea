@@ -207,7 +207,6 @@ const KNOWN = [
   // Found by this test, v0.37.2; not decided yet.
   { what: /over the rail and back with the bucket/, but: { face: 0.06, head: 0.09 }, why: 'the hand comes back close by the face', is: (r) => r.face < 0.1 },
   { what: /(wiping the .*|compass and mug both up close), looking up/, but: { across: -0.5, behind: 20 }, why: 'an arm goes across the chest, or behind', is: (r) => r.across < MOVING.across || r.behind > MOVING.behind },
-  { what: /(book|writing): (level|peeking).*left hand/, but: { across: 0.35 }, why: 'book left, pen right: looking up or bent over a drawer an arm crosses the chest', is: (r) => [...r.arms, ...(r.nod || [])].some((u) => armBad(u)) },
   { what: /(take out|carry the lantern): holding, (middle|bottom) drawer, left hand/, but: { face: 9, trunk: 6 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
 ];
 const label = (j) => (j.n || `${j.a}: ${j.p}`) + (j.s < 0 ? ', left hand' : '');

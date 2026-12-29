@@ -35,12 +35,17 @@ function inTrunk(socket, at) {
   var T = P.trunk;
   return Math.max(0, Math.min((1 - Math.hypot(_c.x / T.wide, _c.z / T.deep)) * T.deep, T.top - _c.y, _c.y - T.bottom));
 }
+/** The same of the neck and head above it, for the place in `_c`. */
+function inHead() {
+  var H = P.head;
+  return Math.max(0, Math.min(H.round - Math.hypot(_c.x, _c.z - H.front), H.top - _c.y, _c.y - H.bottom));
+}
 /** Whether an arm goes through the trunk, by its elbow and hand. */
 export function throughTrunk(socket, elbow, hand) { return trunkOnWay(socket, elbow, hand) > 0.005; }
 var _s = new V();
 /** The same as a measure: how deep its elbow is, and the arm on both sides of that. */
 function trunkOnWay(socket, elbow, hand) {
-  function at(from, u) { return inTrunk(socket, _s.copy(elbow).lerp(from, u)); }
+  function at(from, u) { return Math.max(inTrunk(socket, _s.copy(elbow).lerp(from, u)), inHead()); }
   return Math.max(at(socket.at, 0), at(socket.at, 0.25), at(hand, 0.25), at(hand, 0.5));
 }
 /** Move a place out of the trunk, the shortest way sideways. The bones stretch for it: that shows less than an elbow in the chest. */
@@ -99,13 +104,15 @@ export function swingElbow(way, want, share, most, socket, hand, upper, lower, i
   // What moved the hand may have left it where it cannot be.
   way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
   var turn = Math.atan2(_u.crossVectors(way, to).dot(c.line), way.dot(to));
-  function blocked(a) {
-    for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return true;
-    return false;
+  /** How much of a turn of `a` it gets before something is in the way. */
+  function free(a) {
+    for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return a * (i - 1) / 8;
+    return a;
   }
-  if (Math.abs(turn) > 0.3 && blocked(turn)) {
+  if (Math.abs(turn) > 0.3 && free(turn) !== turn) {
     var round = turn - Math.sign(turn) * 2 * Math.PI;
-    if (!blocked(round)) turn = round;
+    // Neither way: as far as it gets. Pushing on, it would hang there twisted.
+    turn = free(round) === round ? round : free(turn);
   }
   way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn * share)));
   // On its way it may brush what is not possible: just past that.

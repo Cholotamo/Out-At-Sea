@@ -358,6 +358,7 @@ export var PLAYER_FIGURE = {
   rollIn: 1.6, rollOut: 1.15,           // rad an upper arm rolls about its length at most, forearm inwards and outwards (player/figure/joints.js)
   rollPlanted: 0.4,      // that much more for an arm leaning on the rail: the body turns over it
   trunk: { wide: 0.2, deep: 0.135, top: 0.36, bottom: -0.12 },   // the chest as arms go round it: half as wide and deep as that, heights from its joint
+  head: { round: 0.12, front: -0.02, top: 0.72, bottom: 0.33 },   // and neck and head, a post on that; only for where an elbow may go
   trunkCounts: 3,        // rad beyond what a shoulder can do that a metre in there is as bad as: the shoulder first, and the arm stretches
   elbowPush: 5,          // m/s an elbow is pushed out of there at most
   handRound: 0.32,       // on its way a hand passes its own shoulder at least this far in front

@@ -30,7 +30,7 @@ var CHEST = skin([[0.35, 0.22, 0.1], [0.3, 0.22, 0.12], [0.25, 0.22, 0.135], [0.
 var PELVIS = skin([[0.1, 0.17, 0.115], [0.03, 0.19, 0.13], [-0.03, 0.2, 0.14], [-0.1, 0.203, 0.143], [-0.175, 0.205, 0.146]]);
 
 /** A point relative to the rail there: `out` beyond the bulwark's centreline, `down` below the top of the cap. */
-function atRail(at) {
+export function atRail(at) {
   _p.copy(at).applyQuaternion(_q.copy(activeBoatQuat()).invert());
   var x = player.x + _p.x, z = player.z + _p.z;
   return { out: -insideBulwark(x, z), down: railTopNear(x, z) - player.feetY - _p.y };

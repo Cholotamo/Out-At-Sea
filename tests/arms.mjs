@@ -1,7 +1,7 @@
 /**
  * One arm of the player's figure by itself, in thousands of places its hand might be: a grid around the body in front and
  * to the side, for either arm; from every place to the next; letting go in each of them; and hanging loose under a chest
- * bent and turned as far as it goes. It shows where a new pose would be asking for trouble, before there is one.
+ * bent and turned as far as it goes. And in the game itself: something held out over the low rail while looking to the other side. It shows where a new pose would be asking for trouble, before there is one.
  * What is wrong today is listed as known, and must not get worse. An arm goes by the chest alone, except near a rail (there, what
  * is let go of ends on the cap): so four postures will do.
  * Against the built ./index.html?test=1. `npm run test:arms`; `-- table` also lists the worst places.
@@ -81,11 +81,30 @@ function tryArms(posture) {
   return out;
 }
 
+/** Holding `thing` out over the low rail as far down as it leans, then looking to the side of the other hand. */
+function lookAcross([thing, side]) {
+  const k = window.kit, { P, V, S } = k, F = P.figure, L = F.pose.limbs, Q = L.chest.turn.constructor, DOWN = new V(0, -1, 0), hand = F.hands.all.find((h) => h.side === side);
+  k.stand(3.43, 1, S, 0.1); k.give(thing, side, thing === 'compass' ? 0.4 : 0.7); k.run(100); k.run(1000, (u) => { P.pitch = 0.1 - 1.55 * u; }); k.run(300);
+  const from = P.yaw, out = { lean: P.peek.by, held: true, rolled: 0, leap: 0 };
+  for (let i = 1; i <= 104; i++) {
+    const was = hand.elbow.clone(); P.yaw = from + side * i / 80; k.clock.frame();
+    const back = L.chest.turn.clone().invert(), u = hand.elbow.clone().sub(L[(side > 0 ? 'right ' : 'left ') + 'upper arm'].at).normalize().applyQuaternion(back);
+    const f = hand.at.clone().sub(hand.elbow).normalize().applyQuaternion(back).applyQuaternion(new Q().setFromUnitVectors(DOWN, u).invert());
+    out.held = out.held && !!hand.hold; out.rolled = Math.max(out.rolled, Math.atan2(-f.x * side, -f.z) * 180 / Math.PI); out.leap = Math.max(out.leap, hand.elbow.distanceTo(was) * 100);
+  }
+  return out;
+}
+
 const browser = await launchBrowser(), errors = [], wrong = [];
 const got = await Promise.all(POSTURES.map(async (posture) => {
   const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
   await page.evaluate(installKit);
   return [posture, await page.evaluate(tryArms, posture)];
+}));
+const across = await Promise.all([['wrench', 1], ['compass', 1], ['wrench', -1], ['compass', -1]].map(async (way) => {
+  const { page } = await openGame(browser, { viewport: { width: 900, height: 415 }, hasTouch: true, mode: 'touch', errors });
+  await page.evaluate(installKit);
+  return [way, await page.evaluate(lookAcross, way)];
 }));
 await browser.close();
 const say = (ok, text) => { console.log(`[${ok ? 'PASS' : 'FAIL'}] ${text}`); if (!ok) wrong.push(text); };
@@ -103,6 +122,8 @@ for (const [posture, r] of got) {
   say(r.leap < known.leap, `${posture}: no elbow leaps in ${r.moves} moves: ${r.leap.toFixed(1)} cm in a frame at most`);
   if (table) r.rolls.concat(r.worst).forEach((w) => console.log('      ', JSON.stringify(w)));
 }
+for (const [[thing, side], r] of across) say(r.held && r.lean > 0.9 && r.rolled < 96 && r.leap < 4,
+  `${thing} out over the low rail in the ${side > 0 ? 'right' : 'left'} hand, looking to the other side: upper arm rolled ${r.rolled.toFixed()} degrees at most, elbow ${r.leap.toFixed(1)} cm in a frame`);
 say(!errors.length, 'no errors' + (errors.length ? ': ' + errors[0] : ''));
 console.log(wrong.length ? `\n${wrong.length} ARM CHECKS FAILED` : '\nALL ARM CHECKS PASSED');
 process.exit(wrong.length ? 1 : 0);

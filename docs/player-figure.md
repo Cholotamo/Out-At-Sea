@@ -84,6 +84,9 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   counts as a wall does, for the elbow, the arm on both sides of it and an empty hand; if there is no way round, the shoulder keeps its limit and the bones
   stretch: **a stretched arm shows less than an elbow in the chest.** Nearly all of it was empty arms, letting go or hanging beside a chest that turned.
   A rule, not physics: arms that push off a body would jitter. A forearm that must cross the chest to the hand still may.
+- **An elbow that can get there neither way round stays where it can be** (v0.38.11, `swingElbow()`). Something held out over the low rail, looking down
+  and to the other side: it pushed against the shoulder's limit every frame and hung there twisted, up to 143°. Neck and head count as in the way
+  too (`head`), for the elbow's choice only: the place it wanted was at the throat, and so were most elbows across the chest with book and pen.
 - **A shoulder slides after its hand,** up to 8 cm up and forward, like a real one (agreed 2026-12-29, v0.38.10, `slideShoulder()`). It begins a little before
   the arm is straight, and fades out for a hand on the other side: there it folded the upper arm across the chest. Only of an arm that holds or throws: hands on the rail were tuned by eye and stay as they are. What is held still goes by the unslid
   shoulder, so first person does not notice, and hand and shoulder do not run after each other. The top of the sleeve stays on the chest, or the arm comes off the jacket.
@@ -138,7 +141,7 @@ The physical figure (`?figure=1`) is another one, and paused: [npc.md](npc.md).
   - The arms may pass through each other while the lantern in the other hand is lit or filled, looking down or up.
   - The crate held overhead stretches one arm to 1.1 m (an arm is 0.63).
   - Found by the wider test (v0.37.2): coming back over the rail, the hand with the bucket passes 8 cm from the face; looking up
-    while wiping something about or with both hands up close, and book left and pen right looking up or bent over a drawer, take an arm across the chest; and taking
+    while wiping something about or with both hands up close take an arm across the chest; and taking
     out with the left hand, or carrying the lantern in it, while the right holds a low drawer brings it 11 cm from the face.
 
 ## The body view

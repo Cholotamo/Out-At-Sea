@@ -417,7 +417,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.38.10</div>
+      <div class="version" id="version">v0.38.11</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -12686,6 +12686,8 @@ three/build/three.module.js:
     // that much more for an arm leaning on the rail: the body turns over it
     trunk: { wide: 0.2, deep: 0.135, top: 0.36, bottom: -0.12 },
     // the chest as arms go round it: half as wide and deep as that, heights from its joint
+    head: { round: 0.12, front: -0.02, top: 0.72, bottom: 0.33 },
+    // and neck and head, a post on that; only for where an elbow may go
     trunkCounts: 3,
     // rad beyond what a shoulder can do that a metre in there is as bad as: the shoulder first, and the arm stretches
     elbowPush: 5,
@@ -25555,13 +25557,17 @@ three/build/three.module.js:
     var T2 = PLAYER_FIGURE.trunk;
     return Math.max(0, Math.min((1 - Math.hypot(_c.x / T2.wide, _c.z / T2.deep)) * T2.deep, T2.top - _c.y, _c.y - T2.bottom));
   }
+  function inHead() {
+    var H2 = PLAYER_FIGURE.head;
+    return Math.max(0, Math.min(H2.round - Math.hypot(_c.x, _c.z - H2.front), H2.top - _c.y, _c.y - H2.bottom));
+  }
   function throughTrunk(socket, elbow, hand) {
     return trunkOnWay(socket, elbow, hand) > 5e-3;
   }
   var _s = new V$7();
   function trunkOnWay(socket, elbow, hand) {
     function at(from, u) {
-      return inTrunk(socket, _s.copy(elbow).lerp(from, u));
+      return Math.max(inTrunk(socket, _s.copy(elbow).lerp(from, u)), inHead());
     }
     return Math.max(at(socket.at, 0), at(socket.at, 0.25), at(hand, 0.25), at(hand, 0.5));
   }
@@ -25618,13 +25624,13 @@ three/build/three.module.js:
     to.applyAxisAngle(c.line, turnBack(c, to));
     way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
     var turn2 = Math.atan2(_u.crossVectors(way, to).dot(c.line), way.dot(to));
-    function blocked2(a) {
-      for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return true;
-      return false;
+    function free(a) {
+      for (var i = 1; i < 8; i++) if (c.off(way, a * i / 8) > 0.02) return a * (i - 1) / 8;
+      return a;
     }
-    if (Math.abs(turn2) > 0.3 && blocked2(turn2)) {
+    if (Math.abs(turn2) > 0.3 && free(turn2) !== turn2) {
       var round = turn2 - Math.sign(turn2) * 2 * Math.PI;
-      if (!blocked2(round)) turn2 = round;
+      turn2 = free(round) === round ? round : free(turn2);
     }
     way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share)));
     var past = turnBack(c, way);
@@ -27417,7 +27423,7 @@ three/build/three.module.js:
             holdRef: inputState.twoTouch.holdRef ? inputState.twoTouch.holdRef.prop.name : null
           } : null;
         },
-        figureArm: { newHands, poseArm },
+        figureArm: { atRail, newHands, poseArm },
         // to try an arm by itself (tests/arms.mjs)
         pocketHeld,
         retrievePocket,
