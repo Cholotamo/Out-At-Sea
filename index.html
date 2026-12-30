@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.12</div>
+      <div class="version" id="version">v0.54.13</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -29112,9 +29112,12 @@ three/build/three.module.js:
     else steam.position.set(0, v.shape.rim, 0).applyQuaternion(g2.quaternion).add(g2.position);
     u.uOut.value.set(spout ? 0.72 : 0, 0.69, 0).applyQuaternion(g2.quaternion).multiplyScalar(v.steam * v.steam);
   }
-  function buildSteam(look) {
-    var steam = unseen$1(buildPuffs(look));
+  function steamOf(v, look) {
+    var its = steams.get(v) || /* @__PURE__ */ new Map(), steam = its.get(look);
+    if (steam) return steam;
+    steam = unseen$1(buildPuffs(look));
     sceneState.scene.add(steam);
+    steams.set(v, its.set(look, steam));
     return steam;
   }
   function showKettle(kettle) {
@@ -29126,10 +29129,10 @@ three/build/three.module.js:
   function updateWater(dt) {
     showKettle(worldState.kettle);
     worldState.vessels.forEach(function(v) {
-      var s = steams.get(v);
-      if (!s) steams.set(v, s = { boils: v.shape.boils && buildSteam(STEAM), wisps: v.shape.steams && buildSteam(MUG_STEAM) });
-      if (s.boils) showSteam(v, s.boils, dt);
-      if (s.wisps) showWisps(v, s.wisps, dt);
+      if (v.shape.boils) showSteam(v, steamOf(v, STEAM), dt);
+    });
+    worldState.vessels.forEach(function(v) {
+      if (v.shape.steams) showWisps(v, steamOf(v, MUG_STEAM), dt);
     });
   }
   function buildTin(T) {

@@ -49,9 +49,13 @@ function showSteam(v, steam, dt) {
   else steam.position.set(0, v.shape.rim, 0).applyQuaternion(g.quaternion).add(g.position);
   u.uOut.value.set(spout ? 0.72 : 0, 0.69, 0).applyQuaternion(g.quaternion).multiplyScalar(v.steam * v.steam);
 }
-function buildSteam(look) {
-  var steam = unseen(buildPuffs(look));
+/** Built when first asked for. */
+function steamOf(v, look) {
+  var its = steams.get(v) || new Map(), steam = its.get(look);
+  if (steam) return steam;
+  steam = unseen(buildPuffs(look));
   sceneState.scene.add(steam);
+  steams.set(v, its.set(look, steam));
   return steam;
 }
 
@@ -66,10 +70,7 @@ function showKettle(kettle) {
 /** After the boat and all loose things have been placed for this frame. */
 export function updateWater(dt) {
   showKettle(worldState.kettle);
-  worldState.vessels.forEach(function (v) {
-    var s = steams.get(v);
-    if (!s) steams.set(v, s = { boils: v.shape.boils && buildSteam(STEAM), wisps: v.shape.steams && buildSteam(MUG_STEAM) });
-    if (s.boils) showSteam(v, s.boils, dt);
-    if (s.wisps) showWisps(v, s.wisps, dt);
-  });
+  // Wisps last, so that they lie over the other steam.
+  worldState.vessels.forEach(function (v) { if (v.shape.boils) showSteam(v, steamOf(v, STEAM), dt); });
+  worldState.vessels.forEach(function (v) { if (v.shape.steams) showWisps(v, steamOf(v, MUG_STEAM), dt); });
 }
