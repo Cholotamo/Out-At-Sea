@@ -86,8 +86,8 @@ try {
     return out;
   });
   console.log(JSON.stringify(r));
-  // The lid hops off to either side, so a little may miss.
-  assert.ok(r.thrown.every((n) => n.off && Math.abs(n.lost) < 0.02 && n.bucket + n.kettle > 1.3 && n.wet < 0.3 && n.up > 0.98 && n.inside < 0.2 && n.speed < 0.05) && r.thrown.filter((n) => n.bucket > 1.4).length > 1, `the kettle in the bucket ${JSON.stringify(r.thrown)}`);
+  // The lid hops off to either side, so a little may miss; and lying there half under water, the kettle keeps some.
+  assert.ok(r.thrown.every((n) => n.off && Math.abs(n.lost) < 0.02 && n.bucket + n.kettle > 1.3 && n.wet < 0.3 && n.up > 0.98 && n.inside < 0.2 && n.speed < 0.05) && r.thrown.filter((n) => n.bucket > 1.1).length > 2, `the kettle in the bucket ${JSON.stringify(r.thrown)}`);
   assert.ok(!r.out.off && r.out.litres < 1.6, `out again ${JSON.stringify(r.out)}`);
   console.log('[PASS] A kettle thrown into the bucket empties into it');
   assert.ok(r.over.mug > 0.39 && r.over.spills && r.over.wet > 1 && Math.abs(r.over.lost) < 0.05 && !r.beside.mug && r.beside.wet > 2.5 && Math.abs(r.beside.lost) < 0.05, `the bucket over the mug ${JSON.stringify([r.over, r.beside])}`);
@@ -107,7 +107,7 @@ try {
     const got = () => ({ mug: M.litres, bucket: B.litres, heat: M.heat, strength: M.strength, held: !!t.holdForProp(M.prop) });
     const put = (litres, high = 0.36) => { drop(); t.setLitres(M, 0); t.setLitres(B, litres); place(M.prop, c().x, c().y + high, c().z); };
     drop(); stand(0, 2.85); place(B.prop, ...world(0, 1.6, 2.2)); step(60); t.setLitres(B, 8); B.strength = 0.5; B.color = [0.6, 0.25, 0.04]; B.heat = 0.5;
-    put(8); step(90); const h = take(M.prop, M.prop.body.translation(), 1);
+    put(8, 0.6); step(90); const h = take(M.prop, M.prop.body.translation(), 1);
     step(120, () => { t.setHeldDepthTarget(Math.max(0.55, h.depthTarget - 0.01), h); t.player.pitch = Math.min(-0.3, t.player.pitch + 0.012); }); out.taken = got();
     put(1); step(90); out.shallow = got();
     put(8, 0.05); M.prop.body.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true); step(1); out.over = got();

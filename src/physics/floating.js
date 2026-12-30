@@ -2,10 +2,11 @@
  * @module physics/floating
  * What water does to loose things: it pushes up with the weight of what they push aside, at several points spread over their shape, so that they
  * float as deep as they are heavy, right themselves or tip over. Whether a thing floats is written nowhere; it follows from what it is
- * made of (`config/floating.js`), and for a vessel from how much air is left in it.
+ * made of (`config/floating.js`), and for a vessel from how much air is left in it. The water is the sea, or what stands in a wider vessel.
  */
 
 import { THREE } from "../lib/three.js";
+import { CATCH_UP, DIP } from "../config/vessels.js";
 import { FLOAT, LOST, MATERIALS, SEA_DENSITY } from "../config/floating.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { notifyWaterSplash } from "../audio/impacts.js";
@@ -18,6 +19,7 @@ import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { quatOf } from "./drawing.js";
 import { putOut } from "./fire.js";
 import { partsOf } from "./floppy.js";
+import { levelIn } from "./vessels.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
 
 var ROUND = Math.sqrt(3) / 2;   // a box as wide as this many radii rights itself like the cylinder
@@ -70,8 +72,8 @@ export function measure(prop) {
   });
 }
 
-/** The sea over a point of the world, or null aboard. */
-function seaAt(at) {
+/** The sea over a point of the world, or null aboard: { density, height(x, z) of its surface, going (its velocity) }. */
+export function seaAt(at) {
   var aboard = boatWorldToLocalPoint(at);
   // Below every floor aboard, it has drifted under the hull.
   if (aboard.z >= -10.5 && aboard.z <= 11.1 && Math.abs(aboard.x) <= deckHalfWidthWorld(aboard.z) + 0.15 && aboard.y >= 0.8) return null;
@@ -80,6 +82,21 @@ function seaAt(at) {
     height: function (x, z) { return waveHeight(x, z, boatState.waveTime); },
     going: { x: 0, y: waveVerticalVel(at.x, at.z, boatState.waveTime), z: 0 }
   };
+}
+
+/** The water in a vessel this thing is in, as `seaAt()`, and `vessel`; or null. Afloat in the sea it keeps that out, also with nothing in it. */
+function vesselWaterAt(prop, at) {
+  var found = null;
+  worldState.vessels.forEach(function (w) {
+    if (w.prop === prop || w.shut || w.prop.sunkTimer || !w.litres && !w.prop.inWater || pocketHas(w.prop)) return;
+    var s = w.shape, pos = w.prop.body.translation();
+    if (Math.hypot(at.x - pos.x, at.y - pos.y, at.z - pos.z) > s.rim + s.r1) return;
+    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(w.prop.body)), off = new THREE.Vector3().copy(at).sub(pos), high = off.dot(up);
+    if (up.y < CATCH_UP || high < s.floor || high > s.rim || off.addScaledVector(up, -high).length() > s.r1) return;
+    var level = w.litres ? pos.y + up.y * levelIn(w) : -Infinity;
+    found = { density: 1, height: function () { return level; }, going: w.prop.body.linvel(), vessel: w };
+  });
+  return found;
 }
 
 var at = new THREE.Vector3(), middle = new THREE.Vector3(), arm = new THREE.Vector3(), force = new THREE.Vector3(), turning = new THREE.Vector3(), axis = new THREE.Vector3();
@@ -106,21 +123,34 @@ function floatBody(prop, body, water, litres) {
   if (v) {
     // Full, what is left between the water and the rim is no air to float on: the sea stands there too.
     var s = v.shape, brim = hollowLitres(v) - s.litres;
-    lift(k.hollow, s.litres + brim * (1 - v.litres / s.litres));
-    // Its own weight and its water's hang where they really are; its colliders have them elsewhere.
-    [[v.dry, s.weightAt], [v.litres, s.floor + (s.full - s.floor) * v.litres / s.litres / 2]].forEach(function (w) {
-      if (under) turning.add(arm.set(0, w[1], 0).applyQuaternion(q).add(pos).sub(middle).cross(force.set(0, -w[0] * 9.81, 0)));
+    var solid = under, air = s.litres + brim * (1 - v.litres / s.litres);
+    lift(k.hollow, air);
+    v.under = (under - solid) / air;
+    // Its own weight and its water's hang where they really are; its colliders have them elsewhere. The less water, the further it runs to the low side.
+    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), low = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y).multiplyScalar(s.wide * 0.7 * (1 - v.litres / s.litres));
+    [[v.dry, s.weightAt], [v.litres, s.floor + (s.full - s.floor) * v.litres / s.litres / 2, low]].forEach(function (w) {
+      if (!under) return;
+      arm.copy(up).multiplyScalar(w[1]);
+      if (w[2]) arm.add(w[2]);
+      turning.add(arm.add(pos).sub(middle).cross(force.set(0, -w[0] * 9.81, 0)));
     });
   }
   if (!under) return 0;
   // Something light on the water is stilled by what it pushes aside, not by how little of it is under.
-  var share = under / most, grip = Math.max(share, Math.min(3, under * water.density / mass)), held = !!holdForProp(prop), going = body.linvel(), slows = held ? 0 : 1 - Math.exp(-FLOAT.drag * grip * PHYS_DT);
+  var share = under / most, grip = Math.max(share, Math.min(3, under * water.density / mass)), held = !!holdForProp(prop), going = body.linvel();
+  // And the faster it goes, the more: `under` litres, so many square decimetres across.
+  var fast = FLOAT.slam * 10 * Math.pow(under, 2 / 3) / 2 * Math.hypot(water.going.x - going.x, water.going.y - going.y, water.going.z - going.z) / mass;
+  var slows = held ? 0 : 1 - Math.exp(-(FLOAT.drag * grip + fast) * PHYS_DT);
   var limit = Math.min(1, FLOAT.heavy * mass * 9.81 / push);
   force.set((water.going.x - going.x) * mass * slows, push * limit * PHYS_DT + (water.going.y - going.y) * mass * slows, (water.going.z - going.z) * mass * slows);
+  // What the water holds up, the vessel it stands in carries.
+  if (water.vessel) water.vessel.prop.body.applyImpulseAtPoint(force.clone().negate(), middle, true);
+  // The hand bears its weight already: only what pushes beyond that is felt.
+  if (held) force.y = Math.max(0, force.y - mass * 9.81 * PHYS_DT);
   body.applyImpulse(force, true);
   if (!held) {
     body.applyTorqueImpulse(turning.multiplyScalar(limit * PHYS_DT), true);
-    var spin = body.angvel(), stays = Math.exp(-FLOAT.spin * grip * PHYS_DT);
+    var spin = body.angvel(), stays = Math.exp(-(v && v.shape.turns || FLOAT.spin) * grip * PHYS_DT);
     body.setAngvel({ x: spin.x * stays, y: spin.y * stays, z: spin.z * stays }, true);
   }
   return share;
@@ -128,22 +158,32 @@ function floatBody(prop, body, water, litres) {
 
 /** Once per substep, before the world moves on. */
 export function floatProp(prop) {
-  if (!prop.body || prop.pocketedSide || pocketHas(prop) || holdForProp(prop)) { leaveSea(prop); return; }
-  var from = prop.body.translation(), sea = seaAt(from);
-  if (!sea) { leaveSea(prop); return; }
-  var parts = partsOf(prop), litres = solidLitres(prop) / parts.length, share = 0;
-  parts.forEach(function (part) { share += floatBody(prop, part.body, sea, litres) / parts.length; });
-  if (!prop.inWater) {
-    if (!share) return;
-    prop.inWater = true;
-    var speed = prop.body.linvel(), aboard = boatWorldToLocalPoint(from);
-    notifyWaterSplash(prop, Math.abs(speed.y) + 0.35 * Math.hypot(speed.x, speed.z), aboard.x, aboard.z);
+  if (!prop.body || prop.pocketedSide || pocketHas(prop)) { leaveSea(prop); return; }
+  var from = prop.body.translation(), sea = holdForProp(prop) ? null : seaAt(from), inside = vesselWaterAt(prop, from), was = prop.afloatIn;
+  var parts = partsOf(prop), litres = solidLitres(prop) / parts.length, share = 0, water = inside || sea;
+  prop.afloatIn = inside ? inside.vessel : null;
+  if (water) {
+    var going = prop.body.linvel(), hard = Math.hypot(going.x - water.going.x, going.y - water.going.y, going.z - water.going.z);
+    parts.forEach(function (part) { share += floatBody(prop, part.body, water, litres) / parts.length; });
+    if (inside && share && !was) inside.vessel.slosh.swung = Math.max(inside.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
+    if (share) dowse(prop, water);
   }
-  prop.sunkTimer = share > 0.999 ? prop.sunkTimer + PHYS_DT : 0;
+  if (!sea) { leaveSea(prop); return; }
+  if (!prop.inWater) {
+    if (!share && !inside) return;
+    prop.inWater = true;
+    var aboard = boatWorldToLocalPoint(from);
+    if (!inside) notifyWaterSplash(prop, Math.abs(going.y) + 0.35 * Math.hypot(going.x, going.z), aboard.x, aboard.z);
+  }
+  prop.sunkTimer = share > 0.999 && !inside ? prop.sunkTimer + PHYS_DT : 0;
   // Something in several parts does not vanish from a hand that has hold of another one.
   if (heldAsWhole(prop)) prop.overboardTimer = 0;
   else prop.overboardTimer += PHYS_DT;
-  if (prop === worldState.lantern.prop) putOut(worldState.lantern);
+}
+/** A flame under water goes out. */
+function dowse(prop, water) {
+  var q = prop.body.translation(), under = !water.vessel || q.y < water.height(q.x, q.z);
+  if (under && prop === worldState.lantern.prop) putOut(worldState.lantern);
 }
 function leaveSea(prop) {
   prop.inWater = false;

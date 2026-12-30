@@ -115,6 +115,7 @@ export function buildWaterAndHull() {
   );
   sceneState.water.rotation.x = -Math.PI / 2;
   sceneState.water.position.y = 0;
+  sceneState.water.renderOrder = 4;   // after what floats in it: render/vesselWater.js
   // The water receives the hull's real shadow but never casts
   // (it is hidden for the shadow pass — see renderShadowMap).
   sceneState.scene.add(sceneState.water);

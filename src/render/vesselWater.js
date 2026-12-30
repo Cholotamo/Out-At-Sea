@@ -18,6 +18,8 @@ import { psxMaterial } from "./ps1Material.js";
 
 function rgb(hex) { return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; }
 var STREAM_LOOK = [rgb(0xb4d2d6), rgb(0x2a4248)], SURFACE_LOOK = [rgb(0x54767c), rgb(0x0c181a)];
+/** Of the mug in the bucket in the sea, from the inside out; the sea itself: `world/hull.js`. */
+var ORDER = { mouth: 1, water: 2, wideMouth: 3 };
 var SPOKES = 14, SIDES = 6, drawn = new Map(), up = new THREE.Vector3();
 export function unseen(m) { m.layers.set(LAYER_NO_SHADOW); m.raycast = function () {}; m.visible = false; return m; }
 
@@ -109,6 +111,17 @@ function buildSurface(group) {
   geo.setIndex(index);
   var mesh = unseen(new THREE.Mesh(geo, psxMaterial({ color: 0x54767c, emissive: 0x0c181a })));
   mesh.frustumCulled = false;
+  mesh.renderOrder = ORDER.water;
+  group.add(mesh);
+  return mesh;
+}
+/** Afloat, its inside lies lower than the water round it, which would be seen in there. This disc across its mouth is drawn after what is in
+    it and before that water, and leaves no colour, only that nothing behind it is drawn any more. */
+function buildMouth(group, s, wide) {
+  var material = psxMaterial({ color: 0 });
+  material.colorWrite = false;
+  var mesh = unseen(new THREE.Mesh(new THREE.CircleGeometry(s.r1, SPOKES).rotateX(-Math.PI / 2).translate(0, s.rim - 0.002, 0), material));
+  mesh.renderOrder = wide ? ORDER.wideMouth : ORDER.mouth;
   group.add(mesh);
   return mesh;
 }
@@ -163,8 +176,9 @@ export function streamOf(v) { return drawn.get(v).stream; }
 export function updateVessels() {
   worldState.vessels.forEach(function (v) {
     var d = drawn.get(v);
-    if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
+    if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), mouth: buildMouth(v.prop.group, v.shape, v.shape.r0 > 0.1), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
     showSurface(v, d.surface);
+    d.mouth.visible = !!(v.prop.inWater || v.prop.afloatIn) && !v.shut;
     if (d.run) showRun(v, d.run);
     dyeStream(d.stream, v);
     showStream(d.stream, v.spilling && !v.drunk && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);

@@ -18,7 +18,7 @@ export var MATERIALS = {
   oak: 0.7,
   paper: 0.8,
   "powder in a tin": 0.6,     // shut tight, with the air between the grains
-  "food in a tin": 1.05,
+  "food in a tin": 1.15,
   "oil in glass": 1.25,
   "steel and resin": 2.4,
   "steel and glass": 4,
@@ -29,7 +29,7 @@ export var MATERIALS = {
 };
 export var SEA_DENSITY = 1.025;
 
-/** `drag`: how soon the water takes a thing along (1/s), and `spin`: stills its turning, both when it pushes aside its own weight in water. `heavy`: no push is more than so many times its weight. */
-export var FLOAT = { drag: 3.8, spin: 2.5, heavy: 6 };
+/** `drag`: how soon the water takes a thing along (1/s), and `spin`: stills its turning, both when it pushes aside its own weight in water. `slam`: its resistance to something fast (the drag coefficient); `heavy`: no push is more than so many times its weight. */
+export var FLOAT = { drag: 3.8, spin: 5, slam: 1, heavy: 6 };
 /** Lost in the sea it is back aboard after so long afloat, or so long after it went under, s. */
 export var LOST = { afloat: 15, sunk: 2 };

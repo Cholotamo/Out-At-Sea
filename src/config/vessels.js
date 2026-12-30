@@ -9,21 +9,22 @@ import { KETTLE } from "./water.js";
 /**
  * `foot`: from its middle down to what it stands on, for one that can stand on the stove's ring; `wide`: radius of its hollow on average, and `weightAt`: how high its own weight hangs, both for floating; `floor`, `rim`: heights inside; `full`: of the water when full, some way under the rim, so that a swell spills nothing;
  * `r0`, `r1`: inner radius at floor and rim; `lip`: where a stream over the rim falls clear, standing straight; `outline`: in its place, the outside from the rim down, which water runs down until it curves in under it; `flow`: l/s over
- * the rim; `handle`: with water in it, it is taken here wherever it is tapped; `steady`: a full one swings that much less in the hand; `sloshes`: its water is heard; `stream`: how thick, m; `shown`: the hand makes up for this share of the water's weight, the rest drags it down.
+ * the rim; `fills`: l/s in over it, well under water; `turns`: a wide one turns the water in and round it along, so that it rights itself slowly (in place of `spin`, config/floating.js); `handle`: with water in it, it is taken here wherever it is tapped; `steady`: a full one swings that much less in the hand; `sloshes`: its water is heard; `stream`: how thick, m; `shown`: the hand makes up for this share of the water's weight, the rest drags it down.
  */
 export var VESSELS = {
   kettle: { litres: 1.6, foot: KETTLE.h / 2, wide: 0.088, weightAt: 0, floor: -0.05, rim: KETTLE.h / 2, full: 0.052, r0: KETTLE.neck - 0.003, r1: KETTLE.neck - 0.003,
-    outline: KETTLE.outline, flow: 1, stream: 0.011, shown: 0.5 },
-  mug: { litres: 0.4, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 0.007, shown: 0.8 },
-  bucket: { litres: 8, wide: 0.206, weightAt: -0.058, floor: -0.178, rim: 0.215, full: 0.14, r0: 0.18, r1: 0.232, lip: 0.285, flow: 4, stream: 0.026, shown: 0.65,
+    outline: KETTLE.outline, flow: 1, fills: 0.5, stream: 0.011, shown: 0.5 },
+  mug: { litres: 0.4, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 0.007, shown: 0.8 },
+  bucket: { litres: 8, wide: 0.206, weightAt: -0.058, floor: -0.178, rim: 0.215, full: 0.14, r0: 0.18, r1: 0.232, lip: 0.285, flow: 4, fills: 12, turns: 35, stream: 0.026, shown: 0.65,
     handle: { x: 0, y: 0.455, z: 0 }, steady: 5, sloshes: true }
 };
 /** Less than this is nothing. */
 export var LEAST = 0.006;
 /** Held, none spills until it leans this far: swinging from the hand, the water is thrown into it, not out. */
 export var HELD_LEAN = 1.05;
-/** Dipped into a wider one it fills at so many l/s, and is heard as if the water there had swung so hard (`SLOSH`, config/audio.js). */
-export var DIP = { flow: 1.2, heard: 0.35 };
+/** Under water: as it goes into another vessel it is heard as if the water there had swung so hard (`SLOSH`, config/audio.js), or so much for each m/s that
+    anything falls in with; and so much of what it holds changes places with the water round it, 1/s. */
+export var DIP = { heard: 0.35, plop: 0.3, mixes: 0.6 };
 /** It catches only while its up points this much up. */
 export var CATCH_UP = 0.6;
 /** Out of the hand, a knock that changes its speed by this at once, m/s, throws out `slop` of its water for each m/s, `most` at most. */

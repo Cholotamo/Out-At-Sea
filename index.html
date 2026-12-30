@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.53.0</div>
+      <div class="version" id="version">v0.54.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6156,10 +6156,11 @@ three/build/three.module.js:
       r1: KETTLE.neck - 3e-3,
       outline: KETTLE.outline,
       flow: 1,
+      fills: 0.5,
       stream: 0.011,
       shown: 0.5
     },
-    mug: { litres: 0.4, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 7e-3, shown: 0.8 },
+    mug: { litres: 0.4, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 7e-3, shown: 0.8 },
     bucket: {
       litres: 8,
       wide: 0.206,
@@ -6171,6 +6172,8 @@ three/build/three.module.js:
       r1: 0.232,
       lip: 0.285,
       flow: 4,
+      fills: 12,
+      turns: 35,
       stream: 0.026,
       shown: 0.65,
       handle: { x: 0, y: 0.455, z: 0 },
@@ -6180,7 +6183,7 @@ three/build/three.module.js:
   };
   var LEAST = 6e-3;
   var HELD_LEAN = 1.05;
-  var DIP = { flow: 1.2, heard: 0.35 };
+  var DIP = { heard: 0.35, plop: 0.3 };
   var CATCH_UP = 0.6;
   var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
   var SWING = { w: 8.5, most: 1.5, step: [0.08, 0.2] };
@@ -6475,6 +6478,7 @@ three/build/three.module.js:
     );
     sceneState.water.rotation.x = -Math.PI / 2;
     sceneState.water.position.y = 0;
+    sceneState.water.renderOrder = 4;
     sceneState.scene.add(sceneState.water);
     worldState.HULL_STATIONS = [
       { z: -7, w: 0.14, deck: 1.56, keel: 0.78 },
@@ -11930,7 +11934,7 @@ three/build/three.module.js:
     back,
     side: side$1
   };
-  var ORDER = [
+  var ORDER$1 = [
     "pelvis",
     "chest",
     "head",
@@ -11952,7 +11956,7 @@ three/build/three.module.js:
     var a = frames2[i], b = frames2[(i + 1) % frames2.length];
     motion.side += weight * (a[0] + (b[0] - a[0]) * u);
     motion.tall += weight * (a[1] + (b[1] - a[1]) * u);
-    ORDER.forEach(function(name, k) {
+    ORDER$1.forEach(function(name, k) {
       var sum = motion.turns[name], j = 2 + 4 * k;
       _q$g.set(a[j], a[j + 1], a[j + 2], a[j + 3]);
       _p$d.set(b[j], b[j + 1], b[j + 2], b[j + 3]);
@@ -12021,7 +12025,7 @@ three/build/three.module.js:
   var _q$e = new THREE.Quaternion(), _p$c = new THREE.Quaternion(), _v$e = new THREE.Vector3(), _hips$1 = new THREE.Vector3();
   function newMotion() {
     var turns = {};
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       turns[name] = new THREE.Quaternion();
     });
     return {
@@ -12037,7 +12041,7 @@ three/build/three.module.js:
       lift: [0, 0],
       swing: [0, 0],
       // How it was turned when it got up, and how much of that is left (1..0).
-      from: ORDER.map(function() {
+      from: ORDER$1.map(function() {
         return new THREE.Quaternion();
       }),
       after: 0,
@@ -12057,7 +12061,7 @@ three/build/three.module.js:
   function showRise(m, name, mirror, clock) {
     var clip = RISES[name], last = clip.frames.length - 1, at2 = Math.min(1, clock / clip.time) * last;
     var i = Math.min(last - 1, Math.floor(at2)), u = at2 - i, a = clip.frames[i], b = clip.frames[i + 1], s = mirror ? -1 : 1;
-    ORDER.forEach(function(limb, k) {
+    ORDER$1.forEach(function(limb, k) {
       var j = 3 + 4 * (mirror ? OTHER[k] : k);
       _q$e.set(a[j], a[j + 1] * s, a[j + 2] * s, a[j + 3]);
       _p$c.set(b[j], b[j + 1] * s, b[j + 2] * s, b[j + 3]);
@@ -12092,21 +12096,21 @@ three/build/three.module.js:
     m.stand = (m.stand + PHYS_DT / LOOPS.stand.time) % 1;
     var before = m.side;
     m.side = m.tall = 0;
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       m.turns[name].set(0, 0, 0, 0);
     });
     var moving = Math.min(1, m.walk + m.turn), part2 = m.walk + m.turn || 1;
     addLoop(m, LOOPS.stand, m.stand, 1 - moving);
     addLoop(m, W2, m.phase, moving * m.walk / part2);
     addLoop(m, round, m.phase, moving * m.turn / part2);
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       m.turns[name].normalize();
     });
     m.sway = Math.max(-0.5, Math.min(0.5, (m.side - before) / PHYS_DT));
     if (m.after > 0) {
       m.after = Math.max(0, m.after - PHYS_DT / M.settle);
       var left = m.after * m.after * (3 - 2 * m.after);
-      ORDER.forEach(function(name, k) {
+      ORDER$1.forEach(function(name, k) {
         m.turns[name].slerp(m.from[k], left);
       });
     }
@@ -17866,7 +17870,7 @@ three/build/three.module.js:
     paper: 0.8,
     "powder in a tin": 0.6,
     // shut tight, with the air between the grains
-    "food in a tin": 1.05,
+    "food in a tin": 1.15,
     "oil in glass": 1.25,
     "steel and resin": 2.4,
     "steel and glass": 4,
@@ -17877,7 +17881,7 @@ three/build/three.module.js:
     // the figure, in its clothes
   };
   var SEA_DENSITY = 1.025;
-  var FLOAT = { heavy: 6 };
+  var FLOAT = { drag: 3.8, spin: 5, slam: 1, heavy: 6 };
   var LOST = { afloat: 15, sunk: 2 };
   var ROUND$1 = Math.sqrt(3) / 2;
   var known = /* @__PURE__ */ new Map();
@@ -17946,6 +17950,21 @@ three/build/three.module.js:
       going: { x: 0, y: waveVerticalVel(at2.x, at2.z, boatState.waveTime), z: 0 }
     };
   }
+  function vesselWaterAt(prop, at2) {
+    var found = null;
+    worldState.vessels.forEach(function(w) {
+      if (w.prop === prop || w.shut || w.prop.sunkTimer || !w.litres && !w.prop.inWater || pocketHas(w.prop)) return;
+      var s = w.shape, pos = w.prop.body.translation();
+      if (Math.hypot(at2.x - pos.x, at2.y - pos.y, at2.z - pos.z) > s.rim + s.r1) return;
+      var up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(w.prop.body)), off2 = new THREE.Vector3().copy(at2).sub(pos), high = off2.dot(up2);
+      if (up2.y < CATCH_UP || high < s.floor || high > s.rim || off2.addScaledVector(up2, -high).length() > s.r1) return;
+      var level = w.litres ? pos.y + up2.y * levelIn(w) : -Infinity;
+      found = { density: 1, height: function() {
+        return level;
+      }, going: w.prop.body.linvel(), vessel: w };
+    });
+    return found;
+  }
   var at$1 = new THREE.Vector3(), middle = new THREE.Vector3(), arm = new THREE.Vector3(), force = new THREE.Vector3(), turning = new THREE.Vector3(), axis = new THREE.Vector3();
   function floatBody(prop, body, water, litres) {
     var k = known.get(body), q = quatOf$1(body), pos = body.translation(), mass = body.mass(), under2 = 0, push = 0, most = 0;
@@ -17959,58 +17978,77 @@ three/build/three.module.js:
           tall += Math.abs(axis.copy(a).applyQuaternion(q).y);
         });
         var share2 = Math.max(0, Math.min(1, (water.height(at$1.x, at$1.z) - at$1.y) / (2 * tall) + 0.5));
-        var up2 = share2 * p.share * all * water.density * 9.81;
+        var up3 = share2 * p.share * all * water.density * 9.81;
         under2 += share2 * p.share * all;
         most += p.share * all;
-        push += up2;
-        turning.add(arm.copy(at$1).sub(middle).cross(force.set(0, up2, 0)));
+        push += up3;
+        turning.add(arm.copy(at$1).sub(middle).cross(force.set(0, up3, 0)));
       });
     }
     lift2(k.solid, litres);
     var v = k.vessel;
     if (v) {
       var s = v.shape, brim = hollowLitres(v) - s.litres;
-      lift2(k.hollow, s.litres + brim * (1 - v.litres / s.litres));
-      [[v.dry, s.weightAt], [v.litres, s.floor + (s.full - s.floor) * v.litres / s.litres / 2]].forEach(function(w) {
-        if (under2) turning.add(arm.set(0, w[1], 0).applyQuaternion(q).add(pos).sub(middle).cross(force.set(0, -w[0] * 9.81, 0)));
+      var solid2 = under2, air = s.litres + brim * (1 - v.litres / s.litres);
+      lift2(k.hollow, air);
+      v.under = (under2 - solid2) / air;
+      var up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(q), low = new THREE.Vector3(0, -1, 0).addScaledVector(up2, up2.y).multiplyScalar(s.wide * 0.7 * (1 - v.litres / s.litres));
+      [[v.dry, s.weightAt], [v.litres, s.floor + (s.full - s.floor) * v.litres / s.litres / 2, low]].forEach(function(w) {
+        if (!under2) return;
+        arm.copy(up2).multiplyScalar(w[1]);
+        if (w[2]) arm.add(w[2]);
+        turning.add(arm.add(pos).sub(middle).cross(force.set(0, -w[0] * 9.81, 0)));
       });
     }
     if (!under2) return 0;
-    var share = under2 / most, grip2 = Math.max(share, Math.min(3, under2 * water.density / mass)), held = !!holdForProp(prop), going = body.linvel(), slows = held ? 0 : 1 - Math.exp(-3.8 * grip2 * PHYS_DT);
+    var share = under2 / most, grip2 = Math.max(share, Math.min(3, under2 * water.density / mass)), held = !!holdForProp(prop), going = body.linvel();
+    var fast = FLOAT.slam * 10 * Math.pow(under2, 2 / 3) / 2 * Math.hypot(water.going.x - going.x, water.going.y - going.y, water.going.z - going.z) / mass;
+    var slows = held ? 0 : 1 - Math.exp(-(FLOAT.drag * grip2 + fast) * PHYS_DT);
     var limit = Math.min(1, FLOAT.heavy * mass * 9.81 / push);
     force.set((water.going.x - going.x) * mass * slows, push * limit * PHYS_DT + (water.going.y - going.y) * mass * slows, (water.going.z - going.z) * mass * slows);
+    if (water.vessel) water.vessel.prop.body.applyImpulseAtPoint(force.clone().negate(), middle, true);
+    if (held) force.y = Math.max(0, force.y - mass * 9.81 * PHYS_DT);
     body.applyImpulse(force, true);
     if (!held) {
       body.applyTorqueImpulse(turning.multiplyScalar(limit * PHYS_DT), true);
-      var spin = body.angvel(), stays = Math.exp(-2.5 * grip2 * PHYS_DT);
+      var spin = body.angvel(), stays = Math.exp(-(v && v.shape.turns || FLOAT.spin) * grip2 * PHYS_DT);
       body.setAngvel({ x: spin.x * stays, y: spin.y * stays, z: spin.z * stays }, true);
     }
     return share;
   }
   function floatProp(prop) {
-    if (!prop.body || prop.pocketedSide || pocketHas(prop) || holdForProp(prop)) {
+    if (!prop.body || prop.pocketedSide || pocketHas(prop)) {
       leaveSea(prop);
       return;
     }
-    var from = prop.body.translation(), sea = seaAt(from);
+    var from = prop.body.translation(), sea = holdForProp(prop) ? null : seaAt(from), inside2 = vesselWaterAt(prop, from), was = prop.afloatIn;
+    var parts2 = partsOf(prop), litres = solidLitres(prop) / parts2.length, share = 0, water = inside2 || sea;
+    prop.afloatIn = inside2 ? inside2.vessel : null;
+    if (water) {
+      var going = prop.body.linvel(), hard = Math.hypot(going.x - water.going.x, going.y - water.going.y, going.z - water.going.z);
+      parts2.forEach(function(part2) {
+        share += floatBody(prop, part2.body, water, litres) / parts2.length;
+      });
+      if (inside2 && share && !was) inside2.vessel.slosh.swung = Math.max(inside2.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
+      if (share) dowse(prop, water);
+    }
     if (!sea) {
       leaveSea(prop);
       return;
     }
-    var parts2 = partsOf(prop), litres = solidLitres(prop) / parts2.length, share = 0;
-    parts2.forEach(function(part2) {
-      share += floatBody(prop, part2.body, sea, litres) / parts2.length;
-    });
     if (!prop.inWater) {
-      if (!share) return;
+      if (!share && !inside2) return;
       prop.inWater = true;
-      var speed = prop.body.linvel(), aboard = boatWorldToLocalPoint(from);
-      notifyWaterSplash(prop, Math.abs(speed.y) + 0.35 * Math.hypot(speed.x, speed.z), aboard.x, aboard.z);
+      var aboard = boatWorldToLocalPoint(from);
+      if (!inside2) notifyWaterSplash(prop, Math.abs(going.y) + 0.35 * Math.hypot(going.x, going.z), aboard.x, aboard.z);
     }
-    prop.sunkTimer = share > 0.999 ? prop.sunkTimer + PHYS_DT : 0;
+    prop.sunkTimer = share > 0.999 && !inside2 ? prop.sunkTimer + PHYS_DT : 0;
     if (heldAsWhole(prop)) prop.overboardTimer = 0;
     else prop.overboardTimer += PHYS_DT;
-    if (prop === worldState.lantern.prop) putOut(worldState.lantern);
+  }
+  function dowse(prop, water) {
+    var q = prop.body.translation(), under2 = !water.vessel || q.y < water.height(q.x, q.z);
+    if (under2 && prop === worldState.lantern.prop) putOut(worldState.lantern);
   }
   function leaveSea(prop) {
     prop.inWater = false;
@@ -20716,7 +20754,7 @@ three/build/three.module.js:
     });
     blend(dt);
   }
-  var KINDS$1 = ["coffee", "tea"];
+  var KINDS$1 = ["coffee", "tea"], SEA_WATER = { heat: 0, color: LIQUIDS.water.color, strength: 0 };
   function addVessel(prop, shape) {
     var v = {
       prop,
@@ -20737,6 +20775,7 @@ three/build/three.module.js:
       drunk: false,
       sips: false,
       dipped: false,
+      under: 0,
       runs: [],
       rim: new THREE.Vector3(),
       slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
@@ -20867,23 +20906,45 @@ three/build/three.module.js:
   function keepsAt(s, up2, slant) {
     return up2.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up2.y - s.floor) / (s.full - s.floor)));
   }
+  function comesIn(v, keeps, deep) {
+    var s = v.shape;
+    return Math.max(0, Math.min(Math.max(keeps, s.litres * v.under) - v.litres, s.fills * Math.pow(Math.min(1, deep / s.r1), 1.5) * PHYS_DT));
+  }
   function dip(v) {
     var up2 = upOf(v), s = v.shape, was = v.dipped;
     v.dipped = false;
-    if (v.shut || up2.y <= 0.01 || pocketHas(v.prop)) return;
+    if (v.shut || up2.y < -0.2 || pocketHas(v.prop)) return;
     var slant = Math.sqrt(Math.max(0, 1 - up2.y * up2.y)), rim = new THREE.Vector3(0, -1, 0).addScaledVector(up2, up2.y);
     rim.setLength(slant < 0.03 ? 0 : s.r1).addScaledVector(up2, s.rim).add(v.prop.body.translation());
+    var sea = v.prop.inWater && !v.prop.afloatIn && seaAt(v.prop.body.translation()), swaps = v.litres * (1 - Math.exp(-0.6 * PHYS_DT));
+    if (sea) {
+      if (rim.y >= sea.height(rim.x, rim.z)) return;
+      v.dipped = true;
+      drawOff(v, swaps);
+      mixInto(v, v.litres - swaps, swaps, SEA_WATER);
+      v.heat *= v.litres ? 1 - swaps / v.litres : 0;
+      takeIn(v, comesIn(v, keepsAt(s, up2, slant), sea.height(rim.x, rim.z) - rim.y), SEA_WATER);
+      return;
+    }
     worldState.vessels.forEach(function(w) {
       var o = w.shape, upW = upOf(w);
       if (w === v || w.shut || !w.litres || o.r0 <= s.r1 || upW.y < CATCH_UP) return;
       var off2 = rim.clone().sub(w.prop.body.translation()), high = off2.dot(upW), under2 = levelIn(w) - high;
       if (under2 <= 0 || high < o.floor || off2.addScaledVector(upW, -high).length() > o.r1) return;
       v.dipped = true;
-      var take = Math.min(keepsAt(s, up2, slant) - v.litres, DIP.flow * PHYS_DT, under2 / (o.full - o.floor) * o.litres);
-      if (take <= 0) return;
       if (!was) w.slosh.swung = Math.max(w.slosh.swung, DIP.heard);
-      var had = w.litres, liquid = drawOff(w, take);
-      setLitres(w, had - take);
+      swaps = Math.min(swaps, w.litres);
+      if (swaps > 0) {
+        var out = drawOff(v, swaps), back2 = drawOff(w, swaps), had = v.litres;
+        setLitres(v, had - swaps);
+        setLitres(w, w.litres - swaps);
+        takeIn(v, swaps, back2);
+        takeIn(w, swaps, out);
+      }
+      var take = Math.min(comesIn(v, keepsAt(s, up2, slant), under2), under2 / (o.full - o.floor) * o.litres);
+      if (take <= 0) return;
+      var all = w.litres, liquid = drawOff(w, take);
+      setLitres(w, all - take);
       takeIn(v, take, liquid);
     });
   }
@@ -20901,8 +20962,12 @@ three/build/three.module.js:
       keeps = s.litres;
       v.slop = 0;
     }
-    if (v.shut || v.dipped) {
+    if (v.shut) {
       keeps = s.litres;
+      v.slop = 0;
+    }
+    if (v.dipped) {
+      keeps = Math.max(keeps, s.litres * v.under);
       v.slop = 0;
     }
     v.slop = Math.min(v.slop, v.litres);
@@ -21004,7 +21069,6 @@ three/build/three.module.js:
   }
   function stepVessels() {
     worldState.vessels.forEach(function(v) {
-      if (v.prop.inWater) empty(v);
       if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
       if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
       if (v.shape.sloshes) swing$1(v);
@@ -24350,6 +24414,7 @@ three/build/three.module.js:
     return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
   }
   var STREAM_LOOK = [rgb(11850454), rgb(2769480)], SURFACE_LOOK = [rgb(5535356), rgb(792602)];
+  var ORDER = { mouth: 1, water: 2, wideMouth: 3 };
   var SPOKES = 14, SIDES = 6, drawn = /* @__PURE__ */ new Map(), up = new THREE.Vector3();
   function unseen$1(m) {
     m.layers.set(LAYER_NO_SHADOW);
@@ -24451,6 +24516,15 @@ three/build/three.module.js:
     geo.setIndex(index);
     var mesh = unseen$1(new THREE.Mesh(geo, psxMaterial({ color: 5535356, emissive: 792602 })));
     mesh.frustumCulled = false;
+    mesh.renderOrder = ORDER.water;
+    group.add(mesh);
+    return mesh;
+  }
+  function buildMouth(group, s, wide) {
+    var material = psxMaterial({ color: 0 });
+    material.colorWrite = false;
+    var mesh = unseen$1(new THREE.Mesh(new THREE.CircleGeometry(s.r1, SPOKES).rotateX(-Math.PI / 2).translate(0, s.rim - 2e-3, 0), material));
+    mesh.renderOrder = wide ? ORDER.wideMouth : ORDER.mouth;
     group.add(mesh);
     return mesh;
   }
@@ -24502,8 +24576,9 @@ three/build/three.module.js:
   function updateVessels() {
     worldState.vessels.forEach(function(v) {
       var d = drawn.get(v);
-      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream$1(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
+      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), mouth: buildMouth(v.prop.group, v.shape, v.shape.r0 > 0.1), stream: buildStream$1(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
       showSurface(v, d.surface);
+      d.mouth.visible = !!(v.prop.inWater || v.prop.afloatIn) && !v.shut;
       if (d.run) showRun(v, d.run);
       dyeStream(d.stream, v);
       showStream(d.stream, v.spilling && !v.drunk && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
@@ -25382,6 +25457,7 @@ three/build/three.module.js:
       impactKnockCooldown: 0,
       bodyPushContact: false,
       dryMass: mass,
+      afloatIn: null,
       overboardTimer: 0,
       sunkTimer: 0,
       inWater: false,
@@ -28323,7 +28399,7 @@ three/build/three.module.js:
     eachLimb(function(limb, name) {
       limbs[name] = { at: new V$2(), turn: new Q(), long: 1, root: new V$2() };
     });
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       turns[name] = new Q();
     });
     return {
@@ -28339,7 +28415,7 @@ three/build/three.module.js:
   }
   function recorded(pose2, steps, dt) {
     var rec = pose2.rec;
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       rec.turns[name].set(0, 0, 0, 0);
     });
     pose2.stand = (pose2.stand + dt / LOOPS.stand.time) % 1;
@@ -28349,7 +28425,7 @@ three/build/three.module.js:
       var at2 = PLAYER_FIGURE.landsAt + way[0];
       addLoop(rec, LOOPS.walk, at2 - Math.floor(at2), steps.walk * way[1]);
     });
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       rec.turns[name].normalize();
     });
   }
@@ -28518,7 +28594,7 @@ three/build/three.module.js:
   var UP = new V$1(0, 1, 0), still = new THREE.Quaternion();
   function newIdle() {
     var turns = {};
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       turns[name] = new THREE.Quaternion();
     });
     return { pose: newPose(), rec: { turns, side: 0, tall: 0 }, phase: 0 };
@@ -28526,7 +28602,7 @@ three/build/three.module.js:
   function poseIdle(idle, dt) {
     var L = idle.pose.limbs, rec = idle.rec;
     idle.phase = (idle.phase + dt / LOOPS.stand.time) % 1;
-    ORDER.forEach(function(name) {
+    ORDER$1.forEach(function(name) {
       rec.turns[name].set(0, 0, 0, 0);
     });
     rec.side = rec.tall = 0;

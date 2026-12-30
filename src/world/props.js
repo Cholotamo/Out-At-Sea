@@ -108,7 +108,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pushTier: tuning.pushTier || null,
     impactKnockCooldown: 0,
     bodyPushContact: false,
-    dryMass: mass,
+    dryMass: mass, afloatIn: null,
     overboardTimer: 0, sunkTimer: 0,
     inWater: false,
     prevPos: spawn.clone(), currPos: spawn.clone(),

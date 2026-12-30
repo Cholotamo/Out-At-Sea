@@ -71,11 +71,11 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   a coloured one, and what is spilled into a puddle mixes by amount, so a few drops barely tint it. Vessels mix the same way.
 - **To come with stains:** water dries to nothing, coffee and tea leave a faint stain with a darker rim, and water on it wets it again and lightens it. Few at
   once, the oldest fading. Turned down as costing much for little: flowing liquid, and painting on the floor's texture.
-- **Dipped** (from v0.52.0): a vessel whose lip is under the water of a wider one fills from it, the mug in the bucket in about a third of a second, and that one is so much
-  lower. It takes colour, warmth and powder along. In water that does not reach its lip it stays empty, as it does upside down.
+- **Dipped** (from v0.52.0): a vessel whose lip is under the water of a wider one fills from it, the mug in the bucket in about half a second, and that one is so much
+  lower. It takes colour, warmth and powder along. Left under, both even out: [floating.md](floating.md). In water that does not reach its lip it stays empty, as it does upside down.
 - **The bucket** holds five kettles, less than its size would, so that one kettle covers its bottom. Full it hangs lower and swings less. With water in
   it, it is always taken by its handle: hung from its rim it would tip out.
-- With water in it, the mug does not go in the pocket. Overboard, all of them come back empty.
+- With water in it, the mug does not go in the pocket. The sea fills them, but they come back empty.
 - **Kettle over the mug** (from v0.45.0): held near it, the kettle is drawn to the mug's side, on the side of the hand that has it, turns its spout to it, tips
   and fills it in about 2.5 s. The mug stands on something or is in the other hand. Full, the kettle rights itself and waits there until the hand moves off;
   let go at once, it went through the mug to where the hand pointed. It does not pour again until a quarter of the mug is gone. The spout pours nowhere else.

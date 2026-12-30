@@ -4,7 +4,7 @@ Ideas already agreed in part. Nothing here is in the game, and nothing is built 
 
 - **Galley:** stove, water, cooking, and the counter's cupboards: [galley-design.md](galley-design.md). Then the bunk's drawers.
 - **Stains** on the deck and furniture, from spilled drinks (2026-12-30).
-- **Sea water** scooped up with the bucket over the rail (2026-12-30): a vessel dipped under the waves fills, but salt is to be kept apart from drinking water.
+- **Sea water** scooped up with the bucket over the rail (2026-12-30): the sea already fills what falls in, but the arm does not reach it from the rail, by 1.5 m; it would need a rope. Salt is to be kept apart from drinking water.
 - **Books:** saving the notebook, and printed books: [book-design.md](book-design.md).
 - **Writing, small and optional** (from a review, 2026-12-30): draw again only the page that changed, not both (`markOn`; measure first); see
   whether a scribble blinks off for one frame when the pen is lost (from reading the code only); a test that the pad's shape in
