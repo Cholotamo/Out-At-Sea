@@ -55,7 +55,7 @@ function pose(kettle, mug, hold) {
 
 /** Once per substep, after the hands' forces. Returns how much of the kettle the mug has, 0..1. */
 export function stepKettlePour() {
-  var kettle = worldState.kettle, mug = worldState.vessels.find(function (v) { return v.prop.name === "mug"; }), pour = kettle.pour;
+  var kettle = worldState.kettle, mug = worldState.mug, pour = kettle.pour;
   var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
   var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(mug.prop.body)).y > (pour.beside ? P.keeps : P.upright);
   if (hold && upright && !pocketHas(prop) && !pocketHas(mug.prop) && !mug.prop.inWater && worldState.tap.into !== kettle) {

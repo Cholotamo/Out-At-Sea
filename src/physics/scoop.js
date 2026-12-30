@@ -79,6 +79,5 @@ function step(tin, mug) {
 
 /** Once per substep, after the hands' forces and before the step. */
 export function stepScoops() {
-  var mug = worldState.vessels.find(function (v) { return v.prop.name === "mug"; });
-  worldState.tins.forEach(function (tin) { step(tin, mug); });
+  worldState.tins.forEach(function (tin) { step(tin, worldState.mug); });
 }

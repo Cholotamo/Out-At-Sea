@@ -6,6 +6,9 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { reading } from "../interaction/reading.js";
+import { canSit, sitDown } from "../player/sit.js";
+import { putOut } from "../physics/fire.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
@@ -223,7 +226,7 @@ function buildNotebook() {
   var S = NOTEBOOK_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
   worldState.notebook.prop = registerProp("notebook", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
     at.y + DRAWER_FLOOR + N.h / 2 + 0.001, at.z + S.z), S.yaw, N.mass, mats, {
-    sound: "book", pocketable: true, startsIn: S.drawer,
+    sound: "book", pocketable: true, pocketsFrom: reading, startsIn: S.drawer,   // it opens first: the pull stops there
     // Taken by the middle, like the compass, with its cover tipped towards you.
     holdClass: "gripped-tool", minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.02, as: 0.6 },
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.6, servoKd: 0.06, servoCap: 3,
@@ -514,6 +517,8 @@ function buildLantern() {
   var lantern = registerProp("lantern", g, new THREE.Vector3(H.x, H.y - L.handleTop, H.z), yaw, L.mass,
     [brassMat, wireMat], {
       sound: "tin", pitch: 0.85, hangs: true,
+      use: { ready: function () { return worldState.lantern.lit; }, run: function () { putOut(worldState.lantern); } },
+      douse: function () { putOut(worldState.lantern); },
       grabAt: new THREE.Vector3(0, L.handleTop, 0),
       // Swings below the hand, turned rather than tipped by the wrist.
       handForceMul: 1, torqueMul: 0.07, throwMul: 0.95, minDepth: 0.5,
@@ -880,7 +885,7 @@ export function buildProps() {
     registerProp("chair", g,
       new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z), CHAIR_SPAWN.yaw, C.mass,
       [woodMat, frameMat],
-      { holdClass: "dragged", sound: "chair", startsClose: true,   // its seat reaches under the table
+      { holdClass: "dragged", sound: "chair", use: { ready: canSit, run: sitDown }, startsClose: true,   // its seat reaches under the table
         // Top rail, either end.
         handSpots: [-0.13, 0.13].map(function (x) { return new THREE.Vector3(x, half - 0.02, -legZ); }),
         handForceMul: 1, torqueMul: 1, throwMul: 0.8, minDepth: 0.5,

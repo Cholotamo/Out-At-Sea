@@ -29,6 +29,8 @@ export function tint(out, water, p) {
 }
 /** How full a vessel is, 0..1. */
 export function fullness(v) { return v.litres / v.shape.litres; }
+/** How much powder is still in it, in scoops, of whatever kind. */
+export function scoopsIn(v) { return Object.keys(v.powder).reduce(function (all, k) { return all + v.powder[k]; }, 0); }
 /** How high the water stands in it, upright. */
 export function levelIn(v) { return v.shape.floor + (v.shape.full - v.shape.floor) * fullness(v); }
 /** How long water takes to fall so far, s. */

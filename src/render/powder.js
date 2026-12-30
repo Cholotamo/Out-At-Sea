@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { levelIn } from "../physics/liquids.js";
+import { levelIn, scoopsIn } from "../physics/liquids.js";
 import { POWDER, SCOOP, TINS } from "../config/tins.js";
 import { STREAM } from "../config/vessels.js";
 import { runtimeState } from "../state/runtime.js";
@@ -59,7 +59,7 @@ function buildHeap(v) {
   return mesh;
 }
 function showHeap(v, heap) {
-  var all = v.powder.coffee + v.powder.tea, s = v.shape, up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
+  var all = scoopsIn(v), s = v.shape, up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
   heap.visible = all > 0.01 && up.y > 0.35;
   if (!heap.visible) return;
   var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all));

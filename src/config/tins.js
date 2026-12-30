@@ -13,6 +13,8 @@ export var TINS = [
   { name: "tea tin", powder: "tea", round: false, r: 0.037, h: 0.1, mass: 0.32, paint: 0x2f5d50, band: 0xd9b45a, shows: 0x4a3a1a,
     spawn: { x: -1.965, y: COUNTER_TOP_Y + 0.05, z: -1.52, yaw: 0.12 } }
 ];
+/** The kinds of powder there are: a third tin is one more row above, and what it makes one more in `LIQUIDS`. */
+export var POWDERS = TINS.map(function (T) { return T.powder; });
 export var SCOOP = {
   // How near the hand must be, m (`DRAW`, config/drawing.js, less of it): before its scoop, and after, when it only waits. While it tips, all of `DRAW`.
   draw: { full: 0.06, gone: 0.12 }, waits: { full: 0.04, gone: 0.1 },

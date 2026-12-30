@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { listen } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { smooth } from "../lib/maths.js";
 import {
@@ -38,7 +39,6 @@ import { inputState } from "../state/input.js";
 import { GROUPS_PROP_HELD } from "../state/physics.js";
 import { snapshotProp } from "../physics/world.js";
 import { atHandPlace, handAim } from "./handPlace.js";
-import { reading } from "./reading.js";
 import { keepWindup } from "./throw.js";
 import { gripPose } from "./gripPose.js";
 import {
@@ -87,7 +87,7 @@ export function cancelPocketing(side, source) {
   if (anim && (!source || anim.source === source)) abortPocketScrub(anim, performance.now());
 }
 /** It is put somewhere else altogether: out of any pocket, or off its way there, and whole again. */
-export function forgetPocketed(prop) {
+function forgetPocketed(prop) {
   [-1, 1].forEach(function (side) {
     if (handState.pocketAnims[side] && handState.pocketAnims[side].prop === prop) handState.pocketAnims[side] = null;
   });
@@ -127,7 +127,7 @@ export function pocketReadyAtHip(hold) {
   if (hold.depth > minD + POCKET_DEPTH_EPS) {
     return false;
   }
-  if (hold.prop === worldState.notebook.prop) return reading();   // it opens first: the pull stops there
+  if (hold.prop.tuning.pocketsFrom) return hold.prop.tuning.pocketsFrom();
   return atHandPlace(hold, POCKET_GRAB_EPS);
 }
 
@@ -872,3 +872,5 @@ export function tryPocketRetrieve(travel, mode, now, state) {
   return startPocketOutScrub(handState.activeHand, mode, -travel,
     mode === "desktop" ? "wheel" : "pinch", now);
 }
+
+listen("respawn", function (e) { forgetPocketed(e.prop); });

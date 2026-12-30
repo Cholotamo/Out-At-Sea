@@ -584,7 +584,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
 }
 
 listen("afloat", function () { setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS); });
-listen("respawned", function (e) {
+listen("respawn", function (e) {
   resetPropImpactCooldown(e.prop);
   setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
 });

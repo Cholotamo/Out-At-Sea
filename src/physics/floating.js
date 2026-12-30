@@ -18,7 +18,6 @@ import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { putOut } from "./fire.js";
 import { partsOf } from "./floppy.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
 
@@ -180,12 +179,14 @@ export function floatProp(prop) {
   if (heldAsWhole(prop)) prop.overboardTimer = 0;
   else prop.overboardTimer += PHYS_DT;
 }
-/** A flame under water goes out. */
+/** What goes out under water does (`douse` in its tuning). */
 function dowse(prop, water) {
+  if (!prop.tuning.douse) return;
   var q = prop.body.translation(), under = !water.vessel || q.y < water.height(q.x, q.z);
-  if (under && prop === worldState.lantern.prop) putOut(worldState.lantern);
+  if (under) prop.tuning.douse();
 }
-function leaveSea(prop) {
+/** Out of the water, or never in it. */
+export function leaveSea(prop) {
   prop.inWater = false;
   prop.overboardTimer = prop.sunkTimer = 0;
 }

@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { leaveSea } from "./floating.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -51,8 +52,8 @@ function comesOff(kettle, up) {
   var spin = new THREE.Vector3().crossVectors(up, side).multiplyScalar(5).add(w);
   setMotion(lid, go, spin);
   snapshotProp(lid, true);
-  lid.sleepTimer = lid.overboardTimer = lid.sunkTimer = 0;
-  lid.inWater = false;
+  lid.sleepTimer = 0;
+  leaveSea(lid);
   worldState.props.push(lid);
 }
 
@@ -68,10 +69,9 @@ export function stepLid(kettle, hold, up) {
   kettle.shut = !kettle.lidOff && kettle.lid < 0.5;
 }
 
-/** The kettle or its lid goes back to where it starts: the two together. True if that is all there is to do for `prop`. */
-export function lidWentOverboard(prop) {
+/** The kettle or its lid goes back to where it starts, `comesBack` of both: the two together. True if that is all there is to do for `prop`. */
+export function lidComesBack(prop) {
   var kettle = worldState.kettle;
-  if (!kettle || prop !== kettle.prop && prop !== kettle.lidProp) return false;
   if (kettle.lidOff !== false) putOn(kettle, false);
   return prop === kettle.lidProp;
 }

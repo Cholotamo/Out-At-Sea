@@ -31,7 +31,7 @@ function placeLid(kettle, group) {
 
 /** So long as it steams, it is hot enough for coffee and tea. */
 function showMugSteam(steam, dt) {
-  var mug = worldState.vessels.find(function (v) { return v.prop.name === "mug"; }), g = mug.prop.group, u = steam.material.uniforms;
+  var mug = worldState.mug, g = mug.prop.group, u = steam.material.uniforms;
   steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g.visible;
   if (!steam.visible) return;
   var hold = holdForProp(mug.prop);

@@ -72,7 +72,7 @@ import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
-import { forgetPocketed, pocketHas } from "../interaction/pocket.js";
+import { pocketHas } from "../interaction/pocket.js";
 import { heldAsWhole, holdForProp, holdList, sameThing } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
@@ -92,11 +92,9 @@ import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { stepFire } from "./fire.js";
-import { floatProp, lostAtSea, measure } from "./floating.js";
+import { floatProp, leaveSea, lostAtSea, measure } from "./floating.js";
 import { stepPour } from "./pour.js";
 import { stepScoops } from "./scoop.js";
-import { lidWentOverboard } from "./kettleLid.js";
-import { emptyRespawned } from "./vessels.js";
 import { stepWater } from "./water.js";
 import { stepCompass } from "./compass.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
@@ -574,9 +572,8 @@ export function respawnProp(prop) {
   if (prop.whole) prop.whole.forEach(respawnOne); else respawnOne(prop);
 }
 function respawnOne(prop) {
-  if (lidWentOverboard(prop)) return;
-  emptyRespawned(prop);
-  forgetPocketed(prop);
+  if (prop.tuning.comesBack && prop.tuning.comesBack(prop)) return;
+  tell("respawn", { prop: prop });
   if (prop.body) prop.body.setEnabled(true);
   var respawnHold = holdForProp(prop);
   if (respawnHold) releaseGrab(false, respawnHold, true);
@@ -615,8 +612,7 @@ function respawnOne(prop) {
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
   prop.impactKnockCooldown = 0;
-  prop.overboardTimer = prop.sunkTimer = 0;
-  prop.inWater = false;
+  leaveSea(prop);
   boatState.propPrevDeckVy.delete(prop);
   if (prop.audioMotion) {
     prop.audioMotion.contactActive = false;
@@ -626,7 +622,6 @@ function respawnOne(prop) {
     prop.audioMotion.localZ = prop.spawn.z;
     prop.audioMotion.isHeld = false;
   }
-  tell("respawned", { prop: prop });
   snapshotProp(prop, true);
 }
 

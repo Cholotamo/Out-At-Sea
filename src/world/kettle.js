@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { lidComesBack } from "../physics/kettleLid.js";
 import { VESSELS } from "../config/vessels.js";
 import { KETTLE, KETTLE_SPAWN, LID_PROP } from "../config/water.js";
 import { worldState } from "../state/world.js";
@@ -55,7 +56,7 @@ export function buildKettle() {
 
   var spot = new THREE.Vector3(KETTLE_SPAWN.x, KETTLE_SPAWN.y, KETTLE_SPAWN.z);
   var prop = registerProp("kettle", g, spot, KETTLE_SPAWN.yaw, K.mass, [iron, wood, brass], {
-    sound: "tin", pitch: 0.78, loudness: 1.15, hangs: true, startsClose: true,
+    sound: "tin", pitch: 0.78, loudness: 1.15, hangs: true, startsClose: true, comesBack: lidComesBack,
     // By its handle, and kept upright.
     holdClass: "gripped-tool", grabAt: new THREE.Vector3(0, top, 0), handSpots: [new THREE.Vector3(0, top, 0)],
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 2, servoKd: 0.16, servoCap: 3,
@@ -78,7 +79,7 @@ export function buildKettle() {
   var L = LID_PROP, off = new THREE.Group(), looseIron = psxMaterial({ color: 0x495057 }), looseBrass = psxMaterial({ color: 0xb08a45 });
   lidShape(off, looseIron, looseBrass, 0);
   var loose = registerProp("kettle lid", off, spot.clone().add(new THREE.Vector3(0, half + 0.01, 0)), KETTLE_SPAWN.yaw, L.mass, [looseIron, looseBrass], {
-    sound: "tin", pitch: 1.1, startsClose: true, pocketable: false,
+    sound: "tin", pitch: 1.1, startsClose: true, comesBack: lidComesBack, pocketable: false,
     handForceMul: 1, torqueMul: 0.04, throwMul: 1, walkLoad: 0, heldAngDamp: 2.4, gravityComp: 0.92,
     boundRadius: 0.1, releaseLinCap: 10, releaseAngCap: 14, colliders: [
       { cylinder: { r: L.r, hy: L.h / 2 }, at: { x: 0, y: 0.005, z: 0 }, massFrac: 0.9 },

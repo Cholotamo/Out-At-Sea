@@ -8,6 +8,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { listen } from "../state/events.js";
+import { POWDERS } from "../config/tins.js";
 import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { CATCH_UP, DIP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
@@ -23,24 +25,26 @@ import { spillOnto } from "../world/puddles.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { holdOver } from "./drawing.js";
 import { seaAt } from "./floating.js";
-import { colour, fullness, levelIn, mixInto } from "./liquids.js";
+import { colour, fullness, levelIn, mixInto, scoopsIn } from "./liquids.js";
 
-var KINDS = ["coffee", "tea"], SEA_WATER = { heat: 0, color: LIQUIDS.water.color, strength: 0 };
+var SEA_WATER = { heat: 0, color: LIQUIDS.water.color, strength: 0 };
 
+function noPowder() { var none = {}; POWDERS.forEach(function (k) { none[k] = 0; }); return none; }
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
-  var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: { coffee: 0, tea: 0 }, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
+  var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: noPowder(), shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
     spilling: false, spillFall: 0, spillTo: null, drunk: false, sips: false, dipped: false, under: 0, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
   worldState.vessels.push(v);
+  if (shape.takesScoops) worldState.mug = v;
   return v;
 }
 function upOf(v) { return new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body)); }
 
 /** With water or powder in it, it does not go in a pocket. */
-function pocketOrNot(v) { v.prop.pocketable = v.pockets && !v.litres && !v.powder.coffee && !v.powder.tea; }
+function pocketOrNot(v) { v.prop.pocketable = v.pockets && !v.litres && !scoopsIn(v); }
 /** It weighs what is in it, low down. */
 export function setLitres(v, litres) {
   if (litres === v.litres) return;
@@ -56,14 +60,14 @@ export function setLitres(v, litres) {
 /** What `litres` of its water are: { heat, color, strength, powder (scoops still floating in it) }. The powder goes out of it here, the water does not. */
 export function drawOff(v, litres) {
   var share = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder = {};
-  KINDS.forEach(function (k) { powder[k] = v.powder[k] * share; v.powder[k] -= powder[k]; });
+  POWDERS.forEach(function (k) { powder[k] = v.powder[k] * share; v.powder[k] -= powder[k]; });
   return { heat: v.heat, color: v.color, strength: v.strength, powder: powder };
 }
 function takeIn(v, litres, liquid) {
   var all = v.litres + litres, room = v.shape.litres - v.litres;
   if (all > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all;
   mixInto(v, v.litres, litres, liquid);
-  if (liquid.powder) KINDS.forEach(function (k) { v.powder[k] += liquid.powder[k]; });
+  if (liquid.powder) POWDERS.forEach(function (k) { v.powder[k] += liquid.powder[k]; });
   setLitres(v, v.litres + Math.min(room, litres));
   v.brim += Math.max(0, litres - room);
 }
@@ -282,11 +286,11 @@ function swing(v) {
 export function addPowder(v, kind, scoops) { if (v && !v.shut) v.powder[kind] += scoops; }
 /** Powder in hot water becomes coffee or tea; in cold it stays as it is, and dry it falls out of what is turned over. */
 function brew(v) {
-  if (!v.litres && !v.shut && (v.powder.coffee || v.powder.tea) && upOf(v).y < 0.2) {
+  if (!v.litres && !v.shut && scoopsIn(v) && upOf(v).y < 0.2) {
     var under = streamFrom(upOf(v).multiplyScalar(v.shape.rim).add(v.prop.body.translation()), v);
-    KINDS.forEach(function (k) { addPowder(under.vessel, k, v.powder[k]); v.powder[k] = 0; });
+    POWDERS.forEach(function (k) { addPowder(under.vessel, k, v.powder[k]); v.powder[k] = 0; });
   }
-  KINDS.forEach(function (k) {
+  POWDERS.forEach(function (k) {
     if (!v.powder[k] || !v.litres || v.heat < BREW.heat) return;
     var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
     v.powder[k] -= goes;
@@ -310,9 +314,10 @@ export function stepVessels() {
 }
 function empty(v) {
   setLitres(v, 0);
-  v.slop = v.brim = v.powder.coffee = v.powder.tea = 0;
+  v.slop = v.brim = 0;
+  v.powder = noPowder();
 }
 /** Back where it starts, it is empty. */
-export function emptyRespawned(prop) {
-  worldState.vessels.forEach(function (v) { if (v.prop === prop) { empty(v); v.wasGoing = null; } });
-}
+listen("respawn", function (e) {
+  worldState.vessels.forEach(function (v) { if (v.prop === e.prop) { empty(v); v.wasGoing = null; } });
+});

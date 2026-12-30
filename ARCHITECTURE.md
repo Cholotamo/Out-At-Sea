@@ -38,7 +38,7 @@ grep -A6 '@module' src/physics/*.js
 - What is so for a while is a field in `state/`; whoever minds looks at it (audio watches holds, latches, spills and flames this way).
 - What just happened is told with `tell()` and heard with `listen()`, at once and in order; the list is the header of `state/events.js`.
 - `physics/`, `interaction/` and `player/` never import `audio/`, and `audio/` never asks a thing for its name; `test:parity` checks both.
-- What a thing is, sounds like and does with others is data it brings along: its tuning (`registerProp()`), its row in `config/fixtures.js`.
+- What a thing is, sounds like and does with others is data it brings along: its tuning (`registerProp()`: `sound`, `material`, `use`, `douse`, `pocketsFrom`, `comesBack`), its row in `config/fixtures.js`.
 
 ## Boot order (`src/main.js`)
 
@@ -91,7 +91,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Pillow (floppy) | `physics/floppy.js` | cabin-design |
 | Drawers | `config/drawers.js`, `world/drawers.js`, `physics/drawers.js`, `physics/jointForces.js` | drawers-design |
 | Adding a door, hatch, drawer, wheel or lever | `config/fixtures.js`, `defineConstrained()` in `world/interactables.js` | |
-| Use: a tap on what is held | `interaction/use.js`, `input/touchGestures.js`, `input/keyboard.js` | drawers-design |
+| Use: a tap on what is held (`use` in its tuning) | `interaction/use.js`, `input/touchGestures.js`, `input/keyboard.js` | drawers-design |
 | Lantern: held, hung, its oil and flame | `config/lantern.js`, `world/props.js`, `physics/fire.js`, `physics/magnets.js` | drawers-design |
 | Lamplight, dotted shadow edges, shadow quality | `render/lampLight.js`, `config/lantern.js` | drawers-design |
 | Tool in the hand drawn to its place | `config/drawing.js`, `physics/drawing.js` | special-interactions |

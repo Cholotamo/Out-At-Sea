@@ -13,10 +13,10 @@
  * - `splash`: a loose thing fell in the sea: { prop, speed, at }.
  * - `sound`: something small that is only heard: { name: a row of config/oneShots.js, at, strength, prop }.
  * - `page`: a page of the notebook: { how: "open", "turn" or "drop" }.
- * - `respawned`: { prop } was put back where it started.
+ * - `respawn`: { prop } is about to be put back where it starts. Whoever keeps something about it forgets it.
  */
 
-var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], respawned: [] };
+var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], respawn: [] };
 
 export function listen(what, then) { listeners[what].push(then); }
 
