@@ -2,22 +2,25 @@
  * @module physics/vessels
  * What holds water: the kettle, the mug and the bucket, each an entry of `worldState.vessels`. Water leaves one over its rim, tilted
  * or knocked, or brim-full, and falls straight down as a stream (`pourInto`): into the open vessel under it, or onto the boat as
- * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat, its colour and any powder along, and weighs. Powder in hot water makes coffee or tea of it. No fluid is simulated: a vessel
+ * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat, its colour and any powder along, and weighs. Powder in hot water makes coffee or tea of it. What runs over
+ * at the player's mouth is drunk, without a sound. No fluid is simulated: a vessel
  * has an amount, and a stream is a line. Settings: `config/vessels.js`. Drawn by `render/vesselWater.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
+import { CATCH_UP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
+import { heldUpBy, sipLean } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
+import { mouthPos } from "../player/eyes.js";
 import { spillOnto } from "../world/puddles.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { quatOf } from "./drawing.js";
+import { holdOver, quatOf } from "./drawing.js";
 import { colour, mixInto } from "./liquids.js";
 
 var KINDS = ["coffee", "tea"];
@@ -25,7 +28,7 @@ var KINDS = ["coffee", "tea"];
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: { coffee: 0, tea: 0 }, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFall: 0, spillTo: null, runs: [], rim: new THREE.Vector3(),
+    spilling: false, spillFall: 0, spillTo: null, drunk: false, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
@@ -84,20 +87,28 @@ function toMouth(v, from) {
   off.y -= fall;
   return off.addScaledVector(up, -s.rim).length() < s.r1 ? fall : Infinity;
 }
-/** What a stream from here runs into: { vessel (null for none), fall (m) }. Loose things in the way only get wet. */
+/** Is it at the player's mouth, or does it fall past it, with the head back? */
+function toLips(from) {
+  if (player.pitch < DRINK.from) return false;
+  var off = new THREE.Vector3().copy(from).sub(mouthPos());
+  return off.y > -DRINK.near && off.y < 0.5 && Math.hypot(off.x, off.z) < DRINK.near;
+}
+/** What a stream from here runs into: { vessel (null for none), fall (m), mouth (the player's) }. Loose things in the way only get wet. */
 export function streamFrom(from, source) {
   var best = null, least = below(from, undefined, GROUPS_PROP_RIM) + 0.01;
   worldState.vessels.forEach(function (v) {
     var fall = v === source ? Infinity : toMouth(v, from);
     if (fall < least) { best = v; least = fall; }
   });
+  if (least > 0.03 && toLips(from)) return { vessel: null, mouth: true, fall: 0 };
   if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : undefined) };
   return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
 }
 /** `litres` of what `drawOff()` gives fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
 export function pourInto(from, litres, liquid, source) {
   var to = streamFrom(from, source);
-  if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
+  if (to.mouth) worldState.drinks.litres += litres;
+  else if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
   else {
     spillOnto(from, litres, liquid);
     if (source && !to.vessel && to.fall < STREAM_REACH) {
@@ -126,12 +137,17 @@ export function noteKnocks() {
 function spill(v) {
   var up = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up.y * up.y));
   var keeps = up.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up.y - s.floor) / (s.full - s.floor)));
-  if (holdForProp(v.prop) && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
+  var hold = holdForProp(v.prop), sips = !!hold && sipLean(hold) > 0.05, flow = s.flow;
+  if (sips) {
+    v.slop = 0;
+    flow = DRINK.flow[0] + (DRINK.flow[1] - DRINK.flow[0]) * Math.min(1, Math.max(0, v.litres - keeps) / s.litres / DRINK.well);
+  } else if (hold && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
   if (v.shut) { keeps = s.litres; v.slop = 0; }
   v.slop = Math.min(v.slop, v.litres);
-  var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, s.flow * PHYS_DT);
+  var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, flow * PHYS_DT);
   var spilling = out > 1e-6 || v.brim > 1e-6, ran = v.spilling;
   v.spilling = spilling;
+  v.drunk = false;
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
   if (v.litres - out < LEAST) out = v.litres;
@@ -167,6 +183,8 @@ function spill(v) {
   var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, liquid, v);
   v.spillFall = to.fall;
   v.spillTo = to.vessel;
+  v.drunk = !!to.mouth;
+  if (to.mouth && !v.litres && liquid.strength > 0.1) worldState.drinks.finished++;
 }
 /** Its water, hung like a pendulum from the middle of the vessel: `at`, how far it leans from the vessel's own up, in the world.
     `swung`: how hard the last swing was, as it turned back. For the sound; nothing is drawn or spilled by it. */
@@ -215,6 +233,9 @@ export function stepVessels() {
     if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
     if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
     if (v.shape.sloshes) swing(v);
+    // At the mouth it hangs straight, not from its handle.
+    var hold = v.prop.tuning.heldUp && holdForProp(v.prop);
+    if (hold) holdOver(v.prop, hold, 0.7 * heldUpBy(hold));
     brew(v);
     spill(v);
   });

@@ -16,6 +16,7 @@ import {
   CARRY_YAW_PAIR_LEAD,
   CONSTRAINED_DEPTH_MIN,
   CONSTRAINED_HAND_REACH_MAX,
+  DEPTH_MIN,
   HAND_REACH_MAX,
   HIP_DRIFT_LAT,
   HIP_DRIFT_START,
@@ -30,7 +31,7 @@ import { slides } from "../physics/jointForces.js";
 import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
 import { manipulationLimits } from "./clutch.js";
 import { activeHeld, holdMinDepth } from "./handHelpers.js";
-import { heldUpBy } from "./heldUp.js";
+import { heldUpBy, toMouth } from "./heldUp.js";
 
 function clamp01(t) { return Math.max(0, Math.min(1, t)); }
 function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
@@ -57,8 +58,9 @@ function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 export function handDrift(hold) {
   hold = hold || activeHeld();
   if (!hold) return { lat: 0, vert: 0 };
-  // Up before the eyes, not down at the hip.
-  if (hold.prop.tuning && hold.prop.tuning.heldUp) return { lat: 0, vert: -hold.prop.tuning.heldUp.below * heldUpBy(hold) };
+  // Up before the eyes, not down at the hip. A mug goes there first, and on to the mouth (`toMouth()`).
+  var up = hold.prop.tuning && hold.prop.tuning.heldUp;
+  if (up && !up.mouth) return { lat: 0, vert: -hold.prop.tuning.heldUp.below * heldUpBy(hold) };
   // Two hands carry centred: no hip drift for a
   // pair, however close it is pulled in.
   if (hold.pairPartner) return { lat: 0, vert: 0 };
@@ -74,7 +76,7 @@ export function handDrift(hold) {
       vert: -0.18 * cSmooth * 0.5
     };
   }
-  var minD = holdMinDepth(hold.prop);
+  var minD = up ? DEPTH_MIN : holdMinDepth(hold.prop);
   var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
   t = Math.max(0, Math.min(1, t));
   var smooth = t * t * (3 - 2 * t);
@@ -105,7 +107,9 @@ export function handAim(hold) {
   var camRight = new THREE.Vector3(
     Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tiltQ);
   var camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
-  var reach = hold.depth, level = 0, away = player.yaw;
+  var up = hold.prop.tuning && hold.prop.tuning.heldUp;
+  // A mug only comes nearer than other small things to be at the mouth.
+  var reach = up && up.mouth ? Math.max(DEPTH_MIN, hold.depth) : hold.depth, level = 0, away = player.yaw;
   if (hold.prop.kind === "constrained" && slides(hold.prop)) {
     // Pulled level. Along the look, down at a low drawer, the hand would mostly rise.
     reach = hold.reach;
@@ -121,6 +125,7 @@ export function handAim(hold) {
     .addScaledVector(new THREE.Vector3(-Math.sin(away), 0, -Math.cos(away)), level)
     .addScaledVector(camRight, effLat)
     .addScaledVector(camUp, effVert);
+  toMouth(hold, target, camRight, camUp);
   // A pair's centre rides that target (centred, in
   // the manipulation area, at the shared depth);
   // each hand aims at its own grip offset from

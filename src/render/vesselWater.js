@@ -167,6 +167,6 @@ export function updateVessels() {
     showSurface(v, d.surface);
     if (d.run) showRun(v, d.run);
     dyeStream(d.stream, v);
-    showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
+    showStream(d.stream, v.spilling && !v.drunk && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
   });
 }

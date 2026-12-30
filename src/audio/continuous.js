@@ -516,7 +516,7 @@ function updateWaterSounds(dt, activeLabels) {
   // The fuller, the higher.
   drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], tap.into ? fullness(tap.into) : 0), there);
   // One voice for all that spills: the widest stream.
-  var from = worldState.vessels.reduce(function (a, v) { return v.spilling && (!a || v.shape.flow > a.shape.flow) ? v : a; }, null);
+  var from = worldState.vessels.reduce(function (a, v) { return v.spilling && !v.drunk && (!a || v.shape.flow > a.shape.flow) ? v : a; }, null);
   if (!from && kettle.pour.on) from = kettle;
   var to = from && (from === kettle && kettle.pour.on ? kettle.pour.to : from.spillTo), fm = from && from.prop.audioMotion;
   drive("spill", "pour", from ? KETTLE_POUR_GAIN : 0, from ? SPILL_RATE - 0.12 * from.shape.flow + (to ? 0.3 * fullness(to) : 0) : SPILL_RATE,

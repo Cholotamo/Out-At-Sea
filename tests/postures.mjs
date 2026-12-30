@@ -46,16 +46,17 @@ function installPostures() {
     if (P.sit.phase) { k.stick(0, -1); k.run(1200); k.stick(0, 0); k.run(500); }
     t.props.forEach((p) => p.body && t.respawnProp(p)); shut(); t.setActiveHand(side);
   }
-  /** Watches the hand for `ms`: nearest the face, frames in the trunk, longest move in a frame, longest arm, and the thing in its hand. */
-  function watchHand(ms, on, each) {
+  /** Watches the hand for `ms`: nearest the face, frames in the trunk, longest move in a frame, longest arm, and the thing in its hand. `first`: what is done before that, watched too. */
+  function watchHand(ms, on, each, first) {
     const o = { face: 9, trunk: 0, leap: 0, arm: 0, off: 0 }; let was = null;
-    k.run(ms, () => {
+    const see = () => {
       if (!on()) return;
       const at = world(hand.at), q = local(at, L.chest), hip = local(at, L.pelvis);
       o.face = Math.min(o.face, at.distanceTo(face())); o.arm = Math.max(o.arm, hand.at.distanceTo(hand.shoulder));
       if (Math.abs(q.x) < 0.16 && Math.abs(q.z) < 0.09 && q.y > 0 && q.y < 0.4 || Math.abs(hip.x) < 0.13 && Math.abs(hip.z) < 0.09 && Math.abs(hip.y) < 0.1) o.trunk++;
       if (was) o.leap = Math.max(o.leap, at.distanceTo(was)); was = at; if (each) each(o);
-    });
+    };
+    if (first) first(see); k.run(ms, see);
     return o;
   }
   const onSide = (v) => [v.x * side, v.y, v.z];
@@ -92,7 +93,8 @@ function installPostures() {
     compass: () => close('compass'), book: () => close('notebook'), lighter: () => close('lighter'),
     writing() { if (t.getHands()[-side]) return { skip: true }; k.give('pen', -side, 0.4); return close('notebook'); },
     throw() {
-      k.give('mug', side, 0.62); k.run(300); k.pinch(110, 250, true); k.pinch(-190, 120); return { ...watchHand(700, () => true), lost: false };
+      k.give('mug', side, 0.62); k.run(300); k.pinch(110, 250, true); // The whole swing: its fastest frame is the one it lets go in, or the next.
+      return { ...watchHand(700, () => true, null, (see) => k.pinch(-190, 120, false, see)), lost: false, swing: true };
     },
   };
   /** Everything aboard that can be carried about, as the game lists it, so that a new thing is tried without a word here. */
@@ -188,7 +190,8 @@ async function boot() {
 }
 
 /** In cm; `leap` times what it is standing level. */
-const LIMITS = { hip: 6, face: 15, trunk: 2, leap: 1.8, gap: 20, far: 5, aside: 12, elbow: 0.2, across: ACROSS };
+/** `swing`: a hand goes with what it throws, at 9 m/s, 15 cm in a frame. */
+const LIMITS = { swing: 0.18, hip: 6, face: 15, trunk: 2, leap: 1.8, gap: 20, far: 5, aside: 12, elbow: 0.2, across: ACROSS };
 /** On the way, in m; `across`: an upper arm further across the chest than its hand. */
 const MOVING = { across: -0.2, behind: 3, trunk: 5, head: 0.13, arm: 1, face: 0.08, cross: 3, elbow: 0.2, hand: 0.2 };
 /**
@@ -223,7 +226,7 @@ function judge(a, p, r, ref, but) {
   if (cm(off) > LIMITS.hip) bad.push(`pocket ${cm(off)} cm off the hip (${r.hip.map((v, i) => cm(v - ref.hip[i]))})`);
   if (cm(Math.min(r.face, r.thing || 9)) < M.face) bad.push(`${cm(Math.min(r.face, r.thing || 9))} cm from the face`);
   if (r.trunk > M.trunk) bad.push(`hand in the trunk for ${r.trunk} frames`);
-  if (r.leap > Math.max(0.05, ref.leap * LIMITS.leap)) bad.push(`hand leaps ${cm(r.leap)} cm in a frame, ${cm(ref.leap)} standing`);
+  if (r.leap > (r.swing ? LIMITS.swing : Math.max(0.05, ref.leap * LIMITS.leap))) bad.push(`hand leaps ${cm(r.leap)} cm in a frame, ${cm(ref.leap)} standing`);
   if (table) console.log(`       hip ${cm(off)} face ${cm(r.face)} thing ${cm(r.thing || 0)} trunk ${r.trunk} leap ${cm(r.leap)} arm ${cm(r.arm)} off ${cm(r.off)}${r.gap ? ` gap ${cm(r.gap)} seen ${cm(r.far)}/${r.aside.toFixed()} elbow ${(r.elbow || 0).toFixed(2)}` : ''}${r.arms ? ` arms ${r.arms.map((u) => u.map((v) => v.toFixed(1))).join(' ')}` : ''}`);
   return bad;
 }

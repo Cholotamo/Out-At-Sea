@@ -49,3 +49,10 @@ export function drawTo(prop, body, hold, via, amount) {
     .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
     prop.body.translation(), true);
 }
+
+/** The hand has it by the handle, off its middle, and so turns it as it lifts: take that turning out. */
+export function holdOver(prop, hold, share) {
+  var arm = hold.local.clone().applyQuaternion(quatOf(prop.body)), t = prop.body.translation();
+  var pull = new THREE.Vector3().copy(handPlace(hold)).sub(arm).sub(t).multiplyScalar(HAND_SPRING).add(new THREE.Vector3(0, 9.81 * (1 - (prop.tuning.gravityComp || 0)), 0));
+  prop.body.addTorque(arm.cross(pull).multiplyScalar(-prop.mass * share), true);
+}

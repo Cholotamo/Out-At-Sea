@@ -145,7 +145,7 @@ function buildMug() {
   var g = new THREE.Group();
   function ring(r, tube, y) {
     return [new THREE.TorusGeometry(r, tube, 4, segs),
-      new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, y, 0)];
+      new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / segs)).setPosition(0, y, 0)];   // its corners on those of the wall
   }
   var at = new THREE.Matrix4();
   part(g, mergeGeos([
@@ -166,8 +166,9 @@ function buildMug() {
   addVessel(registerProp("mug", g, new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z), MUG_SPAWN.yaw, M.mass,
     [enamelMat, rimMat, insideMat],
     smallTinTuning(M, {
-      // Held by the handle and kept level, whatever was tapped.
+      // Held by the handle and kept level, whatever was tapped; pulled right in it is at the mouth.
       holdClass: "gripped-tool", gravityComp: 0.92,
+      minDepth: 0.2, heldUp: { from: 0.37, slack: 0.02, below: 0.08, as: 0.6, mouth: { r: M.r, y: h } },
       grip: {
         zoneMin: -M.r - 0.022, zoneMax: -M.r - 0.022, across: 0,
         servoKp: 0.75, servoKd: 0.06, servoCap: 1.2,

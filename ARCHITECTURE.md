@@ -94,7 +94,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/liquids.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
-| Compass; held up before the eyes | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design |
+| Compass; held up before the eyes; drinking | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design, galley-design |
 | Reading, zoom, turning pages | `interaction/reading.js`, `input/bookInput.js`, `world/notebook.js`, `render/bookPages.js`, `config/book.js` | book-design |
 | Writing, drawing, ink, the pad, the pen | `interaction/writing.js`, `interaction/scribbleLines.js`, `interaction/ink.js`, `render/writingPad.js`, `interaction/penOnPage.js`, `input/bookInput.js`, `config/pen.js` | book-design |
 | Where the eyes are, which way they look; camera; neck | `player/eyes.js`; `player/neck.js`; `config/boat.js` (`EYE`) | player-figure |

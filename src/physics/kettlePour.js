@@ -14,10 +14,8 @@ import { KETTLE } from "../config/water.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { handPlace } from "../interaction/handPlace.js";
 import { pocketHas } from "../interaction/pocket.js";
-import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
-import { HAND_SPRING } from "./handPhysics.js";
+import { drawAt, drawTo, handOff, holdOver, quatOf } from "./drawing.js";
 import { drawOff, fullness, pourInto, setLitres, streamFrom } from "./vessels.js";
 
 var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
@@ -50,13 +48,6 @@ function pose(kettle, mug, hold) {
   rest.y += P.over + P.lift - KETTLE.spout.y;
   rest.add(hold.local).sub(hold.local.clone().applyQuaternion(quatOf(kettle.prop.body)));
   return { middle: middle, via: via, rest: rest, low: low, quat: quat };
-}
-
-/** The hand has it by the handle, off its middle, and so turns it as it lifts: take that turning out. */
-function holdOver(prop, hold, share) {
-  var arm = hold.local.clone().applyQuaternion(quatOf(prop.body)), t = prop.body.translation();
-  var pull = new THREE.Vector3().copy(handPlace(hold)).sub(arm).sub(t).multiplyScalar(HAND_SPRING).add(new THREE.Vector3(0, 9.81 * (1 - (prop.tuning.gravityComp || 0)), 0));
-  prop.body.addTorque(arm.cross(pull).multiplyScalar(-prop.mass * share), true);
 }
 
 /** Once per substep, after the hands' forces. Returns how much of the kettle the mug has, 0..1. */

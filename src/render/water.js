@@ -10,6 +10,8 @@ import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { boatLocalToWorldPoint } from "../physics/boatPhysics.js";
+import { holdForProp } from "../interaction/handHelpers.js";
+import { heldUpBy } from "../interaction/heldUp.js";
 import { levelIn } from "../physics/vessels.js";
 import { buildPuffs } from "./puffs.js";
 import { buildStream, dyeStream, showStream, unseen } from "./vesselWater.js";
@@ -32,7 +34,8 @@ function showMugSteam(steam, dt) {
   var mug = worldState.vessels.find(function (v) { return v.prop.name === "mug"; }), g = mug.prop.group, u = steam.material.uniforms;
   steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g.visible;
   if (!steam.visible) return;
-  u.uAmount.value = 0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM);
+  var hold = holdForProp(mug.prop);
+  u.uAmount.value = (hold ? 1 - 0.6 * heldUpBy(hold) : 1) * (0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM));   // close to the eyes it would hide the room
   u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 1);
   steam.position.set(0, levelIn(mug), 0).applyQuaternion(g.quaternion).add(g.position);
 }

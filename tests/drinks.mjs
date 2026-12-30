@@ -2,6 +2,7 @@
  * Coffee and tea (docs/galley-design.md): powder in hot water colours it, in either order, in cold not until it is hot; two scoops
  * are stronger than one; it mixes by amount in any vessel and in a puddle, and none of the colour is lost on the way. The tins: one
  * scoop each time either is held to the mug, on the counter or in the other hand, dry or with water in it, and it is not knocked over.
+ * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -76,6 +77,31 @@ try {
   console.log('[PASS] One scoop each time a tin comes to the mug, in either hand');
   assert.ok(s.both.every((o) => o.one > 0.99 && o.one < 1.01 && o.up > 0.9 && o.held), `the mug in the other hand ${JSON.stringify(s.both)}`);
   console.log('[PASS] And with the mug in the other hand');
+
+  // 5. Drinking, in either hand.
+  const d = await page.evaluate(() => {
+    const { t, step, stand, take, drop, place, press, V } = window.game, M = t.vessels.find((v) => v.prop.name === 'mug'), P = t.player, root = t.sceneState.boatRoot;
+    const wet = () => t.puddles.reduce((a, p) => a + p.wet, 0), look = (to) => { while (Math.abs(to - P.pitch) > 1e-3) { P.pitch += Math.max(-0.03, Math.min(0.03, to - P.pitch)); step(1); } };
+    const tilt = () => { const u = new V(0, 1, 0).applyQuaternion(M.prop.group.quaternion); return Math.acos(Math.min(1, u.y)); };
+    return [1, -1].map((side) => {
+      const o = { side }; drop(); t.puddles.forEach((p) => { p.wet = 0; }); stand(0.2, 3.2, 0, 0);
+      place(M.prop, ...root.localToWorld(new V(0.2, 2.9, 2.65)).toArray()); take(M.prop, M.prop.body.translation(), side); t.setLitres(M, 0.4); M.strength = 1; M.color = [0.1, 0.05, 0.02]; t.setHeldDepthTarget(0.55); step(60);
+      const at0 = { ...t.drinks }, drunk = () => t.drinks.litres - at0.litres;
+      look(1.2); step(120); o.heldOut = [M.litres, drunk()]; look(0);
+      t.setHeldDepthTarget(0.2); step(90); o.level = [M.litres, tilt()];
+      press('w', 60); press('s', 60); look(-0.8); step(60); look(0.1); step(60); o.walked = M.litres; look(0);
+      look(0.45); step(300); const a = M.litres; step(120); o.little = [a, a - M.litres];
+      look(0.75); const b = M.litres; step(60); o.more = b - M.litres; look(0); const c = M.litres; step(60); o.stops = c - M.litres;
+      look(1.3); let i = 0; while (M.litres && i++ < 1500) step(1); o.emptied = i; look(0); step(30);
+      return { ...o, left: M.litres, drunk: drunk(), finished: t.drinks.finished - at0.finished, wet: wet(), held: !!t.holdForProp(M.prop) };
+    });
+  });
+  for (const o of d) {
+    assert.ok(o.heldOut[0] === 0.4 && o.heldOut[1] === 0 && o.level[0] === 0.4 && o.level[1] < 0.06 && o.walked === 0.4, `nothing by itself ${JSON.stringify(o)}`);
+    assert.ok(o.little[0] > 0.2 && o.little[0] < 0.39 && o.little[1] < 0.01 && o.more > 0.015 && o.stops === 0, `a little up is a sip, further up more ${JSON.stringify(o)}`);
+    assert.ok(o.left === 0 && o.emptied < 900 && near(o.drunk, 0.4, 1e-6) && o.finished === 1 && o.wet === 0 && o.held, `all of it drunk ${JSON.stringify(o)}`);
+  }
+  console.log('[PASS] Pulled right in, looking up drinks it, in either hand; none is spilled');
   assert.deepEqual(errors, []);
   console.log('ALL DRINK CHECKS PASSED!');
 } finally { await browser.close(); }

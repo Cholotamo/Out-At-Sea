@@ -90,11 +90,11 @@ export function installKit() {
   /** Both fingers of a pair tap, or of a pinch, a little above the middle. */
   const pairTap = (x, y = 0.3 * H) => { for (let i = 0; i < 2; i++) { down('a', x - 35, y); down('b', x + 35, y); run(70); up('a'); up('b'); run(110); } };
   const hand = (side) => pairTap(side < 0 ? 0.2 * W : 0.8 * W, 0.12 * H);
-  /** Two fingers, `px` further apart (pulls in) or closer (pushes off) over `ms`; `keep` leaves them down. */
-  function pinch(px, ms, keep) {
+  /** Two fingers, `px` further apart (pulls in) or closer (pushes off) over `ms`; `keep` leaves them down, `each` sees every frame. */
+  function pinch(px, ms, keep, each) {
     const y = 0.22 * H, m = W / 2, from = on.a ? on.b.x - on.a.x : px > 0 ? 60 : 60 - px;
     if (!on.a) { down('a', m - from / 2, y); down('b', m + from / 2, y); }
-    run(ms, (u) => { const g = from + px * u; move('a', m - g / 2, y); move('b', m + g / 2, y); });
+    run(ms, (u) => { const g = from + px * u; move('a', m - g / 2, y); move('b', m + g / 2, y); if (each) each(); });
     if (!keep) { up('a'); up('b'); }
   }
   /** One finger drags the view to `yaw`, `pitch` over `ms`. */

@@ -34,6 +34,13 @@ export var STREAM = { rings: 16, leaves: 0.5, gapS: 0.05, keepS: 1.2 };
 /** The stream is followed this far down. */
 export var STREAM_REACH = 3;
 
+/**
+ * Drinking (`interaction/heldUp.js`, `physics/vessels.js`): held up to the mouth, the mug leans with the look. `down`, `ahead`: the mouth from the
+ * eyes, m, along the head; `before`: m in front of it while level, so that you see into it; `from`: rad of looking up that do nothing; `by`: rad it leans for each beyond that, `most` in all; `feet`: looking down between these it comes away; `near`: m from the mouth
+ * that water still reaches it; `flow`: l/s, barely running over and well over; `well`: that is so much of a full mug too much for how it leans.
+ */
+export var DRINK = { down: 0.08, ahead: 0.065, before: 0.06, from: 0.12, by: 1.3, most: 1.6, feet: [-1.25, -0.8], near: 0.05, flow: [0.02, 0.075], well: 0.4 };
+
 /** The kettle over the mug (`physics/kettlePour.js`). How near the hand must be: `DRAW`, config/drawing.js, over `near`. */
 export var KETTLE_POUR = {
   flow: 0.16,               // l/s: a mug in 2.5 s

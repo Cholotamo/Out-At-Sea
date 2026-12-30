@@ -12,6 +12,7 @@
 import { THREE } from "../lib/three.js";
 import { EYE } from "../config/boat.js";
 import { CAMERA_TILT_FOLLOW } from "../config/sea.js";
+import { DRINK } from "../config/vessels.js";
 import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { sceneState } from "../state/scene.js";
@@ -60,6 +61,11 @@ export function eyeHeight() { return EYE + offset().y; }
 export function eyesAboard(upright) {
   var o = upright ? neckAboard(neckSwing()) : offset();
   return { x: player.x + o.x, y: player.feetY + EYE + o.y, z: player.z + o.z };
+}
+
+/** The mouth in the world, or so many m in front of it: it goes with the head. */
+export function mouthPos(before) {
+  return eyePos().add(new THREE.Vector3(0, -DRINK.down, -DRINK.ahead - (before || 0)).applyQuaternion(cameraOrientationQuat()));
 }
 
 /* ----- Since a door or drawer was taken ----- */

@@ -1,8 +1,8 @@
 # The galley
 
 The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0), **sink, tap and
-kettle** (from v0.42.0). The hot drink (versions 1 to 3
-below) is settled in detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
+kettle** (from v0.42.0), **coffee, tea and drinking** (from v0.48.0; no sound yet for the powder).
+The rest is agreed only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
 
@@ -88,7 +88,12 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   kettle does, and gives another only once the hand has moved off and come back. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
   there, and refusing a second scoop.
 - **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.
-- Pulled right in, a filled mug comes to the mouth and tilts for a sip; held there, more, about five in all. Pushed away, it stops.
+- **Drinking** (from v0.50.0) is no animation of its own. Pulled right in, the mug comes to the mouth and stays level there, handle to the hand's side, so that you see into it.
+  Looking up leans it, and what runs over its lip is drunk: a little up is a sip, further up more, all the way back empties it. Looking level again stops it.
+  Glancing up a little, walking, or looking up with the mug held out drinks nothing. Looking down at the feet, or with a compass or book up in the other hand, it comes away from the mouth.
+- Plain water can be drunk too, and hot drinks do no harm.
+- **The player is silent**: no sip, swallow or breath. A finished drink is just an empty mug. How many coffees and teas were finished is counted, not shown.
+- Turned down: about five fixed sips that tilt the mug by themselves.
 - The mug starts on the counter, the two tins by the wall there until there are cupboards. The lighter stays in the top drawer.
 
 ## Sounds
