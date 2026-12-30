@@ -4,6 +4,9 @@ Ideas already agreed in part. Nothing here is in the game, and nothing is built 
 
 - **Drawers and cupboards:** the galley counter's cupboards (hinged doors), then the bunk's drawers. A stove and kettle on the counter.
 - **Books:** saving the notebook, and printed books: [book-design.md](book-design.md).
+- **Writing, small and optional** (from a review, 2026-12-30): draw again only the page that changed, not both (`markOn`; measure first); see
+  whether a scribble blinks off for one frame when the pen is lost (from reading the code only); a test that the pad's shape in
+  `src/styles.css` fits `CELL` in `src/config/pen.js`; one way to say where on the open book, as it is counted from the middle in `src/input/bookInput.js` and from the top in `src/interaction/ink.js`.
 - **NPC:** paused: [npc.md](npc.md).
 
 ## Wet cloth (design only, agreed 2026-12-24)
