@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { smooth, wrap } from "../lib/maths.js";
 import { EYE, RADIUS } from "../config/boat.js";
 import { CHAIR } from "../config/furniture.js";
@@ -17,7 +18,6 @@ import { SIT as P } from "../config/sit.js";
 import { boatState } from "../state/boat.js";
 import { handState } from "../state/hands.js";
 import { player } from "../state/player.js";
-import { notifyPropImpact } from "../audio/impacts.js";
 import { clampDepth, heldGrabWorld, holdForProp, holdList } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { eyePos } from "./eyes.js";
@@ -55,7 +55,7 @@ export function sitDown(hold) {
   if (!plan) {   // no room: a short tug and a knock
     var away = boatLocalToWorldDir({ x: player.x - pose.x, y: 0, z: player.z - pose.z }).setY(0).normalize().multiplyScalar(0.7 * chair.mass);
     chair.body.applyImpulse(away, true);
-    notifyPropImpact({ propA: chair, propB: null, surfaceMaterial: "wood", impactSpeed: 1.2, localX: pose.x, localZ: pose.z, localY: pose.y, force: true });
+    tell("knock", { propA: chair, propB: null, surfaceMaterial: "wood", impactSpeed: 1.2, localX: pose.x, localZ: pose.z, localY: pose.y, force: true });
     return;
   }
   var dx = player.x - pose.x, dz = player.z - pose.z, swing = wrap(plan.seat.yaw + Math.PI - (player.yaw - boatState.yaw));

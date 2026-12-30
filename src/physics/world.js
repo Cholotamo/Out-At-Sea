@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { PROP_SOUNDS } from "../config/propSounds.js";
 import { quatOf } from "../lib/pose.js";
 import { smooth } from "../lib/maths.js";
@@ -102,15 +103,8 @@ import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./m
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
 import {
   BUCKET_TIP_UP_HIGH,
-  BUCKET_TIP_UP_LOW,
-  IMPACT_SETTLE_GRACE_MS
+  BUCKET_TIP_UP_LOW
 } from "../config/audio.js";
-import {
-  notifyJointSlam,
-  notifyPropImpact,
-  resetPropImpactCooldown,
-  setImpactSettleGrace
-} from "../audio/impacts.js";
 
 var _amQuat = new THREE.Quaternion();
 var _amInvBoatQuat = new THREE.Quaternion();
@@ -527,7 +521,7 @@ function setupPhysics() {
   initFigure();
   initMagnets();
   initBoatPhysics();
-  setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
+  tell("afloat");
   physicsState.ready = true;
 }
 
@@ -632,8 +626,7 @@ function respawnOne(prop) {
     prop.audioMotion.localZ = prop.spawn.z;
     prop.audioMotion.isHeld = false;
   }
-  resetPropImpactCooldown(prop);
-  setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
+  tell("respawned", { prop: prop });
   snapshotProp(prop, true);
 }
 
@@ -1009,7 +1002,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         for (var hi = 0; hi < hitKeys.length; hi++) {
           var hit = stepHits[hitKeys[hi]];
           var localHit = boatWorldToLocalPoint(hit.propA.body.translation());
-          notifyPropImpact({
+          tell("knock", {
             propA: hit.propA,
             propB: hit.propB,
             surfaceMaterial: hit.surfaceMaterial,
@@ -1029,11 +1022,9 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         var omega = jointOmega(item);
         var preOmega = item.prevJointOmega || 0;
         if (theta <= slam.near && preOmega < -slam.from && omega > preOmega * 0.45) {
-          var closeLocal = boatWorldToLocalPoint(item.body.translation());
-          notifyJointSlam(item, "close", Math.abs(preOmega), closeLocal.x, closeLocal.z);
+          tell("slam", { item: item, end: "close", speed: Math.abs(preOmega), at: boatWorldToLocalPoint(item.body.translation()) });
         } else if (theta >= item.joint.limits[1] - slam.open.near && preOmega > slam.open.from && omega < preOmega * 0.45) {
-          var openLocal = boatWorldToLocalPoint(item.body.translation());
-          notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
+          tell("slam", { item: item, end: "open", speed: Math.abs(preOmega), at: boatWorldToLocalPoint(item.body.translation()) });
         }
       });
       updateAudioMotion();

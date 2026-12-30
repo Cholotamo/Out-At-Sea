@@ -10,6 +10,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clamp01 } from "../lib/maths.js";
+import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import {
   HOOK_CATCH_DIST,
@@ -26,7 +28,6 @@ import { PHYS_DT } from "../config/interaction.js";
 import { GROUPS_CONSTRAINED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { notifyMagnetClick, notifyMagnetRattle } from "../audio/index.js";
 import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld,
@@ -81,9 +82,8 @@ function setConnected(m, on) {
     if (spec.foot) m.prop.colliders[i].setFriction(grip);
   });
   if (on) {
-    var at = boatWorldToLocalPoint(m.prop.body.translation());
     m.lastOmega = 0;
-    notifyMagnetClick(m.prop, at.x, at.z);
+    tell("sound", { name: "magnet", prop: m.prop, at: boatWorldToLocalPoint(m.prop.body.translation()) });
   }
 }
 
@@ -199,8 +199,7 @@ function applyHook(m) {
   m.reach = 1 - (dist / cfg.draw.range) * (dist / cfg.draw.range);
   if (dist < HOOK_CATCH_DIST) {
     hangUp(m.prop);
-    var at = boatWorldToLocalPoint(body.translation());
-    notifyMagnetClick(m.prop, at.x, at.z);
+    tell("sound", { name: "magnet", prop: m.prop, at: boatWorldToLocalPoint(body.translation()) });
     return;
   }
   body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
@@ -213,8 +212,7 @@ function updateRattle(m) {
   if (m.connected && holdForProp(m.fixture) && m.rattleIn <= 0 &&
       Math.abs(omega - m.lastOmega) > MAGNET_RATTLE_OMEGA) {
     m.rattleIn = MAGNET_RATTLE_GAP_S;
-    var at = boatWorldToLocalPoint(m.prop.body.translation());
-    notifyMagnetRattle(m.prop, Math.abs(omega - m.lastOmega), at.x, at.z);
+    tell("sound", { name: "rattle", prop: m.prop, strength: clamp01(0.1 + Math.abs(omega - m.lastOmega) * 0.35), at: boatWorldToLocalPoint(m.prop.body.translation()) });
   }
   m.lastOmega = omega;
 }

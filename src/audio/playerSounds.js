@@ -14,6 +14,7 @@
  * `player/movement.js`, keeping the module graph acyclic.
  */
 
+import { listen } from "../state/events.js";
 import stepWood01Url from "../assets/sounds/player/footsteps_wood_01.mp3";
 import stepWood02Url from "../assets/sounds/player/footsteps_wood_02.mp3";
 import stepWood03Url from "../assets/sounds/player/footsteps_wood_03.mp3";
@@ -136,7 +137,7 @@ function playClip(bufferKey, clipKey, rmsLevel, opts) {
 }
 
 /** `kind`: "open", "turn" a page or let it "drop" back. Shutting it is a thump (impacts.js). */
-export function playBookSound(kind) {
+function playBookSound(kind) {
   var ps = audioState.player, sound = BOOK_SOUNDS[kind];
   if (!audioState.started || !audioState.playerBuffersReady) return;
   var key = CLIPS.page.keys[pickVariant("page", CLIPS.page.keys)];
@@ -267,3 +268,5 @@ export function updatePlayerSounds(dt) {
   updateSitting(ready);
   updateLatches(ready);
 }
+
+listen("page", function (e) { playBookSound(e.how); });

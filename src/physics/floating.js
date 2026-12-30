@@ -6,12 +6,12 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { levelIn } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { CATCH_UP, DIP } from "../config/vessels.js";
 import { FLOAT, LOST, MATERIALS, SEA_DENSITY } from "../config/floating.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { notifyWaterSplash } from "../audio/impacts.js";
 import { heldAsWhole, holdForProp } from "../interaction/handHelpers.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { boatState } from "../state/boat.js";
@@ -173,7 +173,7 @@ export function floatProp(prop) {
     if (!share && !inside) return;
     prop.inWater = true;
     var aboard = boatWorldToLocalPoint(from);
-    if (!inside) notifyWaterSplash(prop, Math.abs(going.y) + 0.35 * Math.hypot(going.x, going.z), aboard.x, aboard.z);
+    if (!inside) tell("splash", { prop: prop, speed: Math.abs(going.y) + 0.35 * Math.hypot(going.x, going.z), at: aboard });
   }
   prop.sunkTimer = share > 0.999 && !inside ? prop.sunkTimer + PHYS_DT : 0;
   // Something in several parts does not vanish from a hand that has hold of another one.

@@ -30,16 +30,8 @@ import {
 } from "./boatCreaks.js";
 import {
   notifyJointSlam,
-  notifyCompassLid,
-  notifyBurnerCatch,
-  notifyLidRattle,
-  notifyTapLever,
-  notifyLighterClick,
-  notifyMagnetClick,
-  notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
-  notifyBookShut,
   resetImpactState,
   startImpacts,
   updateImpacts
@@ -52,7 +44,7 @@ import {
   stopAllContinuousVoices,
   updateContinuous
 } from "./continuous.js";
-import { playBookSound, startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
+import { startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
 export {
@@ -61,17 +53,8 @@ export {
   startGullCall,
   notifyDeckPropLanding,
   notifyJointSlam,
-  notifyCompassLid,
-  notifyBurnerCatch,
-  notifyLidRattle,
-  notifyTapLever,
-  notifyLighterClick,
-  notifyMagnetClick,
-  notifyMagnetRattle,
   notifyPropImpact,
   notifyWaterSplash,
-  notifyBookShut,
-  playBookSound,
   resetCreakCooldowns,
   resetImpactState,
   setAudioMuted,

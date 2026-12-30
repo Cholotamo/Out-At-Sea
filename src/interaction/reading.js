@@ -13,6 +13,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { smooth } from "../lib/maths.js";
 import { RT_H } from "../config/boat.js";
 import { BOOK_PINCH, LINE, PAGE, PAGE_TURN, READING } from "../config/book.js";
@@ -24,7 +25,6 @@ import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { notifyBookShut, playBookSound } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { pagePicture } from "../render/bookPages.js";
 import { bendPage } from "../world/notebook.js";
@@ -59,7 +59,7 @@ function open(book, hold) {
   // How it got here is no wind-up for a throw.
   hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
   giveScreenToBook();
-  playBookSound("open");
+  tell("page", { how: "open" });
 }
 function close(book) {
   book.reading = false;
@@ -67,7 +67,7 @@ function close(book) {
   book.turning = [];
   giveScreenBack();
   var at = boatWorldToLocalPoint(book.prop.body.translation());
-  notifyBookShut(at.x, at.z, at.y);
+  tell("sound", { name: "bookShut", at: at });
 }
 /** Into the pocket: what goes there is on its way already. */
 export function stopReading() { if (reading()) close(worldState.notebook); }
@@ -121,7 +121,7 @@ export function dropPage(sheet, speed) {
   sheet.goal = Math.abs(speed) >= PAGE_TURN.flick ? (speed < 0 ? 1 : 0) : sheet.t > 0.5 ? 1 : 0;
   sheet.v = Math.max(PAGE_TURN.fall, Math.min(PAGE_TURN.fallMost, Math.abs(speed) / (2 * PAGE.w)));
   worldState.notebook.spread = sheet.k + sheet.goal;
-  playBookSound(sheet.goal === (from > 0 ? 1 : 0) ? "turn" : "drop");
+  tell("page", { how: sheet.goal === (from > 0 ? 1 : 0) ? "turn" : "drop" });
 }
 
 function stepSheets(book, dt) {

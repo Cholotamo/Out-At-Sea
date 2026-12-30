@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import {
   JOINT_THROW_CHECK_S,
@@ -22,7 +23,6 @@ import { handState } from "../state/hands.js";
 import { clampDepth, syncPairFrom } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { eyePos } from "../player/eyes.js";
-import { notifyJointSlam } from "../audio/index.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { jointAngle, jointOmega, slides } from "./jointForces.js";
 
@@ -114,7 +114,7 @@ function endThrow(item, thrown) {
   }
   var point = grabPoint(item, hold.local), at = boatWorldToLocalPoint(point);
   item.throwBlocked = isBlocked(item, push);
-  if (item.throwBlocked) notifyJointSlam(item, "close", 1.0, at.x, at.z);
+  if (item.throwBlocked) tell("slam", { item: item, end: "close", speed: 1.0, at: at });
   if (!holding) return;
   // The hand stops with it, so repeated tries do not walk the item along.
   var bav = boatState.angVel;

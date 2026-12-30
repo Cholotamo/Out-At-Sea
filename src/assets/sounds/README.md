@@ -56,7 +56,7 @@ Cut (2026-12-28) from freesound.org 683400, `seagull1.mp3` by Joker313 (CC0), wi
 | `footsteps_metal_loud_echo_01..03.mp3` | Footsteps, loud echoing metal | one-shot variants | Interior / hold surfaces later. |
 | `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | the deck and cabin, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
 | `cloth_rustle_01.mp3` | Clothing movement | one-shot | when a tool goes into or comes out of a pocket (out pitched higher), and on sitting down and standing up; sitting down also plays the hull's deck knock, pitched up, for the chair's wood. Keep quiet. |
-| `page_turn_01..03.mp3` | A page of the notebook | one-shot variants, 0.6-0.75 s | `playerSounds.js`, `playBookSound()`: turned, falling back (softer), and slower as the book opens. Shut, it thumps like a dropped one (`notifyBookShut`). Cut from freesound.org 513779 (CC0), at 0.10, 4.50 and 8.35 s. |
+| `page_turn_01..03.mp3` | A page of the notebook | one-shot variants, 0.6-0.75 s | `playerSounds.js`, on the event `page`: turned, falling back (softer), and slower as the book opens. Shut, it thumps like a dropped one (`bookShut`). Cut from freesound.org 513779 (CC0), at 0.10, 4.50 and 8.35 s. |
 | `pen_writing.mp3` | The pen on the page | many short strokes, 6 s | `continuous.js`, voice `write`: its strokes are cut out and blended into a drag bed at load; louder the faster the finger draws. Cut from freesound.org 337087 (CC0), from 0.6 s. |
 
 ## props/
@@ -76,8 +76,8 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | wrench, tins and the notebook on all surfaces; blended into a drag bed like the others. |
 | `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the only sliding sound of the pillow and the figure. |
 | `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. The notebook landing on anything (`1.35x`). |
-| `lighter_click_01..03.mp3` | Flip lighter's lid and wheel | one-shot variants, 0.1 s | The lighter opening, striking and shutting, its only sound (`impacts.js`, `notifyLighterClick`). At `0.72x`, the compass's lid (`notifyCompassLid`). Cut from freesound.org 850369 (CC0), at 0.51, 2.85 and 5.17 s. Knocked, the lighter uses the small metal clanks at `1.34x`. |
-| `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`notifyGlassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
+| `lighter_click_01..03.mp3` | Flip lighter's lid and wheel | one-shot variants, 0.1 s | The lighter opening, striking and shutting, its only sound (`lighter` in `config/oneShots.js`). At `0.72x`, the compass's lid (`compassLid`). Cut from freesound.org 850369 (CC0), at 0.51, 2.85 and 5.17 s. Knocked, the lighter uses the small metal clanks at `1.34x`. |
+| `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`glassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
 | `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |
 | `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
 | `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, water spilling from any vessel, lower from a wide one, and the kettle pouring into the mug. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
@@ -88,7 +88,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
 | `valve_wheel_loop.mp3` | The stove's red wheel turning | loop, 5.6 s | `continuous.js`: louder and a little higher the faster it turns. Cut from freesound.org 559470 (CC0), 3.2 to 8.8 s, past its one knock. |
-| `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `impacts.js` (`notifyBurnerCatch`). Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
+| `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `burner` in `config/oneShots.js`. Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
 | `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. |
 | `tap_running_loop.mp3` | The tap running into the metal sink | loop, 4.6 s | `continuous.js`, voice `tap`; softer while a kettle takes the water. Cut from freesound.org 503566 (CC0), 2 to 6.6 s, evened out. |
 | `kettle_filling_loop.mp3` | The kettle, or any vessel, filling at the tap | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |

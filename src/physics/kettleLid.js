@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { KETTLE, LID_OFF } from "../config/water.js";
@@ -13,7 +14,6 @@ import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { notifyLidRattle } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { setMotion, setPose } from "./floppy.js";
 import { snapshotProp } from "./world.js";
@@ -61,7 +61,7 @@ export function stepLid(kettle, hold, up) {
   if (kettle.lidOff === null) putOn(kettle, false);
   if (kettle.lidBack > 0) {
     kettle.lidBack = Math.max(0, kettle.lidBack - PHYS_DT / LID_OFF.back);
-    if (!kettle.lidBack) { var at = boatWorldToLocalPoint(kettle.prop.body.translation()); notifyLidRattle(at.x, at.z, at.y); }
+    if (!kettle.lidBack) tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(kettle.prop.body.translation()) });
   }
   if (hold && kettle.lidOff) putOn(kettle, true);
   if (!hold && !kettle.lidOff && (kettle.knock || up.y < LID_OFF.tilt)) comesOff(kettle, up);

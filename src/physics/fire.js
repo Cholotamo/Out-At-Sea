@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -44,7 +45,6 @@ import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { notifyBurnerCatch, notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
@@ -99,7 +99,7 @@ var PLACES = [{
     if (!stove.fuel) return;
     stove.lit = true;
     stove.litFor = 0;
-    notifyBurnerCatch(ON_RING.x, ON_RING.z, ON_RING.y);
+    tell("sound", { name: "burner", at: ON_RING });
   }
 }];
 function pointOn(body, p) {
@@ -107,8 +107,7 @@ function pointOn(body, p) {
 }
 
 function click(lighter, strength) {
-  var at = boatWorldToLocalPoint(lighter.prop.body.translation());
-  notifyLighterClick(strength, at.x, at.z, at.y);
+  tell("sound", { name: "lighter", strength: strength, at: boatWorldToLocalPoint(lighter.prop.body.translation()) });
 }
 
 /** The way out from the lantern through one of its fittings, in its own space. */

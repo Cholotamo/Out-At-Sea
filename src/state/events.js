@@ -1,0 +1,26 @@
+/**
+ * @module state/events
+ * How one system tells the others what happened, without knowing who minds. `tell()` runs every listener at once, in the order
+ * they were added, before it returns, so nothing moves to a later frame. Listeners are added as their module loads.
+ * For what just happened; what is so for a while is a field of shared state, which whoever minds looks at.
+ * Places (`at`) are in boat space.
+ *
+ * - `afloat`: the bodies are made, and start to settle.
+ * - `knock`: a loose thing hit something: { propA, propB or null, surfaceMaterial if there is no propB, impactSpeed, localX, localY, localZ,
+ *   isHeldA, isHeldB, force: heard however weak or soon }.
+ * - `landed`: a loose thing came down on the deck: { prop, impulse, at }.
+ * - `slam`: a door, hatch or drawer against its stop: { item, end: "close" or "open", speed, at }.
+ * - `splash`: a loose thing fell in the sea: { prop, speed, at }.
+ * - `sound`: something small that is only heard: { name: a row of config/oneShots.js, at, strength, prop }.
+ * - `page`: a page of the notebook: { how: "open", "turn" or "drop" }.
+ * - `respawned`: { prop } was put back where it started.
+ */
+
+var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], respawned: [] };
+
+export function listen(what, then) { listeners[what].push(then); }
+
+export function tell(what, details) {
+  var all = listeners[what];
+  for (var i = 0; i < all.length; i++) all[i](details);
+}

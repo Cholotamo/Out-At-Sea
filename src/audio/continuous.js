@@ -91,7 +91,7 @@ import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { notifyGlassRoll } from "./impacts.js";
+import { playSound } from "./impacts.js";
 import { buildDragBed, cutScrapes } from "./dragBed.js";
 import {
   bakeSeamlessLoopBuffer,
@@ -515,7 +515,7 @@ export function updateContinuous(dt) {
     am.toTick = (am.toTick || 0) - rollSpeed * dt;
     if (am.toTick <= 0) {
       am.toTick = lerp(row.roll.tinks[0], row.roll.tinks[1], Math.random());
-      notifyGlassRoll(0.1 + 0.6 * turning.share, spatial);
+      playSound("glassRoll", { strength: 0.1 + 0.6 * turning.share, spatial: spatial });
     }
   });
 

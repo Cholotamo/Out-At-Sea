@@ -33,6 +33,13 @@ grep -A6 '@module' src/physics/*.js
 | `render/` | Shaders, shadows, lamplight, the pages, the retro pass |
 | `audio/` | Sounds, one file per kind, behind `audio/index.js` |
 
+## How systems talk
+
+- What is so for a while is a field in `state/`; whoever minds looks at it (audio watches holds, latches, spills and flames this way).
+- What just happened is told with `tell()` and heard with `listen()`, at once and in order; the list is the header of `state/events.js`.
+- `physics/`, `interaction/` and `player/` never import `audio/`, and `audio/` never asks a thing for its name; `test:parity` checks both.
+- What a thing is, sounds like and does with others is data it brings along: its tuning (`registerProp()`), its row in `config/fixtures.js`.
+
 ## Boot order (`src/main.js`)
 
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
@@ -76,7 +83,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Grab modes: wipe, table, rotate | `interaction/clutch.js` | |
 | Mode cue, reticles, glow in reach | `interaction/cues.js` | |
 | Chair dragged, lifted, set down (`"dragged"`) | `physics/dragHold.js`, `config/interaction.js` (`DRAG_*`) | cabin-design |
-| Chair wedged under the door handle; magnets, hooks | `config/magnets.js`, `physics/magnets.js`, `audio/impacts.js` (`notifyMagnet*`) | special-interactions |
+| Chair wedged under the door handle; magnets, hooks | `config/magnets.js`, `physics/magnets.js`, `config/oneShots.js` (its click) | special-interactions |
 | Hatch and cabin door | `world/interactables.js`, `physics/jointForces.js` | |
 | Cabin and companionway, floor height | `config/cabin.js` (`standingLevelY()`, `stepSurfaceY()`), `world/cabin.js`, `player/movement.js` | cabin-design |
 | Furniture | `config/furniture.js`, `world/furniture.js` | cabin-design |
@@ -117,6 +124,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Start menu, Controls screen | `startFlow.js`, `index.html`, `styles.css` | player-figure |
 | Impacts, slams, splashes, panes | `audio/impacts.js`, `physics/world.js` (`hitWindow()`) | sounds README |
 | Water sloshing, spills landing | `audio/splashes.js`, `physics/vessels.js` (`swing()`) | sounds README |
+| Small sounds once (clicks, rattles, slosh) | `config/oneShots.js`, `playSound()` in `audio/impacts.js` | sounds README |
 | How each loose thing sounds | `config/propSounds.js` | sounds README |
 | Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |
 | Footsteps, rustles, latches, pages | `audio/playerSounds.js` | sounds README |

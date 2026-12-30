@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { wrap } from "../lib/maths.js";
 import { COMPASS_LID, NEEDLE, NORTH } from "../config/compass.js";
@@ -16,7 +17,6 @@ import { worldState } from "../state/world.js";
 import { eyePos } from "../player/eyes.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { notifyCompassLid } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
@@ -31,8 +31,7 @@ function inView(compass, face) {
 }
 
 function click(compass, strength) {
-  var at = boatWorldToLocalPoint(compass.prop.body.translation());
-  notifyCompassLid(strength, at.x, at.z, at.y);
+  tell("sound", { name: "compassLid", strength: strength, at: boatWorldToLocalPoint(compass.prop.body.translation()) });
 }
 
 /** Once per substep, before the step. */

@@ -10,6 +10,7 @@
  * `boatPhysics.js` or `movement.js`) so the module graph stays acyclic.
  */
 
+import { listen } from "../state/events.js";
 import { clamp01, lerp, smooth } from "../lib/maths.js";
 import weakRockingUrl from "../assets/sounds/boat/hull_creak_weak_rocking.mp3";
 import strongRockingUrl from "../assets/sounds/boat/hull_creak_strong_rocking.mp3";
@@ -289,3 +290,5 @@ export function updateBoatCreaks(dt) {
     }
   }
 }
+
+listen("landed", function (e) { notifyDeckPropLanding(e.prop, e.impulse, e.at.x, e.at.z); });

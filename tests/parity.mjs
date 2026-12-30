@@ -69,6 +69,14 @@ function auditDocs() {
     if (f.startsWith('src/') && !text.slice(0, 400).includes('@module')) wrong.push(`${f}: no @module header`);
     for (const [, to] of text.matchAll(/\b(docs\/[\w-]+\.md)\b/g)) if (!exists(to)) wrong.push(`${f}: ${to}`);
   }
+  // Systems talk through state and events (ARCHITECTURE.md): physics and hands do not call audio, and audio does not know things by name.
+  for (const f of files.filter((f) => /^src\/(physics|interaction|player)\//.test(f))) {
+    if (/from\s+["'][./]*audio\//.test(read(f))) wrong.push(`${f} imports audio/: tell() it instead (src/state/events.js)`);
+  }
+  for (const f of files.filter((f) => f.startsWith('src/audio/'))) {
+    const m = read(f).match(/\.name\s*[!=]==?\s*["'][^"']+["']/);
+    if (m) wrong.push(`${f} asks for a thing by name (${m[0]}): give it a field (src/config/propSounds.js, fixtures.js)`);
+  }
   for (const [f, most] of [['AGENTS.md', 9000], ['ARCHITECTURE.md', 14000]]) {
     const size = Buffer.byteLength(read(f));
     if (size > most) wrong.push(`${f} is ${size} bytes, over ${most}: move what only some tasks need to its own home (AGENTS.md, Documentation)`);

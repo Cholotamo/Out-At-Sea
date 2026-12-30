@@ -8,6 +8,8 @@
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
 
+import { ONE_SHOTS } from "../config/oneShots.js";
+import { listen } from "../state/events.js";
 import { PROP_SOUNDS } from "../config/propSounds.js";
 import { clamp01, lerp, logLerp } from "../lib/maths.js";
 import crateImpact01Url from "../assets/sounds/props/crate_impact_01.mp3";
@@ -60,6 +62,9 @@ import powder05Url from "../assets/sounds/galley/powder_05.mp3";
 import powder06Url from "../assets/sounds/galley/powder_06.mp3";
 
 import {
+  audioTuning,
+  BURNER_CATCH_GAIN,
+  GLASS_TINK_GAIN,
   IMPACT_CRATE_GAIN,
   IMPACT_CRATE_TRIMS,
   IMPACT_CROSS_DOOR_OPEN_HZ,
@@ -81,21 +86,9 @@ import {
   IMPACT_ONESHOT_OFFSET_SEC,
   IMPACT_PAIR_SECOND_MUL,
   IMPACT_PITCH_JITTER,
+  IMPACT_SETTLE_GRACE_MS,
   IMPACT_SOFT_SURFACE_LP_HZ,
   IMPACT_SOFT_SURFACE_MUL,
-  IMPACT_BOOK_MUL,
-  BOOK_SHUT,
-  IMPACT_BOOK_RATE,
-  GLASS_ROLL_TICK_MUL,
-  GLASS_TINK_GAIN,
-  BURNER_CATCH_GAIN,
-  LID_RATTLE,
-  TAP_CLICK,
-  LIGHTER_CLICK_GAIN,
-  WINDOW_HIT,
-  WINDOW_TINK_GAIN,
-  MAGNET_CLICK_MUL,
-  MAGNET_KNOCK_MUL,
   IMPACT_THUMP_CLOTH_MUL,
   IMPACT_THUMP_GAIN,
   IMPACT_THUMP_MASS_BASE,
@@ -108,21 +101,22 @@ import {
   IMPACT_UNHELD_MIN_SPEED,
   IMPACT_WRENCH_GAIN,
   IMPACT_WRENCH_TRIMS,
+  LIGHTER_CLICK_GAIN,
+  POWDER_GAIN,
   SLAM_COOLDOWN_MS,
   SLAM_DOOR_GAIN,
   SLAM_HATCH_GAIN,
+  SLOSH_GAIN,
+  SPILL_SPLASH_GAIN,
   SPLASH_BIG_GAIN,
   SPLASH_BIG_TRIMS,
   SPLASH_COOLDOWN_MS,
   SPLASH_SMALL_GAIN,
-  SLOSH_GAIN,
-  SPILL_SPLASH_GAIN,
-  POWDER_GAIN,
   SPLASH_SPEED_MAX,
   SPLASH_SPEED_MIN,
-  audioTuning
+  WINDOW_HIT,
+  WINDOW_TINK_GAIN
 } from "../config/audio.js";
-import { COMPASS_LID } from "../config/compass.js";
 import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
@@ -291,14 +285,14 @@ export function updateImpacts(_dt) {
   }
 }
 
-export function setImpactSettleGrace(ms) {
+function setImpactSettleGrace(ms) {
   audioState.impacts.settleUntil = Math.max(
     audioState.impacts.settleUntil,
     performance.now() + Math.max(0, ms || 0)
   );
 }
 
-export function resetPropImpactCooldown(prop) {
+function resetPropImpactCooldown(prop) {
   if (!prop) return;
   audioState.impacts.propCooldownUntil.delete(prop);
   audioState.impacts.splashCooldownUntil.delete(prop);
@@ -507,86 +501,19 @@ export function notifyPropImpact(info) {
   return played;
 }
 
-// Two matching spots meeting (the chair's rail under the door handle): the
-// prop's own knock with a small metal click on top.
-function playMagnet(prop, knock, click, localX, localZ, label) {
-  if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
-  var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
-  // Metal on a metal hook is all click.
-  var a = !isMetalSurface(surfaceOf(prop)) &&
-    playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
-  var b = playImpactGroup("metalSmall", click, spatial, { layerMul: MAGNET_CLICK_MUL, label: label });
-  return a || b;
-}
-export function notifyMagnetClick(prop, localX, localZ) {
-  return playMagnet(prop, 0.4, 0.3, localX, localZ, "magnet");
-}
-export function notifyMagnetRattle(prop, shake, localX, localZ) {
-  var strength = clamp01(0.1 + shake * 0.35);
-  return playMagnet(prop, strength, strength, localX, localZ, "rattle");
-}
-
-export function notifyLighterClick(strength, localX, localZ, localY) {
+/** One row of config/oneShots.js. `d`: { at in boat space or `spatial`, and what the row leaves open: strength, rate, mul, prop, length (s of the clip), fadeOut }. */
+export function playSound(name, d) {
+  var row = ONE_SHOTS[name];
+  if (!row) throw new Error("Out-At-Sea: no sound called " + name + " in src/config/oneShots.js.");
   if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "lighter" });
-}
-
-/** The stove's burner catching. */
-export function notifyBurnerCatch(localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("burner", 1, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "burner" });
-}
-
-/** The tap's lever at the end of its way: a small clank, lower as it shuts. */
-export function notifyTapLever(on, localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("metalSmall", 0.4, computeImpactSpatial(localX, localZ, { localY: localY }),
-    { rate: TAP_CLICK.rate * (on ? 1 : 0.9), layerMul: TAP_CLICK.mul, label: "tapLever" });
-}
-
-/** Water slapping the side of what it is in, and spilled water landing (`splashes.js`). */
-export function notifySlosh(strength, rate, share, localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("slosh", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { rate: rate, layerMul: share, label: "slosh" });
-}
-/** `sound`: { rate, length (s of the clip), fadeOut }. */
-export function notifySpillSplash(strength, sound, localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("spill", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
-    { rate: sound.rate, duration: sound.length, fadeOut: sound.fadeOut, label: "spill" });
-}
-
-/** A scoop of coffee or tea landing (`splashes.js`). */
-export function notifyPowder(localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("powder", 1, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "powder" });
-}
-
-/** The kettle's lid, jumping as it boils. */
-export function notifyLidRattle(localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("metalSmall", 0.2, computeImpactSpatial(localX, localZ, { localY: localY }),
-    { rate: LID_RATTLE.rate, layerMul: LID_RATTLE.mul, label: "lidRattle" });
-}
-
-/** The compass's lid: the lighter's click, pitched below it. */
-export function notifyCompassLid(strength, localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
-    { rate: COMPASS_LID.pitch, label: "compassLid" });
-}
-
-/** The notebook shut in the hand: the thump it makes when it lands, soft. */
-export function notifyBookShut(localX, localZ, localY) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("thump", BOOK_SHUT, computeImpactSpatial(localX, localZ, { localY: localY }),
-    { rate: IMPACT_BOOK_RATE, layerMul: IMPACT_BOOK_MUL, label: "bookShut" });
-}
-
-/** One soft tink of a bottle rolling. */
-export function notifyGlassRoll(strength, spatial) {
-  if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup("glass", strength, spatial, { layerMul: GLASS_ROLL_TICK_MUL, label: "glassRoll" });
+  var strength = row.strength != null ? row.strength : d.strength;
+  var spatial = d.spatial || computeImpactSpatial(d.at.x, d.at.z, { localY: d.at.y, isDoorThreshold: row.atDoor });
+  // Metal on metal is all click.
+  var knocks = row.knock && !isMetalSurface(surfaceOf(d.prop)) &&
+    playPropMaterialLayer(d.prop, "wood", row.knock.strength != null ? row.knock.strength : strength, spatial, { layerMul: row.knock.mul });
+  return playImpactGroup(row.clip, strength, spatial, {
+    rate: row.rate != null ? row.rate : d.rate, layerMul: row.mul != null ? row.mul : d.mul, duration: d.length, fadeOut: d.fadeOut, label: row.label || name
+  }) || knocks;
 }
 
 export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) {
@@ -655,3 +582,13 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
   }
   return played;
 }
+
+listen("afloat", function () { setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS); });
+listen("respawned", function (e) {
+  resetPropImpactCooldown(e.prop);
+  setImpactSettleGrace(IMPACT_SETTLE_GRACE_MS);
+});
+listen("knock", notifyPropImpact);
+listen("slam", function (e) { notifyJointSlam(e.item, e.end, e.speed, e.at.x, e.at.z); });
+listen("splash", function (e) { notifyWaterSplash(e.prop, e.speed, e.at.x, e.at.z); });
+listen("sound", function (e) { playSound(e.name, e); });

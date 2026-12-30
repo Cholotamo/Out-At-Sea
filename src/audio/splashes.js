@@ -10,7 +10,7 @@
 import { fallTime, fullness } from "../physics/liquids.js";
 import { SLOSH, SPILL_SPLASH } from "../config/audio.js";
 import { worldState } from "../state/world.js";
-import { notifyPowder, notifySlosh, notifySpillSplash } from "./impacts.js";
+import { playSound } from "./impacts.js";
 
 function slosh(v, dt) {
   var s = v.slosh, am = v.prop.audioMotion;
@@ -19,8 +19,8 @@ function slosh(v, dt) {
   s.swung = 0;
   if (swung < SLOSH.least || s.quiet > 0 || !am) return;
   var full = fullness(v), hard = Math.min(1, (swung - SLOSH.least) / (SLOSH.most - SLOSH.least));
-  if (notifySlosh(hard, SLOSH.rate[0] + (SLOSH.rate[1] - SLOSH.rate[0]) * full, SLOSH.share + (1 - SLOSH.share) * Math.sqrt(full),
-    am.localX, am.localZ, am.localY)) s.quiet = SLOSH.gapS;
+  if (playSound("slosh", { strength: hard, rate: SLOSH.rate[0] + (SLOSH.rate[1] - SLOSH.rate[0]) * full, mul: SLOSH.share + (1 - SLOSH.share) * Math.sqrt(full),
+    at: { x: am.localX, y: am.localY, z: am.localZ } })) s.quiet = SLOSH.gapS;
 }
 
 function splash(v, dt) {
@@ -37,7 +37,7 @@ function splash(v, dt) {
   v.splashIn = S.gapS[0] + Math.random() * (S.gapS[1] - S.gapS[0]);
   var much = Math.min(1, Math.sqrt(litres / S.litres));
   function by(range) { return range[0] + (range[1] - range[0]) * much; }
-  notifySpillSplash(much, { rate: by(S.rate), length: by(S.length), fadeOut: S.fadeOut }, v.fellAt.x, v.fellAt.z, v.fellAt.y);
+  playSound("spill", { strength: much, rate: by(S.rate), length: by(S.length), fadeOut: S.fadeOut, at: v.fellAt });
 }
 
 /** Once a scoop, as the first of it lands; the same clips for a dry mug, a wet one, and beside it. */
@@ -48,7 +48,7 @@ function powder(tin, dt) {
   tin.landsIn -= dt;
   if (tin.landsIn > 0) return;
   tin.landsIn = null;
-  notifyPowder(tin.fellAt.x, tin.fellAt.z, tin.fellAt.y);
+  playSound("powder", { at: tin.fellAt });
 }
 
 export function updateSplashes(dt) {

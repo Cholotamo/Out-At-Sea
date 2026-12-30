@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { fullness } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -33,7 +34,6 @@ import { runtimeState } from "../state/runtime.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { handPlace } from "../interaction/handPlace.js";
-import { notifyLidRattle, notifyTapLever } from "../audio/index.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, middleWith } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
@@ -53,7 +53,7 @@ function stepTap(tap) {
   var on = jointAngle(tap.lever) > LEVER.turn / 2;
   if (on !== tap.on) {
     tap.on = on;
-    notifyTapLever(on, LEVER.x, LEVER.z, LEVER.y);
+    tell("sound", { name: on ? "tapOpen" : "tapShut", at: LEVER });
   }
   tap.into = null;
   if (!on) return;
@@ -91,8 +91,7 @@ function stepHeat(kettle, glow) {
   kettle.rattleIn -= PHYS_DT;
   if (kettle.rattleIn > 0) return;
   kettle.rattleIn = LID.gap[0] + (LID.gap[1] - LID.gap[0]) * Math.random();
-  var at = boatWorldToLocalPoint(kettle.prop.body.translation());
-  notifyLidRattle(at.x, at.z, at.y);
+  tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(kettle.prop.body.translation()) });
 }
 
 /** Over the ring, the hand's own pull is moved part of the way to the middle of it, never up or down. */
