@@ -104,7 +104,7 @@ modes. While reading, keys do nothing else: M does not mute, WASD does not walk.
 
 ## Kept or not
 
-Nothing is saved yet: a reload empties the notebook. A page is plain data, so that saving can be added. Lost overboard, the
+Nothing is saved yet: a reload empties the notebook. All that is written is plain data in one piece (`emptyNotebook` in `src/interaction/ink.js`), so that saving can be added. Lost overboard, the
 notebook comes back dry with its writing.
 
 Later: saving, and printed books (a logbook, a manual), which read the same but cannot be written in.

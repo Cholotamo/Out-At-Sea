@@ -10,7 +10,7 @@ import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import { LINE, PAGE, PAGE_TURN } from "../config/book.js";
 import { NOTEBOOK as N } from "../config/drawers.js";
-import { firstPlace } from "../interaction/scribbleLines.js";
+import { emptyNotebook } from "../interaction/ink.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
@@ -113,12 +113,9 @@ export function buildNotebookModel(g) {
     sheets.push(newSheet());
     g.add(sheets[s].group);
   }
-  worldState.notebook = {
+  worldState.notebook = Object.assign(emptyNotebook(), {
     prop: null, left: left, spine: spine, band: band, flat: flat, sheets: sheets,
-    pages: new Array(PAGE.count).fill(null), inked: new Array(PAGE.count).fill(0),
-    places: Array.from({ length: PAGE.count / 2 }, firstPlace),
-    scribbles: Array.from({ length: PAGE.count / 2 }, function () { return []; }), drawing: false,
     spread: 0, reading: false, ready: 0, up: 0, lid: 0, turning: [], shift: { x: 0, y: 0 }
-  };
+  });
   return [coverMat, pageMat, bandMat];
 }

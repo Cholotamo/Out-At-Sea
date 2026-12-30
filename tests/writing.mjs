@@ -45,13 +45,13 @@ async function boot(hasTouch = true, draws = false) {
     k.SLASH = [[[0.05, 0.95], [0.95, 0.05]]];
     /** Dots with ink on a page: how many, and the box round them. */
     k.ink = (page) => { const d = b.pages[page], o = { n: 0, x0: 999, y0: 999, x1: -1, y1: -1 }; if (!d) return o;
-      for (let i = 0; i < 148 * 212; i++) if (d[i >> 3] >> (i & 7) & 1) { const x = i % 148, y = Math.floor(i / 148); o.n++; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.y0 = Math.min(o.y0, y); o.y1 = Math.max(o.y1, y); }
+      for (let i = 0; i < 148 * 212; i++) { const x = i % 148, y = Math.floor(i / 148); if (!t.hasInk(d, x, y)) continue; o.n++; o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.y0 = Math.min(o.y0, y); o.y1 = Math.max(o.y1, y); }
       return o; };
     k.box = (page) => { const q = k.ink(page); return [q.x0, q.y0, q.x1, q.y1]; };
     /** Where the pen is: page, line, and dots along. */
     k.cell = (n = b.spread) => { const q = b.places[n]; return [q.side, q.line, q.x]; };
     k.widths = () => b.scribbles[b.spread].map((q) => [q.x, q.w]);
-    k.clear = (side = 0, line = 0, x = 9) => { b.pages.fill(null); b.inked = b.inked.map((n) => n + 1); b.scribbles[b.spread] = []; b.places[b.spread] = { side, line, x, wish: null }; pen.rev++; k.run(50); };
+    k.clear = (side = 0, line = 0, x = 9) => { Object.assign(b, t.emptyNotebook(), { drawing: b.drawing }); b.places[b.spread] = { side, line, x, wish: null }; pen.rev++; k.run(50); };
     /** One finger swiped over the book, by so many px. */
     k.swipe = (dx, dy, ms = 150) => { const [x, y] = k.px(0, 0); k.stroke([[x, y], [x + dx, y + dy]], ms); k.run(50); };
     k.I = [[[0.5, 0.05], [0.5, 0.95]]];
@@ -100,7 +100,7 @@ try {
       k.clear(); k.scribble(k.SLASH); k.scribble(k.I); k.scribble(k.SLASH); o.fitted = [k.widths(), k.cell(), k.ink(0).n]; k.swipe(30, 0); k.scribble(k.I); o.blank = [k.widths()[3], k.cell()];
       o.steps = []; for (let i = 0; i < 6; i++) { k.swipe(-30, 0); o.steps.push(k.cell()[2]); }
       // On top of the thin one: it stays right there, no wider, and the pen goes on to the next.
-      k.swipe(30, 0); { const before = b.pages[0].slice(); k.scribble([[[0.05, 0.5], [0.95, 0.5]]]); let x0 = 999, x1 = -1; for (let i = 0; i < 148 * 212; i++) if ((b.pages[0][i >> 3] ^ before[i >> 3]) >> (i & 7) & 1) { x0 = Math.min(x0, i % 148); x1 = Math.max(x1, i % 148); } o.over = [x0, x1, k.widths().length, k.cell()]; }
+      k.swipe(30, 0); { const before = b.pages[0].slice(); k.scribble([[[0.05, 0.5], [0.95, 0.5]]]); let x0 = 999, x1 = -1; for (let i = 0; i < 148 * 212; i++) { const x = i % 148, y = Math.floor(i / 148); if (k.t.hasInk(b.pages[0], x, y) !== k.t.hasInk(before, x, y)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } } o.over = [x0, x1, k.widths().length, k.cell()]; }
       // Up and down to the nearest, keeping to where it was along.
       k.clear(0, 1, 9); k.scribble(k.SLASH); k.swipe(0, -40); k.swipe(0, 40); o.nearest = k.cell();
       // Moved before it was done: first to after it, then one further.
@@ -110,8 +110,13 @@ try {
       const [x, y] = k.px(-190, 0); k.clear(0, 3, 21); k.stroke([[x, y], [x - 80, y]], 80); k.run(50); o.aside = pen.point.x; k.run(700); o.turned = [b.spread, k.cell()]; k.scribble(k.SLASH); o.wrote = [k.cell()[2] > 9, k.ink(2).n > 5];
       k.stroke([[x, y], [x + 80, y]], 80); k.run(700); o.returned = [b.spread, k.cell()];
       // A page turned before a scribble is done: its ink stays on the page it was made on. And up and down starts afresh on the new one.
-      k.clear(0, 0, 21); k.swipe(0, 40); k.stroke(k.SLASH[0].map(k.on)); k.stroke([[x, y], [x - 80, y]], 80); k.run(700); b.places[1] = { side: 0, line: 0, x: 9, wish: null };
+      k.clear(0, 0, 21); k.swipe(0, 40); k.stroke(k.SLASH[0].map(k.on)); k.stroke([[x, y], [x - 80, y]], 80); k.run(700);
       o.early = [b.spread, k.ink(0).n > 5, k.ink(2).n]; k.swipe(0, 40); o.afresh = k.cell(); k.stroke([[x, y], [x + 80, y]], 80); k.run(700);
+      // All that is written, taken out for an empty notebook and put back: what is seen goes with it.
+      k.clear(); k.scribble(k.SLASH); k.scribble(k.I); { const fields = Object.keys(k.t.emptyNotebook()), kept = structuredClone(Object.fromEntries(fields.map((f) => [f, b[f]])));
+        const all = () => [k.ink(0).n, k.widths(), k.cell()], shown = () => { k.run(50); const c = b.left.children.concat(b.prop.group.children).filter((m) => m.visible && m.material && m.material.uniforms && m.material.uniforms.uMap && m.material.uniforms.uMap.value && m.material.uniforms.uMap.value.image && m.material.uniforms.uMap.value.image.width === 148)
+          .map((m) => m.material.uniforms.uMap.value.image); return c.map((i) => { const d = i.getContext('2d').getImageData(9, 9, 20, 10).data; let h = 0; for (const v of d) h = (h * 31 + v) | 0; return h; }); };
+        const before = [all(), shown()]; Object.assign(b, k.t.emptyNotebook()); const empty = [all(), shown()]; Object.assign(b, kept); o.swap = [before, empty, [all(), shown()]]; k.clear(); }
       o.off = k.off; return o;
     }),
     /* ----- Draw mode, interruptions ----- */
@@ -186,6 +191,7 @@ try {
   check(b.end[0][0] === 1 && b.end[0][1] === 16 && b.end[0][2] === 132 && b.end[1] && b.end[2] && b.end[3][0] >= 130, 'at the very end the pen stays and still writes', b.end);
   check(b.aside > -200 && Math.abs(b.aside) > 150, 'the pen makes way for a turning page', b.aside);
   is([b.turned, b.wrote, b.returned], [[1, [0, 0, 9]], [true, true], [0, [0, 3, 21]]], 'every pair of pages has its own place for the pen');
+  check(b.swap[0][1].length > 0 && JSON.stringify(b.swap[0]) === JSON.stringify(b.swap[2]) && b.swap[1][0][0] === 0 && JSON.stringify(b.swap[0][1]) !== JSON.stringify(b.swap[1][1]), 'all that is written, taken out and put back: the same ink, scribbles, pen and picture', b.swap);
   is([b.early, b.afresh], [[1, true, 0], [0, 1, 9]], 'a page turned before a scribble is done: the ink stays on its page, and the pen keeps to its own column on the next');
   is(c.none, [true, false, 0, false, 0], 'no pen, no writing');
   is(c.mode, [true, false, 0], 'two fingers tapped twice: draw mode, no pad, and no ink from the fingers');

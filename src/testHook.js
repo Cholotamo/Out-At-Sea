@@ -50,6 +50,7 @@ import { setBoatPose, setSeaCalm } from "./physics/boatPhysics.js";
 import { waveHeight } from "./physics/waves.js";
 import { jointAngle, jointOmega } from "./physics/jointForces.js";
 import { playerPropContact, propPushTier, propPushWeight } from "./physics/bodyPush.js";
+import { emptyNotebook, hasInk } from "./interaction/ink.js";
 import { handAim, handDrift, handPlace } from "./interaction/handPlace.js";
 import { updateHandDepth } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
@@ -197,7 +198,7 @@ export function installTestHook() {
       lighter: worldState.lighter,
       oilBottle: worldState.oilBottle,
       compass: worldState.compass,
-      notebook: worldState.notebook, pen: worldState.pen,
+      notebook: worldState.notebook, pen: worldState.pen, emptyNotebook: emptyNotebook, hasInk: hasInk,
       colliders: worldState.colliders,
       sceneState: sceneState,
       respawnProp: respawnProp,

@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.40.2</div>
+      <div class="version" id="version">v0.40.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14913,6 +14913,99 @@ three/build/three.module.js:
     loudAt: 1.1
     // screen heights a second at which it scratches loudest
   };
+  function firstPlace() {
+    return { side: 0, line: 0, x: PAGE.margin, wish: null };
+  }
+  function on(scribbles, side2, line) {
+    return scribbles.filter(function(s) {
+      return s.side === side2 && s.line === line;
+    }).sort(function(a, b) {
+      return a.x - b.x;
+    });
+  }
+  function under(scribbles, at) {
+    return on(scribbles, at.side, at.line).filter(function(s) {
+      return s.x === at.x;
+    })[0];
+  }
+  function placesOn(scribbles, side2, line) {
+    var x = PAGE.margin, all = [];
+    function blanksTo(end) {
+      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
+    }
+    on(scribbles, side2, line).forEach(function(s) {
+      blanksTo(s.x);
+      all.push(s.x);
+      x = Math.max(x, s.end + 1);
+    });
+    if (x <= CELL.most) {
+      all.push(x);
+      x += CELL.blank;
+    }
+    blanksTo(CELL.most + CELL.blank);
+    return all;
+  }
+  function after(all, x) {
+    return all.filter(function(p) {
+      return p > x;
+    })[0];
+  }
+  function endOf(scribbles, side2, line) {
+    var last = on(scribbles, side2, line).pop(), all = placesOn(scribbles, side2, line);
+    if (!last) return all[0];
+    var next = after(all, last.x);
+    return next === void 0 ? last.x : next;
+  }
+  function placeAlong(scribbles, at, by) {
+    var all = placesOn(scribbles, at.side, at.line), line = at.side * CELL.lines + at.line + by;
+    var next = by > 0 ? after(all, at.x) : all.filter(function(x) {
+      return x < at.x;
+    }).pop();
+    if (next !== void 0) return { side: at.side, line: at.line, x: next, wish: null };
+    if (line < 0 || line >= 2 * CELL.lines) return { side: at.side, line: at.line, x: at.x, wish: null };
+    var side2 = line < CELL.lines ? 0 : 1;
+    line %= CELL.lines;
+    return { side: side2, line, x: by > 0 ? placesOn(scribbles, side2, line)[0] : endOf(scribbles, side2, line), wish: null };
+  }
+  function placeDown(scribbles, at, by) {
+    var line = at.line + by, wish = at.wish === null ? at.x : at.wish;
+    if (line < 0 || line >= CELL.lines) return at;
+    return { side: at.side, line, wish, x: placesOn(scribbles, at.side, line).reduce(function(best, x) {
+      return Math.abs(x - wish) < Math.abs(best - wish) ? x : best;
+    }) };
+  }
+  function cellAt(scribbles, at) {
+    var s = under(scribbles, at), x = at.x + (s ? Math.floor((s.w - (CELL.w - 1)) / 2) : 0);
+    return { x: Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
+  }
+  function addScribble(scribbles, at, left, right) {
+    var s = under(scribbles, at);
+    if (s) {
+      s.end = Math.max(s.end, right + 1);
+      return 0;
+    }
+    var w = right - left + 1;
+    scribbles.push({ side: at.side, line: at.line, x: at.x, w, end: at.x + w });
+    return at.x - left;
+  }
+  function emptyNotebook() {
+    function each(n, make) {
+      return Array.from({ length: n }, make);
+    }
+    return {
+      pages: each(PAGE.count, function() {
+        return null;
+      }),
+      inked: each(PAGE.count, function() {
+        return 0;
+      }),
+      places: each(PAGE.count / 2, firstPlace),
+      scribbles: each(PAGE.count / 2, function() {
+        return [];
+      }),
+      drawing: false
+    };
+  }
   function bit(x, y) {
     return y * PAGE.w + x;
   }
@@ -15027,92 +15120,18 @@ three/build/three.module.js:
       var c = document.createElement("canvas");
       c.width = PAGE.w;
       c.height = PAGE.h;
-      p = pictures[index] = { g: c.getContext("2d"), texture: new THREE.CanvasTexture(c), inked: -1, rev: 0 };
+      p = pictures[index] = { g: c.getContext("2d"), texture: new THREE.CanvasTexture(c), dots: null, inked: -1, rev: 0 };
       p.texture.magFilter = p.texture.minFilter = THREE.NearestFilter;
       p.texture.generateMipmaps = false;
     }
-    if (p.inked !== inked || p.rev !== rev) {
+    if (p.dots !== dots || p.inked !== inked || p.rev !== rev) {
       draw(p.g, index, dots, mark);
+      p.dots = dots;
       p.inked = inked;
       p.rev = rev;
       p.texture.needsUpdate = true;
     }
     return p.texture;
-  }
-  function firstPlace() {
-    return { side: 0, line: 0, x: PAGE.margin, wish: null };
-  }
-  function on(scribbles, side2, line) {
-    return scribbles.filter(function(s) {
-      return s.side === side2 && s.line === line;
-    }).sort(function(a, b) {
-      return a.x - b.x;
-    });
-  }
-  function under(scribbles, at) {
-    return on(scribbles, at.side, at.line).filter(function(s) {
-      return s.x === at.x;
-    })[0];
-  }
-  function placesOn(scribbles, side2, line) {
-    var x = PAGE.margin, all = [];
-    function blanksTo(end) {
-      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
-    }
-    on(scribbles, side2, line).forEach(function(s) {
-      blanksTo(s.x);
-      all.push(s.x);
-      x = Math.max(x, s.end + 1);
-    });
-    if (x <= CELL.most) {
-      all.push(x);
-      x += CELL.blank;
-    }
-    blanksTo(CELL.most + CELL.blank);
-    return all;
-  }
-  function after(all, x) {
-    return all.filter(function(p) {
-      return p > x;
-    })[0];
-  }
-  function endOf(scribbles, side2, line) {
-    var last = on(scribbles, side2, line).pop(), all = placesOn(scribbles, side2, line);
-    if (!last) return all[0];
-    var next = after(all, last.x);
-    return next === void 0 ? last.x : next;
-  }
-  function placeAlong(scribbles, at, by) {
-    var all = placesOn(scribbles, at.side, at.line), line = at.side * CELL.lines + at.line + by;
-    var next = by > 0 ? after(all, at.x) : all.filter(function(x) {
-      return x < at.x;
-    }).pop();
-    if (next !== void 0) return { side: at.side, line: at.line, x: next, wish: null };
-    if (line < 0 || line >= 2 * CELL.lines) return { side: at.side, line: at.line, x: at.x, wish: null };
-    var side2 = line < CELL.lines ? 0 : 1;
-    line %= CELL.lines;
-    return { side: side2, line, x: by > 0 ? placesOn(scribbles, side2, line)[0] : endOf(scribbles, side2, line), wish: null };
-  }
-  function placeDown(scribbles, at, by) {
-    var line = at.line + by, wish = at.wish === null ? at.x : at.wish;
-    if (line < 0 || line >= CELL.lines) return at;
-    return { side: at.side, line, wish, x: placesOn(scribbles, at.side, line).reduce(function(best, x) {
-      return Math.abs(x - wish) < Math.abs(best - wish) ? x : best;
-    }) };
-  }
-  function cellAt(scribbles, at) {
-    var s = under(scribbles, at), x = at.x + (s ? Math.floor((s.w - (CELL.w - 1)) / 2) : 0);
-    return { x: Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
-  }
-  function addScribble(scribbles, at, left, right) {
-    var s = under(scribbles, at);
-    if (s) {
-      s.end = Math.max(s.end, right + 1);
-      return 0;
-    }
-    var w = right - left + 1;
-    scribbles.push({ side: at.side, line: at.line, x: at.x, w, end: at.x + w });
-    return at.x - left;
   }
   var BOARD = 25e-4, ALONG = 10, UP$8 = 4;
   var W = PAGE.w * LINE, H = PAGE.h * LINE;
@@ -15208,20 +15227,13 @@ three/build/three.module.js:
       sheets.push(newSheet());
       g2.add(sheets[s].group);
     }
-    worldState.notebook = {
+    worldState.notebook = Object.assign(emptyNotebook(), {
       prop: null,
       left,
       spine,
       band,
       flat: flat2,
       sheets,
-      pages: new Array(PAGE.count).fill(null),
-      inked: new Array(PAGE.count).fill(0),
-      places: Array.from({ length: PAGE.count / 2 }, firstPlace),
-      scribbles: Array.from({ length: PAGE.count / 2 }, function() {
-        return [];
-      }),
-      drawing: false,
       spread: 0,
       reading: false,
       ready: 0,
@@ -15229,7 +15241,7 @@ three/build/three.module.js:
       lid: 0,
       turning: [],
       shift: { x: 0, y: 0 }
-    };
+    });
     return [coverMat, pageMat, bandMat];
   }
   var el = null, canvas = null, g = null, shown$1 = 0;
@@ -27300,6 +27312,8 @@ three/build/three.module.js:
         compass: worldState.compass,
         notebook: worldState.notebook,
         pen: worldState.pen,
+        emptyNotebook,
+        hasInk,
         colliders: worldState.colliders,
         sceneState,
         respawnProp,

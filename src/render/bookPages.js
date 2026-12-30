@@ -48,13 +48,13 @@ export function pagePicture(index, dots, inked, mark) {
   if (!p) {
     var c = document.createElement("canvas");
     c.width = PAGE.w; c.height = PAGE.h;
-    p = pictures[index] = { g: c.getContext("2d"), texture: new THREE.CanvasTexture(c), inked: -1, rev: 0 };
+    p = pictures[index] = { g: c.getContext("2d"), texture: new THREE.CanvasTexture(c), dots: null, inked: -1, rev: 0 };
     p.texture.magFilter = p.texture.minFilter = THREE.NearestFilter;
     p.texture.generateMipmaps = false;
   }
-  if (p.inked !== inked || p.rev !== rev) {
+  if (p.dots !== dots || p.inked !== inked || p.rev !== rev) {
     draw(p.g, index, dots, mark);
-    p.inked = inked;
+    p.dots = dots; p.inked = inked;
     p.rev = rev;
     p.texture.needsUpdate = true;
   }

@@ -8,6 +8,16 @@
 
 import { PAGE } from "../config/book.js";
 import { worldState } from "../state/world.js";
+import { firstPlace } from "./scribbleLines.js";
+
+/** All that is written in a notebook, while nothing is: these fields of `worldState.notebook`, described there. Put others in their place to have another. */
+export function emptyNotebook() {
+  function each(n, make) { return Array.from({ length: n }, make); }
+  return {
+    pages: each(PAGE.count, function () { return null; }), inked: each(PAGE.count, function () { return 0; }),
+    places: each(PAGE.count / 2, firstPlace), scribbles: each(PAGE.count / 2, function () { return []; }), drawing: false
+  };
+}
 
 function bit(x, y) { return y * PAGE.w + x; }
 export function hasInk(dots, x, y) { var b = bit(x, y); return !!dots && (dots[b >> 3] >> (b & 7) & 1) === 1; }
