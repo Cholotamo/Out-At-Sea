@@ -1,13 +1,12 @@
 /**
  * @module world/stove
- * The galley's stove: the iron box that swings, in a group of its own, its red wheel, a hinged fixture on it, and what
- * stands still round it: the brass cradle, the flue and the fuel pipe. Sizes and feel are in `config/stove.js`, the
- * swinging in `physics/stove.js`, its fire in `physics/fire.js` and `render/stoveFire.js`.
+ * The galley's stove, bolted down between the counter and the funnel casing: the iron box on its feet, the flue, the fuel
+ * pipe, and its red wheel, a hinged fixture. Sizes and feel are in `config/stove.js`, its fire in `physics/fire.js` and `render/stoveFire.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { CASING, STOVE_BASE_Y } from "../config/furniture.js";
-import { FLUE, RING, STOVE, STOVE_PIVOT, STOVE_TOP, WHEEL } from "../config/stove.js";
+import { FLUE, RING, STOVE, STOVE_AT, STOVE_TOP, WHEEL } from "../config/stove.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -58,7 +57,7 @@ function buildBox(group, iron) {
   part(group, mergeGeos(straps), dark, 0, 0, 0);
   part(group, flatGeo(new THREE.CircleGeometry(RING.hole, 18)), hole, RING.x, STOVE_TOP + 0.006, RING.z).rotation.x = -Math.PI / 2;
 
-  // Brass: the rail on its posts, the pivots, the valve behind the wheel.
+  // Brass: the rail on its posts, the valve behind the wheel.
   var metal = [], y = STOVE_TOP + S.rail - S.bar, in_ = 0.02;
   var rx0 = x0 + in_, rx1 = x1 - in_, rz = z - in_;
   [[rx1, -rz], [rx1, rz], [rx0, -rz], [rx0, rz], [rx1, 0]].forEach(function (p) {
@@ -67,9 +66,6 @@ function buildBox(group, iron) {
   });
   [rx0, rx1].forEach(function (x) { metal.push(rod(S.bar, rz * 2, x, y, 0, 6, "z")); });
   [-rz, rz].forEach(function (k) { metal.push(rod(S.bar, rx1 - rx0, (rx0 + rx1) / 2, y, k, 6, "x")); });
-  [-1, 1].forEach(function (k) {
-    metal.push(rod(0.045, 0.012, 0, 0, k * (s + 0.006), 10, "z"), rod(0.018, 0.07, 0, 0, k * (s + 0.035), 8, "z"));
-  });
   metal.push(rod(0.02, WHEEL.x - f, (f + WHEEL.x) / 2 - 0.01, WHEEL.y, WHEEL.z, 8, "x"),
     rod(0.034, 0.014, f + 0.007, WHEEL.y, WHEEL.z, 8, "x"),
     block(f, f + 0.012, WHEEL.y + 0.105, WHEEL.y + 0.135, WHEEL.z - 0.045, WHEEL.z + 0.045));
@@ -98,10 +94,9 @@ function buildWheel(stove) {
   });
   stove.wheel = defineConstrained("stove wheel", "valve", g, {
     mass: W.mass,
-    mount: stove,
     // Turned anticlockwise, as you face it, it opens.
     axis: new THREE.Vector3(1, 0, 0),
-    anchor: new THREE.Vector3(STOVE_PIVOT.x + W.x, STOVE_PIVOT.y + W.y, STOVE_PIVOT.z + W.z),
+    anchor: new THREE.Vector3(STOVE_AT.x + W.x, STOVE_AT.y + W.y, STOVE_AT.z + W.z),
     limits: [0, W.turn], turns: { inertia: W.inertia, stop: W.stop, damping: W.stopDamping },
     jointFriction: W.friction, jointDamping: W.damping,
     hand: W.hand, colliderSpecs: bars,
@@ -112,26 +107,26 @@ function buildWheel(stove) {
   });
 }
 
-/** What does not move, in boat-local metres from the pivot. */
-function buildStill(iron) {
-  var g = new THREE.Group();
-  g.position.set(STOVE_PIVOT.x, STOVE_PIVOT.y, STOVE_PIVOT.z);
-  sceneState.boatWorldParts.add(g);
-  var foot = STOVE_BASE_Y - STOVE_PIVOT.y, brass = [], arm = 0.312;
-  [-1, 1].forEach(function (k) {
-    brass.push(block(-0.018, 0.018, foot, 0.01, k * arm - 0.009, k * arm + 0.009), rod(0.036, 0.022, 0, 0, k * arm, 10, "z"),
-      block(-0.06, 0.06, foot, foot + 0.018, k * arm - 0.02, k * arm + 0.02));
+/** What holds it and feeds it: feet, fuel pipe and flue. */
+function buildFittings(g, iron) {
+  var foot = STOVE_BASE_Y - STOVE_AT.y, feet = [], bolts = [], f = S.flange;
+  [S.back + 0.05, S.front - 0.03].forEach(function (x) {
+    [-1, 1].forEach(function (k) {
+      var z = k * (S.side - 0.03), out = z + k * f * 0.55;   // the plate stands out at the side, with a bolt through it
+      feet.push(block(x - S.foot / 2, x + S.foot / 2, foot, S.low, z - S.foot / 2, z + S.foot / 2),
+        block(x - f / 2, x + f / 2, foot, foot + 0.012, Math.min(z - k * S.foot / 2, z + k * f), Math.max(z - k * S.foot / 2, z + k * f)));
+      bolts.push(rod(0.014, 0.012, x, foot + 0.018, out, 6));
+      if (x > 0) bolts.push(rod(0.014, 0.012, x + f * 0.33, foot + 0.018, z, 6));
+    });
   });
-  // The hoop, from pivot to pivot, round under its front.
-  var half = [[0.02, -0.03, arm], [0.13, -0.15, arm], [0.24, -0.26, 0.285], [0.29, -0.305, 0.17]];
-  brass.push(bent(half.concat([[0.3, -0.315, 0]], half.slice().reverse().map(function (p) { return [p[0], p[1], -p[2]]; })), 0.013, 22));
-  part(g, mergeGeos(brass), sceneState.materials.brassMat, 0, 0, 0);
-  // Fuel: a copper pipe with room to give.
+  part(g, mergeGeos(bolts), std(0x8d9396), 0, 0, 0);
+  part(g, mergeGeos(feet), iron, 0, 0, 0);
+  // Fuel: a copper pipe.
   part(g, mergeGeos([bent([[0.12, foot, -0.27], [0.16, foot + 0.05, -0.285], [0.12, S.low + 0.02, -0.285], [0.06, S.low + 0.06, -0.255]], 0.008, 10, 5),
     rod(0.014, 0.02, 0.12, foot + 0.01, -0.27, 6)]), std(0xa8623a), 0, 0, 0);
 
-  // Up from inside the collar, then aft into the casing.
-  var F = FLUE, low = STOVE_TOP + 0.02, into = CASING.z0 - STOVE_PIVOT.z + 0.02;
+  // Up from the collar, then aft into the casing.
+  var F = FLUE, low = STOVE_TOP, into = CASING.z0 - STOVE_AT.z + 0.02;
   var bend = [];
   for (var i = 0; i <= 4; i++) {
     var a = i * Math.PI / 8;
@@ -147,16 +142,14 @@ export function buildStove() {
   var iron = psxMaterial({ map: ironTexture() }), plainIron = std(0x33373b);
   var group = new THREE.Group();
   group.name = "stove";
-  group.position.set(STOVE_PIVOT.x, STOVE_PIVOT.y, STOVE_PIVOT.z);
-  sceneState.scene.add(group);
+  group.position.set(STOVE_AT.x, STOVE_AT.y, STOVE_AT.z);
+  sceneState.boatWorldParts.add(group);
   var stove = worldState.stove = {
-    group: group, at: STOVE_PIVOT, wheel: null, body: null, flames: null, smoke: null,
-    fuel: 0, lit: false, litFor: 0, glow: 0,
-    prevPos: group.position.clone(), currPos: group.position.clone(),
-    prevQuat: new THREE.Quaternion(), currQuat: new THREE.Quaternion()
+    group: group, wheel: null, flames: null, smoke: null,
+    fuel: 0, lit: false, litFor: 0, glow: 0
   };
   buildBox(group, iron);
-  buildStill(plainIron);
+  buildFittings(group, plainIron);
   buildWheel(stove);
   stove.flames = buildStoveFire();
   group.add(stove.flames);

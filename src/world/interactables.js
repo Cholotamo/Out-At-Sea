@@ -32,7 +32,6 @@ export function defineConstrained(name, presetName, group, cfg) {
     joint: { type: preset.jointType, axis: cfg.axis,
              anchor: cfg.anchor, limits: cfg.limits,
              turns: cfg.turns || null },   // goes round further than half a turn (physics/jointForces.js)
-    mount: cfg.mount || null,              // what it is hinged to, if not the boat: { body }
     woundTo: 0,
     latch: cfg.latch || null,
     // Hold class, same vocabulary as free props:

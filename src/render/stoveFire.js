@@ -44,7 +44,7 @@ export function buildStoveFire() {
   function part(geo, mat) { var m = new THREE.Mesh(geo, mat); m.position.y = -0.002; g.add(m); return m; }
 }
 
-/** After the stove has been placed for this frame. */
+/** After the boat has been placed for this frame. */
 export function updateStoveFire(dt) {
   var stove = worldState.stove, fire = stove.flames, u = sceneState.lampUniforms, B = BURNER;
   var t = runtimeState.elapsed, still = runtimeState.reducedMotion;
@@ -61,7 +61,7 @@ export function updateStoveFire(dt) {
   fire.userData.flames.scale.y = (stove.glow < 1 ? B.low : B.high) * jump * (1 + flick);
   fire.userData.flames.rotation.y = still ? 0 : Math.floor(t * 7) * 0.7;   // hard steps, like the rest of it
   fire.userData.hot.uniforms.uEmissive.value.setRGB(0.85, 0.2, 0.05).multiplyScalar(stove.glow * (1 + flick));
-  u.uStovePos.value.set(RING.x, STOVE_TOP + 0.07, RING.z).applyQuaternion(stove.group.quaternion).add(stove.group.position);
+  stove.group.localToWorld(u.uStovePos.value.set(RING.x, STOVE_TOP + 0.07, RING.z));
   u.uStoveTint.value.fromArray(B.tint).multiplyScalar(stove.glow * (1 + flick * 0.4));
 }
 

@@ -19,7 +19,7 @@ var F = CABIN_FLOOR_Y, W = CABIN_X, FORE = CABIN_Z_FORE, AFT = CABIN_Z_AFT;
    Also the player's walking blockers. */
 export var BUNK = { x0: 1.26, x1: W, z0: FORE, z1: FORE + 2.0 };
 export var CASING = { x0: -W + 0.01, x1: -0.84, z0: 0.5, z1: 1.45 };
-/** The stove (config/stove.js) hangs between the counter and the casing, over a low base. */
+/** The stove (config/stove.js) stands between the counter and the casing, bolted to a low base. */
 export var STOVE_BAY = { x0: -W, x1: -1.44, z0: CASING.z0 - 0.7, z1: CASING.z0 };
 export var COUNTER = { x0: -W, x1: -1.49, z0: FORE, z1: STOVE_BAY.z0 };
 export var TABLE = { x0: 0.45, x1: 1.15, z0: -0.15, z1: 0.95 };

@@ -45,10 +45,6 @@ _Avoid_: Chimney, boiler, trunk
 The cooking corner on the cabin's port side: the counter with its cupboards, the tap and the stove.
 _Avoid_: Kitchen, counter (when the whole corner is meant)
 
-**Gimbal**:
-What the stove hangs on: two pivots that let it stay level while the boat rolls round it.
-_Avoid_: Swing, hinge, cradle
-
 **Tin**:
 A sealed tin of food, opened with the tin opener.
 _Avoid_: Can, can opener

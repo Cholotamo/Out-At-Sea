@@ -34,17 +34,19 @@ import {
   FUEL_SLACK,
   LIGHTER_AT_RING,
   RING,
+  STOVE_AT,
   STOVE_CATCH_LOW_S,
   STOVE_GLOW,
   STOVE_TOP
 } from "../config/stove.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
+import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyBurnerCatch, notifyLighterClick } from "../audio/index.js";
-import { boatWorldToLocalPoint } from "./boatPhysics.js";
+import { boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { lookDir } from "../player/eyes.js";
 import { handAim, handPlace } from "../interaction/handPlace.js";
 import { HAND_SPRING } from "./handPhysics.js";
@@ -82,6 +84,9 @@ function stepStove(stove) {
   stove.glow = STOVE_GLOW[!stove.lit ? 0 : stove.litFor < STOVE_CATCH_LOW_S ? 1 : stove.fuel];
 }
 
+/** The middle of the ring, aboard. */
+var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING.z };
+
 /** What the lighter lights: on which body, at which one place (`B`, in its own space: from `mid`, out along `out`), and
     looking at what counts as looking at it. It is drawn there whenever that is out; whether it then catches is another thing. */
 var PLACES = [{
@@ -91,8 +96,8 @@ var PLACES = [{
   gone: function () { return worldState.lantern.prop.inWater; },
   light: function () { setAlight(worldState.lantern); }
 }, {
-  B: LIGHTER_AT_RING, mid: { x: RING.x, y: STOVE_TOP, z: RING.z }, out: new THREE.Vector3(1, 0, 0), seen: { x: RING.x, y: STOVE_TOP, z: RING.z },
-  body: function () { return worldState.stove.body; },
+  B: LIGHTER_AT_RING, mid: ON_RING, out: new THREE.Vector3(1, 0, 0), seen: ON_RING,
+  body: function () { return physicsState.boatBody; },
   lit: function () { return worldState.stove.lit; },
   gone: function () { return false; },
   light: function () {
@@ -100,8 +105,7 @@ var PLACES = [{
     if (!stove.fuel) return;
     stove.lit = true;
     stove.litFor = 0;
-    var at = boatWorldToLocalPoint(pointOn(stove.body, this.mid));
-    notifyBurnerCatch(at.x, at.z, at.y);
+    notifyBurnerCatch(ON_RING.x, ON_RING.z, ON_RING.y);
   }
 }];
 function pointOn(body, p) {
@@ -215,7 +219,7 @@ export function drawAt(off) {
     its own is added, so nothing snaps. Never pulls `body`, which that place is on. */
 export function drawTo(prop, body, hold, via, amount) {
   if (amount <= 0) return;
-  var v = prop.body.linvel(), w = body.linvel(), m = prop.mass * amount;
+  var v = prop.body.linvel(), w = body === physicsState.boatBody ? boatPointVelocityWorld(via) : body.linvel(), m = prop.mass * amount;
   prop.body.addForceAtPoint(via.clone().sub(middleWith(handPlace(hold), prop, hold)).multiplyScalar(m * HAND_SPRING)
     .add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
     prop.body.translation(), true);

@@ -37,10 +37,8 @@ export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
 export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
 export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
-/* The stove, and the wheel on it: held by their hinges alone, they meet only loose things. */
-export var GROUPS_ON_STOVE = interactionGroups(GRP_CONSTRAINED, GRP_PROP);
 /* A drawer keeps to its slide by the joint alone: rubbing on the case round it
-   would jam it. What is in it still meets both. */
+   would jam it. What is in it still meets both. The stove's wheel, on its hinge, likewise. */
 export var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP);
 
 /**

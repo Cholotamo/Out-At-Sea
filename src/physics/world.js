@@ -51,11 +51,11 @@ import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { STOVE_SOLIDS } from "../config/stove.js";
 import { boatState } from "../state/boat.js";
 import {
   GROUPS_CONSTRAINED,
   GROUPS_DRAWER,
-  GROUPS_ON_STOVE,
   GROUPS_PLAYER,
   GROUPS_PROP,
   GROUPS_PROP_HELD,
@@ -87,7 +87,6 @@ import { applyJointForces, jointAngle, jointOmega, slides } from "./jointForces.
 import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
-import { createStove, snapshotStove, stepStove, syncStove } from "./stove.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
 import { stepPour } from "./pour.js";
@@ -118,7 +117,7 @@ var _amUpLocal = new THREE.Vector3();
 var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
-  return prop.mount ? GROUPS_ON_STOVE : prop.kind === "constrained" ?
+  return prop.preset === "valve" ? GROUPS_DRAWER : prop.kind === "constrained" ?
     GROUPS_CONSTRAINED : GROUPS_PROP;
 }
 
@@ -192,6 +191,9 @@ function addCabinColliders() {
   }
   [DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MAX].forEach(function (x) {
     span(x, x + STEP_BOARD_THICK, base, STEP_BOARD_TOP_Y, STEPS_Z_END, CABIN_Z_AFT);
+  });
+  STOVE_SOLIDS.forEach(function (b) {
+    span(b[0], b[1], b[2], b[3], b[4], b[5], 0.8, "metal");
   });
   FURNITURE_SOLIDS.forEach(function (s) {
     span(s.x0, s.x1, s.y0, s.y1, s.z0, s.z1, null, s.surface);
@@ -470,13 +472,12 @@ function setupPhysics() {
     snapshotProp(prop, true);
   });
 
-  createStove();
   // Constrained interactables: dynamic body jointed directly onto the moving
   // kinematic boatBody at the boat-local hinge line. Limits are physical stops;
   // gravity, latch torque and joint friction (in applyJointForces) do the rest.
   worldState.constrainedInteractables.forEach(function (item) {
     var anchor = item.joint.anchor, axis = item.joint.axis;
-    item.anchorBody = item.mount ? item.mount.body : physicsState.boatBody;
+    item.anchorBody = physicsState.boatBody;
     var body = physicsState.world.createRigidBody(
       globalThis.RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(anchor.x, anchor.y, anchor.z)
@@ -509,15 +510,14 @@ function setupPhysics() {
           material: item.name === "fore hatch" || item.preset === "valve" ? "metal" : "wood"
         });
       });
-    var from = item.mount ? item.mount.at : { x: 0, y: 0, z: 0 };
-    var anchorObj = { x: anchor.x - from.x, y: anchor.y - from.y, z: anchor.z - from.z };
+    var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
     var axisObj = { x: axis.x, y: axis.y, z: axis.z };
     var zero = { x: 0, y: 0, z: 0 };
     var params = item.joint.type === "prismatic" ?
       globalThis.RAPIER.JointData.prismatic(anchorObj, zero, axisObj) :
       globalThis.RAPIER.JointData.revolute(anchorObj, zero, axisObj);
     item.jointHandle = physicsState.world.createImpulseJoint(
-      params, item.anchorBody, body, true);
+      params, physicsState.boatBody, body, true);
     if (item.jointHandle.setLimits && !item.joint.turns) {
       item.jointHandle.setLimits(item.joint.limits[0],
         item.joint.limits[1]);
@@ -565,7 +565,6 @@ export function syncPropMeshes() {
     prop.group.quaternion.copy(prop.prevQuat).slerp(prop.currQuat, alpha);
     syncSkin(prop, alpha);
   });
-  syncStove(alpha);
 }
 
 
@@ -901,7 +900,6 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
     while (physicsState.acc >= PHYS_DT && steps < 3) {
       steps++;
       stepBoatBuoyancy(PHYS_DT);
-      stepStove();
       // Mirror the player, interpolated across substeps and transformed into
       // world space through the live boat pose.
       var f = totalSteps > 0 ? steps / totalSteps : 1;
@@ -1150,7 +1148,6 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       });
       snapshotBoat(false);
-      snapshotStove();
       allInteractables().forEach(function (prop) {
         if (!pocketHas(prop)) {
           snapshotProp(prop, false);

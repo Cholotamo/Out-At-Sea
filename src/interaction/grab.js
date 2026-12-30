@@ -61,7 +61,6 @@ export function buildGrabOccluders() {
   sceneState.boatRoot.traverse(function (o) {
     if (o.isMesh && o.parent !== sceneState.flagGroup && !o.userData.intangible) worldState.grabOccluders.push(o);
   });
-  worldState.stove.group.traverse(function (o) { if (o.isMesh && !o.userData.intangible) worldState.grabOccluders.push(o); });
 }
 
 // Floor reach eligibility for one tapped point (see the

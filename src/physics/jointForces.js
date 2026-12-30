@@ -15,21 +15,6 @@ import {
 } from "./boatPhysics.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 
-/** Which way its joint points and where it is, now, in the world. A hinge is on the boat, or on what it is mounted on:
-    the stove, for its wheel. Only then do the rest of its numbers go by that instead of the boat. */
-export function jointAxis(item) {
-  return item.mount ? item.joint.axis.clone().applyQuaternion(quatOf(item.mount.body)) : boatLocalToWorldDir(item.joint.axis);
-}
-export function jointAnchor(item) {
-  if (!item.mount) return boatLocalToWorldPoint(item.joint.anchor);
-  var at = item.mount.body.translation();
-  return item.joint.anchor.clone().sub(item.mount.at).applyQuaternion(quatOf(item.mount.body)).add(new THREE.Vector3(at.x, at.y, at.z));
-}
-function quatOf(body) {
-  var r = body.rotation();
-  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
-}
-
 /** On a slide (a drawer), not a hinge. */
 export function slides(item) { return item.joint.type === "prismatic"; }
 
@@ -40,7 +25,7 @@ export function jointAngle(item) {
     return new THREE.Vector3(at.x, at.y, at.z).sub(shut).dot(boatLocalToWorldDir(item.joint.axis));
   }
   var q = item.body.rotation(), axis = item.joint.axis;
-  var qRel = (item.mount ? quatOf(item.mount.body) : activeBoatQuat().clone()).invert()
+  var qRel = activeBoatQuat().clone().invert()
     .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
   if (qRel.w < 0) qRel.set(-qRel.x, -qRel.y, -qRel.z, -qRel.w);
   var angle = 2 * Math.atan2(
@@ -55,15 +40,15 @@ export function jointOmega(item) {
     var out = boatLocalToWorldDir(item.joint.axis);
     return (lv.x - bv.x) * out.x + (lv.y - bv.y) * out.y + (lv.z - bv.z) * out.z;
   }
-  var av = item.body.angvel(), bav = item.mount ? item.mount.body.angvel() : boatState.angVel;
-  var axisW = jointAxis(item);
+  var av = item.body.angvel(), bav = boatState.angVel;
+  var axisW = boatLocalToWorldDir(item.joint.axis);
   return (av.x - bav.x) * axisW.x +
     (av.y - bav.y) * axisW.y +
     (av.z - bav.z) * axisW.z;
 }
 /** Push along the way it opens: a torque on a hinge, a force on a slide. */
 export function addJointEffort(item, effort) {
-  var out = jointAxis(item).multiplyScalar(effort);
+  var out = boatLocalToWorldDir(item.joint.axis).multiplyScalar(effort);
   if (slides(item)) item.body.addForce(out, true);
   else item.body.addTorque(out, true);
 }

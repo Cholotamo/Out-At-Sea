@@ -12,7 +12,7 @@
  * @property {Array<any>} constrainedInteractables - Jointed fixtures (hatch, door, drawers, the stove's wheel)
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {any} lantern - { prop, glassMat, lit, oil (0..1), litFor (s), glow (brightness shown, 0..1) }
- * @property {any} stove - { group, body, at (its pivot aboard), wheel (the fixture), flames, smoke, fuel (0 off, 1 low, 2 high, by the wheel), lit, litFor (s), glow (brightness shown, 0..1), and its last two poses } (world/stove.js)
+ * @property {any} stove - { group (fixed to the boat), wheel (the fixture), flames, smoke, fuel (0 off, 1 low, 2 high, by the wheel), lit, litFor (s), glow (brightness shown, 0..1) } (world/stove.js)
  * @property {any} oilBottle - { prop (with `tip`: { neck, amount 0..1 }), stream, filling (until full), drawn (0..1, eases off once full), tipping, pouring, pourFor (s) }
  * @property {any} lighter - { prop (with `tip`: { quat, amount 0..1 }), lidPart, flame, open, openFor (s), burning, leaning, at (what it was last drawn to: `PLACES`, physics/fire.js), touching (the fuse or ring), flip (which way round it leans in), heat (s of that), lid (0..1) }
  * @property {any} compass - { prop, lidPart, needle, open, lid (0..1), heading (of the dial's N, clockwise from north), points (where the needle points, likewise), speed (rad/s) }

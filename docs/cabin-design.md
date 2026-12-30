@@ -5,7 +5,7 @@ The drawers, the lantern and everything lit, poured or read: [drawers-design.md]
 
 ## Layout (top-down, bow at top, door aft port)
 - Bunk: forward starboard, pillow at fore end.
-- Galley counter: forward port, as far as the stove, which hangs beside the casing ([galley-design.md](galley-design.md)).
+- Galley counter: forward port, as far as the stove, which stands beside the casing ([galley-design.md](galley-design.md)).
 - Funnel casing: port side between galley and shelf. The funnel trunk from
   the engine below must pass through the cabin; box it as an insulated
   casing, floor to roof, warm wall. Funnel is at local x -0.85, z 0.65

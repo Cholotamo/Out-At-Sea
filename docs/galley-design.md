@@ -1,6 +1,6 @@
 # The galley
 
-The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (v0.41.0, not yet tried on the phone). The hot drink (versions 1 to 3
+The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0). The hot drink (versions 1 to 3
 below) is settled in detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
@@ -12,7 +12,7 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 ## Versions, each tried on the phone before the next
 
-1. Stove: swing, wheel, fire, flue, and the new counter.
+1. Stove: wheel, fire, flue, and the new counter.
 2. Sink, tap, kettle, boiling, steam, whistle.
 3. Coffee, tea, drinking. First, as its own change with no difference in feel, the shared drawing part ([special-interactions.md](special-interactions.md)).
 4. Cupboards that open. 5. Tin opener, tins, frying pan, wooden spoon, plate. 6. Potatoes: knife, board, pot, chips, oil, salt. 7. Fish.
@@ -21,10 +21,10 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 - Between the funnel casing and the present counter, beside the casing: the flue bends into the casing's side. New counter fills the rest, so the
   galley is one piece. The porthole stays clear.
-- After the user's picture, in real shapes: black iron body, brass rail round the top, one burner ring, red wheel on the front, brass
-  cradle, elbowed flue, copper fuel pipe. Rust and the "SHIPMATE No 2 DIESEL" plate are painted on. No oven and no oven door, no second ring.
-- **It swings** on pivots at its two sides, as in the picture, so it stays level as the boat rolls side to side. Heavily damped, with little travel. Shoves, heavy
-  pots and hauling on the wheel rock it; a full kettle never slides off by itself. Why the pivots are not a joint: `physics/stove.js`. It cannot be taken hold of.
+- After the user's picture, in real shapes: black iron body, brass rail round the top, one burner ring, red wheel on the front,
+  elbowed flue, copper fuel pipe. Rust and the "SHIPMATE No 2 DIESEL" plate are painted on. No oven and no oven door, no second ring.
+- **Bolted down**, on four feet, and as fixed as the counter (2026-12-30). A stove that swung on side pivots, staying level in the roll, was built in v0.41.0
+  and turned down. What stands on it is held by friction, the rail and the ring's magnet.
 - **Wheel:** taken at the rim, right where it is touched, and carried round by the hand, most easily with the window wipe. Anticlockwise opens. About one turn from shut to open. Off, low and high, in
   hard steps. Diesel never runs out.
 - **Lighting:** the lighter is drawn to one spot on the edge of the ring, always while it is not burning, and lights it in about a second if the fuel is on. A kettle in
