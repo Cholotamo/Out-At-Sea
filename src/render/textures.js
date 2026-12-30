@@ -181,6 +181,8 @@ export function initTexturesAndMaterials() {
   sceneState.materials.furnitureMat = std(0x8a6038);
   sceneState.materials.tableTopMat = std(0xa67a48);
   sceneState.materials.mattressMat = std(0x8ea4b0);
+  sceneState.materials.sinkMat = std(0x8b979a);
+  sceneState.materials.sinkSideMat = std(0x5e696d);
   sceneState.materials.cupboardMat = std(0x8f9f86);
   sceneState.materials.cupboardFrontMat = std(0xaebba2);
   sceneState.materials.casingMat = std(0xa8604a);

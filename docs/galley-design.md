@@ -1,6 +1,7 @@
 # The galley
 
-The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0). The hot drink (versions 1 to 3
+The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0), **sink, tap and
+kettle** (from v0.42.0, not yet tried on the phone). The hot drink (versions 1 to 3
 below) is settled in detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
@@ -33,19 +34,24 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 - **Fire:** looks like the lighter's flame: flat shapes, dotted halo, dotted bands of warm tint close by. No shadows. A little smoke from the funnel.
   It never hurts you, and only food burns.
 - One fire, so one pot, pan or kettle cooks at a time. The rest of the top is plain iron to put things down on.
-- *Not built yet, comes with the kettle:* a slight magnet centres what is set down on the ring, only while it is in the hand. It is on the fire or it is not.
+- A slight magnet centres the kettle on the ring, only while it is in the hand, sideways only. It is on the fire or it is not.
 
 ## Water
 
-- A small metal sink in the new counter, draining overboard: it never fills. A kettle or mug stands in it under the tap.
-- An on/off lever beside the tap, which stays where it is put. No foot pump, no hand pump (both turned down). The tank never runs dry.
+- A small metal sink in the new counter, draining overboard: it never fills. A kettle or mug stands in it under the tap. It sits in
+  the middle of the counter, with free top on both sides: towards the stove, and forward for the mug and tins.
+- An on/off lever beside the tap, up for off and pulled forward for on. Like a switch it tips over to whichever end is nearer, and stays there.
+  No foot pump, no hand pump (both turned down). The tank never runs dry.
 
 ## Kettle
 
 - Black iron, held by its top handle, upright, in one hand. Not pocketable. Starts empty on the stove, beside the ring.
+- It fills only standing upright with the stream over the hole under its lid; anything else there just gets wet. A mug does not fill at
+  the tap yet: with version 3.
 - The lid stays on and lifts by itself under the tap. Holds about four mugs, fills in about 8 s, and is clearly heavier full.
 - Boils in about 60 s full and 20 s with one mug, on high: a faint hiss, wisps, then strong steam and a rattling lid. Hot for a few minutes off the
-  fire. Never boils dry.
+  fire. Never boils dry. On its side it runs out,
+  so that it can be emptied. The flames spread out round its foot, or they would be hidden under it.
 - **It whistles:** rising over a few seconds once it boils, for as long as it is left, dying away off the fire. Heard on deck, muffled. The cap on its
   spout flips open to pour.
 
@@ -59,9 +65,5 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 ## Sounds
 
-Those in the game are in the sounds README. Still to be cut, from the user, freesound.org, both CC0 (checked 2026-12-30), measured, not heard, by an agent:
-
-| Clip | What to cut |
-| --- | --- |
-| 264475 kettle whistle, aglinder | sputters 27 to 53 s, whistles steadily 54 to 60 s, dies away 60.5 to 66 s |
-| 519123 boiling water, LilMati | steady 6 to 28 s, then slowly fades; a click near 75.5 s |
+Those in the game are in the sounds README, all CC0 from freesound.org. The tap and the kettle filling were found by an agent
+that cannot hear them: the user may want others.

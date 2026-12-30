@@ -23,8 +23,10 @@ import {
 import { updateLightShafts } from "./world/lightShafts.js";
 import { buildDrawers } from "./world/drawers.js";
 import { buildStove } from "./world/stove.js";
+import { buildSink } from "./world/sink.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
+import { buildKettle } from "./world/kettle.js";
 import { buildFigure } from "./world/figure.js";
 import { syncCameraAndShadow } from "./player/eyes.js";
 import { drawAsHeld } from "./player/figure/nearFace.js";
@@ -38,6 +40,7 @@ import { updateReading } from "./interaction/reading.js";
 import { updatePen } from "./interaction/penOnPage.js";
 import { updateStoveFire } from "./render/stoveFire.js";
 import { updateOilStream } from "./render/oilStream.js";
+import { updateWater } from "./render/water.js";
 import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
@@ -95,6 +98,7 @@ function animate() {
     updateLighterFlame();
     updateStoveFire(dt);
     updateOilStream();
+    updateWater(dt);
     poseCompass();
     if (characterScreen()) {
       drawCharacterScreen(dt);
@@ -129,7 +133,9 @@ function boot() {
   buildInteractables();
   buildDrawers();
   buildStove();
+  buildSink();
   buildProps();
+  buildKettle();
   buildFigure();
   buildFenders();
 

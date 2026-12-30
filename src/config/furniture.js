@@ -22,6 +22,8 @@ export var CASING = { x0: -W + 0.01, x1: -0.84, z0: 0.5, z1: 1.45 };
 /** The stove (config/stove.js) stands between the counter and the casing, bolted to a low base. */
 export var STOVE_BAY = { x0: -W, x1: -1.44, z0: CASING.z0 - 0.7, z1: CASING.z0 };
 export var COUNTER = { x0: -W, x1: -1.49, z0: FORE, z1: STOVE_BAY.z0 };
+/** The hole in the counter's top for the sink, and how deep that is. */
+export var SINK = { x0: -1.9, x1: -1.585, z0: -1.17, z1: -0.83, deep: 0.15, wall: 0.01 };
 export var TABLE = { x0: 0.45, x1: 1.15, z0: -0.15, z1: 0.95 };
 export var SHELF = { x0: -W, x1: -1.74, z0: 1.45, z1: 3.1 };
 export var DRAWERS = { x0: 1.52, x1: W, z0: AFT - 1.03, z1: AFT };
@@ -95,8 +97,23 @@ solid(BUNK.x0, BUNK.x1, BUNK_BASE_Y, BUNK_TOP_Y + LEEBOARD_H,
   BUNK.z1 - LEEBOARD_THICK, BUNK.z1, "cabinTrimMat");
 
 // Galley counter: painted cupboards under a wooden top.
-solid(COUNTER.x0, COUNTER.x1 - 0.03, F, COUNTER_TOP_Y - 0.04, COUNTER.z0, COUNTER.z1 - 0.03, "cupboardMat");
-solid(COUNTER.x0, COUNTER.x1, COUNTER_TOP_Y - 0.045, COUNTER_TOP_Y, COUNTER.z0, COUNTER.z1, "tableTopMat");
+// Both are cut out for the sink, whose metal lines the hole.
+(function () {
+  var S = SINK, top = COUNTER_TOP_Y, low = top - S.deep - S.wall, w = S.wall;
+  function round(x1, y0, y1, z1, mat) {   // four pieces round the hole
+    solid(COUNTER.x0, x1, y0, y1, COUNTER.z0, S.z0, mat);
+    solid(COUNTER.x0, x1, y0, y1, S.z1, z1, mat);
+    solid(COUNTER.x0, S.x0, y0, y1, S.z0, S.z1, mat);
+    solid(S.x1, x1, y0, y1, S.z0, S.z1, mat);
+  }
+  solid(COUNTER.x0, COUNTER.x1 - 0.03, F, low, COUNTER.z0, COUNTER.z1 - 0.03, "cupboardMat");
+  round(COUNTER.x1 - 0.03, low, top - 0.04, COUNTER.z1 - 0.03, "cupboardMat");
+  round(COUNTER.x1, top - 0.045, top, COUNTER.z1, "tableTopMat");
+  solid(S.x0, S.x1, low, low + w, S.z0, S.z1, "sinkMat", "metal");
+  // Its sides come up over the edge a little.
+  [[S.x0, S.x0 + w, S.z0, S.z1], [S.x1 - w, S.x1, S.z0, S.z1], [S.x0, S.x1, S.z0, S.z0 + w], [S.x0, S.x1, S.z1 - w, S.z1]]
+    .forEach(function (b) { solid(b[0], b[1], low, top + 0.004, b[2], b[3], "sinkSideMat", "metal"); });
+})();
 fiddles(COUNTER, COUNTER_TOP_Y, ["x1", "z1"]);
 // The base under the stove.
 solid(STOVE_BAY.x0, COUNTER.x1 - 0.03, F, STOVE_BASE_Y - 0.03, STOVE_BAY.z0, STOVE_BAY.z1, "furnitureMat");

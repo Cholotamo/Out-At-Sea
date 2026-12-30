@@ -48,13 +48,14 @@ export var LIGHTER_AT_RING = {
 };
 export var BURNER = {
   count: 9, r: 0.013, low: 0.026, high: 0.05,          // its flames: how many, how wide, how tall
-  halo: 0.17,
+  halo: 0.17, spread: 1.7,                             // and how far it spreads under a kettle
   tint: [0.72, 0.34, 0.09], range: 0.8, steps: 3       // warm bands on whatever is near
 };
 
 /* ================= Smoke ================= */
 /** From the funnel's mouth, boat-local, while the stove burns. */
-export var SMOKE = { x: -1.275, y: 6.14, z: 0.975, puffs: 9, life: 7, rise: 2.4, drift: 1.5, from: 0.2, to: 0.75, ease: 3 };
+export var SMOKE = { x: -1.275, y: 6.14, z: 0.975, puffs: 9, life: 7, rise: 2.4, drift: 1.5, from: 0.2, to: 0.75, sway: 0.22, jet: 0, ease: 3,
+  color: [[0.33, 0.33, 0.34], [0.62, 0.64, 0.62]], strength: 1.7 };
 
 /** What loose things meet, boat-local: [x0, x1, y0, y1, z0, z1]. The rail is as solid as a fiddle. */
 export var STOVE_SOLIDS = (function () {

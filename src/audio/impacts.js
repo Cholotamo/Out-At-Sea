@@ -75,6 +75,8 @@ import {
   GLASS_ROLL_TICK_MUL,
   GLASS_TINK_GAIN,
   BURNER_CATCH_GAIN,
+  LID_RATTLE,
+  TAP_CLICK,
   LIGHTER_CLICK_GAIN,
   WINDOW_HIT,
   WINDOW_TINK_GAIN,
@@ -598,6 +600,20 @@ export function notifyLighterClick(strength, localX, localZ, localY) {
 export function notifyBurnerCatch(localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("burner", 1, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "burner" });
+}
+
+/** The tap's lever at the end of its way: a small clank, lower as it shuts. */
+export function notifyTapLever(on, localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("metalSmall", 0.4, computeImpactSpatial(localX, localZ, { localY: localY }),
+    { rate: TAP_CLICK.rate * (on ? 1 : 0.9), layerMul: TAP_CLICK.mul, label: "tapLever" });
+}
+
+/** The kettle's lid, jumping as it boils. */
+export function notifyLidRattle(localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("metalSmall", 0.2, computeImpactSpatial(localX, localZ, { localY: localY }),
+    { rate: LID_RATTLE.rate, layerMul: LID_RATTLE.mul, label: "lidRattle" });
 }
 
 /** The compass's lid: the lighter's click, pitched below it. */

@@ -52,6 +52,7 @@ import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { STOVE_SOLIDS } from "../config/stove.js";
+import { TAP_SOLIDS } from "../config/water.js";
 import { boatState } from "../state/boat.js";
 import {
   GROUPS_CONSTRAINED,
@@ -90,6 +91,7 @@ import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
 import { stepPour } from "./pour.js";
+import { stepWater } from "./water.js";
 import { stepCompass } from "./compass.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
 import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } from "./handPhysics.js";
@@ -117,7 +119,7 @@ var _amUpLocal = new THREE.Vector3();
 var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
-  return prop.preset === "valve" ? GROUPS_DRAWER : prop.kind === "constrained" ?
+  return prop.preset === "valve" || prop.preset === "lever" ? GROUPS_DRAWER : prop.kind === "constrained" ?
     GROUPS_CONSTRAINED : GROUPS_PROP;
 }
 
@@ -192,7 +194,7 @@ function addCabinColliders() {
   [DOORWAY_X_MIN - STEP_BOARD_THICK, DOORWAY_X_MAX].forEach(function (x) {
     span(x, x + STEP_BOARD_THICK, base, STEP_BOARD_TOP_Y, STEPS_Z_END, CABIN_Z_AFT);
   });
-  STOVE_SOLIDS.forEach(function (b) {
+  STOVE_SOLIDS.concat(TAP_SOLIDS).forEach(function (b) {
     span(b[0], b[1], b[2], b[3], b[4], b[5], 0.8, "metal");
   });
   FURNITURE_SOLIDS.forEach(function (s) {
@@ -485,6 +487,7 @@ function setupPhysics() {
         .setAngularDamping(item.restAngDamp)
         .setCanSleep(false));
     body.enableCcd(true);
+    if (item.joint.snap) body.setGravityScale(0, false);   // balanced, so that it stays at either end
     item.body = body;
     item.prevJointAngle = 0;
     item.prevJointOmega = 0;
@@ -507,7 +510,7 @@ function setupPhysics() {
         physicsState.colliderMeta.set(itemCol.handle, {
           kind: "constrained",
           item: item,
-          material: item.name === "fore hatch" || item.preset === "valve" ? "metal" : "wood"
+          material: item.name === "fore hatch" || restCollisionGroups(item) === GROUPS_DRAWER ? "metal" : "wood"
         });
       });
     var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
@@ -653,7 +656,7 @@ function respawnOne(prop) {
   var bp = boatState.pos;
   var bq = boatState.quat;
   var spawnWorld = new THREE.Vector3(prop.spawn.x,
-    prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn || prop.tuning.startsUnder ? 0.02 : 0.3), prop.spawn.z)
+    prop.spawn.y + (prop.tuning.hangs ? 0 : prop.tuning.startsIn || prop.tuning.startsClose ? 0.02 : 0.3), prop.spawn.z)
     .add(startShift(prop))
     .applyQuaternion(bq).add(bp);
   var spawnQuat = bq.clone().multiply(prop.spawnQuat);
@@ -991,6 +994,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       applyMagnets();
       stepSeat();
       stepPour();
+      stepWater();
       stepFire();
       stepCompass();
       settleDrawers();
@@ -1087,7 +1091,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       }
       worldState.constrainedInteractables.forEach(function (item) {
-        if (!item.body || item.joint.turns) return;   // a wheel does not slam
+        if (!item.body || item.joint.turns || item.joint.snap) return;   // a wheel or a lever does not slam
         var theta = jointAngle(item);
         var omega = jointOmega(item);
         var preOmega = item.prevJointOmega || 0;

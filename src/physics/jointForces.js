@@ -83,6 +83,10 @@ export function applyJointForces(item) {
   var omega = jointOmega(item);
   var torque = -item.jointDamping * omega;
   if (item.joint.turns) { addJointEffort(item, turnFriction(item, theta, omega, torque)); return; }
+  if (item.joint.snap) {   // like a switch: over the middle, it goes the rest of the way
+    var middle = (item.joint.limits[0] + item.joint.limits[1]) / 2;
+    torque += item.joint.snap * Math.max(-1, Math.min(1, (theta - middle) / 0.15));
+  }
   if (!slides(item) && Math.abs(omega) > 0.02) {
     torque -= item.jointFriction * Math.sign(omega);
   }

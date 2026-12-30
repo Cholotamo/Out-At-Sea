@@ -90,7 +90,7 @@ function touchedByProp(item) {
 function isBlocked(item, push) {
   var angle = jointAngle(item), limits = item.joint.limits, near = stopBand(item);
   var atStop = push.sign > 0 ? angle > limits[1] - near : angle < limits[0] + near;
-  return !atStop && !item.joint.turns && pushWouldMove(item, push) && touchedByProp(item);
+  return !atStop && !item.joint.turns && !item.joint.snap && pushWouldMove(item, push) && touchedByProp(item);
 }
 
 function endThrow(item, thrown) {

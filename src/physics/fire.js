@@ -33,12 +33,10 @@ import {
   FUEL_LOW,
   FUEL_SLACK,
   LIGHTER_AT_RING,
-  RING,
-  STOVE_AT,
   STOVE_CATCH_LOW_S,
-  STOVE_GLOW,
-  STOVE_TOP
+  STOVE_GLOW
 } from "../config/stove.js";
+import { ON_RING } from "../config/water.js";
 import { player } from "../state/player.js";
 import { runtimeState } from "../state/runtime.js";
 import { physicsState } from "../state/physics.js";
@@ -83,9 +81,6 @@ function stepStove(stove) {
   if (stove.lit) stove.litFor += PHYS_DT;
   stove.glow = STOVE_GLOW[!stove.lit ? 0 : stove.litFor < STOVE_CATCH_LOW_S ? 1 : stove.fuel];
 }
-
-/** The middle of the ring, aboard. */
-var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING.z };
 
 /** What the lighter lights: on which body, at which one place (`B`, in its own space: from `mid`, out along `out`), and
     looking at what counts as looking at it. It is drawn there whenever that is out; whether it then catches is another thing. */
@@ -204,7 +199,7 @@ export function handOff(prop, seen, hold, place) {
   return off.addScaledVector(across, -along).length();
 }
 /** Where its middle is with the grip at `grip`, which it changes. */
-function middleWith(grip, prop, hold) {
+export function middleWith(grip, prop, hold) {
   return grip.sub(hold.local.clone().applyQuaternion(quatOf(prop.body)));
 }
 

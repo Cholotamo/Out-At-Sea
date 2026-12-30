@@ -335,6 +335,17 @@ export var VALVE_RATE_MIN = 0.85;
 export var VALVE_RATE_MAX = 1.2;
 export var BURNER_GAIN = 0.8;                // on high; low, by its brightness
 export var BURNER_RATE_LOW = 0.92;
+// Tap and kettle, all between -21 and -25 dB as cut.
+export var TAP_GAIN = 0.3;
+export var FILL_GAIN = 0.5;
+export var FILL_RATE = [0.85, 1.35];         // empty, full
+export var KETTLE_POUR_GAIN = 0.4;
+export var BOIL_GAIN = 0.5;
+export var WHISTLE_GAIN = 0.34;
+export var WHISTLE_RATE = 0.8;               // as it starts, and as it dies away
+export var WHISTLE_THROUGH = 2400;           // Hz it still has through the shut cabin
+export var TAP_CLICK = { rate: 0.82, mul: 0.35 };
+export var LID_RATTLE = { rate: 1.3, mul: 0.1 };
 
 export var ROLL_MIN_SPIN = 0.18;
 export var ROLL_MAX_SPIN = 4.5;

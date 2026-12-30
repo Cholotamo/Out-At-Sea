@@ -2,7 +2,7 @@
  * @module world/props
  * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern, notebook, pen, lighter, oil bottle, compass) with visual meshes, grab
  * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
- * and spawn poses.
+ * and spawn poses. The kettle is `world/kettle.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -868,7 +868,7 @@ export function buildProps() {
     registerProp("chair", g,
       new THREE.Vector3(CHAIR_SPAWN.x, CABIN_FLOOR_Y + half, CHAIR_SPAWN.z), CHAIR_SPAWN.yaw, C.mass,
       [woodMat, frameMat],
-      { holdClass: "dragged", sound: "chair", startsUnder: true,   // its seat reaches under the table
+      { holdClass: "dragged", sound: "chair", startsClose: true,   // its seat reaches under the table
         // Top rail, either end.
         handSpots: [-0.13, 0.13].map(function (x) { return new THREE.Vector3(x, half - 0.02, -legZ); }),
         handForceMul: 1, torqueMul: 1, throwMul: 0.8, minDepth: 0.5,

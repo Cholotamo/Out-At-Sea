@@ -6,11 +6,12 @@
 
 import { THREE } from "../lib/three.js";
 import { CASING, STOVE_BASE_Y } from "../config/furniture.js";
-import { FLUE, RING, STOVE, STOVE_AT, STOVE_TOP, WHEEL } from "../config/stove.js";
+import { FLUE, RING, SMOKE, STOVE, STOVE_AT, STOVE_TOP, WHEEL } from "../config/stove.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
-import { buildSmoke, buildStoveFire } from "../render/stoveFire.js";
+import { buildStoveFire } from "../render/stoveFire.js";
+import { buildPuffs } from "../render/puffs.js";
 import { ironTexture, plateTexture } from "../render/textures.js";
 import { mergeGeos, part } from "./buildHelpers.js";
 import { defineConstrained } from "./interactables.js";
@@ -153,6 +154,7 @@ export function buildStove() {
   buildWheel(stove);
   stove.flames = buildStoveFire();
   group.add(stove.flames);
-  stove.smoke = buildSmoke();
+  stove.smoke = buildPuffs(SMOKE);
+  stove.smoke.position.set(SMOKE.x, SMOKE.y, SMOKE.z);
   sceneState.boatWorldParts.add(stove.smoke);
 }

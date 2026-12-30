@@ -122,6 +122,11 @@ make that shared part general first, as its own change with no difference in fee
 - On the hook the filler faces the door and a little to port, the fuse the port side: both
   within reach from the open floor. Put any new fitting where it hides neither.
 
+## The kettle and the ring
+
+- Not a `MAGNETS` entry: nothing holds it there but its weight. `drawToRing()` in `src/physics/water.js` moves part of the
+  hand's spring towards the middle of the ring with `drawTo()`, sideways only, so setting it down and lifting it off stay the hand's own.
+
 ## The lantern and its roof hook
 
 - The magnet only helps the hand bring the handle to the hook, from about 35 cm.

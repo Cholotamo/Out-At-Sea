@@ -1,7 +1,7 @@
 /**
  * @module world/interactables
  * Constrained jointed interactables (fore hatch lid, aft cabin door; the drawers
- * are in world/drawers.js),
+ * are in world/drawers.js, the wheel in world/stove.js, the lever in world/sink.js),
  * registry preset helper, foredeck fairleads, hawsepipe, and anchor chain.
  */
 
@@ -18,7 +18,8 @@ export var INTERACTABLE_PRESETS = {
   hatch:  { jointType: "revolute" },
   door:   { jointType: "revolute" },
   drawer: { jointType: "prismatic" },
-  valve:  { jointType: "revolute" }
+  valve:  { jointType: "revolute" },
+  lever:  { jointType: "revolute" }
 };
 export function defineConstrained(name, presetName, group, cfg) {
   var preset = INTERACTABLE_PRESETS[presetName];
@@ -31,6 +32,7 @@ export function defineConstrained(name, presetName, group, cfg) {
     throwBlocked: false,      // the last throw was held by a loose object
     joint: { type: preset.jointType, axis: cfg.axis,
              anchor: cfg.anchor, limits: cfg.limits,
+             snap: cfg.snap || 0,          // tips over to its nearer end, N·m
              turns: cfg.turns || null },   // goes round further than half a turn (physics/jointForces.js)
     woundTo: 0,
     latch: cfg.latch || null,

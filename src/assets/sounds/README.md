@@ -1,9 +1,9 @@
 # Sounds
 
-All 77 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 81 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (74 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
+- All other folders (78 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -69,7 +69,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | --- | --- | --- | --- |
 | `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | scaled by impact strength; softened on rope coil; metal accent on hard metal hits. Pitched up for a drawer slamming (`1.4x`) and meeting its open stop (`1.7x`, soft), and under the notebook's thump (`2x`, soft). |
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | medium/hard bucket impacts; paired with wrench/crate on prop hits. |
-| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
+| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the kettle, its lid rattling as it boils and the tap's lever (`impacts.js`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
 | `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | wood/deck drops (softened on rope coil). |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | crate drag, and drawers sliding (`1.25x`, lows cut); blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
@@ -80,7 +80,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`notifyGlassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
 | `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |
 | `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
-| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
+| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, the kettle running out. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## galley/
@@ -90,6 +90,10 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `valve_wheel_loop.mp3` | The stove's red wheel turning | loop, 5.6 s | `continuous.js`: louder and a little higher the faster it turns. Cut from freesound.org 559470 (CC0), 3.2 to 8.8 s, past its one knock. |
 | `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `impacts.js` (`notifyBurnerCatch`). Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
 | `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. |
+| `tap_running_loop.mp3` | The tap running into the metal sink | loop, 4.6 s | `continuous.js`, voice `tap`; softer while a kettle takes the water. Cut from freesound.org 503566 (CC0), 2 to 6.6 s, evened out. |
+| `kettle_filling_loop.mp3` | The kettle filling | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |
+| `kettle_boiling_loop.mp3` | Water about to boil, and boiling | loop, 12 s | `continuous.js`, voice `boil`. Cut from freesound.org 519123 (CC0), 8 to 20 s; nearly all of it lies at 270 Hz, so 900 Hz is raised for phone speakers. |
+| `kettle_whistle_loop.mp3` | The kettle's whistle | loop, 5.4 s | `continuous.js`, voice `whistle`: starts and dies away lower and softer. Heard through the shut cabin (`WHISTLE_THROUGH`). Cut from freesound.org 264475 (CC0), 54.3 to 59.7 s. |
 
 ## water/
 

@@ -12,6 +12,7 @@
  *   - `pen_writing.mp3`           the pen on the page: its strokes cut out and made a drag bed too
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *   - `valve_wheel_loop.mp3`, `burner_loop.mp3`   the stove's wheel turning, and its fire
+ *   - `tap_running_loop.mp3`, `kettle_filling_loop.mp3`, `kettle_boiling_loop.mp3`, `kettle_whistle_loop.mp3`   the tap and the kettle
  *
  * The dragging files are single scrapes, never looped directly: each material's
  * three are blended into one steady drag bed at load (`audio/dragBed.js`).
@@ -41,11 +42,23 @@ import penWritingUrl from "../assets/sounds/player/pen_writing.mp3";
 import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
 import valveWheelUrl from "../assets/sounds/galley/valve_wheel_loop.mp3";
 import burnerUrl from "../assets/sounds/galley/burner_loop.mp3";
+import tapUrl from "../assets/sounds/galley/tap_running_loop.mp3";
+import fillUrl from "../assets/sounds/galley/kettle_filling_loop.mp3";
+import boilUrl from "../assets/sounds/galley/kettle_boiling_loop.mp3";
+import whistleUrl from "../assets/sounds/galley/kettle_whistle_loop.mp3";
 
 import {
   BUCKET_ROLL_RADIUS,
   BURNER_GAIN,
   BURNER_RATE_LOW,
+  BOIL_GAIN,
+  FILL_GAIN,
+  FILL_RATE,
+  KETTLE_POUR_GAIN,
+  TAP_GAIN,
+  WHISTLE_GAIN,
+  WHISTLE_RATE,
+  WHISTLE_THROUGH,
   VALVE_GAIN,
   VALVE_MAX_OMEGA,
   VALVE_MIN_OMEGA,
@@ -204,7 +217,11 @@ var GROUPS = {
     urls: [burnerUrl],
     xfade: 1,
     trims: [1.0]
-  }
+  },
+  tap: { keys: ["cont_tap"], urls: [tapUrl], xfade: 0.6, trims: [1.0] },
+  fill: { keys: ["cont_fill"], urls: [fillUrl], xfade: 0.6, trims: [1.0] },
+  boil: { keys: ["cont_boil"], urls: [boilUrl], xfade: 1, trims: [1.0] },
+  whistle: { keys: ["cont_whistle"], urls: [whistleUrl], xfade: 0.8, trims: [1.0] }
 };
 
 function clamp01(v) {
@@ -488,6 +505,22 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
   return v.active;
 }
 
+/** The tap, and the kettle filling, boiling, whistling and running out. */
+function updateWaterSounds(dt, activeLabels) {
+  var tap = worldState.tap, kettle = worldState.kettle, lever = tap.lever.joint.anchor, am = kettle.prop.audioMotion || { localX: kettle.prop.spawn.x, localZ: kettle.prop.spawn.z };
+  function drive(voice, group, gain, rate, spatial) { if (driveVoice(voice, group, gain, rate, spatial, dt)) activeLabels.push(voice); }
+  var there = computeContinuousSpatial(lever.x, lever.z, false, lever.y);
+  drive("tap", "tap", tap.on ? TAP_GAIN * (tap.into ? 0.35 : 1) : 0, 1, there);
+  // The fuller, the higher.
+  drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], kettle.water), there);
+  var at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
+  drive("kettlePour", "pour", kettle.pouring ? KETTLE_POUR_GAIN : 0, 1.2, at);
+  drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at);
+  // So shrill a thing is heard through a shut door, where a hum would be lost.
+  if (at.crossDoor) at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);
+  drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(kettle.whistle, 1.4), lerp(WHISTLE_RATE, 1, kettle.whistle), at);
+}
+
 export function updateContinuous(dt) {
   var busGain = Math.max(0, audioTuning.worldContinuousGain);
   audioState.metrics.worldContinuousBusGain = busGain;
@@ -597,6 +630,7 @@ export function updateContinuous(dt) {
         dt, DRAG_DRAWER_HIGHPASS_HZ)) activeLabels.push("drawer");
       continue;
     }
+    if (item.preset === "lever") continue;   // a click at either end: `impacts.js`
     if (item.preset === "valve") {
       var vt = clamp01((omegaAbs - VALVE_MIN_OMEGA) / (VALVE_MAX_OMEGA - VALVE_MIN_OMEGA));
       var vg = omegaAbs >= VALVE_MIN_OMEGA ? VALVE_GAIN * (0.25 + 0.75 * Math.pow(vt, 0.7)) : 0;
@@ -624,6 +658,7 @@ export function updateContinuous(dt) {
   var stove = worldState.stove, hub = stove.wheel.joint.anchor;
   if (driveVoice("burner", "burner", BURNER_GAIN * stove.glow, stove.glow < 1 ? BURNER_RATE_LOW : 1,
     computeContinuousSpatial(hub.x, hub.z, false, hub.y), dt)) activeLabels.push("burner");
+  updateWaterSounds(dt, activeLabels);
 
   audioState.continuous.activeCount = activeLabels.length;
   audioState.continuous.activeSummary = activeLabels.join(",");

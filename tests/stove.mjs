@@ -16,7 +16,8 @@ try {
     const onStove = (x, y, z) => s.group.localToWorld(new V(x, y, z));
     const ring = () => onStove(0.04, 0.2, -0.11), at = () => t.jointAngle(w), counts = () => t.getAudioState().impacts.counts;
 
-    // 1. At rest: wheel shut, no fire.
+    // 1. At rest: wheel shut, no fire. The kettle has its own test (water.mjs): out of the way here.
+    place(prop('kettle'), 1.2, 1.5, 1.6);
     step(60);
     out.rest = { wheel: at(), fuel: s.fuel, lit: s.lit };
 
