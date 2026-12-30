@@ -19,7 +19,7 @@ export var LIGHTER_AT_FUSE = {
   waitTurn: 0.4,           // rad: until turned to within this it waits,
   waitOut: 0.045, waitUp: 0.015   // this much further out and up
 };
-/** From where the hand has it to that place, m. How it is drawn there: `DRAW`, config/lantern.js. */
+/** From where the hand has it to that place, m. How it is drawn there: `DRAW`, config/drawing.js. */
 export var LIGHTER_NEAR = 0.20;          // opens
 export var LIGHTER_FAR = 0.26;           // shuts again
 export var LIGHTER_TOUCH = 0.015;        // close enough to be at the fuse: only then does it light.

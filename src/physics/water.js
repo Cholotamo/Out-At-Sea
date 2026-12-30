@@ -36,7 +36,7 @@ import { handPlace } from "../interaction/handPlace.js";
 import { notifyLidRattle, notifyTapLever } from "../audio/index.js";
 import { spillOnto } from "../world/puddles.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { drawTo, middleWith, quatOf } from "./fire.js";
+import { drawTo, middleWith, quatOf } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
 import { stepLid } from "./kettleLid.js";
 

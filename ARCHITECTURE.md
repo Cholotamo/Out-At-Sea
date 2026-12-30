@@ -86,6 +86,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Use: a tap on what is held | `interaction/use.js`, `input/touchGestures.js`, `input/keyboard.js` | drawers-design |
 | Lantern: held, hung, its oil and flame | `config/lantern.js`, `world/props.js`, `physics/fire.js`, `physics/magnets.js` | drawers-design |
 | Lamplight, dotted shadow edges, shadow quality | `render/lampLight.js`, `config/lantern.js` | drawers-design |
+| Tool in the hand drawn to its place | `config/drawing.js`, `physics/drawing.js` | special-interactions |
 | Lighter | `config/lighter.js`, `physics/fire.js`, `render/lighterFlame.js` | drawers-design |
 | Stove: wheel, fire, smoke | `config/stove.js`, `world/stove.js`, `physics/fire.js`, `render/stoveFire.js` | galley-design |
 | Sink, tap, kettle, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `render/water.js`, `render/puffs.js` | galley-design |

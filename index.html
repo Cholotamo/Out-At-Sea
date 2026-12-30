@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.43.0</div>
+      <div class="version" id="version">v0.43.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8907,7 +8907,6 @@ three/build/three.module.js:
   };
   var FILLER = { angle: 138 * Math.PI / 180, r: 0.075, tube: 0.011, top: 0.013 };
   var FUSE = { angle: 228 * Math.PI / 180, r: 0.07, tube: 7e-3, top: 0.02 };
-  var DRAW = { full: 0.15, gone: 0.22, deep: 0.5, damp: 8, lean: 0.5 };
   var LANTERN_HOOK = {
     x: (TABLE.x0 + TABLE.x1) / 2,
     y: CABIN_CEILING_Y - 0.1,
@@ -16188,6 +16187,36 @@ three/build/three.module.js:
     orderFigure(figure, !figure.order);
     return true;
   }
+  var DRAW = { full: 0.15, gone: 0.22, deep: 0.5, damp: 8, lean: 0.5 };
+  function quatOf$1(body) {
+    var r = body.rotation();
+    return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  }
+  function handOff(prop, seen, hold, place2) {
+    var look = lookDir(), goal = middleWith(handAim(hold), prop, hold), to = new THREE.Vector3().copy(seen);
+    function flat2(v) {
+      return v.addScaledVector(look, (DRAW.deep - 1) * v.dot(look));
+    }
+    var off2 = flat2(goal.sub(place2)), across = flat2(to.sub(place2));
+    var along = Math.max(0, Math.min(1, off2.dot(across) / (across.lengthSq() || 1)));
+    return off2.addScaledVector(across, -along).length();
+  }
+  function middleWith(grip2, prop, hold) {
+    return grip2.sub(hold.local.clone().applyQuaternion(quatOf$1(prop.body)));
+  }
+  function drawAt(off2) {
+    var t = Math.max(0, Math.min(1, (off2 - DRAW.full) / (DRAW.gone - DRAW.full)));
+    return 1 - t * t * (3 - 2 * t);
+  }
+  function drawTo(prop, body, hold, via, amount) {
+    if (amount <= 0) return;
+    var v = prop.body.linvel(), w = body === physicsState.boatBody ? boatPointVelocityWorld(via) : body.linvel(), m = prop.mass * amount;
+    prop.body.addForceAtPoint(
+      via.clone().sub(middleWith(handPlace(hold), prop, hold)).multiplyScalar(m * HAND_SPRING).add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
+      prop.body.translation(),
+      true
+    );
+  }
   function putOut(lantern) {
     lantern.lit = false;
     lantern.glow = 0;
@@ -16262,10 +16291,6 @@ three/build/three.module.js:
     var at2 = boatWorldToLocalPoint(lighter2.prop.body.translation());
     notifyLighterClick(strength, at2.x, at2.z, at2.y);
   }
-  function quatOf$1(body) {
-    var r = body.rotation();
-    return new THREE.Quaternion(r.x, r.y, r.z, r.w);
-  }
   function wayOut(fitting) {
     return new THREE.Vector3(Math.cos(fitting.angle), 0, Math.sin(fitting.angle));
   }
@@ -16339,31 +16364,6 @@ three/build/three.module.js:
         place2.light();
       }
     }
-  }
-  function handOff(prop, seen, hold, place2) {
-    var look = lookDir(), goal = middleWith(handAim(hold), prop, hold), to = new THREE.Vector3().copy(seen);
-    function flat2(v) {
-      return v.addScaledVector(look, (DRAW.deep - 1) * v.dot(look));
-    }
-    var off2 = flat2(goal.sub(place2)), across = flat2(to.sub(place2));
-    var along = Math.max(0, Math.min(1, off2.dot(across) / (across.lengthSq() || 1)));
-    return off2.addScaledVector(across, -along).length();
-  }
-  function middleWith(grip2, prop, hold) {
-    return grip2.sub(hold.local.clone().applyQuaternion(quatOf$1(prop.body)));
-  }
-  function drawAt(off2) {
-    var t = Math.max(0, Math.min(1, (off2 - DRAW.full) / (DRAW.gone - DRAW.full)));
-    return 1 - t * t * (3 - 2 * t);
-  }
-  function drawTo(prop, body, hold, via, amount) {
-    if (amount <= 0) return;
-    var v = prop.body.linvel(), w = body === physicsState.boatBody ? boatPointVelocityWorld(via) : body.linvel(), m = prop.mass * amount;
-    prop.body.addForceAtPoint(
-      via.clone().sub(middleWith(handPlace(hold), prop, hold)).multiplyScalar(m * HAND_SPRING).add(new THREE.Vector3(w.x - v.x, w.y - v.y, w.z - v.z).multiplyScalar(m * DRAW.damp)),
-      prop.body.translation(),
-      true
-    );
   }
   function stepFire() {
     stepLantern(worldState.lantern);

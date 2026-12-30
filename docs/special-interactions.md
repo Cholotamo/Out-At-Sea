@@ -86,11 +86,8 @@ the target, ask how much of the tool the target has (`handOff()`, `drawAt()`), d
 (`drawTo()`), turn it by `prop.tip`, and act only once it is settled in place. Keep to one
 fixed, visible place on the target: pouring anywhere round the lantern felt wrong.
 
-**When a third held tool comes** (likely the can opener, [later.md](later.md)),
-make that shared part general first, as its own change with no difference in feel:
+**The shared part** takes any target body: `src/physics/drawing.js`, settings in `src/config/drawing.js`.
 
-- Move `handOff()`, `drawAt()`, `drawTo()` and `DRAW` out of the lantern's files into their own.
-  They take any target body already, but sit in `fire.js` and `config/lantern.js`.
 - `wayOut()` and `goRound()` assume a round target with fittings about its own y; move them
   only if the new target is like that.
 - Leave what each tool does once there in its own file, and do not merge the two kinds: a

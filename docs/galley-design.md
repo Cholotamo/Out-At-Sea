@@ -15,7 +15,7 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 1. Stove: wheel, fire, flue, and the new counter.
 2. Sink, tap, kettle, boiling, steam, whistle.
-3. Coffee, tea, drinking. First, as its own change with no difference in feel, the shared drawing part ([special-interactions.md](special-interactions.md)).
+3. Coffee, tea, drinking.
 4. Cupboards that open. 5. Tin opener, tins, frying pan, wooden spoon, plate. 6. Potatoes: knife, board, pot, chips, oil, salt. 7. Fish.
 
 ## Stove

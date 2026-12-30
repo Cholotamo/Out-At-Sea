@@ -14,7 +14,7 @@ import { releaseGrab } from "../interaction/grab.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyLidRattle } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { quatOf } from "./fire.js";
+import { quatOf } from "./drawing.js";
 import { setMotion, setPose } from "./floppy.js";
 import { snapshotProp } from "./world.js";
 
