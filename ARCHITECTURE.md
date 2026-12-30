@@ -99,10 +99,10 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Stove: wheel, fire, smoke | `config/stove.js`, `world/stove.js`, `physics/fire.js`, `render/stoveFire.js` | galley-design |
 | Sink, tap, kettle, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `render/water.js`, `render/puffs.js` | galley-design |
 | Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js`, `physics/overVessel.js` (geometry shared with the tins) | galley-design |
-| Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/liquids.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
+| Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/hollow.js` (its geometry), `physics/liquids.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
-| Compass; held up before the eyes; drinking | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design, galley-design |
+| Compass; held up before the eyes; drinking | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js`, `physics/drinking.js` | drawers-design, galley-design |
 | Reading, zoom, turning pages | `interaction/reading.js`, `input/bookInput.js`, `world/notebook.js`, `render/bookPages.js`, `config/book.js` | book-design |
 | Writing, drawing, ink, the pad, the pen | `interaction/writing.js`, `interaction/scribbleLines.js`, `interaction/ink.js`, `render/writingPad.js`, `interaction/penOnPage.js`, `input/bookInput.js`, `config/pen.js` | book-design |
 | Where the eyes are, which way they look; camera; neck | `player/eyes.js`; `player/neck.js`; `config/boat.js` (`EYE`) | player-figure |
@@ -123,7 +123,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Joystick; touches whose lift was lost | `input/joystick.js`; `input/touchRecovery.js` | |
 | Start menu, Controls screen | `startFlow.js`, `index.html`, `styles.css` | player-figure |
 | Impacts, slams, splashes, panes | `audio/impacts.js`, `physics/world.js` (`hitWindow()`) | sounds README |
-| Water sloshing, spills landing | `audio/splashes.js`, `physics/vessels.js` (`swing()`) | sounds README |
+| Water sloshing, spills landing | `audio/splashes.js`, `physics/slosh.js` | sounds README |
 | Small sounds once (clicks, rattles, slosh) | `config/oneShots.js`, `playSound()` in `audio/impacts.js` | sounds README |
 | How each loose thing sounds | `config/propSounds.js` | sounds README |
 | Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |

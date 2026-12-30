@@ -18,7 +18,7 @@ function rgb(hex) { return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 25
 var STREAM_LOOK = [rgb(0xb4d2d6), rgb(0x2a4248)], SURFACE_LOOK = [rgb(0x54767c), rgb(0x0c181a)];
 /** Of the mug in the bucket in the sea, from the inside out; the sea itself: `world/hull.js`. */
 var ORDER = { mouth: 1, water: 2, wideMouth: 3 };
-var SPOKES = 14, SIDES = 6, drawn = new Map(), up = new THREE.Vector3();
+var SPOKES = 14, SIDES = 6, drawn = new Map();
 export function unseen(m) { m.layers.set(LAYER_NO_SHADOW); m.raycast = function () {}; m.visible = false; return m; }
 
 /** The rings of a stream, joined into a thread; and the drops where it lands. */
@@ -123,8 +123,10 @@ function buildMouth(group, s, wide) {
   group.add(mesh);
   return mesh;
 }
+/** The world's up, as the vessel has it. */
+export function worldUpIn(v) { return new THREE.Vector3(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert()); }
 function showSurface(v, mesh) {
-  up.set(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());   // the world's up, as the vessel has it
+  var up = worldUpIn(v);
   mesh.visible = v.litres > 0 && up.y > 0.35;
   if (!mesh.visible) return;
   dye(mesh.material, SURFACE_LOOK, v);

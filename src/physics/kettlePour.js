@@ -7,19 +7,21 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { besideVessel, fromAbove, leantOver, rimOf } from "./overVessel.js";
+import { easeTo } from "../lib/maths.js";
+import { besideVessel, fromAbove, leantOver } from "./overVessel.js";
+import { rimOf, upOf } from "./hollow.js";
 import { fullness } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { KETTLE_POUR, LEAST } from "../config/vessels.js";
+import { KETTLE_POUR } from "../config/vessels.js";
 import { KETTLE } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
-import { drawOff, pourInto, setLitres, streamFrom } from "./vessels.js";
+import { orAll, pourInto, streamFrom, takeOut } from "./vessels.js";
 
 var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
 
@@ -49,7 +51,7 @@ function pose(kettle, mug, hold) {
 export function stepKettlePour() {
   var kettle = worldState.kettle, mug = worldState.mug, pour = kettle.pour;
   var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
-  var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(mug.prop.body)).y > (pour.beside ? P.keeps : P.upright);
+  var upright = upOf(mug).y > (pour.beside ? P.keeps : P.upright);
   if (hold && upright && !pocketHas(prop) && !pocketHas(mug.prop) && !mug.prop.inWater && worldState.tap.into !== kettle) {
     to = pose(kettle, mug, hold);
     // At the player's mouth the mug is left alone.
@@ -70,8 +72,8 @@ export function stepKettlePour() {
   } else { pour.filling = pour.beside = false; }
   var turning = pour.beside && pull > DRAW.lean && !to.low;
   pour.tipping = pour.filling && turning && dist < (pour.tipping ? P.tipFar : P.tipNear) && tip.quat.angleTo(quatOf(prop.body)) < P.facing;
-  pour.lean += ((pour.tipping ? 1 : 0) - pour.lean) * (1 - Math.exp(-PHYS_DT / P.tipS));
-  tip.amount += ((turning || pour.lean > 0.1 ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / P.tipS));
+  pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS, PHYS_DT);
+  tip.amount = easeTo(tip.amount, turning || pour.lean > 0.1 ? 1 : 0, P.tipS, PHYS_DT);
   if (!hold) tip.amount = pour.lean = 0;
 
   var turn = quatOf(prop.body), dip = -new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y;
@@ -80,11 +82,7 @@ export function stepKettlePour() {
   pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
   if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
   if (!pour.on) return pull;
-  var out = Math.min(P.flow * PHYS_DT, kettle.litres), liquid;
-  if (kettle.litres - out < LEAST) out = kettle.litres;
-  liquid = drawOff(kettle, out);
-  setLitres(kettle, kettle.litres - out);
-  var into = pourInto(mouth, out, liquid, kettle);
+  var out = orAll(kettle, Math.min(P.flow * PHYS_DT, kettle.litres)), into = pourInto(mouth, out, takeOut(kettle, out), kettle);
   pour.fall = into.fall;
   pour.to = into.vessel;
   return pull;

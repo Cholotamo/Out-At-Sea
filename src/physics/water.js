@@ -7,9 +7,10 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { easeTo } from "../lib/maths.js";
 import { tell } from "../state/events.js";
+import { upOf } from "./hollow.js";
 import { fullness } from "./liquids.js";
-import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
   BOIL_S,
@@ -44,7 +45,7 @@ import { noteKnocks, pourInto, stepVessels } from "./vessels.js";
 /** What the tap gives. */
 var COLD = { heat: 0, color: LIQUIDS.water.color, strength: 0, powder: null };
 
-function ease(now, goal, up, down) { return now + (goal - now) * (1 - Math.exp(-PHYS_DT / (goal > now ? up : down))); }
+function ease(now, goal, up, down) { return easeTo(now, goal, goal > now ? up : down, PHYS_DT); }
 function toward(now, goal, up, down) {
   return goal > now ? Math.min(goal, now + PHYS_DT / up) : Math.max(goal, now - PHYS_DT / down);
 }
@@ -64,8 +65,7 @@ function stepTap(tap) {
 }
 
 function isOnRing(v) {
-  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body));
-  var foot = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(up, -v.shape.foot);
+  var foot = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(upOf(v), -v.shape.foot);
   foot = boatWorldToLocalPoint(foot);
   return Math.hypot(foot.x - ON_RING.x, foot.z - ON_RING.z) < RING_NEAR && Math.abs(foot.y - ON_RING.y - RING.up) < RING_HIGH;
 }
@@ -105,11 +105,10 @@ function drawToRing(prop, hold, share) {
 /** Once per substep, after the hands' forces and before the step. */
 export function stepWater() {
   var tap = worldState.tap, kettle = worldState.kettle, prop = kettle.prop, hold = holdForProp(prop);
-  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body));
-  var toMug = stepKettlePour();
+  var up = upOf(kettle), toMug = stepKettlePour();
   if (hold) drawToRing(prop, hold, 1 - toMug);
   stepTap(tap);
-  kettle.lid = ease(kettle.lid, tap.into === kettle ? 1 : 0, LID.s, LID.s);
+  kettle.lid = easeTo(kettle.lid, tap.into === kettle ? 1 : 0, LID.s, PHYS_DT);
   noteKnocks();
   stepLid(kettle, hold, up);
   stepVessels();

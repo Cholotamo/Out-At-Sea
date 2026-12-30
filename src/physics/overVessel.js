@@ -5,7 +5,6 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { quatOf } from "../lib/pose.js";
 import { player } from "../state/player.js";
 
 /** Level, from the vessel to the side it stands on: where it is, or, right above, the side of the hand, `handSide` m of it. */
@@ -17,10 +16,6 @@ export function besideVessel(v, prop, hold, handSide) {
 export function leantOver(side, lean) {
   var x = side.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-}
-/** The middle of its rim. */
-export function rimOf(v) {
-  return new THREE.Vector3(0, v.shape.rim, 0).applyQuaternion(quatOf(v.prop.body)).add(v.prop.body.translation());
 }
 /** On the way to `goal`: higher, by `clear` at most, for as long as it is that far to the side of it. */
 export function fromAbove(goal, prop, clear) {

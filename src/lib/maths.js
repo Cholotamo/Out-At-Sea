@@ -17,3 +17,5 @@ export function logLerp(a, b, t) {
 export function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 /** An angle as the shortest turn, -PI to PI. */
 export function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+/** From where it is towards `goal`: `seconds` until about a third of the way is left. */
+export function easeTo(now, goal, seconds, dt) { return now + (goal - now) * (1 - Math.exp(-dt / seconds)); }

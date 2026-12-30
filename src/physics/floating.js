@@ -7,6 +7,7 @@
 
 import { THREE } from "../lib/three.js";
 import { tell } from "../state/events.js";
+import { downSlope, fromAxis, upOf } from "./hollow.js";
 import { levelIn } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { CATCH_UP, DIP } from "../config/vessels.js";
@@ -90,8 +91,8 @@ function vesselWaterAt(prop, at) {
     if (w.prop === prop || w.shut || w.prop.sunkTimer || !w.litres && !w.prop.inWater || pocketHas(w.prop)) return;
     var s = w.shape, pos = w.prop.body.translation();
     if (Math.hypot(at.x - pos.x, at.y - pos.y, at.z - pos.z) > s.rim + s.r1) return;
-    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(w.prop.body)), off = new THREE.Vector3().copy(at).sub(pos), high = off.dot(up);
-    if (up.y < CATCH_UP || high < s.floor || high > s.rim || off.addScaledVector(up, -high).length() > s.r1) return;
+    var up = upOf(w), there = fromAxis(w, up, at);
+    if (up.y < CATCH_UP || there.high < s.floor || there.high > s.rim || there.aside > s.r1) return;
     var level = w.litres ? pos.y + up.y * levelIn(w) : -Infinity;
     found = { density: 1, height: function () { return level; }, going: w.prop.body.linvel(), vessel: w };
   });
@@ -126,7 +127,7 @@ function floatBody(prop, body, water, litres) {
     lift(k.hollow, air);
     v.under = (under - solid) / air;
     // Its own weight and its water's hang where they really are; its colliders have them elsewhere. The less water, the further it runs to the low side.
-    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), low = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y).multiplyScalar(s.wide * 0.7 * (1 - v.litres / s.litres));
+    var up = new THREE.Vector3(0, 1, 0).applyQuaternion(q), low = downSlope(up).multiplyScalar(s.wide * 0.7 * (1 - v.litres / s.litres));
     [[v.dry, s.weightAt], [v.litres, s.floor + (s.full - s.floor) * v.litres / s.litres / 2, low]].forEach(function (w) {
       if (!under) return;
       arm.copy(up).multiplyScalar(w[1]);

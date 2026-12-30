@@ -6,7 +6,9 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { besideVessel, fromAbove, leantOver, rimOf } from "./overVessel.js";
+import { easeTo } from "../lib/maths.js";
+import { besideVessel, fromAbove, leantOver } from "./overVessel.js";
+import { rimOf, upOf } from "./hollow.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -35,7 +37,7 @@ function pose(tin, mug, hold) {
 
 function step(tin, mug) {
   var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off = Infinity;
-  var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(mug.prop.body)).y > P.upright;
+  var upright = upOf(mug).y > P.upright;
   if (hold && upright && !pocketHas(mug.prop) && !mug.prop.inWater && !prop.inWater) {
     var to = pose(tin, mug, hold);
     // At the player's mouth the mug is left alone.
@@ -52,9 +54,8 @@ function step(tin, mug) {
   // Let go of early, it is not away yet: that takes the hand well clear.
   if (off > DRAW.gone) tin.given = false;
   tin.tipping = ready && !tin.given;
-  var ease = 1 - Math.exp(-PHYS_DT / P.tipS);
-  tin.lean += ((tin.tipping ? 1 : 0) - tin.lean) * ease;
-  tip.amount += ((pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0) - tip.amount) * ease;
+  tin.lean = easeTo(tin.lean, tin.tipping ? 1 : 0, P.tipS, PHYS_DT);
+  tip.amount = easeTo(tip.amount, pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0, P.tipS, PHYS_DT);
   if (!hold) tip.amount = 0;   // its lid still takes its time to shut
 
   tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());

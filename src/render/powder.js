@@ -12,7 +12,7 @@ import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "./ps1Material.js";
-import { unseen } from "./vesselWater.js";
+import { unseen, worldUpIn } from "./vesselWater.js";
 
 var parts = null, KINDS = TINS.map(function (T) { return { name: T.powder, color: new THREE.Color(T.shows) }; });
 
@@ -59,7 +59,7 @@ function buildHeap(v) {
   return mesh;
 }
 function showHeap(v, heap) {
-  var all = scoopsIn(v), s = v.shape, up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
+  var all = scoopsIn(v), s = v.shape, up = worldUpIn(v);
   heap.visible = all > 0.01 && up.y > 0.35;
   if (!heap.visible) return;
   var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all));

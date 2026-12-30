@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { easeTo } from "../lib/maths.js";
 import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { DRAW } from "../config/drawing.js";
@@ -65,7 +66,7 @@ export function stepPour() {
     }
   } else { bottle.filling = false; bottle.drawn = 0; }
   bottle.tipping = pull > DRAW.lean && dist < (bottle.tipping ? POUR.tipFar : POUR.tipNear);
-  tip.amount += ((bottle.tipping ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / POUR.tipS));
+  tip.amount = easeTo(tip.amount, bottle.tipping ? 1 : 0, POUR.tipS, PHYS_DT);
   if (!ready) tip.amount = 0;
   var neckY = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body)).y;
   // Once begun, the swell may shake it a little further off.

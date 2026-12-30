@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { easeTo } from "../lib/maths.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
@@ -162,10 +163,10 @@ function stepLighter(lighter) {
     lighter.burning = false;
     click(lighter, wanted ? 0.55 : 0.4);
   }
-  lighter.lid += ((lighter.open ? 1 : 0) - lighter.lid) * (1 - Math.exp(-PHYS_DT / LIGHTER_LID_S));
+  lighter.lid = easeTo(lighter.lid, lighter.open ? 1 : 0, LIGHTER_LID_S, PHYS_DT);
   var drawn = lighter.open && !lit;
   lighter.leaning = drawn && pull > DRAW.lean;
-  tip.amount = inHand ? tip.amount + ((lighter.leaning ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / B.leanS)) : 0;
+  tip.amount = inHand ? easeTo(tip.amount, lighter.leaning ? 1 : 0, B.leanS, PHYS_DT) : 0;
   lighter.touching = drawn && dist < (lighter.touching ? 2.5 : 1) * LIGHTER_TOUCH && tip.quat.angleTo(quatOf(prop.body)) < B.waitTurn;
   if (!lighter.open) return;
   lighter.openFor += PHYS_DT;
