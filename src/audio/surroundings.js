@@ -5,6 +5,7 @@
  * open-door leak, and cabin + door lowpass muffling.
  */
 
+import { deckHalfWidthWorld } from "../world/hullShape.js";
 import { clamp01, lerp, logLerp, smooth } from "../lib/maths.js";
 import mainLoopUrl from "../assets/sounds/ambience/ambience_main_loop.mp3";
 import engineLoopUrl from "../assets/sounds/ambience/ambience_engine_loop.mp3";
@@ -58,7 +59,6 @@ import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { jointAngle } from "../physics/jointForces.js";
-import { deckHalfWidthWorld } from "../world/hull.js";
 import { ambienceLevel } from "./ambienceCues.js";
 import {
   computeBoatLocalPan,

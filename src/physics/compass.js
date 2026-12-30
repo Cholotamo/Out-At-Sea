@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { wrap } from "../lib/maths.js";
@@ -15,8 +16,6 @@ import { COMPASS_LID, NEEDLE, NORTH } from "../config/compass.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { worldState } from "../state/world.js";
 import { eyePos } from "../player/eyes.js";
-import { pocketHas } from "../interaction/pocket.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 
 var UP = new THREE.Vector3(0, 1, 0);

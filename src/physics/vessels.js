@@ -8,15 +8,14 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { listen, tell } from "../state/events.js";
 import { POWDERS } from "../config/tins.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS, MUGFUL } from "../config/water.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { spillOnto } from "../world/puddles.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { holdOver } from "./drawing.js";

@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { clamp01 } from "../lib/maths.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
@@ -27,7 +28,6 @@ import {
 import { PHYS_DT } from "../config/interaction.js";
 import { GROUPS_CONSTRAINED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld,

@@ -6,11 +6,11 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { heldAsWhole } from "../../interaction/holds.js";
 import { FIGURE_BRACE, FIGURE_MOTION, FIGURE_NURSE, FIGURE_STEADY } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
 import { boatState } from "../../state/boat.js";
 import { goLimp, stand } from "./state.js";
-import { heldAsWhole } from "../../interaction/handHelpers.js";
 import { boatPointVelocityWorld } from "../boatPhysics.js";
 import { floorBelow, standsAt, upOf, weightOf } from "./body.js";
 import { stepFall, topple } from "./fall.js";

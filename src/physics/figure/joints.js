@@ -5,10 +5,10 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { heldAsWhole } from "../../interaction/holds.js";
 import { FIGURE_EASE_PULL, FIGURE_JOINTS, FIGURE_JOINT_DRAG, FIGURE_MOTION, FIGURE_NURSE, FIGURE_SOFT_STOP, FIGURE_SOFT_STOP_DRAG, FIGURE_SOFT_STOP_MAX, FIGURE_SOFT_STOP_PULL, FIGURE_SOLVER_ITERATIONS } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
 import { physicsState } from "../../state/physics.js";
-import { heldAsWhole } from "../../interaction/handHelpers.js";
 import { holdArm, keepNatural } from "./arms.js";
 import { handFirm } from "./hands.js";
 import { firmness } from "./hits.js";

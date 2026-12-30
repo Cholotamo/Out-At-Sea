@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clampDepth, syncPairFrom } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import {
@@ -20,7 +21,6 @@ import { DRAWER_DEPTH } from "../config/drawers.js";
 import { boatState } from "../state/boat.js";
 import { physicsState } from "../state/physics.js";
 import { handState } from "../state/hands.js";
-import { clampDepth, syncPairFrom } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { eyePos } from "../player/eyes.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";

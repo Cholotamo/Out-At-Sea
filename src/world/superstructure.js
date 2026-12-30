@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { deckHalfWidth } from "./hullShape.js";
 import { DECK_Y } from "../config/boat.js";
 import { CABIN_X, CABIN_Z_FORE } from "../config/cabin.js";
 import { sceneState } from "../state/scene.js";
@@ -13,7 +14,6 @@ import { addCollider, addWorldCollider, box, cyl, localBox, part, tubeBetween } 
 import { buildDeckhouseAndCabin } from "./cabin.js";
 import { buildFurniture } from "./furniture.js";
 import { buildLightShafts } from "./lightShafts.js";
-import { deckHalfWidth } from "./hull.js";
 
 export function buildSuperstructure() {
   function windowPanel(w, h, x, y, z, rotY) {

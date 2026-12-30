@@ -8,6 +8,7 @@
  * swiped over the book it moves the pen; in draw mode it draws there. Two fingers tapped twice switch between them.
  */
 
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { PINCH_K } from "../config/interaction.js";
 import { BOOK_PINCH, PAGE, PAGE_TURN } from "../config/book.js";
 import { WRITING } from "../config/pen.js";
@@ -15,8 +16,6 @@ import { RT_H } from "../config/boat.js";
 import { inputState } from "../state/input.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { pocketHas } from "../interaction/pocket.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { dropPage, movePage, reading, shutBook, stopReading, takePage } from "../interaction/reading.js";
 import { canStroke, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, switchMode, writingHold } from "../interaction/writing.js";
 import { overPad } from "../render/writingPad.js";

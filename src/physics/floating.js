@@ -6,6 +6,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { deckHalfWidthWorld } from "../world/hullShape.js";
+import { heldAsWhole, holdForProp, pocketHas } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { downSlope, fromAxis, upOf } from "./hollow.js";
 import { levelIn } from "./liquids.js";
@@ -13,11 +15,8 @@ import { quatOf } from "../lib/pose.js";
 import { CATCH_UP, DIP } from "../config/vessels.js";
 import { FLOAT, LOST, MATERIALS, SEA_DENSITY } from "../config/floating.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { heldAsWhole, holdForProp } from "../interaction/handHelpers.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
-import { deckHalfWidthWorld } from "../world/hull.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { partsOf } from "./floppy.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";

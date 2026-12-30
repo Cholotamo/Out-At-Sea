@@ -12,12 +12,12 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdList, holdMinDepth } from "./holds.js";
 import { clamp01, smooth } from "../lib/maths.js";
 import { DRINK } from "../config/vessels.js";
 import { player } from "../state/player.js";
 import { handPlace } from "./handPlace.js";
 import { cameraOrientationQuat, eyePos, mouthPos } from "../player/eyes.js";
-import { holdList, holdMinDepth } from "./handHelpers.js";
 
 /** How far up a held thing is, 0..1, by how far in it has been pulled. */
 export function heldUpBy(hold) {

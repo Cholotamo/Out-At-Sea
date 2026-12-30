@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { holdForProp, pocketAnimForProp } from "../../interaction/holds.js";
 import { smooth } from "../../lib/maths.js";
 import { NECK_TO_EYES } from "../../config/boat.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
@@ -15,8 +16,6 @@ import { player } from "../../state/player.js";
 import { worldState } from "../../state/world.js";
 import { cameraOrientationQuat, eyePos, viewPos } from "../eyes.js";
 import { playerFeetWorld } from "../silhouette.js";
-import { holdForProp } from "../../interaction/handHelpers.js";
-import { pocketAnimForProp } from "../../interaction/pocket.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;
 var _look = new THREE.Euler(0, 0, 0, "YXZ"), _q = new Q(), _p = new V();

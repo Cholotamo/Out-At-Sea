@@ -5,9 +5,8 @@
  * do anything now, so a tap on anything else stays an ordinary tap.
  */
 
+import { holdForProp, pocketAnimatingHold } from "./holds.js";
 import { handState } from "../state/hands.js";
-import { holdForProp } from "./handHelpers.js";
-import { pocketAnimatingHold } from "./pocket.js";
 import { pickAtTap } from "./grab.js";
 
 export function canUse(hold) {

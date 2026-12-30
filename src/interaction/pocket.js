@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { anyHeld, holdMinDepth, pocketAnimatingHold, pocketBusy, pocketHas } from "./holds.js";
 import { listen } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
 import { smooth } from "../lib/maths.js";
@@ -41,10 +42,6 @@ import { snapshotProp } from "../physics/world.js";
 import { atHandPlace, handAim } from "./handPlace.js";
 import { keepWindup } from "./throw.js";
 import { gripPose } from "./gripPose.js";
-import {
-  anyHeld,
-  holdMinDepth
-} from "./handHelpers.js";
 import { makeHold } from "./grab.js";
 import { alongHips, onHips } from "../player/figure/places.js";
 import { endClutch } from "./clutch.js";
@@ -52,29 +49,7 @@ import { dropPairTapCandidate } from "../input/touchGestures.js";
 
 /* ================= What the rest of the game asks and tells ================= */
 
-/** In a pocket, or on its way in or out: not in the world, nor in the hand as anything else is. */
-export function pocketHas(prop) { return !!prop.pocketedSide || !!pocketAnimForProp(prop); }
 
-/** Is what this hand holds on its way in or out? All else that is done with it waits until it lands; pulling it is what moves it. */
-export function pocketAnimatingHold(hold) {
-  return !!(hold && handState.pocketAnims[hold.handSide] &&
-    handState.pocketAnims[hold.handSide].hold === hold);
-}
-/** Its way there, if it is on it. */
-export function pocketAnimForProp(prop) {
-  if (handState.pocketAnims[-1] && handState.pocketAnims[-1].prop === prop) {
-    return handState.pocketAnims[-1];
-  }
-  if (handState.pocketAnims[1] && handState.pocketAnims[1].prop === prop) {
-    return handState.pocketAnims[1];
-  }
-  return null;
-}
-/** The same, but for one that was given up and is on its way back to the hand: that may be taken up again. */
-export function pocketBusy(hold) {
-  var anim = pocketAnimatingHold(hold) && handState.pocketAnims[hold.handSide];
-  return !!anim && !(anim.dir === "in" && anim.phase === "settle" && anim.outcome === "abort");
-}
 /** Before anything else is done with a held thing: has the hand got it? One given up on the way in it gets back at once;
  * with `anyway` also one still being pulled in, to let go of it. */
 export function backInHand(hold, anyway) {

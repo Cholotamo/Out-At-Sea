@@ -6,10 +6,10 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { heldAsWhole } from "../../interaction/holds.js";
 import { FIGURE_LAND, FIGURE_NURSE, FIGURE_PAIN } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
 import { goLimp } from "./state.js";
-import { heldAsWhole } from "../../interaction/handHelpers.js";
 import { boatPointVelocityWorld } from "../boatPhysics.js";
 import { bodyTurn } from "./body.js";
 import { limbSpot } from "./hits.js";

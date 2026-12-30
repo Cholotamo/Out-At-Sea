@@ -6,6 +6,7 @@
  * (one step per tread in the companionway).
  */
 
+import { heldAsWhole, holdList } from "../interaction/holds.js";
 import {
   BOB_DIP,
   BOB_GAIT,
@@ -43,7 +44,6 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { boatState } from "../state/boat.js";
 import { keepInside, WALL_HALF } from "../world/hull.js";
-import { heldAsWhole, holdList } from "../interaction/handHelpers.js";
 import { boatWorldToLocalDir } from "../physics/boatPhysics.js";
 import { drawerFootprint } from "../physics/drawers.js";
 import { slides } from "../physics/jointForces.js";

@@ -4,9 +4,9 @@
  * spots get its hands, and a hand stays where it is unless something clearly worse comes along.
  */
 
+import { holdForProp } from "../../interaction/holds.js";
 import { FIGURE_NURSE, FIGURE_PAIN } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
-import { holdForProp } from "../../interaction/handHelpers.js";
 import { aches, weigh } from "./pain.js";
 
 /** Which hand is which in `pain.hands`. */

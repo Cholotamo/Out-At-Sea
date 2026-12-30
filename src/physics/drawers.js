@@ -10,13 +10,13 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { DRAWERS } from "../config/furniture.js";
 import { RADIUS } from "../config/boat.js";
 import { DRAWER, DRAWER_PUSH, DRAWER_SHUT_KEEP, DRAWER_SHUT_WAIT_S } from "../config/drawers.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { addJointEffort, jointAngle, jointOmega, slides } from "./jointForces.js";
 

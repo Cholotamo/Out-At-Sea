@@ -7,6 +7,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { deckHalfWidth } from "../world/hullShape.js";
+import { heldAsWhole, holdForProp, holdList, pocketHas, sameThing } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { PROP_SOUNDS } from "../config/propSounds.js";
 import { quatOf } from "../lib/pose.js";
@@ -67,13 +69,11 @@ import {
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
-import { deckHalfWidth, STERN_TOP, STERN_WALL } from "../world/hull.js";
+import { STERN_TOP, STERN_WALL } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
 import { absorbRebound, createPieces, hingePieces, partsOf, setMotion, setPose, syncSkin } from "./floppy.js";
-import { pocketHas } from "../interaction/pocket.js";
-import { heldAsWhole, holdForProp, holdList, sameThing } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { applyRotateTorque } from "../interaction/clutch.js";
 import {

@@ -56,7 +56,8 @@ import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.j
 import {
   initGrabReticles,
   initModeCue,
-  updateGrabCue
+  updateGrabCue,
+  updateModeCue
 } from "./interaction/cues.js";
 import { characterScreen, drawCharacterScreen } from "./character/screen.js";
 import { initStartFlow } from "./startFlow.js";
@@ -113,7 +114,7 @@ function animate() {
     if (characterScreen()) {
       drawCharacterScreen(dt);
     } else {
-      drawAsHeld(renderShadowMap);
+      drawAsHeld(function () { renderShadowMap(); updateModeCue(); });
       warmUp();
       sceneState.renderer.setRenderTarget(sceneState.rt);
       sceneState.renderer.render(sceneState.scene, sceneState.camera);

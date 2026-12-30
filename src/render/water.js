@@ -5,12 +5,12 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { levelIn } from "../physics/liquids.js";
 import { KETTLE, LID, MUG_STEAM, STEAM, STEAM_FROM } from "../config/water.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { buildPuffs } from "./puffs.js";
 import { unseen } from "../world/buildHelpers.js";

@@ -5,11 +5,10 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SWING } from "../config/vessels.js";
-import { holdForProp } from "../interaction/handHelpers.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { player } from "../state/player.js";
 import { upOf } from "./hollow.js";
 

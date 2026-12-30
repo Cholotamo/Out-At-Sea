@@ -13,6 +13,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, holdList, holdMinDepth, pocketHas } from "./holds.js";
 import { tell } from "../state/events.js";
 import { smooth } from "../lib/maths.js";
 import { RT_H } from "../config/boat.js";
@@ -32,8 +33,6 @@ import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
 import { finishScribble, markOn, writingHold } from "./writing.js";
 import { cameraOrientationQuat, eyePos, lookDir } from "../player/eyes.js";
-import { pocketHas } from "./pocket.js";
-import { holdForProp, holdList, holdMinDepth } from "./handHelpers.js";
 
 var LAST = PAGE.count / 2 - 1;
 

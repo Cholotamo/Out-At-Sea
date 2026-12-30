@@ -10,7 +10,6 @@ import { THREE } from "../lib/three.js";
 import { BOAT_SCALE, LAYER_NO_SHADOW, LAYER_SHADOW_ONLY, SHADOW_DISTANCE, SHADOW_EXTENT, SHADOW_MAP_SIZE } from "../config/boat.js";
 import { SEA_WAVES } from "../config/sea.js";
 import { sceneState } from "../state/scene.js";
-import { updateModeCue } from "../interaction/cues.js";
 import { BAYER_GLSL, PACK_DEPTH_GLSL } from "./glsl.js";
 import { initLampLight, LAMP_GLSL, renderLampShadows, SHADOW_EDGE_GLSL } from "./lampLight.js";
 
@@ -288,6 +287,7 @@ export function renderShadowMap() {
   sceneState.shadowMatrix.multiplyMatrices(sceneState.shadowBiasMatrix, sceneState.shadowCam.projectionMatrix);
   sceneState.shadowMatrix.multiply(sceneState.shadowCam.matrixWorldInverse);
   sceneState.water.visible = false;
+  var ring = sceneState.modeCue.visible;
   sceneState.modeCue.visible = false;   // cue ring never casts
   sceneState.playerFigure.visible = true;
   sceneState.scene.overrideMaterial = sceneState.shadowDepthMat;
@@ -300,7 +300,7 @@ export function renderShadowMap() {
   sceneState.scene.overrideMaterial = null;
   sceneState.playerFigure.visible = false;
   sceneState.water.visible = true;
-  updateModeCue();   // restore for the camera pass
+  sceneState.modeCue.visible = ring;
   sceneState.renderer.setClearColor(0xc3cbc4, 1);
 }
 

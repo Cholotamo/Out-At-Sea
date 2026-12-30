@@ -6,28 +6,13 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { deckHalfWidth } from "./hullShape.js";
 import { BOAT_SCALE, DECK_Y } from "../config/boat.js";
 import { CABIN_X, CABIN_Z_AFT, CABIN_Z_FORE } from "../config/cabin.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { box, part, segCount, segmentBox, tubeBetween } from "./buildHelpers.js";
-
-export function deckHalfWidthWorld(zWorld) {
-  return deckHalfWidth(zWorld / BOAT_SCALE) * BOAT_SCALE;
-}
-export function deckHalfWidth(z) {
-  var s = worldState.HULL_STATIONS;
-  if (z <= s[0].z) return s[0].w;
-  if (z >= s[s.length - 1].z) return s[s.length - 1].w;
-  for (var i = 0; i < s.length - 1; i++) {
-    if (z >= s[i].z && z <= s[i + 1].z) {
-      var t = (z - s[i].z) / (s[i + 1].z - s[i].z);
-      return s[i].w + (s[i + 1].w - s[i].w) * t;
-    }
-  }
-  return 2.6;
-}
 
 /** The stern bulwark's centreline, port to starboard, and its height without the cap; the sides end just short of it. */
 export var STERN_WALL = [[-1.0, 7.1], [-0.55, 7.27], [0, 7.33], [0.55, 7.27], [1.0, 7.1]];

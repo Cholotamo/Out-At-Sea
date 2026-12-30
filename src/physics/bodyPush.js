@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { heldAsWhole, holdForProp, holdsForProp } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import { RADIUS } from "../config/boat.js";
 import {
@@ -23,7 +24,6 @@ import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { playerFeetY } from "../player/silhouette.js";
-import { heldAsWhole, holdForProp, holdsForProp } from "../interaction/handHelpers.js";
 import {
   activeBoatQuat,
   boatLocalToWorldDir,

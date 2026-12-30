@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { activeHeld, clampDepth, holdList, holdMaxDepth, holdMinDepth, holdsForProp, pocketAnimatingHold, syncPairFrom } from "./holds.js";
 import { isDragged } from "../physics/dragHold.js";
 import { partsOf, setMotion } from "../physics/floppy.js";
 import {
@@ -27,17 +28,10 @@ import {
 import { takeOffHook } from "../physics/magnets.js";
 import { startJointThrow } from "../physics/jointThrow.js";
 import {
-  activeHeld,
-  clampDepth,
-  heldGrabWorld,
-  holdList,
-  holdMaxDepth,
-  holdMinDepth,
-  holdsForProp,
-  syncPairFrom
+  heldGrabWorld
 } from "./handHelpers.js";
 import { releaseGrab } from "./grab.js";
-import { pocketAnimatingHold, pullToPocket } from "./pocket.js";
+import { pullToPocket } from "./pocket.js";
 
 export function evaluateThrowGesture(samples, minDepth, maxDepth) {
   if (!samples || samples.length < 3) return null;

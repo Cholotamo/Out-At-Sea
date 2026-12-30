@@ -10,6 +10,7 @@
  * What it does to a held thing: interaction/handPlace.js.
  */
 
+import { holdList } from "../interaction/holds.js";
 import { clamp01, smooth } from "../lib/maths.js";
 import { EYE } from "../config/boat.js";
 import { PEEK as P } from "../config/peek.js";
@@ -20,7 +21,6 @@ import { bulwarkAlong, bulwarkAt, CAP_HALF } from "../world/hull.js";
 import { sittingOn } from "./sit.js";
 import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
-import { holdList } from "../interaction/handHelpers.js";
 
 function mix(pair, high) { return pair.low + (pair.high - pair.low) * high; }
 

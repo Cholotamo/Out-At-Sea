@@ -5,8 +5,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { pocketHas } from "../interaction/holds.js";
 import { heldUpBy } from "../interaction/heldUp.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { upOf } from "./hollow.js";

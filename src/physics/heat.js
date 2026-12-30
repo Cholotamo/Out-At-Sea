@@ -6,11 +6,11 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { easeTo } from "../lib/maths.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { RING } from "../config/stove.js";
 import { BOIL, LID, ON_RING, RING_DRAW, RING_HIGH, RING_NEAR, STEAM_FROM, STEAM_S, WHISTLE_S } from "../config/water.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { handPlace } from "../interaction/handPlace.js";
 import { tell } from "../state/events.js";
 import { physicsState } from "../state/physics.js";

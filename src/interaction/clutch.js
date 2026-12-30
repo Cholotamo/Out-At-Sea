@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { activeHeld, clampDepth, holdsForProp, syncPairFrom } from "./holds.js";
 import {
   CLUTCH_MODES,
   CONSTRAINED_HAND_REACH_MAX,
@@ -38,11 +39,7 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { playerFeetY } from "../player/silhouette.js";
 import {
-  activeHeld,
-  clampDepth,
-  holdsForProp,
   setActiveHand,
-  syncPairFrom,
   wakeModeCue
 } from "./handHelpers.js";
 import { isDragged } from "../physics/dragHold.js";

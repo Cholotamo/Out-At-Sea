@@ -8,11 +8,11 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { heldAsWhole } from "../../interaction/holds.js";
 import { FIGURE_RISE } from "../../config/figure.js";
 import { PHYS_DT } from "../../config/interaction.js";
 import { boatState } from "../../state/boat.js";
 import { goLimp, stand } from "./state.js";
-import { heldAsWhole } from "../../interaction/handHelpers.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalDir, boatWorldToLocalPoint } from "../boatPhysics.js";
 import { clearance, floorBelow, weightOf } from "./body.js";
 import { RISES, placeFeet, showRise, wantedInWorld } from "./motion.js";

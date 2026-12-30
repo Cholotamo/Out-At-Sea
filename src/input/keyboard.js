@@ -5,9 +5,10 @@
  * is read they write in it, given the pen, and do nothing else.
  */
 
+import { activeHeld, holdList } from "../interaction/holds.js";
 import { runtimeState } from "../state/runtime.js";
 import { inputState } from "../state/input.js";
-import { activeHeld, holdList, setActiveHand } from "../interaction/handHelpers.js";
+import { setActiveHand } from "../interaction/handHelpers.js";
 import { beginClutch, cycleClutchMode, endClutch } from "../interaction/clutch.js";
 import { cancelPocketing } from "../interaction/pocket.js";
 import { reading } from "../interaction/reading.js";

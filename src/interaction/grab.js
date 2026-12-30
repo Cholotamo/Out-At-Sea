@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
 import { quatOf } from "../lib/pose.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import {
@@ -35,18 +36,9 @@ import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { DRAWER, DRAWER_DEPTH } from "../config/drawers.js";
 import { jointAngle, openBand, slides } from "../physics/jointForces.js";
 import {
-  activeHeld,
-  anyHeld,
-  clampDepth,
-  freeHandSide,
   handSideForTapX,
-  holdForProp,
-  holdList,
-  holdMinDepth,
-  holdsForProp,
   interactableCenter,
-  setActiveHand,
-  syncPairFrom
+  setActiveHand
 } from "./handHelpers.js";
 import { aimAtPoint } from "./handPlace.js";
 import { backInHand } from "./pocket.js";

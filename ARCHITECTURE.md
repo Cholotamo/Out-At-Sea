@@ -36,6 +36,7 @@ grep -A6 '@module' src/physics/*.js
 ## How systems talk
 
 - What is so for a while is a field in `state/`; whoever minds looks at it (audio watches holds, latches, streams and flames this way).
+- Who holds what, and what is in a pocket, is asked in `interaction/holds.js`, which knows nothing of how it got there.
 - What just happened is told with `tell()` and heard with `listen()`, at once and in order; the list is the header of `state/events.js`.
 - `physics/`, `interaction/` and `player/` never import `audio/`, and `audio/` never asks a thing for its name nor changes anything but its own; `test:parity` checks all three.
 - What a thing is, sounds like and does with others is data it brings along: its tuning (`registerProp()`: `sound`, `material`, `use`, `douse`, `pocketsFrom`, `comesBack`), its row in `config/fixtures.js`.
@@ -72,7 +73,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 
 | Mechanic | Files | Note |
 | --- | --- | --- |
-| Two hands, switching and passing | `state/hands.js`, `interaction/handHelpers.js` | |
+| Two hands, switching and passing | `state/hands.js`, `interaction/holds.js` (who holds what: ask here), `interaction/handHelpers.js` | |
 | Grabbing, what blocks it, reach to the floor | `interaction/grab.js`, `config/interaction.js` | |
 | A thing in an open drawer before the drawer | `interaction/grab.js` (`itemFirst()`), `interaction/cues.js` | drawers-design |
 | Where a hand has what it holds: aim and place, over the rail | `interaction/handPlace.js` | peek-design |
@@ -108,7 +109,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Where the eyes are, which way they look; camera; neck | `player/eyes.js`; `player/neck.js`; `config/boat.js` (`EYE`) | player-figure |
 | Where the feet are | `player/silhouette.js` | |
 | Peeking over the rail; into a drawer | `player/peek.js`; `player/drawerPeek.js`; `config/peek.js` | peek-design |
-| The rail's outline, what keeps you aboard | `world/hull.js` (`keepInside()`, `insideBulwark()`, `bulwarkAt()`) | |
+| The rail's outline, what keeps you aboard | `world/hull.js` (`keepInside()`, `insideBulwark()`, `bulwarkAt()`), how wide the deck is: `world/hullShape.js` | |
 | Sitting | `player/sit.js`, `physics/seat.js`, `config/sit.js` | sitting-design |
 | Player's figure: body, feet, shadow | `player/figure/` (`pose.js`, `trunk.js`), `config/figure.js` (`PLAYER_FIGURE`) | player-figure |
 | Its arms: any pose; on the rail; what a shoulder allows | `player/figure/arm.js`; `capHand.js`; `joints.js` | player-figure |

@@ -8,6 +8,7 @@
  * looked into, or null, and `full` where the eyes would go for it.
  */
 
+import { holdList } from "../interaction/holds.js";
 import { EYE } from "../config/boat.js";
 import { CABIN_FLOOR_Y } from "../config/cabin.js";
 import { DRAWER, DRAWER_NAMES, DRAWER_TRAVEL, drawerAt } from "../config/drawers.js";
@@ -20,7 +21,6 @@ import { jointAngle } from "../physics/jointForces.js";
 import { sittingOn } from "./sit.js";
 import { eyesAboard } from "./eyes.js";
 import { isDragged } from "../physics/dragHold.js";
-import { holdList } from "../interaction/handHelpers.js";
 
 /** Holding a door or drawer, dragging the chair or carrying something in both hands, it stays upright. */
 function handsForbid() {

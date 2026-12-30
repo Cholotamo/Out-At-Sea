@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clampDepth, holdForProp, holdList } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { smooth, wrap } from "../lib/maths.js";
 import { EYE, RADIUS } from "../config/boat.js";
@@ -18,7 +19,7 @@ import { SIT as P } from "../config/sit.js";
 import { boatState } from "../state/boat.js";
 import { handState } from "../state/hands.js";
 import { player } from "../state/player.js";
-import { clampDepth, heldGrabWorld, holdForProp, holdList } from "../interaction/handHelpers.js";
+import { heldGrabWorld } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { eyePos } from "./eyes.js";
 import { playerPropContact } from "../physics/bodyPush.js";

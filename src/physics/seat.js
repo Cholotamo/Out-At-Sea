@@ -9,6 +9,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { sameThing } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import { wrap } from "../lib/maths.js";
 import { CABIN_FLOOR_Y, stepSurfaceY } from "../config/cabin.js";
@@ -23,7 +24,6 @@ import { boatState } from "../state/boat.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { insideBulwark, WALL_HALF } from "../world/hull.js";
-import { sameThing } from "../interaction/handHelpers.js";
 import { boatLocalToWorldDir, boatPointVelocityWorld, boatWorldToLocalDir } from "./boatPhysics.js";
 
 var HALF = CHAIR.height / 2;

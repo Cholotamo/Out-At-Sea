@@ -6,6 +6,7 @@
  * single parts of one here. `updatePlayer` and `updateHandDepth` are left for the parked `tests/figure.mjs`.
  */
 
+import { activeHeld, freeHandSide, holdForProp, holdList, holdsForProp } from "./interaction/holds.js";
 import { setLitres } from "./physics/vessels.js";
 import { drawnStream } from "./render/streams.js";
 import { spillOnto } from "./world/puddles.js";
@@ -60,11 +61,6 @@ import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { hollowLitres, solidLitres } from "./physics/floating.js";
 import { MATERIALS } from "./config/floating.js";
 import {
-  activeHeld,
-  freeHandSide,
-  holdForProp,
-  holdList,
-  holdsForProp,
   setActiveHand
 } from "./interaction/handHelpers.js";
 import {

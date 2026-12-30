@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { leaveSea } from "./floating.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
@@ -14,7 +15,6 @@ import { KETTLE, LID_OFF } from "../config/water.js";
 import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
 import { releaseGrab } from "../interaction/grab.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { setMotion, setPose } from "./floppy.js";
 import { snapshotProp } from "./world.js";

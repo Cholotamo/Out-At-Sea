@@ -6,8 +6,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { pocketHas } from "../interaction/holds.js";
 import { CATCH_UP, STREAM_REACH } from "../config/vessels.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { toLips } from "./drinking.js";

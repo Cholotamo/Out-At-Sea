@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { activeHeld, anyHeld, freeHandSide, holdForProp, holdList } from "./holds.js";
 import { CLUTCH_MODES, FLOOR_REACH, GRAB_REACH } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -15,12 +16,7 @@ import { eyePos, lookDir } from "../player/eyes.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { allInteractables } from "../world/interactables.js";
 import {
-  activeHeld,
-  anyHeld,
-  freeHandSide,
   heldGrabWorld,
-  holdForProp,
-  holdList,
   interactableCenter,
   modeCueAlpha
 } from "./handHelpers.js";

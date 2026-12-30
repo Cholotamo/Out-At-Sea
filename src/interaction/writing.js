@@ -6,11 +6,11 @@
  * render/writingPad.js, where the pen is seen: interaction/penOnPage.js, which finger does what: input/bookInput.js.
  */
 
+import { holdForProp } from "./holds.js";
 import { PAGE } from "../config/book.js";
 import { CELL, WRITING } from "../config/pen.js";
 import { worldState } from "../state/world.js";
 import { drawPad, onPad, showPad } from "../render/writingPad.js";
-import { holdForProp } from "./handHelpers.js";
 import { newLine, putInk, within } from "./ink.js";
 import { reading } from "./reading.js";
 import { addScribble, cellAt, placeAlong, placeDown } from "./scribbleLines.js";

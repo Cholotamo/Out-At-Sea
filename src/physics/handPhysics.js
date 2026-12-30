@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clampDepth, holdList, holdMaxDepth, holdMinDepth, holdsForProp, pocketAnimatingHold, syncPairFrom } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import {
   CARRY_YAW_KD,
@@ -28,17 +29,9 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
-import {
-  clampDepth,
-  holdList,
-  holdMaxDepth,
-  holdMinDepth,
-  holdsForProp,
-  syncPairFrom
-} from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { gripPose, tipOver } from "../interaction/gripPose.js";
-import { noteAtHip, pocketAnimatingHold } from "../interaction/pocket.js";
+import { noteAtHip } from "../interaction/pocket.js";
 import { easeTurning, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
 import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";

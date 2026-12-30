@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { deckHalfWidthWorld } from "../world/hullShape.js";
 import { tell } from "../state/events.js";
 import { DECK_WORLD_Y } from "../config/boat.js";
 import { standingLevelY } from "../config/cabin.js";
@@ -47,7 +48,6 @@ import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
 import { boatState } from "../state/boat.js";
-import { deckHalfWidthWorld } from "../world/hull.js";
 import { waveHeight, waveSlope, waveVerticalVel } from "./waves.js";
 
 var _invQuat = new THREE.Quaternion();

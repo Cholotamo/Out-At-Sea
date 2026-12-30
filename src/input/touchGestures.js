@@ -6,6 +6,7 @@
  * pause and strong-motion breakout.
  */
 
+import { activeHeld, holdForProp, holdList, pocketBusy } from "../interaction/holds.js";
 import {
   PAIR_DOUBLE_GAP_MS,
   PAIR_TAP_LAND_MS,
@@ -32,16 +33,13 @@ import { runtimeState } from "../state/runtime.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import {
-  activeHeld,
   handSideForTapX,
-  holdForProp,
-  holdList,
   setActiveHand
 } from "../interaction/handHelpers.js";
 import { grabProp, itemFirst, pickAtTap, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
 import { usableAt, useHeld } from "../interaction/use.js";
-import { pocketBusy, tryPocketRetrieve } from "../interaction/pocket.js";
+import { tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import {
   applyClutchDrag,

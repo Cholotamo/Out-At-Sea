@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { easeTo } from "../lib/maths.js";
 import { besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
 import { rimOf } from "./hollow.js";
@@ -17,8 +18,6 @@ import { PHYS_DT } from "../config/interaction.js";
 import { KETTLE_POUR } from "../config/vessels.js";
 import { KETTLE } from "../config/water.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
 import { streamFrom } from "./streams.js";
 import { orAll, pourInto, takeOut } from "./vessels.js";

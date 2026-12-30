@@ -5,18 +5,17 @@
  * two-finger parallel-drag clutch with mid-touch breakout.
  */
 
+import { activeHeld, holdForProp, pocketAnimatingHold } from "../interaction/holds.js";
 import { PINCH_K } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
-import { activeHeld, holdForProp } from "../interaction/handHelpers.js";
 import { pickProp, releaseGrab, tryGrabAt } from "../interaction/grab.js";
 import { orderAt } from "../interaction/orders.js";
 import {
   cancelPocketing,
-  pocketAnimatingHold,
   tryPocketRetrieve
 } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";

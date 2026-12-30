@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { easeTo } from "../lib/maths.js";
 import { besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
@@ -15,7 +16,6 @@ import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SCOOP } from "../config/tins.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff } from "./drawing.js";
 import { streamFrom } from "./streams.js";

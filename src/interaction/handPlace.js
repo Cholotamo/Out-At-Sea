@@ -12,6 +12,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { activeHeld, holdMinDepth } from "./holds.js";
 import { quatOf } from "../lib/pose.js";
 import { clamp01, smooth } from "../lib/maths.js";
 import {
@@ -33,7 +34,6 @@ import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } fro
 import { slides } from "../physics/jointForces.js";
 import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
 import { manipulationLimits } from "./clutch.js";
-import { activeHeld, holdMinDepth } from "./handHelpers.js";
 import { heldUpBy, toMouth } from "./heldUp.js";
 
 

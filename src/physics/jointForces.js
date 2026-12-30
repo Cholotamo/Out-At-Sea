@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import { boatState } from "../state/boat.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -14,7 +15,6 @@ import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld
 } from "./boatPhysics.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 
 /** On a slide (a drawer), not a hinge. */
 export function slides(item) { return item.joint.type === "prismatic"; }

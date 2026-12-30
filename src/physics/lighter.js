@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { easeTo } from "../lib/maths.js";
 import { tell } from "../state/events.js";
 import { quatOf } from "../lib/pose.js";
@@ -23,8 +24,6 @@ import {
 import { player } from "../state/player.js";
 import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
-import { pocketHas } from "../interaction/pocket.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff } from "./drawing.js";
 

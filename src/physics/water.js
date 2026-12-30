@@ -5,6 +5,7 @@
  * Settings: `config/water.js`. Heard by `audio/continuous.js`.
  */
 
+import { holdForProp } from "../interaction/holds.js";
 import { easeTo } from "../lib/maths.js";
 import { tell } from "../state/events.js";
 import { upOf } from "./hollow.js";
@@ -16,7 +17,6 @@ import {
   TAP
 } from "../config/water.js";
 import { worldState } from "../state/world.js";
-import { holdForProp } from "../interaction/handHelpers.js";
 import { jointAngle } from "./jointForces.js";
 import { drawToRing, stepHeat } from "./heat.js";
 import { stepKettlePour } from "./kettlePour.js";

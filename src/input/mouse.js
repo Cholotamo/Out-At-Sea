@@ -4,13 +4,13 @@
  * and scroll-wheel depth/pocket-retrieval control.
  */
 
+import { activeHeld } from "../interaction/holds.js";
 import { PITCH_DOWN, PITCH_UP } from "../config/boat.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
-import { activeHeld } from "../interaction/handHelpers.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { tryPocketRetrieve } from "../interaction/pocket.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
