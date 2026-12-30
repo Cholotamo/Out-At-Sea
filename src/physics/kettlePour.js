@@ -21,7 +21,8 @@ import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
-import { orAll, pourInto, streamFrom, takeOut } from "./vessels.js";
+import { streamFrom } from "./streams.js";
+import { orAll, pourInto, takeOut } from "./vessels.js";
 
 var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
 

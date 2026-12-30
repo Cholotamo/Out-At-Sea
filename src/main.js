@@ -5,6 +5,7 @@
  * drives the per-frame `animate()` loop in the exact original boot order.
  */
 
+import { updateStreams } from "./render/streams.js";
 import { initRuntime, runtimeState, showError } from "./state/runtime.js";
 import { sceneState } from "./state/scene.js";
 import { player } from "./state/player.js";
@@ -105,6 +106,7 @@ function animate() {
     updateOilStream();
     updateWater(dt);
     updateVessels();
+    updateStreams();
     updatePowder();
     updatePuddles(dt);
     poseCompass();

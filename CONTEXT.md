@@ -28,6 +28,10 @@ _Avoid_: Stairs, ladder, ramp
 A loose thing that holds water: the kettle, the mug and the bucket. Water passes from one to another only by falling into it.
 _Avoid_: Container, tank (that is the lantern's)
 
+**Stream**:
+Water falling, from the tap, the kettle's spout or over a vessel's rim, straight down to whatever is there.
+_Avoid_: Jet, flow
+
 **Puddle**:
 Water lying on the boat where it was spilled, until it dries.
 _Avoid_: Stain (what coffee will leave)

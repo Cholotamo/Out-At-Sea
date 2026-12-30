@@ -8,7 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { LAYER_NO_SHADOW } from "../config/boat.js";
+import { unseen } from "./buildHelpers.js";
 import { COUNTER_TOP_Y, SINK } from "../config/furniture.js";
 import { LIQUIDS, PUDDLE } from "../config/water.js";
 import { boatState } from "../state/boat.js";
@@ -83,11 +83,9 @@ function buildMesh() {
   material.onBeforeCompile = blended;
   var mesh = new THREE.Mesh(geo, material);
   mesh.renderOrder = -number / 100;
-  mesh.layers.set(LAYER_NO_SHADOW);
-  mesh.raycast = function () {};
   mesh.frustumCulled = false;
   sceneState.boatRoot.add(mesh);
-  return mesh;
+  return unseen(mesh);
 }
 
 /** All there will ever be, hidden until there is water for them. */

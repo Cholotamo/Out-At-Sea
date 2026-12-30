@@ -12,7 +12,8 @@ import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "./ps1Material.js";
-import { unseen, worldUpIn } from "./vesselWater.js";
+import { unseen } from "../world/buildHelpers.js";
+import { worldUpIn } from "./vesselWater.js";
 
 var parts = null, KINDS = TINS.map(function (T) { return { name: T.powder, color: new THREE.Color(T.shows) }; });
 

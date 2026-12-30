@@ -136,3 +136,5 @@ export function segmentBox(x1, z1, x2, z2, y, h, thick, mat) {
   m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
   return m;
 }
+/** For what is only seen, water and steam and light: it casts no shadow, is not tapped, and is hidden until it is there. */
+export function unseen(mesh) { mesh.layers.set(LAYER_NO_SHADOW); mesh.raycast = function () {}; mesh.visible = false; return mesh; }

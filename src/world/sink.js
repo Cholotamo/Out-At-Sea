@@ -5,6 +5,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { boatLocalToWorldPoint } from "../physics/boatPhysics.js";
+import { addStream } from "../physics/streams.js";
 import { COUNTER_TOP_Y, SINK } from "../config/furniture.js";
 import { LEVER, TAP } from "../config/water.js";
 import { sceneState } from "../state/scene.js";
@@ -69,5 +71,6 @@ function buildLever() {
 
 export function buildSink() {
   buildTap();
-  worldState.tap = { lever: buildLever(), on: false, fall: 0, into: false };
+  worldState.tap = Object.assign(addStream({ r: TAP.stream, at: function () { return boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }); } }),
+    { lever: buildLever(), into: null });
 }

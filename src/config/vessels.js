@@ -47,6 +47,7 @@ export var DRINK = { down: 0.08, ahead: 0.065, before: 0.06, from: 0.12, by: 1.3
 /** The kettle over the mug (`physics/kettlePour.js`). How near the hand must be: `DRAW`, config/drawing.js, over `near`. */
 export var KETTLE_POUR = {
   flow: 0.16,               // l/s: a mug in 2.5 s
+  stream: 0.006,            // how thick, m
   near: 0.75,
   over: 0.03,               // m from the mug's rim up to the spout
   lift: 0.09,               // comes in this much higher, so that it clears the mug as it tips,

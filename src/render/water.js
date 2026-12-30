@@ -1,20 +1,19 @@
 /**
  * @module render/water
- * What is seen of the tap and the kettle: the tap's stream, the kettle's lid and cap, its steam (`render/puffs.js`), and a hot mug's. What they do is
+ * What is seen of the kettle: its lid and cap, its steam (`render/puffs.js`), and a hot mug's. What they do is
  * `physics/water.js`; the water in the kettle is drawn like any vessel's (`render/vesselWater.js`).
  */
 
 import { THREE } from "../lib/three.js";
 import { levelIn } from "../physics/liquids.js";
-import { KETTLE, LID, MUG_STEAM, STEAM, STEAM_FROM, TAP } from "../config/water.js";
+import { KETTLE, LID, MUG_STEAM, STEAM, STEAM_FROM } from "../config/water.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { boatLocalToWorldPoint } from "../physics/boatPhysics.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { buildPuffs } from "./puffs.js";
-import { buildStream, dyeStream, showStream, unseen } from "./vesselWater.js";
+import { unseen } from "../world/buildHelpers.js";
 
 var parts = null;
 
@@ -42,20 +41,15 @@ function showMugSteam(steam, dt) {
 
 /** After the boat and the kettle have been placed for this frame. */
 export function updateWater(dt) {
-  parts = parts || { tap: buildStream(0.0075), spout: buildStream(0.006), steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
+  parts = parts || { steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
   if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
-  var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
-  showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }), tap.fall, !tap.into || tap.into.shut);
-  var tip = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(group.quaternion).add(group.position);
-  var seen = group.visible;
+  var kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
+  var pour = kettle.pour, tip = pour.at(), seen = group.visible;
 
   // Boiling, the lid jumps, and the cap with it.
   var shake = kettle.boiling ? Math.abs(Math.sin(runtimeState.elapsed * 31) * Math.sin(runtimeState.elapsed * 13)) * (still ? 0.3 : 1) : 0;
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
   placeLid(kettle, group);
-  var pour = kettle.pour;
-  dyeStream(parts.spout, kettle);
-  showStream(parts.spout, pour.on && seen, tip, pour.fall, !pour.to);
   kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
 
   showMugSteam(parts.mugSteam, dt);

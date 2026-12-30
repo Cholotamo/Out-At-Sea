@@ -19,7 +19,8 @@ import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff } from "./drawing.js";
-import { addPowder, streamFrom } from "./vessels.js";
+import { streamFrom } from "./streams.js";
+import { addPowder } from "./vessels.js";
 
 var P = SCOOP;
 

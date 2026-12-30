@@ -58,10 +58,10 @@ function stepTap(tap) {
   }
   tap.into = null;
   if (!on) return;
-  var mouth = boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z });
-  var to = pourInto(mouth, TAP.flow * PHYS_DT, COLD, null);
+  var to = pourInto(tap.at(), TAP.flow * PHYS_DT, COLD, null);
   tap.fall = to.fall;
   tap.into = to.vessel;
+  tap.to = to.vessel && !to.vessel.shut ? to.vessel : null;
 }
 
 function isOnRing(v) {

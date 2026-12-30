@@ -5,8 +5,9 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { addStream } from "../physics/streams.js";
 import { lidComesBack } from "../physics/kettleLid.js";
-import { VESSELS } from "../config/vessels.js";
+import { KETTLE_POUR, VESSELS } from "../config/vessels.js";
 import { KETTLE, KETTLE_SPAWN, LID_PROP } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "../render/ps1Material.js";
@@ -86,9 +87,12 @@ export function buildKettle() {
     pushHalf: { x: L.r, y: L.h, z: L.r }, pushMu: 0.4, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.9, pushHeight: 0.03,
     material: "iron"
   });
-  worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
+  var kettle = worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
-    pour: { filling: false, beside: false, tipping: false, lean: 0, on: false, fall: 0, to: null },
     onRing: false, onFire: false, boiling: false, steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0
   });
+  // Its spout. It pours last of all, but sounds like the rest of the kettle's water.
+  kettle.pour = Object.assign(addStream({ prop: prop, of: kettle, r: KETTLE_POUR.stream, flow: KETTLE_POUR.flow, heard: VESSELS.kettle.flow,
+    at: function () { return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position); }
+  }), { filling: false, beside: false, tipping: false, lean: 0 });
 }

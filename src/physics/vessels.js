@@ -13,7 +13,6 @@ import { POWDERS } from "../config/tins.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, VESSELS } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
-import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
@@ -26,6 +25,7 @@ import { seaAt } from "./floating.js";
 import { downSlope, fromAxis, lowestOfRim, slantOf, upOf } from "./hollow.js";
 import { colour, fullness, levelIn, mixInto, scoopsIn } from "./liquids.js";
 import { stillWater, swing } from "./slosh.js";
+import { addStream, streamFrom } from "./streams.js";
 
 var SEA_WATER = { heat: 0, color: LIQUIDS.water.color, strength: 0 };
 
@@ -33,10 +33,11 @@ function noPowder() { var none = {}; POWDERS.forEach(function (k) { none[k] = 0;
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: noPowder(), shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFall: 0, spillTo: null, drunk: false, sips: false, dipped: false, under: 0, runs: [], rim: new THREE.Vector3(),
+    spilling: false, spill: null, sips: false, dipped: false, under: 0, runs: [], rim: new THREE.Vector3(),
     slosh: stillWater(),
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
+  v.spill = addStream({ prop: prop, of: v, r: shape.stream, flow: shape.flow, heard: shape.flow, at: function () { return v.rim.clone().add(prop.group.position); } });
   worldState.vessels.push(v);
   if (shape.takesScoops) worldState.mug = v;
   return v;
@@ -78,37 +79,6 @@ function takeIn(v, litres, liquid) {
   v.brim += Math.max(0, litres - room);
 }
 
-var ray = null;
-function below(from, not, groups) {
-  ray = ray || new globalThis.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
-  ray.origin = { x: from.x, y: from.y, z: from.z };
-  var hit = physicsState.world.castRay(ray, STREAM_REACH, true, undefined, groups, undefined, not);
-  return hit ? hit.timeOfImpact : STREAM_REACH;
-}
-/** How far below `from` a stream comes to the mouth of `v`, 0 if it starts inside; Infinity if it misses. */
-function toMouth(v, from) {
-  var up = upOf(v), s = v.shape;
-  if (up.y < CATCH_UP || pocketHas(v.prop)) return Infinity;
-  var there = fromAxis(v, up, from);
-  if (there.high <= s.rim) {
-    var r = s.r0 + (s.r1 - s.r0) * (there.high - s.floor) / (s.rim - s.floor);
-    return there.high > s.floor - 0.01 && there.aside < r + 0.01 ? 0 : Infinity;
-  }
-  var fall = (there.high - s.rim) / up.y, off = new THREE.Vector3().copy(from).sub(v.prop.body.translation());
-  off.y -= fall;
-  return off.addScaledVector(up, -s.rim).length() < s.r1 ? fall : Infinity;
-}
-/** What a stream from here runs into: { vessel (null for none), fall (m), mouth (the player's) }. Loose things in the way only get wet. */
-export function streamFrom(from, source) {
-  var best = null, least = below(from, undefined, GROUPS_PROP_RIM) + 0.01;
-  worldState.vessels.forEach(function (v) {
-    var fall = v === source ? Infinity : toMouth(v, from);
-    if (fall < least) { best = v; least = fall; }
-  });
-  if (least > 0.03 && toLips(from)) return { vessel: null, mouth: true, fall: 0 };
-  if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : undefined) };
-  return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
-}
 /** `litres` of what `drawOff()` gives fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
 export function pourInto(from, litres, liquid, source) {
   var to = streamFrom(from, source);
@@ -198,8 +168,7 @@ function spill(v) {
   v.slop = Math.min(v.slop, v.litres);
   var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, flow * PHYS_DT);
   var spilling = out > 1e-6 || v.brim > 1e-6, ran = v.spilling;
-  v.spilling = spilling;
-  v.drunk = false;
+  v.spilling = v.spill.on = spilling;
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
   out = orAll(v, out);
@@ -233,9 +202,9 @@ function spill(v) {
   }
   v.rim.copy(way.multiplyScalar(r).addScaledVector(up, y));
   var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, liquid, v);
-  v.spillFall = to.fall;
-  v.spillTo = to.vessel;
-  v.drunk = !!to.mouth;
+  v.spill.fall = to.fall;
+  v.spill.to = to.vessel;
+  if (to.mouth) v.spill.on = false;   // nothing of it is seen or heard
 }
 /** So many scoops fall into `v`; into nothing, they are lost. */
 export function addPowder(v, kind, scoops) { if (v && !v.shut) v.powder[kind] += scoops; }

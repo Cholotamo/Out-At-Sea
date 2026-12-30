@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { LAYER_NO_SHADOW } from "../config/boat.js";
+import { unseen } from "../world/buildHelpers.js";
 import { FILLER, LANTERN } from "../config/lantern.js";
 import { BOTTLE } from "../config/oilBottle.js";
 import { runtimeState } from "../state/runtime.js";
@@ -16,11 +16,8 @@ export function buildStream(material) {
   var geo = new THREE.CylinderGeometry(0.0042, 0.003, 1, 5).toNonIndexed().translate(0, -0.5, 0);
   geo.computeVertexNormals();
   var stream = new THREE.Mesh(geo, material);
-  stream.layers.set(LAYER_NO_SHADOW);
-  stream.raycast = function () {};
-  stream.visible = false;
   stream.position.y = BOTTLE.h / 2;
-  return stream;
+  return unseen(stream);
 }
 
 /** After the bottle and the lantern have been placed for this frame. */
