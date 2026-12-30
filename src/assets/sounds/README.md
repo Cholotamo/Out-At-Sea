@@ -1,9 +1,9 @@
 # Sounds
 
-All 100 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 99 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (97 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
+- All other folders (96 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -94,7 +94,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `kettle_filling_loop.mp3` | The kettle, or any vessel, filling at the tap | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |
 | `kettle_boiling_loop.mp3` | Water about to boil, and boiling | loop, 12 s | `continuous.js`, voice `boil`. Cut from freesound.org 519123 (CC0), 8 to 20 s; nearly all of it lies at 270 Hz, so 900 Hz is raised for phone speakers. |
 | `kettle_whistle_loop.mp3` | The kettle's whistle | loop, 5.4 s | `continuous.js`, voice `whistle`: starts and dies away lower and softer. Heard through the shut cabin (`WHISTLE_THROUGH`). Cut from freesound.org 264475 (CC0), 54.3 to 59.7 s. |
-| `powder_01..07.mp3` | A scoop of coffee or tea landing | one-shot variants, 0.8-0.95 s | `splashes.js`, as the first of it lands, in a dry mug, a wet one or beside it. All CC0, evened out in loudness: `_01..04` freesound.org 788303 (coffee into a mug) at 0.15, 3.72, 7.14 and 9.86 s; `_05` 447993 (instant coffee, raised 24 dB) at 3.27 s; `_06` 539298 (spices on a dish) at 2.47 s; `_07` 611353 (salt) from its start. |
+| `powder_01..06.mp3` | A scoop of coffee or tea landing | one-shot variants, 0.8-0.95 s | `splashes.js`, as the first of it lands, in a dry mug, a wet one or beside it. All CC0, evened out in loudness: `_01..04` freesound.org 788303 (coffee into a mug) at 0.15, 3.72, 7.14 and 9.86 s; `_05` 447993 (instant coffee, raised 24 dB) at 3.27 s; `_06` 539298 (spices on a dish) at 2.47 s. |
 
 ## water/
 

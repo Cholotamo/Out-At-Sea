@@ -56,7 +56,6 @@ import powder03Url from "../assets/sounds/galley/powder_03.mp3";
 import powder04Url from "../assets/sounds/galley/powder_04.mp3";
 import powder05Url from "../assets/sounds/galley/powder_05.mp3";
 import powder06Url from "../assets/sounds/galley/powder_06.mp3";
-import powder07Url from "../assets/sounds/galley/powder_07.mp3";
 
 import {
   IMPACT_CRATE_GAIN,
@@ -265,9 +264,9 @@ var GROUPS = {
     counter: "spill"
   },
   powder: {
-    keys: ["imp_powder_1", "imp_powder_2", "imp_powder_3", "imp_powder_4", "imp_powder_5", "imp_powder_6", "imp_powder_7"],
-    urls: [powder01Url, powder02Url, powder03Url, powder04Url, powder05Url, powder06Url, powder07Url],
-    trims: [1, 1, 1, 1, 1, 1, 1],
+    keys: ["imp_powder_1", "imp_powder_2", "imp_powder_3", "imp_powder_4", "imp_powder_5", "imp_powder_6"],
+    urls: [powder01Url, powder02Url, powder03Url, powder04Url, powder05Url, powder06Url],
+    trims: [1, 1, 1, 1, 1, 1],
     gain: POWDER_GAIN,
     counter: "powder"
   }

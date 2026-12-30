@@ -98,7 +98,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 
 ## Sounds
 
-A scoop of powder is heard as it lands: seven clips the user picked, the same for a dry mug and a wet one (turned down: clips of their own for a wet one).
+A scoop of powder is heard as it lands: six clips the user picked, the same for a dry mug and a wet one (turned down: clips of their own for a wet one, and salt).
 
 Those in the game are in the sounds README, all CC0 from freesound.org. The tap and the kettle filling were found by an agent
 that cannot hear them: the user may want others.
