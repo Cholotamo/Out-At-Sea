@@ -29,6 +29,8 @@ export var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
 /** The water in it swings like a pendulum: rad/s, and how soon it settles (1/s); no further than `most` (1 is 45 degrees).
     `step`: how hard a footfall jolts it in the hand, to one side and then the other. */
 export var SWING = { w: 8.5, damp: 1.6, most: 1.5, step: [0.08, 0.2] };
+/** A stream as it is drawn: how many rings, m/s it leaves at, a break this short does not show (s), and for how long water in the air is followed. */
+export var STREAM = { rings: 16, leaves: 0.5, gapS: 0.05, keepS: 1.2 };
 /** The stream is followed this far down. */
 export var STREAM_REACH = 3;
 

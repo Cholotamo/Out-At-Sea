@@ -22,7 +22,7 @@ import { quatOf } from "./drawing.js";
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFor: 0, spillFall: 0, spillTo: null, rim: new THREE.Vector3(),
+    spilling: false, spillFall: 0, spillTo: null, rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
@@ -120,7 +120,6 @@ function spill(v) {
   v.slop = Math.min(v.slop, v.litres);
   var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, s.flow * PHYS_DT);
   var spilling = out > 1e-6 || v.brim > 1e-6;
-  v.spillFor = spilling ? v.spillFor + PHYS_DT : 0;
   v.spilling = spilling;
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);

@@ -6,42 +6,89 @@
 
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
-import { TAP } from "../config/water.js";
+import { STREAM } from "../config/vessels.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { levelIn } from "../physics/vessels.js";
+import { fallTime } from "../world/puddles.js";
 import { mergeGeos } from "../world/buildHelpers.js";
-import { flatGeo, psxMaterial } from "./ps1Material.js";
+import { psxMaterial } from "./ps1Material.js";
 
-var SPOKES = 14, drawn = new Map(), up = new THREE.Vector3();
+var SPOKES = 14, SIDES = 6, drawn = new Map(), up = new THREE.Vector3();
 export function unseen(m) { m.layers.set(LAYER_NO_SHADOW); m.raycast = function () {}; m.visible = false; return m; }
 
-/** A stream one metre long hanging from its mouth, and the drops where it lands. */
+/** The rings of a stream, joined into a thread; and the drops where it lands. */
 export function buildStream(r) {
-  var water = psxMaterial({ color: 0xb4d2d6, emissive: 0x2a4248 }), drops = [];
-  for (var i = 0; i < 7; i++) {
+  var water = psxMaterial({ color: 0xb4d2d6, emissive: 0x2a4248 }), drops = [], i, k;
+  for (i = 0; i < 7; i++) {
     var a = i * 2.4, d = 0.012 + 0.026 * ((i * 0.37) % 1);
     drops.push([new THREE.TetrahedronGeometry(0.0045), new THREE.Matrix4().makeTranslation(Math.cos(a) * d, 0.004 + 0.02 * ((i * 0.61) % 1), Math.sin(a) * d)]);
   }
-  var stream = {
-    thread: unseen(new THREE.Mesh(flatGeo(new THREE.CylinderGeometry(r, r * 0.75, 1, 6)).translate(0, -0.5, 0), water)),
-    drops: unseen(new THREE.Mesh(mergeGeos(drops), water))
-  };
+  var geo = new THREE.BufferGeometry(), normals = [], index = [];
+  for (k = 0; k <= STREAM.rings; k++) for (i = 0; i < SIDES; i++) {
+    normals.push(Math.cos(i / SIDES * Math.PI * 2), 0, Math.sin(i / SIDES * Math.PI * 2));
+    if (k === STREAM.rings) continue;
+    var at = k * SIDES + i, next = k * SIDES + (i + 1) % SIDES;
+    index.push(at, next, at + SIDES, next, next + SIDES, at + SIDES);
+  }
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(normals.length), 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(index);
+  var stream = { r: r, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
+  stream.thread.frustumCulled = false;
   sceneState.scene.add(stream.thread, stream.drops);
   return stream;
 }
-export function showStream(stream, on, mouth, fall, runFor, splash) {
-  stream.thread.visible = on;
-  var t = runtimeState.reducedMotion ? 0 : runtimeState.elapsed, down = Math.max(0.004, Math.min(fall, runFor * TAP.fall));
-  var d = stream.drops, tick = Math.floor(t * 14);   // hard steps, like the fire
-  d.visible = on && splash && down >= fall;
-  d.position.set(mouth.x, mouth.y - fall, mouth.z);
-  d.rotation.y = tick * 1.9;
-  d.scale.setScalar(0.7 + 0.7 * ((tick * 0.37) % 1));
-  if (!on) return;
-  stream.thread.position.copy(mouth);
-  stream.thread.scale.set(1 + 0.12 * Math.sin(t * 23), down, 1 + 0.12 * Math.sin(t * 19 + 1));
+/** Water that has left falls on its own: each ring is what left the mouth so long ago, from where the mouth was then. So a stream
+    has a front and an end that both come down, however short it runs. `left`: the last second or so of the mouth, newest last. */
+export function showStream(stream, on, mouth, fall, splash) {
+  var now = runtimeState.elapsed, left = stream.left, last = left[left.length - 1];
+  if (last && now < last.t) left.length = 0;   // a new game
+  if (on) { stream.floor = mouth.y - fall; stream.splash = splash; }
+  if (on || left.length) left.push({ t: now, on: on, x: mouth.x, y: mouth.y, z: mouth.z });
+  while (left.length && now - left[0].t > STREAM.keepS) left.shift();
+  var any = left.some(function (m) { return m.on; });
+  stream.thread.visible = any;
+  stream.drops.visible = false;
+  if (!any) { left.length = 0; return; }
+
+  var t = runtimeState.reducedMotion ? 0 : now, pos = stream.thread.geometry.attributes.position, n = STREAM.rings, m = left.length - 1, landed = null;
+  var top = left.reduce(function (y, p) { return p.on ? Math.max(y, p.y) : y; }, -Infinity);
+  var whole = fallTime(top - stream.floor);
+  var runs = 0, rings = [], k, i;
+  for (k = 0; k <= n; k++) {
+    var ago = whole * k / n, from = landed;
+    if (!from) {
+      while (m > 0 && left[m].t > now - ago + 1e-6) m--;
+      var p = left[m], y = p.y - STREAM.leaves * ago - 4.905 * ago * ago, there = p.on && p.t <= now - ago + STREAM.gapS;
+      from = { x: p.x, y: Math.max(y, stream.floor), z: p.z, r: there ? stream.r * (1 - 0.3 * k / n) : 0 };
+      if (there) runs++;
+      if (y <= stream.floor + 0.002) {
+        landed = { x: p.x, y: stream.floor, z: p.z, r: 0 };
+        if (there && stream.splash) {
+          var d = stream.drops, tick = Math.floor(t * 14);   // hard steps, like the fire
+          d.visible = true;
+          d.position.set(p.x, stream.floor, p.z);
+          d.rotation.y = tick * 1.9;
+          d.scale.setScalar(0.7 + 0.7 * ((tick * 0.37) % 1));
+        }
+      }
+    }
+    // The lip has jumped to another side: two streams, with nothing between them.
+    var above = rings[k - 1], aside = above ? Math.hypot(from.x - above.x, from.z - above.z) : 0;
+    if (aside > 0.03 && aside > above.y - from.y) above.r = from.r = 0;
+    rings.push(from);
+  }
+  for (k = 0; k <= n; k++) {
+    from = rings[k];
+    for (i = 0; i < SIDES; i++) {
+      var a = i / SIDES * Math.PI * 2, r = from.r;
+      pos.setXYZ(k * SIDES + i, from.x + Math.cos(a) * r * (1 + 0.12 * Math.sin(t * 23)), from.y, from.z + Math.sin(a) * r * (1 + 0.12 * Math.sin(t * 19 + 1)));
+    }
+  }
+  pos.needsUpdate = true;
+  stream.thread.visible = runs > 0;
 }
 
 function buildSurface(group) {
@@ -74,12 +121,13 @@ function showSurface(v, mesh) {
   pos.needsUpdate = normal.needsUpdate = true;
 }
 
+export function streamOf(v) { return drawn.get(v).stream; }
 /** After everything has been placed for this frame. */
 export function updateVessels() {
   worldState.vessels.forEach(function (v) {
     var d = drawn.get(v);
     if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream) });
     showSurface(v, d.surface);
-    showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, v.spillFor, !v.spillTo);
+    showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
   });
 }

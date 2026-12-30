@@ -92,7 +92,6 @@ export function stepKettlePour() {
   // It starts only over the mug, and stops only as the spout comes up.
   pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
   if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
-  pour.runFor = pour.on ? pour.runFor + PHYS_DT : 0;
   if (!pour.on) return pull;
   var out = Math.min(P.flow * PHYS_DT, kettle.litres), heat = kettle.heat;
   if (kettle.litres - out < LEAST) out = kettle.litres;

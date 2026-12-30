@@ -91,7 +91,7 @@ export function buildKettle() {
   });
   worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
-    pour: { filling: false, beside: false, tipping: false, lean: 0, on: false, runFor: 0, fall: 0, to: null },
+    pour: { filling: false, beside: false, tipping: false, lean: 0, on: false, fall: 0, to: null },
     onRing: false, onFire: false, boiling: false, steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0
   });
 }

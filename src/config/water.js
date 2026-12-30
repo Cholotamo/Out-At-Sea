@@ -15,7 +15,6 @@ export var TAP = {
   top: COUNTER_TOP_Y + 0.3, bend: 0.05,
   mouth: { x: SINK.x0 + 0.15, y: COUNTER_TOP_Y + 0.245 },
   reach: 0.8,                       // the stream is lost beyond this
-  fall: 2.6,                        // m/s it comes down
   flow: 0.2                         // l/s: a kettle in 8 s
 };
 /** Beside it: up is off, pulled forward is on, and it tips over to whichever is nearer. */

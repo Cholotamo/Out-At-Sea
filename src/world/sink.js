@@ -69,5 +69,5 @@ function buildLever() {
 
 export function buildSink() {
   buildTap();
-  worldState.tap = { lever: buildLever(), on: false, runFor: 0, fall: 0, into: false };
+  worldState.tap = { lever: buildLever(), on: false, fall: 0, into: false };
 }

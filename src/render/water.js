@@ -31,7 +31,7 @@ export function updateWater(dt) {
   parts = parts || { tap: buildStream(0.0075), spout: buildStream(0.006), steam: unseen(buildPuffs(STEAM)) };
   if (!parts.steam.parent) sceneState.scene.add(parts.steam);
   var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
-  showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }), tap.fall, tap.runFor, !tap.into || tap.into.shut);
+  showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }), tap.fall, !tap.into || tap.into.shut);
   var tip = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(group.quaternion).add(group.position);
   var seen = group.visible;
 
@@ -40,7 +40,7 @@ export function updateWater(dt) {
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
   placeLid(kettle, group);
   var pour = kettle.pour;
-  showStream(parts.spout, pour.on && seen, tip, pour.fall, pour.runFor, !pour.to);
+  showStream(parts.spout, pour.on && seen, tip, pour.fall, !pour.to);
   kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
 
   var steam = parts.steam, u = steam.material.uniforms;

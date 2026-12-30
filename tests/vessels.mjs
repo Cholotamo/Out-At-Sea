@@ -61,6 +61,12 @@ try {
     place(M.prop, ...world(0.3, FLOOR + 0.6, 1)); t.setLitres(M, 0.4); step(120); out.fell = { mug: M.litres, wet: wet() };
     t.respawnProp(B.prop); out.back = B.litres;
 
+    // Spilled for a moment only: it still comes down all the way, and the puddle waits for it.
+    { drop(); dry(); t.setLitres(M, 0); const hold = () => { M.prop.body.setTranslation(new V(...world(0.2, FLOOR + 1.1, 1.7)), true); M.prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true); M.prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true); M.prop.body.setRotation({ x: 0, y: 0, z: 0.79, w: 0.61 }, true); };
+      const o = out.short = { ran: 0, seen: 0, low: 9, puddleAt: 0, landed: 0 }, floor = world(0.2, FLOOR, 1.7)[1]; step(80, hold); dry(); t.setLitres(M, 0.12);
+      step(90, (i) => { hold(); const s = t.streamOf(M), p = s.thread.geometry.attributes.position; if (M.spilling) o.ran = i + 1;
+        if (s.thread.visible) { o.seen = i + 1; for (let k = 0; k < p.count; k++) o.low = Math.min(o.low, p.getY(k) - floor); } if (s.drops.visible && !o.landed) o.landed = i + 1;
+        if (!o.puddleAt && t.puddles.some((q) => q.mesh.visible)) o.puddleAt = i + 1; }); }
     // 5. The kettle held near the mug.
     const near = (v, side, mugIn) => { drop(); dry(); t.respawnProp(K.prop); place(B.prop, ...world(-0.6, FLOOR + 0.226, 1.8)); stand(0.05, 0.5, -1.4, -0.5); t.setLitres(K, 1.6);
       if (v === M) place(M.prop, ...world(0.62, 2.17, 0.25)); step(20); if (mugIn) { t.setActiveHand(-side); hand(M.prop, 0.6, -side); step(60); }
@@ -113,6 +119,8 @@ try {
   assert.ok(!sounds.still.slosh && !sounds.dry.slosh && sounds.walk.slosh >= 3, `sloshing ${JSON.stringify(sounds)}`);
   assert.ok(sounds.spill.spill && sounds.spill.after > 0.2 && sounds.spill.after < 0.7 && sounds.mug.spill && sounds.spill.rate < 0.95 && sounds.mug.rate > 1.15 && sounds.spill.most > sounds.mug.most * 1.4, `splashing ${JSON.stringify(sounds)}`);
   console.log('[PASS] The bucket slops as it is carried, not standing or empty; a spill splashes as it lands, a mug\'s higher and softer');
+  assert.ok(r.short.seen > r.short.ran + 12 && r.short.low < 0.05 && r.short.landed > 15 && Math.abs(r.short.puddleAt - r.short.landed) < 8, `a short spill falls all the way ${JSON.stringify(r.short)}`);
+  console.log('[PASS] A short spill falls all the way down, and only then is there a puddle');
   assert.deepEqual(errors, []);
   console.log('\nALL VESSEL CHECKS PASSED!');
 } finally {

@@ -46,12 +46,10 @@ function stepTap(tap) {
   var on = jointAngle(tap.lever) > LEVER.turn / 2;
   if (on !== tap.on) {
     tap.on = on;
-    tap.runFor = 0;
     notifyTapLever(on, LEVER.x, LEVER.z, LEVER.y);
   }
   tap.into = null;
   if (!on) return;
-  tap.runFor += PHYS_DT;
   var mouth = boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z });
   var to = pourInto(mouth, TAP.flow * PHYS_DT, 0, null);
   tap.fall = to.fall;

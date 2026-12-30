@@ -10,6 +10,7 @@
 import { SLOSH, SPILL_SPLASH } from "../config/audio.js";
 import { fullness } from "../physics/vessels.js";
 import { worldState } from "../state/world.js";
+import { fallTime } from "../world/puddles.js";
 import { notifySlosh, notifySpillSplash } from "./impacts.js";
 
 function slosh(v, dt) {
@@ -27,7 +28,7 @@ function splash(v, dt) {
   var S = SPILL_SPLASH;
   // Nothing on its way down: the next to fall takes its time.
   if (!v.fell) { v.splashIn = Math.max(0, v.splashIn - dt); return; }
-  if (!v.falling) { v.falling = true; v.splashIn = Math.max(v.splashIn, Math.sqrt(2 * v.fellBy / 9.81)); }
+  if (!v.falling) { v.falling = true; v.splashIn = Math.max(v.splashIn, fallTime(v.fellBy)); }
   v.splashIn -= dt;
   if (v.splashIn > 0) return;
   var litres = v.fell;

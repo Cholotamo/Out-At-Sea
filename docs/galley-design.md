@@ -63,6 +63,8 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   empties into it, a tipped bucket fills the mug, and the tap fills whatever stands under it, with no code for any of these.
 - **What leaves it:** what it is too tilted to keep, a part of it on a knock, and what no longer fits. None is lost on the way, and it takes its heat along.
   Walking and the swell spill nothing: held, a vessel must lean right over first.
+- **Streams** fall on after the vessel stops spilling, front and end alike; the splash and a new puddle come as the first of it lands. Drawn only while it ran, a short
+  spill vanished halfway down.
 - **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains, in the sea it is gone. Stains: [later.md](later.md).
 - **The bucket** holds five kettles, less than its size would, so that one kettle covers its bottom. Full it hangs lower and swings less. With water in
   it, it is always taken by its handle: hung from its rim it would tip out.

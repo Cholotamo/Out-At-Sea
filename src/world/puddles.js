@@ -8,6 +8,7 @@
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import { COUNTER_TOP_Y, SINK } from "../config/furniture.js";
+import { STREAM } from "../config/vessels.js";
 import { PUDDLE } from "../config/water.js";
 import { boatState } from "../state/boat.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
@@ -60,7 +61,9 @@ function buildMesh() {
 /** How wide so much water lies. */
 function width(litres) { return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres); }
 
-/** `litres` fall from a point in the world. */
+/** How long water takes to fall so far, s. */
+export function fallTime(fall) { return (Math.sqrt(STREAM.leaves * STREAM.leaves + 2 * 9.81 * Math.max(0.01, fall)) - STREAM.leaves) / 9.81; }
+/** `litres` fall from a point in the world. A new puddle shows once the first of it is down. */
 export function spillOnto(from, litres) {
   var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P = PUDDLE, all = worldState.puddles;
   if (!hit || hit.normal.y < 0.9) return;
@@ -74,7 +77,7 @@ export function spillOnto(from, litres) {
     if (!p && all.length < P.most) all.push(p = { mesh: buildMesh() });
     if (!p) p = all.reduce(function (a, b) { return b.wet < a.wet ? b : a; });
     var turn = Math.random() * 7;
-    p.x = at.x; p.y = at.y; p.z = at.z; p.wet = p.shown = 0;
+    p.x = at.x; p.y = at.y; p.z = at.z; p.wet = p.shown = 0; p.comes = fallTime(hit.timeOfImpact);
     p.reach = reaches(p);
     p.shape = p.reach.map(function (_, i) {
       var a = i / P.spokes * Math.PI * 2;
@@ -89,6 +92,7 @@ export function updatePuddles(dt) {
   var P = PUDDLE;
   worldState.puddles.forEach(function (p) {
     p.wet = Math.max(0, p.wet - dt / P.dry * Math.max(P.litres, p.wet));
+    if (p.comes > 0) { p.comes -= dt; p.mesh.visible = false; return; }
     p.shown += (p.wet - p.shown) * (1 - Math.exp(-dt / P.spread));
     var r = width(p.shown);
     p.mesh.visible = p.wet > 0 && r > 0.012;
