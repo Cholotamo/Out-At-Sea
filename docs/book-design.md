@@ -14,7 +14,7 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - Out of the pocket it comes open too, as the compass does. (built so in v0.33.0)
 - Held lower it is carried like a tool, its cover tipped towards you.
 - **The hand has it by the spine,** low down, open and shut (2026-12-30; it was the lower right corner). Shut, that is the far side for the right
-  hand: looking up with something in the other hand, that arm goes across the chest for a tenth of a second as the book comes up. Seen in the shadow only.
+  hand: looking up with something in the other hand, that arm goes across the chest for a quarter of a second as the book comes up. Seen in the shadow only; left so (2026-12-30).
 - **The view zooms in** (asked for 2026-12-28, v0.36.0). The book is small: to fill the view it was held 16 cm from the
   eyes, which had the body hold it in its face. Now it is 35 cm off, and in the same third of a second as it opens the
   view narrows from 72 to 33 degrees. The page looks the same; the room round it looks about 2.4 times nearer. With a wall
