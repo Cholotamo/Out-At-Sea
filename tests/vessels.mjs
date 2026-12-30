@@ -9,7 +9,7 @@ import { launchBrowser, openGame } from './kit.js';
 
 const browser = await launchBrowser();
 try {
-  const { page, errors } = await openGame(browser, { audio: true, viewport: { width: 900, height: 415 }, mode: 'touch' });
+  const { page, errors } = await openGame(browser, { audio: true, draw: true, viewport: { width: 900, height: 415 }, mode: 'touch' });
   const r = await page.evaluate(() => {
     const { t, step, stand, hand, drop, place, press, lookAt, V } = window.game, out = {}, S = t.sceneState;
     const K = t.kettle, by = (n) => t.vessels.find((v) => v.prop.name === n), M = by('mug'), B = by('bucket');
@@ -121,6 +121,32 @@ try {
   console.log('[PASS] The bucket slops as it is carried, not standing or empty; a spill splashes as it lands, a mug\'s higher and softer');
   assert.ok(r.short.seen > r.short.ran + 12 && r.short.low < 0.05 && r.short.landed > 15 && Math.abs(r.short.puddleAt - r.short.landed) < 8, `a short spill falls all the way ${JSON.stringify(r.short)}`);
   console.log('[PASS] A short spill falls all the way down, and only then is there a puddle');
+  // 7. Puddles that meet: no darker middle, and colour spreads to both without being lost.
+  const met = await page.evaluate(() => {
+    const { t, step, stand, drop, V } = window.game, S = t.sceneState, R = S.renderer, at = (x, z) => S.boatRoot.localToWorld(new V(x, 1.9, z));
+    drop(); t.vessels.forEach((v) => t.setLitres(v, 0)); t.puddles.forEach((p) => { p.wet = 0; }); stand(0.2, 3.1, 0, -0.75); step(2);
+    const pour = (x, liquid) => t.spillOnto(at(x, 1.9), 0.8, liquid);
+    pour(0); pour(0.45); step(150);
+    const two = t.puddles.filter((p) => p.wet > 0), y = two[0].y;
+    window.game.drawing = true; step(1);
+    const read = (seen) => {
+      two.forEach((p, i) => { p.mesh.visible = seen[i]; });
+      R.setRenderTarget(S.rt); R.render(S.scene, S.camera);
+      const out = [0.05, 0.225, 0.4].map((x) => { const q = S.boatRoot.localToWorld(new V(x, y, 1.86)).project(S.camera), px = new Uint8Array(4);
+        R.readRenderTargetPixels(S.rt, Math.floor((q.x + 1) / 2 * S.rt.width), Math.floor((q.y + 1) / 2 * S.rt.height), 1, 1, px); return px[0]; });
+      R.setRenderTarget(null); return out; };
+    const o = { n: two.length, bare: read([false, false]), one: read([true, false]), other: read([false, true]), both: read([true, true]) };
+    window.game.drawing = false;
+    t.puddles.forEach((p) => { p.wet = 0; }); step(2);
+    pour(0, { color: [0.1, 0.04, 0], strength: 1 }); pour(0.45); step(60);
+    const pair = t.puddles.filter((p) => p.wet > 0), dye = () => pair.reduce((a, p) => a + p.wet * p.strength, 0) / pair.reduce((a, p) => a + p.wet, 0);
+    const d0 = dye(); o.early = pair.map((p) => p.strength); step(1500); o.late = pair.map((p) => p.strength); o.kept = dye() / d0; o.color = pair.map((p) => p.color);
+    pour(0, undefined); o.thinned = pair[0].strength; return o;
+  });
+  const close = (a, b) => Math.abs(a - b) <= 3;
+  assert.ok(met.n === 2 && met.bare[1] - met.one[1] > 8 && close(met.both[1], met.one[1]) && close(met.both[1], met.other[1]) && close(met.both[0], met.one[0]) && close(met.both[2], met.other[2]), `one darkness where puddles meet ${JSON.stringify(met)}`);
+  assert.ok(met.early[0] - met.early[1] > 0.5 && Math.abs(met.late[0] - met.late[1]) < 0.12 && Math.abs(met.kept - 1) < 0.05 && met.color.every((c) => Math.abs(c[0] - 0.1) < 0.001) && met.thinned < met.late[0] * 0.75, `colours even out ${JSON.stringify(met)}`);
+  console.log('[PASS] Puddles that meet are no darker, and their colours even out');
   assert.deepEqual(errors, []);
   console.log('\nALL VESSEL CHECKS PASSED!');
 } finally {

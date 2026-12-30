@@ -66,6 +66,8 @@ export var STEAM = { puffs: 12, life: 1.5, rise: 0.34, drift: 0.02, from: 0.013,
   color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]], strength: 1.35 };
 
 /* ================= Puddles ================= */
-/** `r`: of a whole kettle, `litres`, m, and never beyond `far`; `spokes` round its edge, `ragged` by so much; `join`: water landing this near adds to it; `dry` s for a whole kettle, or more. */
-export var PUDDLE = { most: 8, litres: 1.6, r: 0.42, far: 0.8, spokes: 24, ragged: 0.22, join: 0.2, step: 0.03, lift: 0.003, spread: 0.5, dry: 300,
+/** What may be spilled: `color`, light it adds, and `strength` 0..1, how far it hides what it lies on beyond what water does. */
+export var LIQUIDS = { water: { color: [0, 0, 0], strength: 0 } };
+/** `r`: of a whole kettle, `litres`, m, and never beyond `far`; `spokes` round its edge, `ragged` by so much; `join`: water landing this near adds to it; `dry` s for a whole kettle, or more; `even` s for two that touch to become one colour; `strong`: share hidden at full strength. */
+export var PUDDLE = { most: 8, litres: 1.6, r: 0.42, far: 0.8, spokes: 24, ragged: 0.22, join: 0.2, step: 0.03, lift: 0.003, spread: 0.5, dry: 300, even: 10, strong: 0.93,
   wet: [0.035, 0.085, 0.1, 0.5], glint: [0.32, 0.4, 0.41, 0.6] };   // light it adds, and share of what is under it that it hides

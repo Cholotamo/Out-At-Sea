@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.46.4</div>
+      <div class="version" id="version">v0.47.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5295,7 +5295,8 @@ three/build/three.module.js:
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       depthBuffer: true,
-      stencilBuffer: false
+      stencilBuffer: true
+      // puddles: one to a pixel (world/puddles.js)
     });
   }
   function onResize() {
@@ -9464,6 +9465,7 @@ three/build/three.module.js:
     color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]],
     strength: 1.35
   };
+  var LIQUIDS = { water: { color: [0, 0, 0], strength: 0 } };
   var PUDDLE = {
     most: 8,
     litres: 1.6,
@@ -9476,6 +9478,8 @@ three/build/three.module.js:
     lift: 3e-3,
     spread: 0.5,
     dry: 300,
+    even: 10,
+    strong: 0.93,
     wet: [0.035, 0.085, 0.1, 0.5],
     glint: [0.32, 0.4, 0.41, 0.6]
   };
@@ -13651,7 +13655,7 @@ three/build/three.module.js:
   var _inv = new THREE.Quaternion(), _p$8 = new THREE.Vector3(), _v$4 = new THREE.Vector3();
   function syncSkin(prop, alpha) {
     if (!prop.skin) return;
-    var pieces = prop.pieces, blend = prop.tuning.floppy.blend;
+    var pieces = prop.pieces, blend2 = prop.tuning.floppy.blend;
     var rest = prop.skin.rest, attr = prop.skin.mesh.geometry.attributes.position, out = attr.array;
     _inv.copy(prop.group.quaternion).invert();
     var mats = pieces.map(function(piece) {
@@ -13661,8 +13665,8 @@ three/build/three.module.js:
     });
     for (var i = 0; i < rest.length; i += 3) {
       var x = rest[i], k = 0;
-      while (k < pieces.length - 2 && x > (pieces[k].x + pieces[k + 1].x) / 2 + blend) k++;
-      var s = THREE.MathUtils.smoothstep(x - (pieces[k].x + pieces[k + 1].x) / 2, -blend, blend);
+      while (k < pieces.length - 2 && x > (pieces[k].x + pieces[k + 1].x) / 2 + blend2) k++;
+      var s = THREE.MathUtils.smoothstep(x - (pieces[k].x + pieces[k + 1].x) / 2, -blend2, blend2);
       out[i] = out[i + 1] = out[i + 2] = 0;
       for (var n = 0; n < 2; n++) {
         var w = n ? s : 1 - s;
@@ -20210,9 +20214,26 @@ three/build/three.module.js:
     }
     return out;
   }
+  function blended(shader) {
+    Object.assign(shader.uniforms, this.userData.blend);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vOn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOn = position.xz;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vOn;\nuniform int uCount;\nuniform vec3 uWhere[" + PUDDLE.most + "];\nuniform vec4 uLook[" + PUDDLE.most + "];").replace("#include <color_fragment>", [
+      "if (vColor.a > 0.0) diffuseColor = vColor;",
+      "else {",
+      "  vec4 sum = vec4(0.0); float all = 0.0;",
+      "  for (int i = 0; i < " + PUDDLE.most + "; i++) {",
+      "    if (i >= uCount) break;",
+      "    vec2 d = (vOn - uWhere[i].xy) / uWhere[i].z;",
+      "    float w = exp(-2.0 * dot(d, d)) + 1e-6;",
+      "    sum += w * uLook[i]; all += w;",
+      "  }",
+      "  diffuseColor = sum / all;",
+      "}"
+    ].join("\n"));
+  }
   function buildMesh() {
     var P2 = PUDDLE, n = P2.spokes, geo = new THREE.BufferGeometry(), index = [], colors = [], i;
-    for (i = 0; i <= n; i++) colors.push.apply(colors, P2.wet);
+    for (i = 0; i <= n; i++) colors.push(0, 0, 0, 0);
     for (i = 0; i < n; i++) index.push(0, 1 + (i + 1) % n, 1 + i);
     for (i = 0; i < 8; i++) colors.push.apply(colors, P2.glint);
     [n + 1, n + 5].forEach(function(o) {
@@ -20221,8 +20242,17 @@ three/build/three.module.js:
     geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array((n + 9) * 3), 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
     geo.setIndex(index);
-    var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    var number = worldState.puddles.length + 1, looks = [], wheres = [];
+    for (i = 0; i < P2.most; i++) {
+      wheres.push(new THREE.Vector3(0, 0, 1));
+      looks.push(new THREE.Vector4());
+    }
+    var material = new THREE.MeshBasicMaterial({
       vertexColors: true,
+      stencilWrite: true,
+      stencilRef: number,
+      stencilFunc: THREE.GreaterEqualStencilFunc,
+      stencilZPass: THREE.ReplaceStencilOp,
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -20233,7 +20263,11 @@ three/build/three.module.js:
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4
-    }));
+    });
+    material.userData.blend = { uCount: { value: 0 }, uWhere: { value: wheres }, uLook: { value: looks } };
+    material.onBeforeCompile = blended;
+    var mesh = new THREE.Mesh(geo, material);
+    mesh.renderOrder = -number / 100;
     mesh.layers.set(LAYER_NO_SHADOW);
     mesh.raycast = function() {
     };
@@ -20247,7 +20281,15 @@ three/build/three.module.js:
   function fallTime(fall) {
     return (Math.sqrt(STREAM.leaves * STREAM.leaves + 2 * 9.81 * Math.max(0.01, fall)) - STREAM.leaves) / 9.81;
   }
-  function spillOnto(from, litres) {
+  function mixInto(p, litres, liquid) {
+    var had = p.wet * p.strength, comes = litres * liquid.strength;
+    if (had + comes > 0) p.color = p.color.map(function(c, i) {
+      return (c * had + liquid.color[i] * comes) / (had + comes);
+    });
+    p.wet += litres;
+    p.strength = (had + comes) / p.wet;
+  }
+  function spillOnto(from, litres, liquid) {
     var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P2 = PUDDLE, all = worldState.puddles;
     if (!hit || hit.normal.y < 0.9) return;
     var at2 = boatWorldToLocalPoint({ x: from.x, y: from.y - hit.timeOfImpact, z: from.z });
@@ -20267,7 +20309,8 @@ three/build/three.module.js:
       p.x = at2.x;
       p.y = at2.y;
       p.z = at2.z;
-      p.wet = p.shown = 0;
+      p.wet = p.shown = p.strength = 0;
+      p.color = [0, 0, 0];
       p.comes = fallTime(hit.timeOfImpact);
       p.reach = reaches(p);
       p.shape = p.reach.map(function(_, i) {
@@ -20275,7 +20318,58 @@ three/build/three.module.js:
         return 1 + P2.ragged * (0.55 * Math.sin(2 * a + turn2) + 0.3 * Math.sin(3 * a + 2 * turn2) + 0.15 * Math.sin(7 * a + turn2));
       });
     }
-    p.wet += litres;
+    mixInto(p, litres, liquid || LIQUIDS.water);
+  }
+  function towards(p, q) {
+    var i = Math.round(Math.atan2(q.z - p.z, q.x - p.x) / (Math.PI * 2) * PUDDLE.spokes + PUDDLE.spokes) % PUDDLE.spokes;
+    return Math.min(width(p.shown) * p.shape[i], p.reach[i]);
+  }
+  function touch(p, q) {
+    return Math.abs(p.y - q.y) < 0.02 && Math.hypot(p.x - q.x, p.z - q.z) < towards(p, q) + towards(q, p);
+  }
+  function evenOut(p, q, dt) {
+    var both = p.wet + q.wet, k = 1 - Math.exp(-dt / PUDDLE.even), dyeP = p.wet * p.strength, dyeQ = q.wet * q.strength;
+    if (dyeP + dyeQ <= 0) return;
+    var share = p.wet / both;
+    [0, 1, 2].forEach(function(i) {
+      var a = p.color[i] * dyeP, b = q.color[i] * dyeQ, all = a + b;
+      p.color[i] = a + (all * share - a) * k;
+      q.color[i] = b + (all * (1 - share) - b) * k;
+    });
+    var nowP = dyeP + ((dyeP + dyeQ) * share - dyeP) * k, nowQ = dyeP + dyeQ - nowP;
+    p.color = p.color.map(function(c) {
+      return nowP > 0 ? c / nowP : 0;
+    });
+    q.color = q.color.map(function(c) {
+      return nowQ > 0 ? c / nowQ : 0;
+    });
+    p.strength = nowP / p.wet;
+    q.strength = nowQ / q.wet;
+  }
+  function blend(dt) {
+    var P2 = PUDDLE, seen = worldState.puddles.filter(function(p) {
+      return p.mesh.visible;
+    }), left = seen.slice();
+    seen.forEach(function(p, i2) {
+      seen.slice(i2 + 1).forEach(function(q) {
+        if (touch(p, q)) evenOut(p, q, dt);
+      });
+    });
+    while (left.length) {
+      var group = [left.shift()];
+      for (var i = 0; i < group.length; i++) left = left.filter(function(q) {
+        return !touch(group[i], q) || !group.push(q);
+      });
+      group.forEach(function(p) {
+        var u = p.mesh.material.userData.blend;
+        u.uCount.value = group.length;
+        group.forEach(function(q, k) {
+          var s = q.strength;
+          u.uWhere.value[k].set(q.x, q.z, width(q.shown));
+          u.uLook.value[k].set(P2.wet[0] + (q.color[0] - P2.wet[0]) * s, P2.wet[1] + (q.color[1] - P2.wet[1]) * s, P2.wet[2] + (q.color[2] - P2.wet[2]) * s, P2.wet[3] + (P2.strong - P2.wet[3]) * s);
+        });
+      });
+    }
   }
   function updatePuddles(dt) {
     var P2 = PUDDLE;
@@ -20310,6 +20404,7 @@ three/build/three.module.js:
       });
       pos.needsUpdate = true;
     });
+    blend(dt);
   }
   function addVessel(prop, shape) {
     var v = {
@@ -28971,20 +29066,20 @@ three/build/three.module.js:
     if (sceneState.stage.contains(target)) return inputState.touchPointers;
     return null;
   }
-  function linkLanded(touch) {
-    var tracked = surfaceFor(touch.target);
+  function linkLanded(touch2) {
+    var tracked = surfaceFor(touch2.target);
     if (!tracked) return null;
     var best = null, bestDist = Infinity;
     Object.keys(tracked).forEach(function(id) {
       var entry = tracked[id];
       if (entry.touchId !== void 0) return;
-      var dist = Math.hypot(entry.startX - touch.x, entry.startY - touch.y);
+      var dist = Math.hypot(entry.startX - touch2.x, entry.startY - touch2.y);
       if (dist < bestDist) {
         best = id;
         bestDist = dist;
       }
     });
-    if (best !== null) tracked[best].touchId = touch.id;
+    if (best !== null) tracked[best].touchId = touch2.id;
     return tracked === inputState.joyTouches ? best : null;
   }
   function cancelStale(tracked, live, landedIds, eventT, cancel) {
@@ -28996,8 +29091,8 @@ three/build/three.module.js:
     });
   }
   function reconcile(live, landed2, eventT) {
-    var landedIds = landed2.map(function(touch) {
-      return touch.id;
+    var landedIds = landed2.map(function(touch2) {
+      return touch2.id;
     });
     var driver = inputState.joyPointer;
     cancelStale(inputState.joyTouches, live, landedIds, eventT, cancelJoyTouch);
@@ -29010,11 +29105,11 @@ three/build/three.module.js:
     }
   }
   function onTouchEvent(e) {
-    var live = Array.from(e.touches, function(touch) {
-      return touch.identifier;
+    var live = Array.from(e.touches, function(touch2) {
+      return touch2.identifier;
     });
-    var landed2 = e.type !== "touchstart" ? [] : Array.from(e.changedTouches, function(touch) {
-      return { id: touch.identifier, x: touch.clientX, y: touch.clientY, target: touch.target };
+    var landed2 = e.type !== "touchstart" ? [] : Array.from(e.changedTouches, function(touch2) {
+      return { id: touch2.identifier, x: touch2.clientX, y: touch2.clientY, target: touch2.target };
     });
     var eventT = performance.now();
     setTimeout(function() {
@@ -29165,6 +29260,7 @@ three/build/three.module.js:
         vessels: worldState.vessels,
         setLitres,
         streamOf,
+        spillOnto,
         oilBottle: worldState.oilBottle,
         compass: worldState.compass,
         notebook: worldState.notebook,

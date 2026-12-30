@@ -8,6 +8,7 @@
 
 import { setLitres } from "./physics/vessels.js";
 import { streamOf } from "./render/vesselWater.js";
+import { spillOnto } from "./world/puddles.js";
 import { atRail } from "./player/figure/rail.js";
 import { poseArm } from "./player/figure/arm.js";
 import { newHands } from "./player/figure/hands.js";
@@ -198,7 +199,7 @@ export function installTestHook() {
       magnets: worldState.magnets,
       lantern: worldState.lantern,
       lighter: worldState.lighter,
-      stove: worldState.stove, tap: worldState.tap, kettle: worldState.kettle, puddles: worldState.puddles, vessels: worldState.vessels, setLitres: setLitres, streamOf: streamOf,
+      stove: worldState.stove, tap: worldState.tap, kettle: worldState.kettle, puddles: worldState.puddles, vessels: worldState.vessels, setLitres: setLitres, streamOf: streamOf, spillOnto: spillOnto,
       oilBottle: worldState.oilBottle,
       compass: worldState.compass,
       notebook: worldState.notebook, pen: worldState.pen, emptyNotebook: emptyNotebook, hasInk: hasInk,

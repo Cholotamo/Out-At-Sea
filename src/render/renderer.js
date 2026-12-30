@@ -34,7 +34,7 @@ export function initRenderer() {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     depthBuffer: true,
-    stencilBuffer: false
+    stencilBuffer: true   // puddles: one to a pixel (world/puddles.js)
   });
 }
 
