@@ -7,6 +7,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { fullness } from "./liquids.js";
+import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { KETTLE_POUR, LEAST } from "../config/vessels.js";
@@ -16,8 +18,8 @@ import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
-import { drawAt, drawTo, handOff, holdOver, quatOf } from "./drawing.js";
-import { drawOff, fullness, pourInto, setLitres, streamFrom } from "./vessels.js";
+import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
+import { drawOff, pourInto, setLitres, streamFrom } from "./vessels.js";
 
 var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
 

@@ -6,6 +6,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { levelIn } from "./liquids.js";
+import { quatOf } from "../lib/pose.js";
 import { CATCH_UP, DIP } from "../config/vessels.js";
 import { FLOAT, LOST, MATERIALS, SEA_DENSITY } from "../config/floating.js";
 import { PHYS_DT } from "../config/interaction.js";
@@ -16,10 +18,8 @@ import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
 import { deckHalfWidthWorld } from "../world/hull.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { quatOf } from "./drawing.js";
 import { putOut } from "./fire.js";
 import { partsOf } from "./floppy.js";
-import { levelIn } from "./vessels.js";
 import { waveHeight, waveVerticalVel } from "./waves.js";
 
 var ROUND = Math.sqrt(3) / 2;   // a box as wide as this many radii rights itself like the cylinder

@@ -10,6 +10,7 @@
  * What it does to a held thing: interaction/handPlace.js.
  */
 
+import { clamp01, smooth } from "../lib/maths.js";
 import { EYE } from "../config/boat.js";
 import { PEEK as P } from "../config/peek.js";
 import { boatState } from "../state/boat.js";
@@ -21,8 +22,6 @@ import { updateDrawerPeek } from "./drawerPeek.js";
 import { isDragged } from "../physics/dragHold.js";
 import { holdList } from "../interaction/handHelpers.js";
 
-function clamp01(t) { return Math.max(0, Math.min(1, t)); }
-function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 function mix(pair, high) { return pair.low + (pair.high - pair.low) * high; }
 
 /** How much the rail around `s` is like the high one, 0..1. Its cap goes up in steps; this does not. */

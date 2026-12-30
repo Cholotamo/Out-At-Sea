@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { PEEK as C } from "../../config/peek.js";
 import { boatState } from "../../state/boat.js";
@@ -14,7 +15,6 @@ import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../../physics/boat
 import { changed } from "./hands.js";
 import { plantArm } from "./joints.js";
 import { FOREARM, UPPER_ARM } from "./limbs.js";
-import { smooth } from "./steps.js";
 import { keepOutOfWalls } from "./walls.js";
 
 var V = THREE.Vector3;

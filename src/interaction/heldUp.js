@@ -12,6 +12,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clamp01, smooth } from "../lib/maths.js";
 import { DRINK } from "../config/vessels.js";
 import { player } from "../state/player.js";
 import { handPlace } from "./handPlace.js";
@@ -23,10 +24,9 @@ export function heldUpBy(hold) {
   var up = hold.prop.tuning && hold.prop.tuning.heldUp;
   if (!up || hold.pairPartner) return 0;
   var full = holdMinDepth(hold.prop) + up.slack;
-  var t = Math.max(0, Math.min(1, (up.from - hold.depth) / (up.from - full)));
-  t = t * t * (3 - 2 * t);
+  var t = smooth((up.from - hold.depth) / (up.from - full));
   // Nobody drinks looking at their feet: there it is where any small thing held close is.
-  if (t && up.mouth) t *= Math.max(0, Math.min(1, (player.pitch - DRINK.feet[0]) / (DRINK.feet[1] - DRINK.feet[0])));
+  if (t && up.mouth) t *= clamp01((player.pitch - DRINK.feet[0]) / (DRINK.feet[1] - DRINK.feet[0]));
   // The mug keeps out of the way of what the other hand holds before the eyes.
   if (t && up.mouth) holdList().forEach(function (h) { if (h !== hold && h.prop.tuning.heldUp && !h.prop.tuning.heldUp.mouth) t *= 1 - heldUpBy(h); });
   return t;
@@ -34,7 +34,7 @@ export function heldUpBy(hold) {
 
 /** How far a mug held up to the mouth leans to the player, rad: by the look alone, and only once it is there. */
 export function sipLean(hold) {
-  var t = Math.max(0, Math.min(1, (heldUpBy(hold) - 0.75) / 0.2));
+  var t = clamp01((heldUpBy(hold) - 0.75) / 0.2);
   return t * Math.max(0, Math.min(DRINK.most, (player.pitch - DRINK.from) * DRINK.by));
 }
 /** How it is held there: its handle straight out to the hand's side, leaning. */

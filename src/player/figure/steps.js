@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth, wrap } from "../../lib/maths.js";
 import {
   CABIN_Z_AFT,
   DOORWAY_X_MAX,
@@ -23,8 +24,6 @@ import { worldState } from "../../state/world.js";
 import { insideBulwark, WALL_HALF } from "../../world/hull.js";
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-export function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-export function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
 /** `at`: the point on the floor under its ankle; `pitch`: radians its toes point down; `swing`: the step it is taking. */
 function newFoot(side) { return { side: side, at: new THREE.Vector3(), yaw: 0, pitch: 0, swing: null }; }

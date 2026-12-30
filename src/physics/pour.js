@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { DRAW } from "../config/drawing.js";
 import { FILLER, LANTERN } from "../config/lantern.js";
@@ -14,7 +15,7 @@ import { BOTTLE, FILL_S, POUR, REFILL_BELOW } from "../config/oilBottle.js";
 import { worldState } from "../state/world.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
+import { drawAt, drawTo, handOff } from "./drawing.js";
 import { wayOut } from "./fire.js";
 
 /** Where the bottle's middle goes and where its neck points. */

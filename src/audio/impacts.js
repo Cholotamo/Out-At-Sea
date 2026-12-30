@@ -8,6 +8,7 @@
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
 
+import { clamp01, lerp, logLerp } from "../lib/maths.js";
 import crateImpact01Url from "../assets/sounds/props/crate_impact_01.mp3";
 import crateImpact02Url from "../assets/sounds/props/crate_impact_02.mp3";
 import crateImpact03Url from "../assets/sounds/props/crate_impact_03.mp3";
@@ -271,22 +272,6 @@ var GROUPS = {
     counter: "powder"
   }
 };
-
-function clamp01(v) {
-  if (v <= 0) return 0;
-  if (v >= 1) return 1;
-  return v;
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function logLerp(a, b, t) {
-  var safeA = Math.max(20, a);
-  var safeB = Math.max(20, b);
-  return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
-}
 
 function propMaterialKind(prop) {
   if (!prop) return "wood";

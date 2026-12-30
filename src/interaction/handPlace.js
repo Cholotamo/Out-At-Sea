@@ -12,12 +12,16 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
+import { clamp01, smooth } from "../lib/maths.js";
 import {
   CARRY_YAW_PAIR_LEAD,
   CONSTRAINED_DEPTH_MIN,
   CONSTRAINED_HAND_REACH_MAX,
   DEPTH_MIN,
+  HAND_DAMP,
   HAND_REACH_MAX,
+  HAND_SPRING,
   HIP_DRIFT_LAT,
   HIP_DRIFT_START,
   HIP_DRIFT_VERT
@@ -26,15 +30,12 @@ import { PEEK as P } from "../config/peek.js";
 import { player } from "../state/player.js";
 import { CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
-import { HAND_DAMP, HAND_SPRING } from "../physics/handPhysics.js";
 import { slides } from "../physics/jointForces.js";
 import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
 import { manipulationLimits } from "./clutch.js";
 import { activeHeld, holdMinDepth } from "./handHelpers.js";
 import { heldUpBy, toMouth } from "./heldUp.js";
 
-function clamp01(t) { return Math.max(0, Math.min(1, t)); }
-function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
 
 /* ----- The aim ----- */
 
@@ -69,8 +70,7 @@ export function handDrift(hold) {
   if (hold.prop.kind === "constrained" && slides(hold.prop)) return { lat: 0, vert: 0 };
   if (hold.prop.kind === "constrained") {
     var ct = (1.15 - hold.depth) / (1.15 - CONSTRAINED_DEPTH_MIN);
-    ct = Math.max(0, Math.min(1, ct));
-    var cSmooth = ct * ct * (3 - 2 * ct);
+    var cSmooth = smooth(ct);
     return {
       lat: hold.handBlend * 0.28 * cSmooth * 0.5,
       vert: -0.18 * cSmooth * 0.5
@@ -78,11 +78,10 @@ export function handDrift(hold) {
   }
   var minD = up ? DEPTH_MIN : holdMinDepth(hold.prop);
   var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
-  t = Math.max(0, Math.min(1, t));
-  var smooth = t * t * (3 - 2 * t);
+  var near = smooth(t);
   return {
-    lat: hold.handBlend * HIP_DRIFT_LAT * smooth,
-    vert: HIP_DRIFT_VERT * smooth
+    lat: hold.handBlend * HIP_DRIFT_LAT * near,
+    vert: HIP_DRIFT_VERT * near
   };
 }
 export function handAim(hold) {
@@ -139,8 +138,7 @@ export function handAim(hold) {
     if (hold.rotating || hold.rotateSettleUntil) {
       offset.applyQuaternion(hold.targetQuat);
     } else {
-      var br = hold.prop.body.rotation();
-      var bodyQuat = new THREE.Quaternion(br.x, br.y, br.z, br.w);
+      var bodyQuat = quatOf(hold.prop.body);
       if (hold.prop.kind === "free" && !hold.prop.grip &&
           hold.carryYaw && Math.abs(hold.carryYaw.err) > 1e-5) {
         var lead = Math.max(-CARRY_YAW_PAIR_LEAD,
@@ -201,8 +199,8 @@ export function noteOverRail(hold) {
 function leadOf(hold) { return hold.pairPartner && hold.handSide < 0 ? hold.pairPartner : hold; }
 /** Boat-local: where the grip is now, the thing's middle and half size, the top of the rail there and how high the grip must be for it to clear that. */
 function atRail(hold) {
-  var body = hold.prop.body, t = body.translation(), q = body.rotation();
-  var at = hold.local.clone().applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)).add(new THREE.Vector3(t.x, t.y, t.z));
+  var body = hold.prop.body, t = body.translation();
+  var at = hold.local.clone().applyQuaternion(quatOf(body)).add(new THREE.Vector3(t.x, t.y, t.z));
   var from = boatWorldToLocalPoint(at), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 }, top = railTopNear(from.x, from.z);
   return { from: from, middle: boatWorldToLocalPoint(t), half: half, top: top, clear: top + Math.max(0, at.y - t.y + half.y) + P.overClear };
 }

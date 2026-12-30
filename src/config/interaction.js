@@ -177,3 +177,6 @@ export var SMALL_CCD_ON_SPEED = 0.5;
 export var SMALL_CCD_OFF_SPEED = 0.35;
 export var PROP_CCD_ON_SPIN = 14.0;         // rad/s: enable CCD at or above this angular speed
 export var PROP_CCD_OFF_SPIN = 10.0;        // rad/s: disable CCD once spin falls below this
+
+/** A hand's pull on a loose thing: N per metre, per kg, and N per m/s, per kg. */
+export var HAND_SPRING = 60, HAND_DAMP = 8;

@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import {
   CARRY_YAW_KD,
   CARRY_YAW_KP,
@@ -19,6 +20,8 @@ import {
   DRAG_LIFT_RAMP,
   FREE_BREAK_DIST,
   FREE_STRAIN_DIST,
+  HAND_DAMP,
+  HAND_SPRING,
   PHYS_DT
 } from "../config/interaction.js";
 import { sceneState } from "../state/scene.js";
@@ -109,8 +112,7 @@ export function updateCarryYawState(hold) {
   if (!hold || !hold.carryYaw || pocketAnimatingHold(hold) ||
       hold.prop.kind !== "free") return;
   var cy = hold.carryYaw;
-  var r = hold.prop.body.rotation();
-  var currQuat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var currQuat = quatOf(hold.prop.body);
   var dPlayerYaw = wrapAngle(player.yaw - cy.lastPlayerYaw);
   cy.lastPlayerYaw = player.yaw;
   var qInvPlayerYaw = new THREE.Quaternion().setFromAxisAngle(
@@ -323,8 +325,6 @@ export function applyJointServo(hold, prop, grabWorld) {
         z: axisW.z * torque }, true);
   }
 }
-/** A hand's pull on a loose thing: N per metre, per kg, and N per m/s, per kg. */
-export var HAND_SPRING = 60, HAND_DAMP = 8;
 export function applyHandForce(hold) {
   // A pair released by the other hand's grip-break
   // earlier in this same substep pulls no more.

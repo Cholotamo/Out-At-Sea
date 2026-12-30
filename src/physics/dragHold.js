@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { DOORWAY_X_MAX, DOORWAY_X_MIN, stepSurfaceY } from "../config/cabin.js";
 import {
   DRAG_BODY_GAP,
@@ -48,9 +49,8 @@ export function isDragged(hold) {
 
 /** Lean away from the deck normal, radians. */
 export function dragTilt(body) {
-  var r = body.rotation();
   var up = boatWorldToLocalDir(new THREE.Vector3(0, 1, 0)
-    .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w)));
+    .applyQuaternion(quatOf(body)));
   return Math.acos(Math.max(-1, Math.min(1, up.y)));
 }
 

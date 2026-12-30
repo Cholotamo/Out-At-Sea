@@ -8,6 +8,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
+import { wrap } from "../lib/maths.js";
 import { COMPASS_LID, NEEDLE, NORTH } from "../config/compass.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { worldState } from "../state/world.js";
@@ -18,7 +20,6 @@ import { notifyCompassLid } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
-function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
 /** Is it close and facing the eye? A little less will do once it is open. */
 function inView(compass, face) {
@@ -36,8 +37,8 @@ function click(compass, strength) {
 
 /** Once per substep, before the step. */
 export function stepCompass() {
-  var compass = worldState.compass, r = compass.prop.body.rotation();
-  var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w), face = UP.clone().applyQuaternion(quat);
+  var compass = worldState.compass;
+  var quat = quatOf(compass.prop.body), face = UP.clone().applyQuaternion(quat);
 
   var open = inView(compass, face), was = compass.lid;
   if (open && !compass.open) click(compass, COMPASS_LID.openClick);

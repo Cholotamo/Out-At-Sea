@@ -11,10 +11,10 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { PEEK } from "../../config/peek.js";
 import { bend, FOREARM, reach, UPPER_ARM } from "./limbs.js";
-import { smooth } from "./steps.js";
 import { inWall, keepOutOfWalls } from "./walls.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;

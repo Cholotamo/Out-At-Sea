@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { clamp01, smooth } from "../lib/maths.js";
 import { LINE, PAGE } from "../config/book.js";
 import { PEN, PEN_POSE } from "../config/pen.js";
 import { worldState } from "../state/world.js";
@@ -36,10 +37,10 @@ export function updatePen(dt) {
   }
   // Pocketed or knocked away it is seen where that puts it.
   if (pen.prop.pocketedSide) pen.up = 0;
-  pen.up = Math.max(0, Math.min(1, pen.up + (hold ? dt : -dt) / PEN_POSE.upTime));
+  pen.up = clamp01(pen.up + (hold ? dt : -dt) / PEN_POSE.upTime);
   if (pen.up <= 0) return;
   // On the book, +x is up the page, +y towards you and +z to the right.
-  var L = PEN_POSE.lean, by = pen.up * pen.up * (3 - 2 * pen.up);
+  var L = PEN_POSE.lean, by = smooth(pen.up);
   _lean.set(L.up, L.near, L.side * pen.side).normalize();
   _to.set(pen.point.y * LINE, pen.point.z * LINE, SPINE_Z + pen.point.x * LINE).addScaledVector(_lean, PEN.l / 2);
   _lean.negate();

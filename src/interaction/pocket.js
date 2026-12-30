@@ -10,6 +10,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
+import { smooth } from "../lib/maths.js";
 import {
   POCKET_AT,
   POCKET_DEPTH_EPS,
@@ -203,7 +205,7 @@ function pocketMouthWorld(side) {
 // passed over the pocket instead, inboard, and goes over the rail from there.
 function atHip(hold) {
   return handAim(hold)
-    .lerp(pocketMouthWorld(hold.handSide), pocketSmooth(player.peek.by / 0.3));
+    .lerp(pocketMouthWorld(hold.handSide), smooth(player.peek.by / 0.3));
 }
 function toPlayerLocalDelta(vec) {
   return {
@@ -256,10 +258,6 @@ function pocketPoseQuat(prop, side, fallback) {
   return new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
 }
-function pocketSmooth(t) {
-  t = Math.max(0, Math.min(1, t));
-  return t * t * (3 - 2 * t);
-}
 function liveHipPose(anim) {
   var prop = anim.prop;
   var hipPoint = atHip(anim.hold);
@@ -310,7 +308,7 @@ function posePocketAnim(anim) {
   var grabPoint = hipPoint.clone().lerp(over, p).lerp(over.lerp(pocket, p), p);
   var quat = hipQuat.clone().slerp(targetQuat, p);
   var baseScale = 1 - (1 - POCKET_AT.small) *
-    pocketSmooth((p - 0.50) / 0.50);
+    smooth((p - 0.50) / 0.50);
   var scale = baseScale *
     (1 + (anim.startScaleOff || 0) * (anim.startOffWeight || 0));
   prop.group.scale.setScalar(scale);
@@ -714,8 +712,7 @@ function startPocketInScrub(hold, initialPull,
     hold.rotateSettleUntil = 0;
   }
   prop.pocketLocal = hold.local.clone();
-  var r = prop.body.rotation();
-  prop.pocketQuat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  prop.pocketQuat = quatOf(prop.body);
   prop.pocketYaw = player.yaw;
   var lv = prop.body.linvel(), av = prop.body.angvel();
   var initLin = clampVecMag(new THREE.Vector3(lv.x, lv.y, lv.z), POCKET_HANDOFF_LIN_CAP);

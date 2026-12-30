@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { CATCH_UP, DIP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
@@ -20,9 +21,9 @@ import { pocketHas } from "../interaction/pocket.js";
 import { mouthPos } from "../player/eyes.js";
 import { spillOnto } from "../world/puddles.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { holdOver, quatOf } from "./drawing.js";
+import { holdOver } from "./drawing.js";
 import { seaAt } from "./floating.js";
-import { colour, mixInto } from "./liquids.js";
+import { colour, fullness, levelIn, mixInto } from "./liquids.js";
 
 var KINDS = ["coffee", "tea"], SEA_WATER = { heat: 0, color: LIQUIDS.water.color, strength: 0 };
 
@@ -36,10 +37,7 @@ export function addVessel(prop, shape) {
   worldState.vessels.push(v);
   return v;
 }
-export function fullness(v) { return v.litres / v.shape.litres; }
 function upOf(v) { return new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body)); }
-/** How high the water stands in it, upright. */
-export function levelIn(v) { return v.shape.floor + (v.shape.full - v.shape.floor) * fullness(v); }
 
 /** With water or powder in it, it does not go in a pocket. */
 function pocketOrNot(v) { v.prop.pocketable = v.pockets && !v.litres && !v.powder.coffee && !v.powder.tea; }

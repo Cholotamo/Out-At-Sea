@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import {
   JOINT_THROW_CHECK_S,
   JOINT_THROW_MIN_TRAVEL,
@@ -26,8 +27,8 @@ import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boa
 import { jointAngle, jointOmega, slides } from "./jointForces.js";
 
 function grabPoint(item, local) {
-  var t = item.body.translation(), r = item.body.rotation();
-  return local.clone().applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
+  var t = item.body.translation();
+  return local.clone().applyQuaternion(quatOf(item.body))
     .add(new THREE.Vector3(t.x, t.y, t.z));
 }
 /** Way the grabbed point moves as the joint opens (unit), or null on the hinge line. */

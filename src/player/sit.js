@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { smooth, wrap } from "../lib/maths.js";
 import { EYE, RADIUS } from "../config/boat.js";
 import { CHAIR } from "../config/furniture.js";
 import { SIT as P } from "../config/sit.js";
@@ -28,9 +29,6 @@ import { fixedAt, fromSeat, planSeat, seatHeight, seatPose, weighSeat } from "..
 import { restCollisionGroups } from "../physics/world.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
-function clamp01(t) { return Math.max(0, Math.min(1, t)); }
-function smooth(t) { t = clamp01(t); return t * t * (3 - 2 * t); }
-function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
 /** The chair while it is sat on, being sat down on or got up from: no hand can take it. */
 export function sittingOn() {

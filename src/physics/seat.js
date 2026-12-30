@@ -9,6 +9,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
+import { wrap } from "../lib/maths.js";
 import { CABIN_FLOOR_Y, stepSurfaceY } from "../config/cabin.js";
 import { CHAIR, TABLE } from "../config/furniture.js";
 import {
@@ -25,14 +27,13 @@ import { sameThing } from "../interaction/handHelpers.js";
 import { boatLocalToWorldDir, boatPointVelocityWorld, boatWorldToLocalDir } from "./boatPhysics.js";
 
 var HALF = CHAIR.height / 2;
-function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 
 /** Where it is on the boat, from the physics rather than the drawn boat: its middle, which way its front faces,
  * its own `up` and how far that `tilt`s. */
 export function seatPose(prop) {
-  var t = prop.body.translation(), r = prop.body.rotation(), inv = boatState.quat.clone().invert();
+  var t = prop.body.translation(), inv = boatState.quat.clone().invert();
   var at = new THREE.Vector3(t.x, t.y, t.z).sub(boatState.pos).applyQuaternion(inv);
-  var quat = inv.multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+  var quat = inv.multiply(quatOf(prop.body));
   var front = new THREE.Vector3(0, 0, 1).applyQuaternion(quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(quat);
   return { x: at.x, y: at.y, z: at.z, yaw: Math.atan2(front.x, front.z), up: up, tilt: Math.acos(Math.max(-1, Math.min(1, up.y))) };
 }

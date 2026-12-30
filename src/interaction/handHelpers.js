@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import {
   CONSTRAINED_DEPTH_MAX,
   CONSTRAINED_DEPTH_MIN,
@@ -179,9 +180,8 @@ export function modeCueAlpha(hold, now) {
 export function heldGrabWorld(hold) {
   hold = hold || activeHeld();
   var t = hold.prop.body.translation();
-  var r = hold.prop.body.rotation();
   return hold.local.clone()
-    .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w))
+    .applyQuaternion(quatOf(hold.prop.body))
     .add(new THREE.Vector3(t.x, t.y, t.z));
 }
 export function interactableCenter(prop) {

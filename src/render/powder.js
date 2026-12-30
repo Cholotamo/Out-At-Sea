@@ -5,12 +5,12 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { levelIn } from "../physics/liquids.js";
 import { POWDER, SCOOP, TINS } from "../config/tins.js";
 import { STREAM } from "../config/vessels.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { levelIn } from "../physics/vessels.js";
 import { flatGeo, psxMaterial } from "./ps1Material.js";
 import { unseen } from "./vesselWater.js";
 

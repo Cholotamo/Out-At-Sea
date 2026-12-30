@@ -7,10 +7,9 @@
  * spill is a voice of `continuous.js`. Settings: `SLOSH`, `SPILL_SPLASH` in `config/audio.js`.
  */
 
+import { fallTime, fullness } from "../physics/liquids.js";
 import { SLOSH, SPILL_SPLASH } from "../config/audio.js";
-import { fullness } from "../physics/vessels.js";
 import { worldState } from "../state/world.js";
-import { fallTime } from "../world/puddles.js";
 import { notifyPowder, notifySlosh, notifySpillSplash } from "./impacts.js";
 
 function slosh(v, dt) {

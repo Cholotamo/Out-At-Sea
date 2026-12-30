@@ -7,6 +7,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { fullness } from "./liquids.js";
+import { quatOf } from "../lib/pose.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
   BOIL_S,
@@ -33,11 +35,11 @@ import { holdForProp } from "../interaction/handHelpers.js";
 import { handPlace } from "../interaction/handPlace.js";
 import { notifyLidRattle, notifyTapLever } from "../audio/index.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { drawTo, middleWith, quatOf } from "./drawing.js";
+import { drawAt, drawTo, middleWith } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
 import { stepKettlePour } from "./kettlePour.js";
 import { stepLid } from "./kettleLid.js";
-import { fullness, noteKnocks, pourInto, stepVessels } from "./vessels.js";
+import { noteKnocks, pourInto, stepVessels } from "./vessels.js";
 
 /** What the tap gives. */
 var COLD = { heat: 0, color: LIQUIDS.water.color, strength: 0, powder: null };
@@ -98,8 +100,7 @@ function drawToRing(prop, hold, share) {
   var want = boatWorldToLocalPoint(middleWith(handPlace(hold), prop, hold)), D = RING_DRAW;
   var high = want.y - KETTLE.h / 2 - ON_RING.y;
   if (high > D.above || high < -D.above) return;
-  var t = Math.max(0, Math.min(1, (Math.hypot(want.x - ON_RING.x, want.z - ON_RING.z) - D.full) / (D.gone - D.full)));
-  drawTo(prop, physicsState.boatBody, hold, boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }), share * D.share * (1 - t * t * (3 - 2 * t)));
+  drawTo(prop, physicsState.boatBody, hold, boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }), share * D.share * drawAt(Math.hypot(want.x - ON_RING.x, want.z - ON_RING.z), D));
 }
 
 /** Once per substep, after the hands' forces and before the step. */

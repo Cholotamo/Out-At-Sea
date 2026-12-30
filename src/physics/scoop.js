@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SCOOP } from "../config/tins.js";
@@ -15,7 +16,7 @@ import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
+import { drawAt, drawTo, handOff } from "./drawing.js";
 import { addPowder, streamFrom } from "./vessels.js";
 
 var P = SCOOP;

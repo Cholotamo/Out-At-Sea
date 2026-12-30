@@ -8,6 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
@@ -45,7 +46,7 @@ import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { notifyBurnerCatch, notifyLighterClick } from "../audio/index.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
-import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
+import { drawAt, drawTo, handOff } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
 
 /** Out, from a hand or the sea. The oil stays as it was. */

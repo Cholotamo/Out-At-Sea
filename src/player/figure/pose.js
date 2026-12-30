@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth, wrap } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { addLoop, LOOPS, ORDER } from "../../figure/recordings.js";
 import { eachLimb } from "../../figure/shape.js";
@@ -19,7 +20,7 @@ import { findGrips, followFace, leanToGrips } from "./hands.js";
 import { ANKLE, BALL, HEEL, HIP, reach, SHIN, THIGH, UPPER_ARM } from "./limbs.js";
 import { noteFace } from "./nearFace.js";
 import { clearOfRail } from "./rail.js";
-import { bow, smooth, wrap } from "./steps.js";
+import { bow } from "./steps.js";
 import { bendOver, eyesTo, join, moveTrunk, shoulderAt, turnChest } from "./trunk.js";
 
 var V = THREE.Vector3, Q = THREE.Quaternion;

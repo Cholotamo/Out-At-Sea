@@ -10,6 +10,7 @@
  * `boatPhysics.js` or `movement.js`) so the module graph stays acyclic.
  */
 
+import { clamp01, lerp, smooth } from "../lib/maths.js";
 import weakRockingUrl from "../assets/sounds/boat/hull_creak_weak_rocking.mp3";
 import strongRockingUrl from "../assets/sounds/boat/hull_creak_strong_rocking.mp3";
 import weakImpactUrl from "../assets/sounds/boat/hull_creak_weak_impact.mp3";
@@ -72,19 +73,6 @@ function clamp(v, lo, hi) {
   if (v <= lo) return lo;
   if (v >= hi) return hi;
   return v;
-}
-
-function clamp01(v) {
-  return clamp(v, 0, 1);
-}
-
-function smooth01(v) {
-  var t = clamp01(v);
-  return t * t * (3 - 2 * t);
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
 }
 
 function randRange(lo, hi) {
@@ -205,7 +193,7 @@ export function notifyDeckPropLanding(prop, impactJ, localX, localZ, opts) {
   opts = opts || {};
   var c = audioState.creaks;
   var nowSec = ctx.currentTime;
-  var norm = smooth01((impactJ - 1.0) / 11.0);
+  var norm = smooth((impactJ - 1.0) / 11.0);
 
   if (!opts.force) {
     if (nowSec < c.impactCooldownUntil) return false;

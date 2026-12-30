@@ -11,6 +11,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { smooth } from "../lib/maths.js";
 import { LAYER_BODY_VIEW, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BODY_VIEW as B } from "../config/figure.js";
 import { boatState } from "../state/boat.js";
@@ -63,7 +64,6 @@ function partAt(name, out) {
   }
   return out.copy(limbs[name].at);
 }
-function smooth(t) { return t * t * (3 - 2 * t); }
 function between(a, b, t) { return a * Math.pow(b / a, t); }
 
 /** How far the body comes towards the camera from where that looks (`aim`), m. */

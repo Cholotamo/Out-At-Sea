@@ -10,14 +10,13 @@
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import { COUNTER_TOP_Y, SINK } from "../config/furniture.js";
-import { STREAM } from "../config/vessels.js";
 import { LIQUIDS, PUDDLE } from "../config/water.js";
 import { boatState } from "../state/boat.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
-import { depthOf, mixInto } from "../physics/liquids.js";
+import { depthOf, fallTime, mixInto } from "../physics/liquids.js";
 
 /** The boat's own surface under a point of the world along `down`: how far, and is it level. */
 function surface(from, down, reach) {
@@ -99,8 +98,6 @@ export function buildPuddles() {
 /** How wide so much water lies. */
 function width(litres) { return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres); }
 
-/** How long water takes to fall so far, s. */
-export function fallTime(fall) { return (Math.sqrt(STREAM.leaves * STREAM.leaves + 2 * 9.81 * Math.max(0.01, fall)) - STREAM.leaves) / 9.81; }
 /** `litres` of a liquid, water unless told, fall from a point in the world. A new puddle shows once the first of it is down. */
 export function spillOnto(from, litres, liquid) {
   var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P = PUDDLE, all = worldState.puddles;

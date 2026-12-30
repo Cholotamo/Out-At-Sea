@@ -10,6 +10,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import {
   HOOK_CATCH_DIST,
   HOOK_SWING_DAMP,
@@ -34,10 +35,6 @@ import {
 import { handAim } from "../interaction/handPlace.js";
 import { jointAngle, jointOmega } from "./jointForces.js";
 
-function quatOf(body) {
-  var r = body.rotation();
-  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
-}
 function pointOf(body, quat, local) {
   var t = body.translation();
   return new THREE.Vector3(local.x, local.y, local.z).applyQuaternion(quat)

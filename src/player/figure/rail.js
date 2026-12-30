@@ -5,12 +5,12 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { activeBoatQuat, boatLocalToWorldDir } from "../../physics/boatPhysics.js";
 import { player } from "../../state/player.js";
 import { CAP_HALF, CAP_THICK, WALL_HALF, bulwarkAlong, bulwarkAt, insideBulwark, railTopNear } from "../../world/hull.js";
 import { railHigh } from "../peek.js";
-import { smooth } from "./steps.js";
 
 var V = THREE.Vector3;
 var _p = new V(), _q = new THREE.Quaternion();

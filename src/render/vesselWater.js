@@ -10,9 +10,7 @@ import { STREAM } from "../config/vessels.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
-import { depthOf, tint } from "../physics/liquids.js";
-import { levelIn } from "../physics/vessels.js";
-import { fallTime } from "../world/puddles.js";
+import { depthOf, fallTime, levelIn, tint } from "../physics/liquids.js";
 import { mergeGeos } from "../world/buildHelpers.js";
 import { psxMaterial } from "./ps1Material.js";
 

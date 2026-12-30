@@ -13,6 +13,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { smooth } from "../lib/maths.js";
 import { RT_H } from "../config/boat.js";
 import { BOOK_PINCH, LINE, PAGE, PAGE_TURN, READING } from "../config/book.js";
 import { NOTEBOOK } from "../config/drawers.js";
@@ -35,7 +36,6 @@ import { pocketHas } from "./pocket.js";
 import { holdForProp, holdList, holdMinDepth } from "./handHelpers.js";
 
 var LAST = PAGE.count / 2 - 1;
-function smooth(t) { return t * t * (3 - 2 * t); }
 
 export function reading() { return !!worldState.notebook && worldState.notebook.reading; }
 

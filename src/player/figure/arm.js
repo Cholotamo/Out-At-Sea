@@ -9,6 +9,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { player } from "../../state/player.js";
 import { boatLocalToWorldDir } from "../../physics/boatPhysics.js";
@@ -17,7 +18,6 @@ import { changed, throwDir } from "./hands.js";
 import { handClear, hangs, newArm, slideShoulder, swingArm } from "./joints.js";
 import { FOREARM, THIGH, UPPER_ARM } from "./limbs.js";
 import { overTheEdge } from "./rail.js";
-import { smooth } from "./steps.js";
 
 var V = THREE.Vector3;
 var UP = new V(0, 1, 0);

@@ -5,6 +5,7 @@
  * open-door leak, and cabin + door lowpass muffling.
  */
 
+import { clamp01, lerp, logLerp, smooth } from "../lib/maths.js";
 import mainLoopUrl from "../assets/sounds/ambience/ambience_main_loop.mp3";
 import engineLoopUrl from "../assets/sounds/ambience/ambience_engine_loop.mp3";
 import waterLapUrl from "../assets/sounds/ambience/water_lap_loop.mp3";
@@ -69,27 +70,6 @@ import {
 
 var _fadeInDoneAt = 0;
 
-function clamp01(v) {
-  if (v <= 0) return 0;
-  if (v >= 1) return 1;
-  return v;
-}
-
-function smooth01(v) {
-  var t = clamp01(v);
-  return t * t * (3 - 2 * t);
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function logLerp(a, b, t) {
-  var safeA = Math.max(20, a);
-  var safeB = Math.max(20, b);
-  return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
-}
-
 function getCabinDoor() {
   if (audioState.cabinDoorRef) return audioState.cabinDoorRef;
   var list = worldState.constrainedInteractables;
@@ -106,11 +86,11 @@ function computeInsideFactor(x, z) {
   if (z < CABIN_Z_FORE || z > CABIN_Z_THRESH_OUT) return 0;
   var zFactor = 1;
   if (z > CABIN_Z_THRESH_IN) {
-    zFactor = 1 - smooth01(
+    zFactor = 1 - smooth(
       (z - CABIN_Z_THRESH_IN) / (CABIN_Z_THRESH_OUT - CABIN_Z_THRESH_IN)
     );
   }
-  var xFactor = 1 - smooth01((Math.abs(x) - CABIN_X) / 0.15);
+  var xFactor = 1 - smooth((Math.abs(x) - CABIN_X) / 0.15);
   return xFactor * zFactor;
 }
 
@@ -197,7 +177,7 @@ export function computeSurroundingsMix() {
   }
   var doorOpen = clamp01(doorAngle / CABIN_DOOR_OPEN_RAD);
   var openEnclosure = lerp(CABIN_OPEN_ENCLOSURE, CABIN_OPEN_ENCLOSURE_FORE,
-    smooth01((CABIN_Z_THRESH_IN - pz) / (CABIN_Z_THRESH_IN - CABIN_Z_FORE)));
+    smooth((CABIN_Z_THRESH_IN - pz) / (CABIN_Z_THRESH_IN - CABIN_Z_FORE)));
   var enclosure = insideFactor * (1 - doorOpen * (1 - openEnclosure));
 
   var openSplit = CABIN_OPEN_ENCLOSURE;
@@ -235,7 +215,7 @@ export function computeSurroundingsMix() {
   var dBow = Math.max(0.05, pz - HULL_BOW_Z);
   var dStern = Math.max(0.05, HULL_STERN_Z - pz);
   var nearestEdge = Math.min(dStbd, dPort, dBow, dStern);
-  var railFactor = smooth01(
+  var railFactor = smooth(
     (WATER_LAP_EDGE_FAR_M - nearestEdge) /
     Math.max(1e-4, WATER_LAP_EDGE_FAR_M - WATER_LAP_EDGE_NEAR_M)
   );
@@ -272,7 +252,7 @@ export function computeSurroundingsMix() {
     ));
   }
 
-  var lookDown = smooth01(
+  var lookDown = smooth(
     (WATER_LAP_LOOK_DOWN_START_RAD - player.pitch) /
     Math.max(1e-4, WATER_LAP_LOOK_DOWN_START_RAD - WATER_LAP_LOOK_DOWN_FULL_RAD)
   );
@@ -288,7 +268,7 @@ export function computeSurroundingsMix() {
 
   // 3. Engine: midship falloff, gentle pan, cabin warmth & open-door leak.
   var distEng = Math.hypot(px - ENGINE_POS.x, pz - ENGINE_POS.z);
-  var engDistT = smooth01(
+  var engDistT = smooth(
     (distEng - ENGINE_NEAR_DIST_M) / Math.max(1e-4, ENGINE_FAR_DIST_M - ENGINE_NEAR_DIST_M)
   );
   var engDistMul = lerp(1.0, ENGINE_FAR_GAIN_MUL, engDistT);
@@ -297,7 +277,7 @@ export function computeSurroundingsMix() {
 
   var distDoor = Math.hypot(px - ENGINE_DOORWAY_POS.x, pz - ENGINE_DOORWAY_POS.z);
   var doorLeak = doorOpen * (1 - insideFactor) *
-    smooth01(1 - distDoor / ENGINE_DOOR_LEAK_RADIUS_M);
+    smooth(1 - distDoor / ENGINE_DOOR_LEAK_RADIUS_M);
   var engineGain = Math.max(0,
     audioTuning.engineGain * ambienceLevel("engine") *
     (engDistMul + ENGINE_CABIN_BOOST * insideFactor + ENGINE_DOOR_LEAK_BOOST * doorLeak));

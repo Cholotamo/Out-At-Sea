@@ -6,17 +6,15 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { HAND_SPRING } from "../config/interaction.js";
+import { quatOf } from "../lib/pose.js";
+import { smooth } from "../lib/maths.js";
 import { DRAW } from "../config/drawing.js";
 import { physicsState } from "../state/physics.js";
 import { lookDir } from "../player/eyes.js";
 import { handAim, handPlace } from "../interaction/handPlace.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
-import { HAND_SPRING } from "./handPhysics.js";
 
-export function quatOf(body) {
-  var r = body.rotation();
-  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
-}
 
 /** How far the hand wants a held thing's middle from `seen` (the lantern's middle, say) or from `place` beside it,
     or anywhere between, in m: looking at either will do. Too near or too far counts less
@@ -36,8 +34,8 @@ export function middleWith(grip, prop, hold) {
 /** How much of a held thing the place has, 0..1, for a hand `off` from its place. It goes
     by where the hand is, not the thing, so it lets go as readily as it takes hold. `range`, { full, gone }: `DRAW` unless told. */
 export function drawAt(off, range) {
-  var R = range || DRAW, t = Math.max(0, Math.min(1, (off - R.full) / (R.gone - R.full)));
-  return 1 - t * t * (3 - 2 * t);
+  var R = range || DRAW, t = (off - R.full) / (R.gone - R.full);
+  return 1 - smooth(t);
 }
 
 /** Move the hand's own spring over to `place` by `amount`, by way of `via`. No pull of

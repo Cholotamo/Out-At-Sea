@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { RADIUS } from "../config/boat.js";
 import {
   PHYS_DT,
@@ -74,9 +75,8 @@ export function doorSegmentEnds(item) {
   var len = item.playerBlocker ? item.playerBlocker.length : 0;
   var ex = anchor.x + len, ez = anchor.z;
   if (item.body) {
-    var r = item.body.rotation();
     var qRel = activeBoatQuat().clone().invert()
-      .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+      .multiply(quatOf(item.body));
     var v = new THREE.Vector3(len, 0, 0).applyQuaternion(qRel);
     ex = anchor.x + v.x; ez = anchor.z + v.z;
   }
@@ -203,9 +203,8 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
   } else {
     var spec = item.colliderSpec, axis = item.joint.axis;
     var t = boatWorldToLocalPoint(body.translation());
-    var r = body.rotation();
     var quat = activeBoatQuat().clone().invert()
-      .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+      .multiply(quatOf(body));
     var invQ = quat.clone().invert();
     // Torso capsule segment (leaned over the coaming
     // when standing fore/aft of it), boat-local -> lid-local.
@@ -381,9 +380,8 @@ export function applyBodyPush(item, px, pz, pvx, pvz) {
 export function propFootprint(prop) {
   if (!prop.body) return null;
   var t = boatWorldToLocalPoint(prop.body.translation());
-  var r = prop.body.rotation();
   var quat = activeBoatQuat().clone().invert()
-    .multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
+    .multiply(quatOf(prop.body));
   var h = prop.pushHalf;
   var corners = [];
   [-1, 1].forEach(function (sx) {

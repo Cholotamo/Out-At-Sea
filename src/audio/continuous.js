@@ -23,6 +23,8 @@
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
 
+import { fullness } from "../physics/liquids.js";
+import { clamp01, lerp, logLerp } from "../lib/maths.js";
 import dragWood01Url from "../assets/sounds/props/dragging_wood_01.mp3";
 import dragWood02Url from "../assets/sounds/props/dragging_wood_02.mp3";
 import dragWood03Url from "../assets/sounds/props/dragging_wood_03.mp3";
@@ -135,7 +137,6 @@ import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
-import { fullness } from "../physics/vessels.js";
 import { notifyGlassRoll } from "./impacts.js";
 import { buildDragBed, cutScrapes } from "./dragBed.js";
 import {
@@ -225,22 +226,6 @@ var GROUPS = {
   boil: { keys: ["cont_boil"], urls: [boilUrl], xfade: 1, trims: [1.0] },
   whistle: { keys: ["cont_whistle"], urls: [whistleUrl], xfade: 0.8, trims: [1.0] }
 };
-
-function clamp01(v) {
-  if (v <= 0) return 0;
-  if (v >= 1) return 1;
-  return v;
-}
-
-function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-function logLerp(a, b, t) {
-  var safeA = Math.max(20, a);
-  var safeB = Math.max(20, b);
-  return Math.exp(Math.log(safeA) + (Math.log(safeB) - Math.log(safeA)) * t);
-}
 
 function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
   var dist = Math.hypot(localX - player.x, localZ - player.z);

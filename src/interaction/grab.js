@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import {
   CLUTCH_MODES,
@@ -282,8 +283,8 @@ export function grabProp(pick, mode, preferredSide) {
     prop.latchGraceUntil = 0;
   }
   prop.releaseGrace = false;
-  var t = body.translation(), r = body.rotation();
-  var quat = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+  var t = body.translation();
+  var quat = quatOf(body);
   var invQ = quat.clone().invert();
   var local = pick.point.clone()
     .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);

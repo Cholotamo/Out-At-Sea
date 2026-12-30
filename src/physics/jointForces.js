@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
 import { boatState } from "../state/boat.js";
 import { PHYS_DT } from "../config/interaction.js";
 import {
@@ -24,9 +25,9 @@ export function jointAngle(item) {
     var at = item.body.translation(), shut = boatLocalToWorldPoint(item.joint.anchor);
     return new THREE.Vector3(at.x, at.y, at.z).sub(shut).dot(boatLocalToWorldDir(item.joint.axis));
   }
-  var q = item.body.rotation(), axis = item.joint.axis;
+  var axis = item.joint.axis;
   var qRel = activeBoatQuat().clone().invert()
-    .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+    .multiply(quatOf(item.body));
   if (qRel.w < 0) qRel.set(-qRel.x, -qRel.y, -qRel.z, -qRel.w);
   var angle = 2 * Math.atan2(
     qRel.x * axis.x + qRel.y * axis.y + qRel.z * axis.z, qRel.w);

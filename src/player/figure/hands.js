@@ -9,6 +9,7 @@
  */
 
 import { THREE } from "../../lib/three.js";
+import { smooth, wrap } from "../../lib/maths.js";
 import { PLAYER_FIGURE as P } from "../../config/figure.js";
 import { boatState } from "../../state/boat.js";
 import { handState } from "../../state/hands.js";
@@ -16,7 +17,7 @@ import { player } from "../../state/player.js";
 import { bodyPeek } from "../peek.js";
 import { newJoint } from "./joints.js";
 import { heldPoint } from "./nearFace.js";
-import { leanBlocked, smooth, wrap } from "./steps.js";
+import { leanBlocked } from "./steps.js";
 
 var V = THREE.Vector3;
 var UP = new V(0, 1, 0);

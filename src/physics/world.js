@@ -7,6 +7,8 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { quatOf } from "../lib/pose.js";
+import { smooth } from "../lib/maths.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import {
@@ -644,10 +646,7 @@ function respawnOne(prop) {
 }
 
 function smoothDown(hi, lo, val) {
-  var t = (hi - val) / Math.max(1e-4, hi - lo);
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  return t * t * (3 - 2 * t);
+  return smooth((hi - val) / Math.max(1e-4, hi - lo));
 }
 
 /** Did a loose thing knock on a pane: a porthole in the cabin's walls, or the door's?
@@ -656,9 +655,9 @@ function hitWindow(prop, pos, other, dir) {
   if (!other || !dir) return false;
   if (other.kind === "constrained") {
     if (other.item.name !== "cabin door") return false;
-    var r = other.item.body.rotation(), hinge = other.item.body.translation();
+    var hinge = other.item.body.translation();
     var p = new THREE.Vector3(pos.x - hinge.x, pos.y - hinge.y, pos.z - hinge.z)
-      .applyQuaternion(new THREE.Quaternion(r.x, r.y, r.z, r.w).invert());
+      .applyQuaternion(quatOf(other.item.body).invert());
     return Math.hypot(p.x - DOOR_PANE.x, p.y - DOOR_PANE.y) < DOOR_PANE.r;
   }
   var at = boatWorldToLocalPoint(pos), n = new THREE.Vector3(dir.x, dir.y, dir.z)
