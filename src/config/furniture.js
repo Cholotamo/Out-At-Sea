@@ -57,7 +57,7 @@ export var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
 
 /* ================= Mug and can (loose props) ================= */
 export var MUG = { r: 0.048, h: 0.098, mass: 0.35 };
-export var MUG_SPAWN = { x: 0.68, y: TABLE_TOP_Y + MUG.h / 2, z: 0.25, yaw: 0.9 };
+export var MUG_SPAWN = { x: -1.7, y: COUNTER_TOP_Y + MUG.h / 2, z: -1.42, yaw: 0.9 };
 export var CAN = { r: 0.045, h: 0.118, mass: 0.45 };
 export var CAN_SPAWN = { x: -1.86, y: SHELF_LEVELS_Y[2] + CAN.h / 2, z: 2.72, yaw: 0.4 };
 

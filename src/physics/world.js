@@ -91,6 +91,7 @@ import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
 import { stepPour } from "./pour.js";
+import { stepScoops } from "./scoop.js";
 import { lidWentOverboard } from "./kettleLid.js";
 import { emptyRespawned } from "./vessels.js";
 import { stepWater } from "./water.js";
@@ -998,6 +999,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       applyMagnets();
       stepSeat();
       stepPour();
+      stepScoops();
       stepWater();
       stepFire();
       stepCompass();

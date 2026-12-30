@@ -67,7 +67,7 @@ At the faintest of the three strengths tried. The cabin's overall brightness sta
   is. Overboard it floats a few seconds and comes back to the bunk. Starts at the
   fore end of the bunk.
 - **Mug:** enamel, held by its handle and upright wherever it is tapped; the
-  rotate gesture tips it. Pocketable. Starts on the table.
+  rotate gesture tips it. Pocketable. Starts on the galley counter, by the coffee and tea tins.
 - **Can:** a sealed food can, held from the exact point tapped, can roll.
   Pocketable. Starts on top of the shelf. Its top is a part of its own.
 - Build nothing for wet cloth and opening the can ([later.md](later.md)), but the pillow's weight,

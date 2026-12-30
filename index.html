@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.48.0</div>
+      <div class="version" id="version">v0.49.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5446,7 +5446,7 @@ three/build/three.module.js:
   };
   var CHAIR_SPAWN = { x: 0.8, z: 1.14, yaw: Math.PI };
   var MUG = { r: 0.048, h: 0.098, mass: 0.35 };
-  var MUG_SPAWN = { x: 0.68, y: TABLE_TOP_Y + MUG.h / 2, z: 0.25, yaw: 0.9 };
+  var MUG_SPAWN = { x: -1.7, y: COUNTER_TOP_Y + MUG.h / 2, z: -1.42, yaw: 0.9 };
   var CAN = { r: 0.045, h: 0.118, mass: 0.45 };
   var CAN_SPAWN = { x: -1.86, y: SHELF_LEVELS_Y[2] + CAN.h / 2, z: 2.72, yaw: 0.4 };
   var PILLOW = {
@@ -5685,6 +5685,7 @@ three/build/three.module.js:
     kettle: null,
     puddles: [],
     vessels: [],
+    tins: [],
     oilBottle: null,
     compass: null,
     notebook: null,
@@ -7037,9 +7038,9 @@ three/build/three.module.js:
     Object.keys(sounds).forEach(function(id) {
       var s = sounds[id];
       if (s.level === s.target) return;
-      var step = s.perSec * dt;
-      if (Math.abs(s.target - s.level) <= step) s.level = s.target;
-      else s.level += s.target > s.level ? step : -step;
+      var step2 = s.perSec * dt;
+      if (Math.abs(s.target - s.level) <= step2) s.level = s.target;
+      else s.level += s.target > s.level ? step2 : -step2;
     });
   }
   var _curvesReady = false;
@@ -13076,13 +13077,13 @@ three/build/three.module.js:
     if (catching) figure.stagger++;
   }
   function swing$2(figure, G) {
-    var step = figure.step, foot2 = step.foot.body;
-    step.t += PHYS_DT / step.time;
-    var u = Math.min(1, step.t), ease2 = u * u * (3 - 2 * u);
-    step.now = boatLocalToWorldPoint(_v$7.lerpVectors(step.from, step.to, ease2), step.now || new THREE.Vector3());
-    step.now.y += G.lift * Math.sin(Math.PI * u);
-    guideFoot(foot2, step.now);
-    if (step.t >= 1.15) figure.step = null;
+    var step2 = figure.step, foot2 = step2.foot.body;
+    step2.t += PHYS_DT / step2.time;
+    var u = Math.min(1, step2.t), ease2 = u * u * (3 - 2 * u);
+    step2.now = boatLocalToWorldPoint(_v$7.lerpVectors(step2.from, step2.to, ease2), step2.now || new THREE.Vector3());
+    step2.now.y += G.lift * Math.sin(Math.PI * u);
+    guideFoot(foot2, step2.now);
+    if (step2.t >= 1.15) figure.step = null;
   }
   function guideFoot(foot2, to, part2) {
     var G = FIGURE_STAGGER, c = foot2.translation(), v = foot2.linvel(), deck = boatPointVelocityWorld(c);
@@ -13242,9 +13243,9 @@ three/build/three.module.js:
     function mix2(a, b) {
       return a + (b - a) * sure;
     }
-    var footX = 0, footZ = 0, step = figure.step;
-    if (step && !step.catching && feet.length === 2) feet = feet.filter(function(foot2) {
-      return foot2 !== step.foot;
+    var footX = 0, footZ = 0, step2 = figure.step;
+    if (step2 && !step2.catching && feet.length === 2) feet = feet.filter(function(foot2) {
+      return foot2 !== step2.foot;
     });
     feet.forEach(function(foot2) {
       var c = standsAt(foot2);
@@ -13252,8 +13253,8 @@ three/build/three.module.js:
       footZ += c.z / feet.length;
     });
     _side.set(1, 0, 0).applyQuaternion(m.facing);
-    var lean = step ? 0 : m.side * (1 - m.legs), sway = m.sway * sure;
-    var slide2 = step && step.catching ? 0 : mix2(S2.slide, M.slide) * (1 - m.legs), drag = mix2(S2.slideDrag, M.slideDrag);
+    var lean = step2 ? 0 : m.side * (1 - m.legs), sway = m.sway * sure;
+    var slide2 = step2 && step2.catching ? 0 : mix2(S2.slide, M.slide) * (1 - m.legs), drag = mix2(S2.slideDrag, M.slideDrag);
     var fx = (footX + _side.x * lean - weight.x) * slide2 - (weight.vx - figure.go.x - _side.x * sway) * drag;
     var fz = (footZ + _side.z * lean - weight.z) * slide2 - (weight.vz - figure.go.z - _side.z * sway) * drag;
     var k = Math.min(1, mix2(S2.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on2 / 2;
@@ -16973,7 +16974,7 @@ three/build/three.module.js:
     var lampQuat = quatOf$1(lamp2.body), at2 = new THREE.Vector3().copy(lamp2.body.translation());
     var out = wayOut(FILLER);
     var neck = out.clone().multiplyScalar(-Math.cos(POUR.down)).setY(-Math.sin(POUR.down));
-    var middle2 = out.multiplyScalar(POUR.mouthR).setY(LANTERN.bottom + LANTERN.tankH + POUR.mouthUp).addScaledVector(neck, -0.18 / 2);
+    var middle2 = out.multiplyScalar(POUR.mouthR).setY(LANTERN.bottom + LANTERN.tankH + POUR.mouthUp).addScaledVector(neck, -BOTTLE.h / 2);
     return { middle: middle2.applyQuaternion(lampQuat).add(at2), neck: neck.applyQuaternion(lampQuat) };
   }
   function goRound(prop, lamp2, goal) {
@@ -17019,6 +17020,114 @@ three/build/three.module.js:
     if (!bottle.pouring) return;
     lantern.oil = Math.min(1, lantern.oil + PHYS_DT / FILL_S);
     if (lantern.oil >= 1) bottle.filling = bottle.pouring = false;
+  }
+  var TINS = [
+    {
+      name: "coffee tin",
+      powder: "coffee",
+      round: true,
+      r: 0.046,
+      h: 0.118,
+      mass: 0.4,
+      paint: 10238500,
+      band: 15127456,
+      shows: 3809296,
+      spawn: { x: -1.965, y: COUNTER_TOP_Y + 0.059, z: -1.37, yaw: 0.3 }
+    },
+    {
+      name: "tea tin",
+      powder: "tea",
+      round: false,
+      r: 0.037,
+      h: 0.1,
+      mass: 0.32,
+      paint: 3104080,
+      band: 14267482,
+      shows: 4864538,
+      spawn: { x: -1.965, y: COUNTER_TOP_Y + 0.05, z: -1.52, yaw: 0.12 }
+    }
+  ];
+  var SCOOP = {
+    over: 0.03,
+    // from the mug's rim up to the tin's edge
+    lift: 0.12,
+    // comes in this much higher, so that its foot clears the mug,
+    clear: 0.1,
+    // and higher yet while it is that far to the side
+    handSide: 0.25,
+    // stands beside the mug, m from it, on the side of the hand that has it
+    lean: 2,
+    // rad it tips over
+    pours: 0.8,
+    // of that, before anything falls out
+    s: 0.55,
+    // how long a scoop falls
+    tipNear: 0.05,
+    tipFar: 0.14,
+    tipS: 0.2,
+    // as for the oil bottle
+    facing: 0.7,
+    // rad it may still be turned off as it starts to tip
+    upright: 0.85,
+    // only into a mug whose up points this much up
+    lid: 2.3
+    // rad its lid stands open
+  };
+  var POWDER = { grains: 22, size: 32e-4, spread: 0.011, heap: 0.72, high: 9e-3 };
+  var P$1 = SCOOP;
+  function pose$1(tin, mug, hold) {
+    var at2 = mug.prop.body.translation(), from = tin.prop.body.translation();
+    if (!tin.beside || !tin.side) {
+      var hand = P$1.handSide * hold.handSide;
+      tin.side = new THREE.Vector3(from.x - at2.x + Math.cos(player.yaw) * hand, 0, from.z - at2.z - Math.sin(player.yaw) * hand).normalize();
+    }
+    var side2 = tin.side, lean = tin.lean * P$1.lean;
+    var x = side2.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side2.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
+    var quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+    var rim = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf$1(mug.prop.body)).add(at2);
+    function middle2(q, up2) {
+      return rim.clone().sub(new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(q)).setY(rim.y + up2);
+    }
+    var edge = new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quat);
+    var goal = middle2(quat, P$1.over + P$1.lift * (1 - tin.lean) - edge.y), off2 = Math.hypot(from.x - goal.x, from.z - goal.z);
+    var rest = rim.clone().addScaledVector(side2, tin.spec.r).setY(rim.y + P$1.over + P$1.lift - tin.spec.h / 2);
+    return { middle: goal, via: goal.clone().setY(goal.y + Math.min(P$1.clear, off2)), rest, quat };
+  }
+  function step(tin, mug) {
+    var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false;
+    var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(mug.prop.body)).y > P$1.upright;
+    if (hold && upright && !pocketHas(mug.prop) && !mug.prop.inWater && !prop.inWater) {
+      var to = pose$1(tin, mug, hold);
+      pull = drawAt(handOff(prop, mug.prop.body.translation(), hold, to.rest));
+      drawTo(prop, mug.prop.body, hold, to.via, pull);
+      tip.quat.copy(to.quat);
+      var dist = to.middle.distanceTo(prop.body.translation());
+      ready = pull > DRAW.lean && dist < (tin.tipping ? P$1.tipFar : P$1.tipNear) && to.quat.angleTo(quatOf$1(prop.body)) < P$1.facing;
+    }
+    tin.beside = pull > 0;
+    if (!tin.beside) tin.given = false;
+    tin.tipping = ready && !tin.given;
+    var ease2 = 1 - Math.exp(-PHYS_DT / P$1.tipS);
+    tin.lean += ((tin.tipping ? 1 : 0) - tin.lean) * ease2;
+    tip.amount += ((pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0) - tip.amount) * ease2;
+    if (!hold) tin.lean = tip.amount = 0;
+    tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf$1(prop.body)).add(prop.body.translation());
+    if (!tin.falling && tin.tipping && tin.lean > P$1.pours) tin.falling = P$1.s;
+    if (!tin.falling) return;
+    var part2 = Math.min(PHYS_DT, tin.falling), under2 = streamFrom(tin.mouth, null);
+    tin.falling = tin.falling - part2 < 1e-6 ? 0 : tin.falling - part2;
+    tin.into = under2.vessel;
+    tin.fall = under2.fall;
+    addPowder(under2.vessel, tin.spec.powder, part2 / P$1.s);
+    if (!tin.falling) tin.given = true;
+  }
+  function stepScoops() {
+    var mug = worldState.vessels.find(function(v) {
+      return v.prop.name === "mug";
+    });
+    worldState.tins.forEach(function(tin) {
+      step(tin, mug);
+    });
   }
   function putOn(kettle, flies) {
     var lid = kettle.lidProp, props = worldState.props, hold = holdForProp(lid);
@@ -18026,6 +18135,7 @@ three/build/three.module.js:
         applyMagnets();
         stepSeat();
         stepPour();
+        stepScoops();
         stepWater();
         stepFire();
         stepCompass();
@@ -20439,7 +20549,7 @@ three/build/three.module.js:
     });
     blend(dt);
   }
-  var KINDS = ["coffee", "tea"];
+  var KINDS$1 = ["coffee", "tea"];
   function addVessel(prop, shape) {
     var v = {
       prop,
@@ -20494,7 +20604,7 @@ three/build/three.module.js:
   }
   function drawOff(v, litres) {
     var share = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder = {};
-    KINDS.forEach(function(k) {
+    KINDS$1.forEach(function(k) {
       powder[k] = v.powder[k] * share;
       v.powder[k] -= powder[k];
     });
@@ -20504,7 +20614,7 @@ three/build/three.module.js:
     var all = v.litres + litres, room = v.shape.litres - v.litres;
     if (all > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all;
     mixInto(v, v.litres, litres, liquid);
-    if (liquid.powder) KINDS.forEach(function(k) {
+    if (liquid.powder) KINDS$1.forEach(function(k) {
       v.powder[k] += liquid.powder[k];
     });
     setLitres(v, v.litres + Math.min(room, litres));
@@ -20639,13 +20749,13 @@ three/build/three.module.js:
     s.was = now;
     s.at.projectOnPlane(up2);
     s.going.addScaledVector(lies.sub(s.at), SWING.w * SWING.w * PHYS_DT).multiplyScalar(Math.exp(-1.6 * PHYS_DT)).projectOnPlane(up2).clampLength(0, SWING.most * SWING.w);
-    var step = Math.floor(player.bobPhase / Math.PI);
-    if (step !== s.step && player.bobAmp > 0.3 && holdForProp(v.prop)) {
-      var jolt2 = (SWING.step[0] + Math.random() * (SWING.step[1] - SWING.step[0])) * (step % 2 ? 1 : -1) * SWING.w;
+    var step2 = Math.floor(player.bobPhase / Math.PI);
+    if (step2 !== s.step && player.bobAmp > 0.3 && holdForProp(v.prop)) {
+      var jolt2 = (SWING.step[0] + Math.random() * (SWING.step[1] - SWING.step[0])) * (step2 % 2 ? 1 : -1) * SWING.w;
       s.going.x += Math.cos(player.yaw) * jolt2;
       s.going.z -= Math.sin(player.yaw) * jolt2;
     }
-    s.step = step;
+    s.step = step2;
     var before = s.going.dot(s.at);
     s.at.addScaledVector(s.going, PHYS_DT);
     s.fastest = Math.max(s.fastest, s.going.length() / SWING.w);
@@ -20656,8 +20766,11 @@ three/build/three.module.js:
       s.fastest = 0;
     }
   }
+  function addPowder(v, kind, scoops) {
+    if (v && !v.shut) v.powder[kind] += scoops;
+  }
   function brew(v) {
-    KINDS.forEach(function(k) {
+    KINDS$1.forEach(function(k) {
       if (!v.powder[k]) return;
       if (!v.litres) {
         if (upOf(v).y < 0.2) v.powder[k] = 0;
@@ -22579,10 +22692,10 @@ three/build/three.module.js:
       240,
       Math.ceil(Math.abs(delta) / 0.01)
     ));
-    var step = delta / steps;
+    var step2 = delta / steps;
     for (var i = 0; i < steps; i++) {
-      var lim = step > 0 ? limPos : limNeg;
-      var outward = step > 0 ? eff : -eff;
+      var lim = step2 > 0 ? limPos : limNeg;
+      var outward = step2 > 0 ? eff : -eff;
       var factor = 1;
       if (lim > 0 && outward > MANIP_SOFT_KNEE * lim) {
         var progress = Math.min(1, (outward - MANIP_SOFT_KNEE * lim) / ((1 - MANIP_SOFT_KNEE) * lim));
@@ -22591,7 +22704,7 @@ three/build/three.module.js:
           Math.pow(1 - progress, 1.5)
         );
       }
-      eff += step * factor;
+      eff += step2 * factor;
       eff = Math.max(-limNeg, Math.min(limPos, eff));
     }
     return eff;
@@ -23993,6 +24106,248 @@ three/build/three.module.js:
     sceneState.finalQuad.frustumCulled = false;
     sceneState.finalScene.add(sceneState.finalQuad);
   }
+  function rgb(hex) {
+    return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
+  }
+  var STREAM_LOOK = [rgb(11850454), rgb(2769480)], SURFACE_LOOK = [rgb(5535356), rgb(792602)];
+  var SPOKES = 14, SIDES = 6, drawn = /* @__PURE__ */ new Map(), up = new THREE.Vector3();
+  function unseen$1(m) {
+    m.layers.set(LAYER_NO_SHADOW);
+    m.raycast = function() {
+    };
+    m.visible = false;
+    return m;
+  }
+  function buildStream$1(r) {
+    var water = psxMaterial({ color: 11850454, emissive: 2769480 }), drops = [], i, k;
+    for (i = 0; i < 7; i++) {
+      var a = i * 2.4, d = 0.012 + 0.026 * (i * 0.37 % 1);
+      drops.push([new THREE.TetrahedronGeometry(45e-4), new THREE.Matrix4().makeTranslation(Math.cos(a) * d, 4e-3 + 0.02 * (i * 0.61 % 1), Math.sin(a) * d)]);
+    }
+    var geo = new THREE.BufferGeometry(), normals = [], index = [];
+    for (k = 0; k <= STREAM.rings; k++) for (i = 0; i < SIDES; i++) {
+      normals.push(Math.cos(i / SIDES * Math.PI * 2), 0, Math.sin(i / SIDES * Math.PI * 2));
+      if (k === STREAM.rings) continue;
+      var at2 = k * SIDES + i, next = k * SIDES + (i + 1) % SIDES;
+      index.push(at2, next, at2 + SIDES, next, next + SIDES, at2 + SIDES);
+    }
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(normals.length), 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geo.setIndex(index);
+    var stream = { r, water, left: [], floor: 0, splash: false, thread: unseen$1(new THREE.Mesh(geo, water)), drops: unseen$1(new THREE.Mesh(mergeGeos(drops), water)) };
+    stream.thread.frustumCulled = false;
+    sceneState.scene.add(stream.thread, stream.drops);
+    return stream;
+  }
+  function dye(material, of, v) {
+    var u = material.uniforms;
+    tint(u.uColor.value, of[0], v);
+    u.uEmissive.value.setRGB(of[1][0], of[1][1], of[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
+  }
+  function dyeStream(stream, v) {
+    if (v.litres > 0) dye(stream.water, STREAM_LOOK, v);
+  }
+  function showStream(stream, on2, mouth2, fall, splash2) {
+    var now = runtimeState.elapsed, left = stream.left, last = left[left.length - 1];
+    if (last && now < last.t) left.length = 0;
+    if (on2) {
+      stream.floor = mouth2.y - fall;
+      stream.splash = splash2;
+    }
+    if (on2 || left.length) left.push({ t: now, on: on2, x: mouth2.x, y: mouth2.y, z: mouth2.z });
+    while (left.length && now - left[0].t > STREAM.keepS) left.shift();
+    var any = left.some(function(m2) {
+      return m2.on;
+    });
+    stream.thread.visible = any;
+    stream.drops.visible = false;
+    if (!any) {
+      left.length = 0;
+      return;
+    }
+    var t = runtimeState.reducedMotion ? 0 : now, pos = stream.thread.geometry.attributes.position, n = STREAM.rings, m = left.length - 1, landed2 = null;
+    var top = left.reduce(function(y2, p2) {
+      return p2.on ? Math.max(y2, p2.y) : y2;
+    }, -Infinity);
+    var whole = fallTime(top - stream.floor);
+    var runs = 0, rings = [], k, i;
+    for (k = 0; k <= n; k++) {
+      var ago = whole * k / n, from = landed2;
+      if (!from) {
+        while (m > 0 && left[m].t > now - ago + 1e-6) m--;
+        var p = left[m], y = p.y - STREAM.leaves * ago - 4.905 * ago * ago, there = p.on && p.t <= now - ago + STREAM.gapS;
+        from = { x: p.x, y: Math.max(y, stream.floor), z: p.z, r: there ? stream.r * (1 - 0.3 * k / n) : 0 };
+        if (there) runs++;
+        if (y <= stream.floor + 2e-3) {
+          landed2 = { x: p.x, y: stream.floor, z: p.z, r: 0 };
+          if (there && stream.splash) {
+            var d = stream.drops, tick = Math.floor(t * 14);
+            d.visible = true;
+            d.position.set(p.x, stream.floor, p.z);
+            d.rotation.y = tick * 1.9;
+            d.scale.setScalar(0.7 + 0.7 * (tick * 0.37 % 1));
+          }
+        }
+      }
+      var above = rings[k - 1], aside = above ? Math.hypot(from.x - above.x, from.z - above.z) : 0;
+      if (aside > 0.03 && aside > above.y - from.y) above.r = from.r = 0;
+      rings.push(from);
+    }
+    for (k = 0; k <= n; k++) {
+      from = rings[k];
+      for (i = 0; i < SIDES; i++) {
+        var a = i / SIDES * Math.PI * 2, r = from.r;
+        pos.setXYZ(k * SIDES + i, from.x + Math.cos(a) * r * (1 + 0.12 * Math.sin(t * 23)), from.y, from.z + Math.sin(a) * r * (1 + 0.12 * Math.sin(t * 19 + 1)));
+      }
+    }
+    pos.needsUpdate = true;
+    stream.thread.visible = runs > 0;
+  }
+  function buildSurface(group) {
+    var n = SPOKES, geo = new THREE.BufferGeometry(), index = [];
+    for (var i = 0; i < n; i++) index.push(0, 1 + (i + 1) % n, 1 + i);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 3), 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 3), 3));
+    geo.setIndex(index);
+    var mesh = unseen$1(new THREE.Mesh(geo, psxMaterial({ color: 5535356, emissive: 792602 })));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  }
+  function showSurface(v, mesh) {
+    up.set(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
+    mesh.visible = v.litres > 0 && up.y > 0.35;
+    if (!mesh.visible) return;
+    dye(mesh.material, SURFACE_LOOK, v);
+    var s = v.shape, level = levelIn(v), widens = (s.r1 - s.r0) / (s.rim - s.floor);
+    var pos = mesh.geometry.attributes.position, normal = mesh.geometry.attributes.normal;
+    pos.setXYZ(0, 0, level, 0);
+    normal.setXYZ(0, up.x, up.y, up.z);
+    for (var i = 0; i < SPOKES; i++) {
+      var a = i / SPOKES * Math.PI * 2, slope = Math.cos(a) * up.x + Math.sin(a) * up.z;
+      var y = (level * up.y - slope * (s.r0 - widens * s.floor)) / (up.y + widens * slope);
+      y = Math.max(s.floor, Math.min(s.rim, y));
+      var r = (s.r0 + widens * (y - s.floor)) * 0.985;
+      pos.setXYZ(1 + i, Math.cos(a) * r, y, Math.sin(a) * r);
+      normal.setXYZ(1 + i, up.x, up.y, up.z);
+    }
+    pos.needsUpdate = normal.needsUpdate = true;
+  }
+  function buildRun(group, r) {
+    var stream = buildStream$1(r), mesh = stream.thread;
+    sceneState.scene.remove(stream.thread, stream.drops);
+    group.add(mesh);
+    return mesh;
+  }
+  function showRun(v, mesh) {
+    mesh.visible = v.spilling && v.runs.length > 0;
+    if (!mesh.visible) return;
+    if (v.litres > 0) dye(mesh.material, STREAM_LOOK, v);
+    var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
+    var line = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
+    for (var k = 0; k <= STREAM.rings; k++) {
+      var p = line[Math.min(k, last)], a = line[Math.max(0, Math.min(k, last) - 1)], b = line[Math.min(last, k + 1)];
+      var along = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nr = -(b[1] - a[1]) / along, ny = (b[0] - a[0]) / along;
+      for (var i = 0; i < SIDES; i++) {
+        var c = Math.cos(i / SIDES * Math.PI * 2) * r * 0.7, s = Math.sin(i / SIDES * Math.PI * 2) * r * 1.2;
+        var d = p[0] + nr * c;
+        pos.setXYZ(k * SIDES + i, out.x * d - out.z * s, p[1] + ny * c, out.z * d + out.x * s);
+      }
+    }
+    pos.needsUpdate = true;
+  }
+  function streamOf(v) {
+    return drawn.get(v).stream;
+  }
+  function updateVessels() {
+    worldState.vessels.forEach(function(v) {
+      var d = drawn.get(v);
+      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream$1(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
+      showSurface(v, d.surface);
+      if (d.run) showRun(v, d.run);
+      dyeStream(d.stream, v);
+      showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
+    });
+  }
+  var parts$1 = null, KINDS = TINS.map(function(T) {
+    return { name: T.powder, color: new THREE.Color(T.shows) };
+  });
+  function buildGrains(tin) {
+    var one = flatGeo(new THREE.TetrahedronGeometry(1)), shape = one.attributes.position.array, normal = one.attributes.normal.array, n = POWDER.grains;
+    var geo = new THREE.BufferGeometry(), normals = [];
+    for (var i = 0; i < n; i++) normals.push.apply(normals, normal);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n * shape.length), 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    var mesh = unseen$1(new THREE.Mesh(geo, psxMaterial({ color: tin.spec.shows })));
+    mesh.frustumCulled = false;
+    sceneState.scene.add(mesh);
+    return { mesh, shape, began: -9, from: new THREE.Vector3(), fall: 0, was: 0 };
+  }
+  function showGrains(tin, g2) {
+    var now = runtimeState.elapsed;
+    if (tin.falling > g2.was || now < g2.began) g2.began = now;
+    g2.was = tin.falling;
+    if (tin.falling) {
+      g2.from.copy(tin.mouth);
+      g2.fall = tin.fall;
+    }
+    var since2 = now - g2.began, pos = g2.mesh.geometry.attributes.position, any = false;
+    if (since2 > SCOOP.s + 1) {
+      g2.mesh.visible = false;
+      return;
+    }
+    for (var i = 0; i < POWDER.grains; i++) {
+      var age = since2 - SCOOP.s * i / POWDER.grains, down = STREAM.leaves * age + 4.905 * age * age, seen = age >= 0 && down < g2.fall, a = i * 2.4;
+      var out = POWDER.spread * Math.sqrt(i * 0.618 % 1), size = seen ? POWDER.size * (0.6 + 0.7 * (i * 0.37 % 1)) : 0;
+      any = any || seen;
+      for (var k = 0; k < g2.shape.length; k += 3) {
+        pos.setXYZ(
+          (i * g2.shape.length + k) / 3,
+          g2.from.x + Math.cos(a) * out + g2.shape[k] * size,
+          g2.from.y - (seen ? down : 0) + g2.shape[k + 1] * size,
+          g2.from.z + Math.sin(a) * out + g2.shape[k + 2] * size
+        );
+      }
+    }
+    pos.needsUpdate = true;
+    g2.mesh.visible = any;
+  }
+  function buildHeap(v) {
+    var geo = new THREE.ConeGeometry(1, 1, 9, 1, true).translate(0, 0.5, 0), pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) if (pos.getY(i) < 0.5) {
+      var a = Math.atan2(pos.getZ(i), pos.getX(i)), s = 1 + 0.12 * Math.sin(3 * a) - 0.08 * Math.sin(5 * a + 1);
+      pos.setXYZ(i, pos.getX(i) * s, 0, pos.getZ(i) * s);
+    }
+    var mesh = unseen$1(new THREE.Mesh(flatGeo(geo), psxMaterial({ color: 16777215 })));
+    v.prop.group.add(mesh);
+    return mesh;
+  }
+  function showHeap(v, heap) {
+    var all = v.powder.coffee + v.powder.tea, s = v.shape, up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
+    heap.visible = all > 0.01 && up2.y > 0.35;
+    if (!heap.visible) return;
+    var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all));
+    KINDS.forEach(function(k) {
+      var share = v.powder[k.name] / all;
+      color.r += k.color.r * share;
+      color.g += k.color.g * share;
+      color.b += k.color.b * share;
+    });
+    heap.position.set(0, wet ? levelIn(v) + 5e-4 : s.floor + 1e-3, 0);
+    heap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), wet ? up2 : new THREE.Vector3(0, 1, 0));
+    heap.scale.set(r, POWDER.high * Math.min(2, all) * (wet ? 0.35 : 1), r);
+  }
+  function updatePowder() {
+    parts$1 = parts$1 || { grains: worldState.tins.map(buildGrains), heaps: worldState.vessels.map(buildHeap) };
+    worldState.tins.forEach(function(tin, i) {
+      var open2 = Math.min(1, tin.lean * 1.6);
+      tin.lidPart.rotation.z = SCOOP.lid * open2 * open2 * (3 - 2 * open2);
+      showGrains(tin, parts$1.grains[i]);
+    });
+    worldState.vessels.forEach(function(v, i) {
+      showHeap(v, parts$1.heaps[i]);
+    });
+  }
   var done = false;
   function warmUp() {
     if (done || !physicsState.ready) return;
@@ -24025,15 +24380,15 @@ three/build/three.module.js:
     return canvasTexture(128, 128, function(g2, w, h) {
       g2.fillStyle = base;
       g2.fillRect(0, 0, w, h);
-      var planks = 6, step = w / planks;
+      var planks = 6, step2 = w / planks;
       for (var i = 0; i < planks; i++) {
         g2.fillStyle = i % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
-        g2.fillRect(i * step, 0, step, h);
+        g2.fillRect(i * step2, 0, step2, h);
         g2.fillStyle = dark;
-        g2.fillRect(i * step - 1, 0, 2, h);
+        g2.fillRect(i * step2 - 1, 0, 2, h);
         for (var s = 0; s < 9; s++) {
           g2.fillStyle = s % 2 ? light : "rgba(0,0,0,0.13)";
-          g2.fillRect(i * step + 2 + Math.random() * (step - 4), Math.random() * h, 1.4, 10 + Math.random() * 26);
+          g2.fillRect(i * step2 + 2 + Math.random() * (step2 - 4), Math.random() * h, 1.4, 10 + Math.random() * 26);
         }
       }
     });
@@ -24294,7 +24649,7 @@ three/build/three.module.js:
       });
     });
   }
-  function unseen$1(m) {
+  function unseen(m) {
     m.layers.set(LAYER_NO_SHADOW);
     m.raycast = function() {
     };
@@ -24314,13 +24669,13 @@ three/build/three.module.js:
       var geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(parts2[p[0]], 3));
       geo.computeVertexNormals();
-      g2.userData.flames.add(unseen$1(new THREE.Mesh(geo, psxMaterial({ color: p[1], emissive: p[1], side: THREE.DoubleSide }))));
+      g2.userData.flames.add(unseen(new THREE.Mesh(geo, psxMaterial({ color: p[1], emissive: p[1], side: THREE.DoubleSide }))));
     });
     g2.add(g2.userData.flames);
     var hot = new THREE.RingGeometry(RING.flames - 0.016, RING.hole, 18).toNonIndexed();
     g2.userData.hot = psxMaterial({ color: 5904908, emissive: 0 });
-    unseen$1(part2(hot, g2.userData.hot)).rotation.x = -Math.PI / 2;
-    g2.add(unseen$1(buildHalo(B.halo, 0.02)));
+    unseen(part2(hot, g2.userData.hot)).rotation.x = -Math.PI / 2;
+    g2.add(unseen(buildHalo(B.halo, 0.02)));
     g2.visible = false;
     return g2;
     function part2(geo, mat) {
@@ -24670,7 +25025,7 @@ three/build/three.module.js:
     buildTap();
     worldState.tap = { lever: buildLever(), on: false, fall: 0, into: false };
   }
-  function buildStream$1(material) {
+  function buildStream(material) {
     var geo = new THREE.CylinderGeometry(42e-4, 3e-3, 1, 5).toNonIndexed().translate(0, -0.5, 0);
     geo.computeVertexNormals();
     var stream = new THREE.Mesh(geo, material);
@@ -25331,7 +25686,7 @@ three/build/three.module.js:
     }
     part(g2, band(B.r + 8e-4, 0.052, -half + 0.05), labelMat, 0, 0, 0);
     part(g2, band(B.r + 16e-4, 0.012, -half + 0.052), bandMat, 0, 0, 0);
-    var stream = buildStream$1(psxMaterial({ color: OIL_COLOR, emissive: 6964240 }));
+    var stream = buildStream(psxMaterial({ color: OIL_COLOR, emissive: 6964240 }));
     g2.add(stream);
     var S2 = BOTTLE_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer)), neckHy = (half - shoulder) / 2;
     var bottle = registerProp(
@@ -27147,15 +27502,15 @@ three/build/three.module.js:
   var STEPS = 24;
   function turnBack(c, way) {
     if (!c.off(way, 0)) return 0;
-    var step = Math.PI / STEPS, best = 0, least = Infinity;
-    for (var i = 1; i <= STEPS && least > 0; i++) for (var a = i * step, n = 0; n < 2; n++, a = -a) {
+    var step2 = Math.PI / STEPS, best = 0, least = Infinity;
+    for (var i = 1; i <= STEPS && least > 0; i++) for (var a = i * step2, n = 0; n < 2; n++, a = -a) {
       var o = c.off(way, a);
       if (o < least - 1e-6) {
         least = o;
         best = a;
       }
     }
-    if (!least) for (var from = best - Math.sign(best) * step, k = 0; k < 7; k++) {
+    if (!least) for (var from = best - Math.sign(best) * step2, k = 0; k < 7; k++) {
       var mid = (from + best) / 2;
       if (c.off(way, mid)) from = mid;
       else best = mid;
@@ -28677,169 +29032,6 @@ three/build/three.module.js:
     group.position.lerp(_to.applyQuaternion(onto.quaternion).add(onto.position), by);
     group.quaternion.slerp(_turn, by);
   }
-  function rgb(hex) {
-    return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
-  }
-  var STREAM_LOOK = [rgb(11850454), rgb(2769480)], SURFACE_LOOK = [rgb(5535356), rgb(792602)];
-  var SPOKES = 14, SIDES = 6, drawn = /* @__PURE__ */ new Map(), up = new THREE.Vector3();
-  function unseen(m) {
-    m.layers.set(LAYER_NO_SHADOW);
-    m.raycast = function() {
-    };
-    m.visible = false;
-    return m;
-  }
-  function buildStream(r) {
-    var water = psxMaterial({ color: 11850454, emissive: 2769480 }), drops = [], i, k;
-    for (i = 0; i < 7; i++) {
-      var a = i * 2.4, d = 0.012 + 0.026 * (i * 0.37 % 1);
-      drops.push([new THREE.TetrahedronGeometry(45e-4), new THREE.Matrix4().makeTranslation(Math.cos(a) * d, 4e-3 + 0.02 * (i * 0.61 % 1), Math.sin(a) * d)]);
-    }
-    var geo = new THREE.BufferGeometry(), normals = [], index = [];
-    for (k = 0; k <= STREAM.rings; k++) for (i = 0; i < SIDES; i++) {
-      normals.push(Math.cos(i / SIDES * Math.PI * 2), 0, Math.sin(i / SIDES * Math.PI * 2));
-      if (k === STREAM.rings) continue;
-      var at2 = k * SIDES + i, next = k * SIDES + (i + 1) % SIDES;
-      index.push(at2, next, at2 + SIDES, next, next + SIDES, at2 + SIDES);
-    }
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(normals.length), 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-    geo.setIndex(index);
-    var stream = { r, water, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
-    stream.thread.frustumCulled = false;
-    sceneState.scene.add(stream.thread, stream.drops);
-    return stream;
-  }
-  function dye(material, of, v) {
-    var u = material.uniforms;
-    tint(u.uColor.value, of[0], v);
-    u.uEmissive.value.setRGB(of[1][0], of[1][1], of[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
-  }
-  function dyeStream(stream, v) {
-    if (v.litres > 0) dye(stream.water, STREAM_LOOK, v);
-  }
-  function showStream(stream, on2, mouth2, fall, splash2) {
-    var now = runtimeState.elapsed, left = stream.left, last = left[left.length - 1];
-    if (last && now < last.t) left.length = 0;
-    if (on2) {
-      stream.floor = mouth2.y - fall;
-      stream.splash = splash2;
-    }
-    if (on2 || left.length) left.push({ t: now, on: on2, x: mouth2.x, y: mouth2.y, z: mouth2.z });
-    while (left.length && now - left[0].t > STREAM.keepS) left.shift();
-    var any = left.some(function(m2) {
-      return m2.on;
-    });
-    stream.thread.visible = any;
-    stream.drops.visible = false;
-    if (!any) {
-      left.length = 0;
-      return;
-    }
-    var t = runtimeState.reducedMotion ? 0 : now, pos = stream.thread.geometry.attributes.position, n = STREAM.rings, m = left.length - 1, landed2 = null;
-    var top = left.reduce(function(y2, p2) {
-      return p2.on ? Math.max(y2, p2.y) : y2;
-    }, -Infinity);
-    var whole = fallTime(top - stream.floor);
-    var runs = 0, rings = [], k, i;
-    for (k = 0; k <= n; k++) {
-      var ago = whole * k / n, from = landed2;
-      if (!from) {
-        while (m > 0 && left[m].t > now - ago + 1e-6) m--;
-        var p = left[m], y = p.y - STREAM.leaves * ago - 4.905 * ago * ago, there = p.on && p.t <= now - ago + STREAM.gapS;
-        from = { x: p.x, y: Math.max(y, stream.floor), z: p.z, r: there ? stream.r * (1 - 0.3 * k / n) : 0 };
-        if (there) runs++;
-        if (y <= stream.floor + 2e-3) {
-          landed2 = { x: p.x, y: stream.floor, z: p.z, r: 0 };
-          if (there && stream.splash) {
-            var d = stream.drops, tick = Math.floor(t * 14);
-            d.visible = true;
-            d.position.set(p.x, stream.floor, p.z);
-            d.rotation.y = tick * 1.9;
-            d.scale.setScalar(0.7 + 0.7 * (tick * 0.37 % 1));
-          }
-        }
-      }
-      var above = rings[k - 1], aside = above ? Math.hypot(from.x - above.x, from.z - above.z) : 0;
-      if (aside > 0.03 && aside > above.y - from.y) above.r = from.r = 0;
-      rings.push(from);
-    }
-    for (k = 0; k <= n; k++) {
-      from = rings[k];
-      for (i = 0; i < SIDES; i++) {
-        var a = i / SIDES * Math.PI * 2, r = from.r;
-        pos.setXYZ(k * SIDES + i, from.x + Math.cos(a) * r * (1 + 0.12 * Math.sin(t * 23)), from.y, from.z + Math.sin(a) * r * (1 + 0.12 * Math.sin(t * 19 + 1)));
-      }
-    }
-    pos.needsUpdate = true;
-    stream.thread.visible = runs > 0;
-  }
-  function buildSurface(group) {
-    var n = SPOKES, geo = new THREE.BufferGeometry(), index = [];
-    for (var i = 0; i < n; i++) index.push(0, 1 + (i + 1) % n, 1 + i);
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 3), 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array((n + 1) * 3), 3));
-    geo.setIndex(index);
-    var mesh = unseen(new THREE.Mesh(geo, psxMaterial({ color: 5535356, emissive: 792602 })));
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return mesh;
-  }
-  function showSurface(v, mesh) {
-    up.set(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
-    mesh.visible = v.litres > 0 && up.y > 0.35;
-    if (!mesh.visible) return;
-    dye(mesh.material, SURFACE_LOOK, v);
-    var s = v.shape, level = levelIn(v), widens = (s.r1 - s.r0) / (s.rim - s.floor);
-    var pos = mesh.geometry.attributes.position, normal = mesh.geometry.attributes.normal;
-    pos.setXYZ(0, 0, level, 0);
-    normal.setXYZ(0, up.x, up.y, up.z);
-    for (var i = 0; i < SPOKES; i++) {
-      var a = i / SPOKES * Math.PI * 2, slope = Math.cos(a) * up.x + Math.sin(a) * up.z;
-      var y = (level * up.y - slope * (s.r0 - widens * s.floor)) / (up.y + widens * slope);
-      y = Math.max(s.floor, Math.min(s.rim, y));
-      var r = (s.r0 + widens * (y - s.floor)) * 0.985;
-      pos.setXYZ(1 + i, Math.cos(a) * r, y, Math.sin(a) * r);
-      normal.setXYZ(1 + i, up.x, up.y, up.z);
-    }
-    pos.needsUpdate = normal.needsUpdate = true;
-  }
-  function buildRun(group, r) {
-    var stream = buildStream(r), mesh = stream.thread;
-    sceneState.scene.remove(stream.thread, stream.drops);
-    group.add(mesh);
-    return mesh;
-  }
-  function showRun(v, mesh) {
-    mesh.visible = v.spilling && v.runs.length > 0;
-    if (!mesh.visible) return;
-    if (v.litres > 0) dye(mesh.material, STREAM_LOOK, v);
-    var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
-    var line = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
-    for (var k = 0; k <= STREAM.rings; k++) {
-      var p = line[Math.min(k, last)], a = line[Math.max(0, Math.min(k, last) - 1)], b = line[Math.min(last, k + 1)];
-      var along = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nr = -(b[1] - a[1]) / along, ny = (b[0] - a[0]) / along;
-      for (var i = 0; i < SIDES; i++) {
-        var c = Math.cos(i / SIDES * Math.PI * 2) * r * 0.7, s = Math.sin(i / SIDES * Math.PI * 2) * r * 1.2;
-        var d = p[0] + nr * c;
-        pos.setXYZ(k * SIDES + i, out.x * d - out.z * s, p[1] + ny * c, out.z * d + out.x * s);
-      }
-    }
-    pos.needsUpdate = true;
-  }
-  function streamOf(v) {
-    return drawn.get(v).stream;
-  }
-  function updateVessels() {
-    worldState.vessels.forEach(function(v) {
-      var d = drawn.get(v);
-      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
-      showSurface(v, d.surface);
-      if (d.run) showRun(v, d.run);
-      dyeStream(d.stream, v);
-      showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
-    });
-  }
   var parts = null;
   function placeLid(kettle, group) {
     var lid = kettle.lidPart, home2 = new THREE.Vector3(0, KETTLE.h / 2, -0.062), k = kettle.lidBack * kettle.lidBack;
@@ -28861,7 +29053,7 @@ three/build/three.module.js:
     steam.position.set(0, levelIn(mug), 0).applyQuaternion(g2.quaternion).add(g2.position);
   }
   function updateWater(dt) {
-    parts = parts || { tap: buildStream(75e-4), spout: buildStream(6e-3), steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
+    parts = parts || { tap: buildStream$1(75e-4), spout: buildStream$1(6e-3), steam: unseen$1(buildPuffs(STEAM)), mugSteam: unseen$1(buildPuffs(MUG_STEAM)) };
     if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
     var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still2 = runtimeState.reducedMotion;
     showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 5e-3, z: TAP.z }), tap.fall, !tap.into || tap.into.shut);
@@ -28883,6 +29075,51 @@ three/build/three.module.js:
     if (kettle.lidOff) steam.position.set(0, KETTLE.h / 2, 0).applyQuaternion(group.quaternion).add(group.position);
     else steam.position.copy(tip);
     u.uOut.value.set(kettle.lidOff ? 0 : 0.72, 0.69, 0).applyQuaternion(group.quaternion).multiplyScalar(kettle.steam * kettle.steam);
+  }
+  function buildTin(T) {
+    var g2 = new THREE.Group(), lid = new THREE.Group(), half = T.h / 2, segs = T.round ? 12 : 4;
+    var paint = psxMaterial({ color: T.paint }), band = psxMaterial({ color: T.band }), inside2 = psxMaterial({ color: 7170656, side: THREE.BackSide });
+    var powder = psxMaterial({ color: T.shows });
+    var wide = T.round ? T.r : T.r * Math.SQRT2, turn2 = T.round ? 0 : Math.PI / 4;
+    function tube2(r, h, y, open2) {
+      return flatGeo(new THREE.CylinderGeometry(r, r, h, segs, 1, open2).rotateY(turn2)).translate(0, y, 0);
+    }
+    function disc(r, y, up2) {
+      return flatGeo(new THREE.CircleGeometry(r, segs).rotateX(up2 ? -Math.PI / 2 : Math.PI / 2).rotateY(turn2)).translate(0, y, 0);
+    }
+    function put(geos, mat, to, x) {
+      part(to, mergeGeos(geos.map(function(geo) {
+        return [geo, new THREE.Matrix4()];
+      })), mat, x || 0, 0, 0);
+    }
+    put([tube2(wide, T.h - 0.012, -6e-3, true), disc(wide, -half, false)], paint, g2);
+    put([tube2(wide + 9e-4, T.h * 0.34, -4e-3, true), tube2(wide + 12e-4, 4e-3, -half + 3e-3, true)], band, g2);
+    put([tube2(wide * 0.97, T.h - 0.02, 0, true)], inside2, g2);
+    put([disc(wide * 0.96, half - 0.03, true)], powder, g2);
+    put([tube2(wide + 15e-4, 0.013, 5e-4, true), disc(wide + 15e-4, 7e-3, true), disc(wide + 15e-4, 65e-4, false)], paint, lid, T.r);
+    put([flatGeo(new THREE.CylinderGeometry(9e-3, 0.011, 6e-3, 8)).translate(0, 0.01, 0)], band, lid, T.r);
+    lid.position.set(-T.r, half - 7e-3, 0);
+    lid.userData.moves = true;
+    g2.add(lid);
+    var S2 = T.spawn;
+    var prop = registerProp(T.name, g2, new THREE.Vector3(S2.x, S2.y, S2.z), S2.yaw, T.mass, [paint, band], smallTinTuning(T, {
+      // Taken by the middle and kept upright, whatever was tapped.
+      holdClass: "gripped-tool",
+      gravityComp: 0.92,
+      pocketable: false,
+      startsClose: true,
+      heldAngDamp: 6,
+      torqueMul: 0.03,
+      rollRadius: T.round ? T.r : 0,
+      grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.45, servoKd: 0.045, servoCap: 1.4, level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
+      colliders: [Object.assign(T.round ? { cylinder: { r: T.r, hy: half } } : { half: { x: T.r, y: half, z: T.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
+    }));
+    prop.restAngDamp = 0.3;
+    prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
+    worldState.tins.push({ prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0 });
+  }
+  function buildTins() {
+    TINS.forEach(buildTin);
   }
   var BLOCK = 6;
   function fixedCasters(root2, out) {
@@ -29404,6 +29641,7 @@ three/build/three.module.js:
         vessels: worldState.vessels,
         setLitres,
         streamOf,
+        tins: worldState.tins,
         spillOnto,
         oilBottle: worldState.oilBottle,
         compass: worldState.compass,
@@ -29513,6 +29751,7 @@ three/build/three.module.js:
       updateOilStream();
       updateWater(dt);
       updateVessels();
+      updatePowder();
       updatePuddles(dt);
       poseCompass();
       if (characterScreen()) {
@@ -29549,6 +29788,7 @@ three/build/three.module.js:
     buildSink();
     buildProps();
     buildKettle();
+    buildTins();
     buildPuddles();
     buildFigure();
     buildFenders();

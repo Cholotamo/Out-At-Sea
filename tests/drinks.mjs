@@ -1,6 +1,7 @@
 /**
  * Coffee and tea (docs/galley-design.md): powder in hot water colours it, in either order, in cold not until it is hot; two scoops
- * are stronger than one; it mixes by amount in any vessel and in a puddle, and none of the colour is lost on the way.
+ * are stronger than one; it mixes by amount in any vessel and in a puddle, and none of the colour is lost on the way. The tins: one
+ * scoop each time either is held to the mug, on the counter or in the other hand, dry or with water in it, and it is not knocked over.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -47,6 +48,34 @@ try {
   assert.ok(r.bucket.mug === 0 && near(r.bucket.litres, 2.4, 0.01) && near(r.bucket.strength, r.bucket.should, 0.01) && near(r.bucket.kept, 1, 0.01), `into the bucket ${JSON.stringify(r.bucket)}`);
   assert.ok(r.puddle.length && r.puddle.every((p) => near(p.strength, 1.1, 0.03) && near(p.color[0], 0.12, 0.001)) && r.dry === 0, `on the floor ${JSON.stringify([r.puddle, r.dry])}`);
   console.log('[PASS] It mixes by amount in the bucket, and spills as coffee');
+
+  // 4. The tins, in either hand, over the mug where it starts and in the other hand.
+  const s = await page.evaluate(() => {
+    const { t, step, stand, take, lookAt, drop, V } = window.game, M = t.vessels.find((v) => v.prop.name === 'mug'), out = [];
+    const up = (p) => new V(0, 1, 0).applyQuaternion(p.group.quaternion).y;
+    const aim = (h) => { const p = M.prop.body.translation(), at = { x: p.x, y: p.y + 0.1, z: p.z }; lookAt(at); const e = t.eyePos(); t.setHeldDepthTarget(Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z), h); };
+    for (const tin of t.tins) for (const side of [1, -1]) for (const litres of [0, 0.35]) {
+      drop(); t.vessels.forEach((v) => { t.setLitres(v, 0); v.powder.coffee = v.powder.tea = 0; }); [M.prop, ...t.tins.map((q) => q.prop)].forEach((p) => t.respawnProp(p)); step(40);
+      t.setLitres(M, litres); stand(-1.1, -1.42); const was = { ...M.prop.body.translation() };
+      const h = take(tin.prop, tin.prop.body.translation(), side), k = tin.spec.powder, o = { tin: tin.spec.name, side, litres }; t.setHeldDepthTarget(0.55); step(40);
+      o.before = M.powder[k]; for (let i = 0; i < 200; i++) { aim(); step(1); } o.one = M.powder[k]; o.lid = tin.lean;
+      t.player.yaw += 1.2; step(60); for (let i = 0; i < 200; i++) { aim(); step(1); } o.two = M.powder[k];
+      const now = M.prop.body.translation(); o.moved = Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z); o.up = up(M.prop); out.push(o);
+    }
+    // The mug in the other hand.
+    const both = [1, -1].map((side) => {
+      drop(); t.vessels.forEach((v) => { t.setLitres(v, 0); v.powder.coffee = v.powder.tea = 0; }); [M.prop, t.tins[0].prop].forEach((p) => t.respawnProp(p)); step(40); stand(-1.1, -1.42);
+      take(M.prop, M.prop.body.translation(), -side); t.setHeldDepthTarget(0.5); step(30); take(t.tins[0].prop, t.tins[0].prop.body.translation(), side); t.setHeldDepthTarget(0.5); step(30);
+      t.player.yaw += 1.5; t.player.pitch = -0.2; step(60); const o = { apart: M.powder.coffee };
+      const hold = t.holdForProp(t.tins[0].prop); for (let i = 0; i < 300; i++) { hold.offsetLat = Math.max(-0.5, Math.min(0.5, hold.offsetLat - side * 0.005)); step(1); }
+      o.one = M.powder.coffee; o.up = up(M.prop); o.held = !!t.holdForProp(M.prop) && !!t.holdForProp(t.tins[0].prop); return o;
+    });
+    drop(); return { out, both };
+  });
+  assert.ok(s.out.every((o) => o.before === 0 && near(o.one, 1, 0.01) && near(o.two, 2, 0.01) && o.lid < 0.05 && o.moved < 0.05 && o.up > 0.98), `a scoop each time ${JSON.stringify(s.out)}`);
+  console.log('[PASS] One scoop each time a tin comes to the mug, in either hand');
+  assert.ok(s.both.every((o) => o.one > 0.99 && o.one < 1.01 && o.up > 0.9 && o.held), `the mug in the other hand ${JSON.stringify(s.both)}`);
+  console.log('[PASS] And with the mug in the other hand');
   assert.deepEqual(errors, []);
   console.log('ALL DRINK CHECKS PASSED!');
 } finally { await browser.close(); }

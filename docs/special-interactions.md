@@ -69,7 +69,7 @@ does, what releases it. Then pick the kind:
 
 | | Joining | Held tool |
 | --- | --- | --- |
-| Built so far | Chair and door, lantern and hook | Lighter and fuse, oil bottle and filler |
+| Built so far | Chair and door, lantern and hook | Lighter and fuse, oil bottle and filler, kettle and mug, tins and mug |
 | After letting go | Stays joined | Over |
 | The other thing | A hinged fixture or a fixed hook on the boat | A loose object, anywhere, even in the other hand |
 | What it does | Holds, by contact, friction or a joint | Acts while held there: lights, pours |
@@ -132,6 +132,11 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 - With the mug in the other hand the kettle hangs lower than the mug: it goes out from under it first, then up. That hand steadies the mug, or the
   water beside its handle tilts it and the pour breaks off and starts again.
 - Unlike the oil bottle it is not let go when full: see [galley-design.md](galley-design.md).
+
+## The coffee and tea tins and the mug
+
+- Held tools: `src/physics/scoop.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
+- Whatever vessel is under the tin's edge as the scoop falls gets the powder; if the mug has gone, it is lost.
 
 ## The lantern and its roof hook
 

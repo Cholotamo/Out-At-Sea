@@ -63,6 +63,18 @@ _Avoid_: Can, can opener
 The tin with a lid that ground coffee is kept in. It is never sealed and never opened with the tin opener.
 _Avoid_: Tin (alone), jar, can
 
+**Tea tin**:
+The square tin with a lid that tea is kept in, beside the coffee tin.
+_Avoid_: Tin (alone), caddy
+
+**Powder**:
+Coffee or tea as it comes out of its tin, before hot water has made a drink of it.
+_Avoid_: Grounds, leaves, instant
+
+**Scoop**:
+What a tin tips into the mug at a time.
+_Avoid_: Spoon, dose
+
 **Drawer unit**:
 The chest of three drawers in the cabin, by the door on the starboard side.
 _Avoid_: Cabinet, dresser, cupboard (which has hinged doors)

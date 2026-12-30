@@ -11,6 +11,7 @@ import { player } from "./state/player.js";
 import { bindResize, initRenderer } from "./render/renderer.js";
 import { initPs1AndShadows, renderShadowMap } from "./render/ps1Material.js";
 import { initRetroPass } from "./render/retroPass.js";
+import { updatePowder } from "./render/powder.js";
 import { warmUp } from "./render/warmUp.js";
 import { initTexturesAndMaterials } from "./render/textures.js";
 import { buildWaterAndHull } from "./world/hull.js";
@@ -43,6 +44,7 @@ import { updateStoveFire } from "./render/stoveFire.js";
 import { updateOilStream } from "./render/oilStream.js";
 import { updateWater } from "./render/water.js";
 import { updateVessels } from "./render/vesselWater.js";
+import { buildTins } from "./world/tins.js";
 import { buildPuddles, updatePuddles } from "./world/puddles.js";
 import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
@@ -103,6 +105,7 @@ function animate() {
     updateOilStream();
     updateWater(dt);
     updateVessels();
+    updatePowder();
     updatePuddles(dt);
     poseCompass();
     if (characterScreen()) {
@@ -142,6 +145,7 @@ function boot() {
   buildSink();
   buildProps();
   buildKettle();
+  buildTins();
   buildPuddles();
   buildFigure();
   buildFenders();

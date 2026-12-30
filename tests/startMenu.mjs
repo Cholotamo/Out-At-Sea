@@ -107,7 +107,7 @@ async function run() {
     const look = async () => { await page.evaluate(() => {
       const t = window.__littleTugTest;
       t.setSeaCalm(true);
-      Object.assign(t.player, { x: 0.1, z: 0.25, vx: 0, vz: 0 });
+      Object.assign(t.player, { x: -1.05, z: -1.42, vx: 0, vz: 0 });
     }); await settle(); await page.evaluate(() => {
       const t = window.__littleTugTest, mug = t.props.find((p) => p.name === 'mug');
       const e = t.eyePos(), q = mug.body.translation(), dx = q.x - e.x, dz = q.z - e.z;

@@ -28,7 +28,7 @@ async function run() {
       stand(-1.1, 2.7); out.canReach = see(can);
 
       // 2. Each in the hand: still, turning on the spot, then through the rotate gesture.
-      out.held = [[mug, 0.1, 0.25], [can, -1.1, 2.7]].map(([p, x, z]) => {
+      out.held = [[mug, -1.1, -1.42], [can, -1.1, 2.7]].map(([p, x, z]) => {
         stand(x, z);
         const o = { n: p.name, took: take(p, p === mug ? 1 : -1) };
         t.setHeldDepthTarget(0.6); t.player.pitch = -0.2;

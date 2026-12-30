@@ -123,7 +123,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
 
 // Small tinware: light and quick to spin, so its wrist and carry torques are
 // scaled down to what so little inertia can take without buzzing.
-function smallTinTuning(size, extra) {
+export function smallTinTuning(size, extra) {
   return Object.assign({
     sound: "tin", pocketable: true,
     handForceMul: 1, torqueMul: 0.04, throwMul: 1.05,

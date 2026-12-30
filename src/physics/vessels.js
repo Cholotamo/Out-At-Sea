@@ -195,6 +195,8 @@ function swing(v) {
   if (before > 0) s.out = true;
   else if (s.out) { s.out = false; s.swung = Math.max(s.swung, s.fastest); s.fastest = 0; }
 }
+/** So many scoops fall into `v`; into nothing, they are lost. */
+export function addPowder(v, kind, scoops) { if (v && !v.shut) v.powder[kind] += scoops; }
 /** Powder in hot water becomes coffee or tea; in cold it stays as it is, and tipped out dry it is gone. */
 function brew(v) {
   KINDS.forEach(function (k) {
