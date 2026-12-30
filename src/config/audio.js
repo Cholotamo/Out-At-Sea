@@ -196,6 +196,7 @@ export var IMPACT_CHAIR_MUL = 0.9;           // crate knock, a touch drier
 export var IMPACT_CHAIR_RATE = 1.1;
 export var IMPACT_TIN_MUL = 0.8;             // mug and can: small clank, lighter and higher
 export var IMPACT_TIN_RATE = 1.2;
+export var BURNER_CATCH_GAIN = 0.5;        // the stove catching (mean about -16 dB, peak 0 dB)
 export var LIGHTER_CLICK_GAIN = 0.34;       // the lighter's lid and wheel, its only sound
 export var GLASS_TINK_GAIN = 0.36;          // the oil bottle on anything
 export var GLASS_ROLL_TICK_MUL = 0.22;      // its soft tinks as it rolls,
@@ -325,6 +326,15 @@ export var DRAG_FABRIC_GAIN = 0.50;
 export var DRAG_FABRIC_BED_RMS = 0.024;
 export var DRAG_FABRIC_RATE_MIN = 0.85;
 export var DRAG_FABRIC_RATE_MAX = 1.10;
+
+// The stove: its wheel turning (about -24 dB) and its fire (about -27 dB).
+export var VALVE_GAIN = 0.42;
+export var VALVE_MIN_OMEGA = 0.12;           // rad/s
+export var VALVE_MAX_OMEGA = 5;
+export var VALVE_RATE_MIN = 0.85;
+export var VALVE_RATE_MAX = 1.2;
+export var BURNER_GAIN = 0.8;                // on high; low, by its brightness
+export var BURNER_RATE_LOW = 0.92;
 
 export var ROLL_MIN_SPIN = 0.18;
 export var ROLL_MAX_SPIN = 4.5;

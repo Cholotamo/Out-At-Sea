@@ -50,12 +50,12 @@ export function stepPour() {
   if (ready) {
     var pose = pourPose(lamp);
     pose.middle.y += POUR.lift * (1 - tip.amount);
-    pull = drawAt(handOff(prop, lamp, hold, pose.middle));
+    pull = drawAt(handOff(prop, lamp.body.translation(), hold, pose.middle));
     // Taken away, or full: over, until there is room for more.
     bottle.filling = pull > 0 && (bottle.filling || lantern.oil < REFILL_BELOW);
     // Let go gently, so it does not knock the lantern on its way back to the hand.
     bottle.drawn = bottle.filling ? 1 : Math.max(0, bottle.drawn - PHYS_DT / POUR.letGoS);
-    if (bottle.drawn > 0) drawTo(prop, lamp, hold, goRound(prop, lamp, pose.middle), pull * bottle.drawn);
+    if (bottle.drawn > 0) drawTo(prop, lamp.body, hold, goRound(prop, lamp, pose.middle), pull * bottle.drawn);
     if (bottle.filling) {
       dist = pose.middle.distanceTo(prop.body.translation());
       tip.neck.copy(pose.neck);

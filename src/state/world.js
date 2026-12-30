@@ -9,11 +9,12 @@
  * @typedef {Object} WorldState
  * @property {Array<any>} colliders - Movement AABB colliders (world space)
  * @property {Array<any>} props - Dynamic physics props (bucket, crate, wrench, cabin furnishings)
- * @property {Array<any>} constrainedInteractables - Jointed fixtures (hatch, door)
+ * @property {Array<any>} constrainedInteractables - Jointed fixtures (hatch, door, drawers, the stove's wheel)
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {any} lantern - { prop, glassMat, lit, oil (0..1), litFor (s), glow (brightness shown, 0..1) }
+ * @property {any} stove - { group, body, at (its pivot aboard), wheel (the fixture), flames, smoke, fuel (0 off, 1 low, 2 high, by the wheel), lit, litFor (s), glow (brightness shown, 0..1), and its last two poses } (world/stove.js)
  * @property {any} oilBottle - { prop (with `tip`: { neck, amount 0..1 }), stream, filling (until full), drawn (0..1, eases off once full), tipping, pouring, pourFor (s) }
- * @property {any} lighter - { prop (with `tip`: { quat, amount 0..1 }), lidPart, flame, open, openFor (s), burning, leaning, touching (the lantern's fuse), flip (which way round it leans in), heat (s of that), lid (0..1) }
+ * @property {any} lighter - { prop (with `tip`: { quat, amount 0..1 }), lidPart, flame, open, openFor (s), burning, leaning, at (what it was last drawn to: `PLACES`, physics/fire.js), touching (the fuse or ring), flip (which way round it leans in), heat (s of that), lid (0..1) }
  * @property {any} compass - { prop, lidPart, needle, open, lid (0..1), heading (of the dial's N, clockwise from north), points (where the needle points, likewise), speed (rad/s) }
  * @property {any} notebook - { prop, pages (the ink of all 40, null while there is none: interaction/ink.js), inked (a count for each, up with its ink), places (where the pen is on each pair of pages) and scribbles (those on it, by pair too; both as in interaction/scribbleLines.js), drawing (in draw mode), spread (0..19, the pages lying open), reading, ready (s it has been right in), up, lid (0..1), turning: [{ k (the sheet between spreads k and k+1), t (0 right .. 1 left), v, goal, held, bend, skew }], shift (lines, where it is in the view), and its parts }
  * @property {any} pen - { prop, tip (where its point is on the open book, in dots; null at rest in the cell), stroke (the one being made: interaction/writing.js), trail (the lines on the writing pad), scribble (its dots on the open book, until it is done), due (ms: then it is), rev (up with anything seen of it), spread (it was last on), drawn (px, this frame), up (0..1, on the page), point (lines from the middle of the book), side (its hand), noise (0..1) }
@@ -31,6 +32,7 @@ export var worldState = {
   figure: null,
   lantern: null,
   lighter: null,
+  stove: null,
   oilBottle: null,
   compass: null,
   notebook: null,

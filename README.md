@@ -15,6 +15,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap a held item: release that hand
 - Tap the chair while holding it: sit down on it, at the table if it stands close to it and faces it. Move the stick to stand up
 - Tap the lit lantern while holding it: put it out
+- Turn the stove's red wheel: grab its rim and go round with two fingers, anticlockwise to open. Then hold the lighter to the ring; closing the wheel puts the fire out
 - Spread / pinch: pull in / push out
 - Swipe with two fingers together: move the held item in its grab mode (window-wipe at first / table-wipe / rotate)
 - Pull a small item to your hip and keep spreading: pocket it

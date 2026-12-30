@@ -18,10 +18,11 @@ try {
     const all = [];
     S.scene.traverse((o) => { if (o.isMesh) all.push(o); });
 
-    // Every shadow block rides on the boat or on one interactable.
+    // Every shadow block rides on the boat, on the swinging stove or on one interactable.
     const blocks = all.filter((o) => o.name === 'shadow block');
     out.boatBlocks = blocks.filter((o) => o.parent === S.boatRoot).length;
-    out.ownBlocks = blocks.filter((o) => o.parent !== S.boatRoot).map((o) => o.parent.children[0].userData.prop.name).sort();
+    out.ownBlocks = blocks.filter((o) => o.parent !== S.boatRoot && o.parent !== t.stove.group).map((o) => o.parent.children[0].userData.prop.name).sort();
+    out.stove = blocks.filter((o) => o.parent === t.stove.group).length;
     out.unseen = blocks.every((o) => o.layers.mask === SHADOW_ONLY);
     // What still casts for itself on the boat: only the flag, or hidden parts.
     out.loose = all.filter((o) => top(o) === S.boatRoot && (o.layers.mask & 5) && o.name !== 'shadow block' &&
@@ -32,7 +33,7 @@ try {
 
     // Merged parts never move against what carries their shadow, however they are used.
     const merged = all.filter((o) => o.layers.mask === NO_SHADOW && o.name !== 'shadow block' &&
-      (top(o) === S.boatRoot || o.userData.prop));
+      (top(o) === S.boatRoot || top(o) === t.stove.group || o.userData.prop));
     out.merged = merged.length;
     const place = (o) => {
       const base = top(o); base.updateMatrixWorld(true);
@@ -84,7 +85,8 @@ try {
   assert.deepEqual(errors, []);
 
   assert.deepEqual(r.ownBlocks, ['bottom drawer', 'bucket', 'cabin door', 'can', 'chair', 'compass', 'crate', 'fore hatch', 'lantern', 'lighter',
-    'middle drawer', 'mug', 'notebook', 'oil bottle', 'pen', 'top drawer', 'wrench']);
+    'middle drawer', 'mug', 'notebook', 'oil bottle', 'pen', 'stove wheel', 'top drawer', 'wrench']);
+  assert.equal(r.stove, 1);
   assert.ok(r.unseen && r.boatBlocks > 3 && r.boatBlocks < 40, `boat blocks ${r.boatBlocks}`);
   assert.equal(r.loose, 0, 'every fixed part shares the merged shadow');
   assert.ok(r.flag > 0 && r.pillow, 'the waving flag and bending pillow keep their own shadow');

@@ -31,6 +31,7 @@ import {
 import {
   notifyJointSlam,
   notifyCompassLid,
+  notifyBurnerCatch,
   notifyLighterClick,
   notifyMagnetClick,
   notifyMagnetRattle,
@@ -58,6 +59,7 @@ export {
   notifyDeckPropLanding,
   notifyJointSlam,
   notifyCompassLid,
+  notifyBurnerCatch,
   notifyLighterClick,
   notifyMagnetClick,
   notifyMagnetRattle,
@@ -192,6 +194,7 @@ export function getAudioSnapshot() {
         wrench: imp.counts.wrench,
         thump: imp.counts.thump,
         lighter: imp.counts.lighter,
+        burner: imp.counts.burner,
         glass: imp.counts.glass,
         window: imp.counts.window,
         doorSlam: imp.counts.doorSlam,

@@ -62,6 +62,7 @@ export function handDrift(hold) {
   // Two hands carry centred: no hip drift for a
   // pair, however close it is pulled in.
   if (hold.pairPartner) return { lat: 0, vert: 0 };
+  if (hold.prop.tuning && hold.prop.tuning.takenInPlace) return { lat: 0, vert: 0 };
   // A drawer goes nowhere near the hip.
   if (hold.prop.kind === "constrained" && slides(hold.prop)) return { lat: 0, vert: 0 };
   if (hold.prop.kind === "constrained") {
@@ -147,6 +148,18 @@ export function handAim(hold) {
     target.add(offset);
   }
   return target;
+}
+
+/** Start a hold with the hand just where it took the thing, not on the middle of the view: what turns at a touch, like a
+ * wheel, would else be off at once. `tuning.takenInPlace`; it then keeps clear of the hip too. */
+export function aimAtPoint(hold, point) {
+  var tilt = cameraTiltQuat(), look = lookDir(), to = point.clone().sub(eyePos());
+  var right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)).applyQuaternion(tilt);
+  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(tilt);
+  to.applyMatrix3(new THREE.Matrix3().set(look.x, right.x, up.x, look.y, right.y, up.y, look.z, right.z, up.z).invert());
+  hold.depth = hold.depthTarget = hold.depthSamples[0].d = to.x;
+  hold.offsetLat = to.y;
+  hold.offsetVert = to.z;
 }
 
 /* ----- The place ----- */

@@ -52,6 +52,26 @@ export function dialTexture() {
     g.beginPath(); g.moveTo(26, 18); g.lineTo(26, 4); g.lineTo(38, 18); g.lineTo(38, 4); g.stroke();
   });
 }
+/** Black iron with rust coming through. */
+export function ironTexture() {
+  return canvasTexture(64, 64, function (g, w, h) {
+    g.fillStyle = "#3a3e42"; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 150; i++) {
+      g.fillStyle = ["rgba(20,22,25,0.45)", "rgba(96,104,108,0.28)", "rgba(122,62,34,0.4)"][i % 5 === 4 ? 2 : i % 2];
+      g.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), 1 + Math.random() * 6, 1 + Math.random() * 3);
+    }
+  });
+}
+/** A maker's plate of worn brass. */
+export function plateTexture(lines) {
+  return canvasTexture(80, 48, function (g, w, h) {
+    g.fillStyle = "#6b5226"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#b8934c"; g.fillRect(2, 2, w - 4, h - 4);
+    g.fillStyle = "#2f2412"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "700 13px Arial, sans-serif";
+    lines.forEach(function (line, i) { g.fillText(line, w / 2, h * (i + 0.75) / (lines.length + 0.5), w - 10); });
+  });
+}
 function nameTexture(text, sub) {
   return canvasTexture(256, 56, function (g, w, h) {
     g.fillStyle = "#20282a"; g.fillRect(0, 0, w, h);

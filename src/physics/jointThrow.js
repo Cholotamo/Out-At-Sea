@@ -23,7 +23,7 @@ import { releaseGrab } from "../interaction/grab.js";
 import { eyePos } from "../player/eyes.js";
 import { notifyJointSlam } from "../audio/index.js";
 import { boatLocalToWorldDir, boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
-import { jointAngle, jointOmega, slides } from "./jointForces.js";
+import { jointAnchor, jointAngle, jointAxis, jointOmega, slides } from "./jointForces.js";
 
 function grabPoint(item, local) {
   var t = item.body.translation(), r = item.body.rotation();
@@ -33,8 +33,7 @@ function grabPoint(item, local) {
 /** Way the grabbed point moves as the joint opens (unit), or null on the hinge line. */
 function tangentAt(item, point) {
   if (slides(item)) return boatLocalToWorldDir(item.joint.axis);
-  var tangent = boatLocalToWorldDir(item.joint.axis)
-    .cross(point.clone().sub(boatLocalToWorldPoint(item.joint.anchor)));
+  var tangent = jointAxis(item).cross(point.clone().sub(jointAnchor(item)));
   return tangent.length() > 0.001 ? tangent.normalize() : null;
 }
 
@@ -90,7 +89,7 @@ function touchedByProp(item) {
 function isBlocked(item, push) {
   var angle = jointAngle(item), limits = item.joint.limits, near = stopBand(item);
   var atStop = push.sign > 0 ? angle > limits[1] - near : angle < limits[0] + near;
-  return !atStop && pushWouldMove(item, push) && touchedByProp(item);
+  return !atStop && !item.joint.turns && pushWouldMove(item, push) && touchedByProp(item);
 }
 
 function endThrow(item, thrown) {
@@ -116,7 +115,7 @@ function endThrow(item, thrown) {
   if (item.throwBlocked) notifyJointSlam(item, "close", 1.0, at.x, at.z);
   if (!holding) return;
   // The hand stops with it, so repeated tries do not walk the item along.
-  var bav = boatState.angVel;
+  var bav = item.mount ? item.mount.body.angvel() : boatState.angVel;
   item.body.setAngvel({ x: bav.x, y: bav.y, z: bav.z }, true);
   if (slides(item)) item.body.setLinvel(boatPointVelocityWorld(item.body.translation()), true);
   // The hand comes back to the handle, or the outflung reach would strain the

@@ -1,9 +1,9 @@
 # Sounds
 
-All 74 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 77 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (71 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`).
+- All other folders (74 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -82,6 +82,14 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
 | `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
+
+## galley/
+
+| File | Event | Type | Notes |
+| --- | --- | --- | --- |
+| `valve_wheel_loop.mp3` | The stove's red wheel turning | loop, 5.6 s | `continuous.js`: louder and a little higher the faster it turns. Cut from freesound.org 559470 (CC0), 3.2 to 8.8 s, past its one knock. |
+| `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `impacts.js` (`notifyBurnerCatch`). Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
+| `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. |
 
 ## water/
 

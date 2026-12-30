@@ -30,7 +30,10 @@ export function defineConstrained(name, presetName, group, cfg) {
     throwPush: null,          // a throw under way (physics/jointThrow.js)
     throwBlocked: false,      // the last throw was held by a loose object
     joint: { type: preset.jointType, axis: cfg.axis,
-             anchor: cfg.anchor, limits: cfg.limits },
+             anchor: cfg.anchor, limits: cfg.limits,
+             turns: cfg.turns || null },   // goes round further than half a turn (physics/jointForces.js)
+    mount: cfg.mount || null,              // what it is hinged to, if not the boat: { body }
+    woundTo: 0,
     latch: cfg.latch || null,
     // Hold class, same vocabulary as free props:
     // the fore hatch is "two-handed" exactly like

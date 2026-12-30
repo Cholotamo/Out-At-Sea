@@ -13,6 +13,7 @@
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW, LAYER_SHADOW_ONLY } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
+import { worldState } from "../state/world.js";
 import { allInteractables } from "../world/interactables.js";
 
 /** Block size (m): small enough that a lantern side can skip what it does not face. */
@@ -28,6 +29,7 @@ function fixedCasters(root, out) {
 /** Run once, after everything is built and the grab occluders are listed. */
 export function mergeShadowCasters() {
   merge(sceneState.boatRoot);
+  merge(worldState.stove.group);
   allInteractables().forEach(function (item) { if (!(item.tuning && item.tuning.floppy)) merge(item.group); });
 }
 

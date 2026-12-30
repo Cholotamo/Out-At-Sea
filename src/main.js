@@ -22,6 +22,7 @@ import {
 } from "./world/superstructure.js";
 import { updateLightShafts } from "./world/lightShafts.js";
 import { buildDrawers } from "./world/drawers.js";
+import { buildStove } from "./world/stove.js";
 import { buildInteractables } from "./world/interactables.js";
 import { buildProps } from "./world/props.js";
 import { buildFigure } from "./world/figure.js";
@@ -35,6 +36,7 @@ import { updateHandDepth, updateHeldTargetVelocity } from "./physics/handPhysics
 import { updateLampLight, watchFrameTime } from "./render/lampLight.js";
 import { updateReading } from "./interaction/reading.js";
 import { updatePen } from "./interaction/penOnPage.js";
+import { updateStoveFire } from "./render/stoveFire.js";
 import { updateOilStream } from "./render/oilStream.js";
 import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
@@ -91,6 +93,7 @@ function animate() {
     updateLightShafts();
     updateLampLight();
     updateLighterFlame();
+    updateStoveFire(dt);
     updateOilStream();
     poseCompass();
     if (characterScreen()) {
@@ -125,6 +128,7 @@ function boot() {
   buildDeckGear();
   buildInteractables();
   buildDrawers();
+  buildStove();
   buildProps();
   buildFigure();
   buildFenders();

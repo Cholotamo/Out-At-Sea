@@ -11,6 +11,7 @@
  *   - `oil_pouring.mp3`           the oil bottle filling the lantern
  *   - `pen_writing.mp3`           the pen on the page: its strokes cut out and made a drag bed too
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
+ *   - `valve_wheel_loop.mp3`, `burner_loop.mp3`   the stove's wheel turning, and its fire
  *
  * The dragging files are single scrapes, never looped directly: each material's
  * three are blended into one steady drag bed at load (`audio/dragBed.js`).
@@ -38,9 +39,18 @@ import glassRollingUrl from "../assets/sounds/props/glass_rolling.mp3";
 import oilPouringUrl from "../assets/sounds/props/oil_pouring.mp3";
 import penWritingUrl from "../assets/sounds/player/pen_writing.mp3";
 import doorHingeCreakUrl from "../assets/sounds/door-hatch/door_hinge_creak.mp3";
+import valveWheelUrl from "../assets/sounds/galley/valve_wheel_loop.mp3";
+import burnerUrl from "../assets/sounds/galley/burner_loop.mp3";
 
 import {
   BUCKET_ROLL_RADIUS,
+  BURNER_GAIN,
+  BURNER_RATE_LOW,
+  VALVE_GAIN,
+  VALVE_MAX_OMEGA,
+  VALVE_MIN_OMEGA,
+  VALVE_RATE_MAX,
+  VALVE_RATE_MIN,
   DRAG_GLASS_MUL,
   GLASS_ROLL_TICK_RAD,
   POUR_GAIN,
@@ -181,6 +191,18 @@ var GROUPS = {
   hinge: {
     keys: ["cont_door_hinge"],
     urls: [doorHingeCreakUrl],
+    trims: [1.0]
+  },
+  valve: {
+    keys: ["cont_valve"],
+    urls: [valveWheelUrl],
+    xfade: 0.3,
+    trims: [1.0]
+  },
+  burner: {
+    keys: ["cont_burner"],
+    urls: [burnerUrl],
+    xfade: 1,
     trims: [1.0]
   }
 };
@@ -575,6 +597,13 @@ export function updateContinuous(dt) {
         dt, DRAG_DRAWER_HIGHPASS_HZ)) activeLabels.push("drawer");
       continue;
     }
+    if (item.preset === "valve") {
+      var vt = clamp01((omegaAbs - VALVE_MIN_OMEGA) / (VALVE_MAX_OMEGA - VALVE_MIN_OMEGA));
+      var vg = omegaAbs >= VALVE_MIN_OMEGA ? VALVE_GAIN * (0.25 + 0.75 * Math.pow(vt, 0.7)) : 0;
+      if (driveVoice("valve:" + item.name, "valve", vg, lerp(VALVE_RATE_MIN, VALVE_RATE_MAX, vt),
+        computeContinuousSpatial(jx, jz, false, item.joint.anchor.y), dt)) activeLabels.push("valve");
+      continue;
+    }
     var isDoor = item.name === "cabin door";
     var isHatch = item.name === "fore hatch";
     var maxW = isHatch ? HINGE_HATCH_MAX_OMEGA : HINGE_DOOR_MAX_OMEGA;
@@ -590,6 +619,11 @@ export function updateContinuous(dt) {
       activeLabels.push(isHatch ? "hatch" : "door");
     }
   }
+
+  // 3. The stove's fire.
+  var stove = worldState.stove, hub = stove.wheel.joint.anchor;
+  if (driveVoice("burner", "burner", BURNER_GAIN * stove.glow, stove.glow < 1 ? BURNER_RATE_LOW : 1,
+    computeContinuousSpatial(hub.x, hub.z, false, hub.y), dt)) activeLabels.push("burner");
 
   audioState.continuous.activeCount = activeLabels.length;
   audioState.continuous.activeSummary = activeLabels.join(",");

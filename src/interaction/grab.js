@@ -47,6 +47,7 @@ import {
   setActiveHand,
   syncPairFrom
 } from "./handHelpers.js";
+import { aimAtPoint } from "./handPlace.js";
 import { backInHand } from "./pocket.js";
 import { leadWithMiddle, leadWithNearest, partsOf } from "../physics/floppy.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
@@ -60,6 +61,7 @@ export function buildGrabOccluders() {
   sceneState.boatRoot.traverse(function (o) {
     if (o.isMesh && o.parent !== sceneState.flagGroup && !o.userData.intangible) worldState.grabOccluders.push(o);
   });
+  worldState.stove.group.traverse(function (o) { if (o.isMesh && !o.userData.intangible) worldState.grabOccluders.push(o); });
 }
 
 // Floor reach eligibility for one tapped point (see the
@@ -288,6 +290,11 @@ export function grabProp(pick, mode, preferredSide) {
     .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
   if (prop.tuning.grabAt) {
     local.copy(prop.tuning.grabAt);   // the lantern: by the handle, wherever it was tapped
+  } else if (prop.tuning.rim) {
+    // A wheel: by its rim, whichever part of it was tapped.
+    var fromHub = Math.hypot(local.y, local.z);
+    if (fromHub < 0.005) local.set(0, prop.tuning.rim, 0);
+    else local.set(0, local.y * prop.tuning.rim / fromHub, local.z * prop.tuning.rim / fromHub);
   } else if (prop.grip) {
     // Gripped tool: the hand takes the handle, not
     // wherever the tap landed. A tap along the
@@ -313,6 +320,9 @@ export function grabProp(pick, mode, preferredSide) {
     Math.max(holdMinDepth(prop), pick.dist) : targetDepth;
   var hold = makeHold(prop, local, mode, side, initDepth, quat, targetDepth);
   hold.reach = pick.dist;
+  if (prop.tuning.takenInPlace) {
+    aimAtPoint(hold, local.clone().applyQuaternion(quat).add(new THREE.Vector3(t.x, t.y, t.z)));
+  }
   handState.hands[side] = hold;
   handState.activeHand = side;   // the hand that just grabbed is active
   prop.sleepTimer = 0;

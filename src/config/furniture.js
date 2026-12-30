@@ -18,17 +18,20 @@ var F = CABIN_FLOOR_Y, W = CABIN_X, FORE = CABIN_Z_FORE, AFT = CABIN_Z_AFT;
 /* ================= Footprints (x0, x1, z0, z1) =================
    Also the player's walking blockers. */
 export var BUNK = { x0: 1.26, x1: W, z0: FORE, z1: FORE + 2.0 };
-export var COUNTER = { x0: -W, x1: -1.49, z0: FORE, z1: FORE + 1.8 };
 export var CASING = { x0: -W + 0.01, x1: -0.84, z0: 0.5, z1: 1.45 };
+/** The stove (config/stove.js) hangs between the counter and the casing, over a low base. */
+export var STOVE_BAY = { x0: -W, x1: -1.44, z0: CASING.z0 - 0.7, z1: CASING.z0 };
+export var COUNTER = { x0: -W, x1: -1.49, z0: FORE, z1: STOVE_BAY.z0 };
 export var TABLE = { x0: 0.45, x1: 1.15, z0: -0.15, z1: 0.95 };
 export var SHELF = { x0: -W, x1: -1.74, z0: 1.45, z1: 3.1 };
 export var DRAWERS = { x0: 1.52, x1: W, z0: AFT - 1.03, z1: AFT };
-export var FURNITURE_FOOTPRINTS = [BUNK, COUNTER, CASING, TABLE, SHELF, DRAWERS];
+export var FURNITURE_FOOTPRINTS = [BUNK, COUNTER, STOVE_BAY, CASING, TABLE, SHELF, DRAWERS];
 
 /* ================= Heights ================= */
 export var BUNK_BASE_Y = F + 0.60;
 export var BUNK_TOP_Y = F + 0.75;        // high enough to reach the wall side
 export var COUNTER_TOP_Y = F + 0.85;
+export var STOVE_BASE_Y = F + 0.36;
 export var TABLE_TOP_Y = F + 0.75;
 export var SHELF_LEVELS_Y = [F + 0.12, F + 0.62, F + 1.15];   // clear of the porthole above
 export var DRAWERS_TOP_Y = F + 0.90;
@@ -95,6 +98,9 @@ solid(BUNK.x0, BUNK.x1, BUNK_BASE_Y, BUNK_TOP_Y + LEEBOARD_H,
 solid(COUNTER.x0, COUNTER.x1 - 0.03, F, COUNTER_TOP_Y - 0.04, COUNTER.z0, COUNTER.z1 - 0.03, "cupboardMat");
 solid(COUNTER.x0, COUNTER.x1, COUNTER_TOP_Y - 0.045, COUNTER_TOP_Y, COUNTER.z0, COUNTER.z1, "tableTopMat");
 fiddles(COUNTER, COUNTER_TOP_Y, ["x1", "z1"]);
+// The base under the stove.
+solid(STOVE_BAY.x0, COUNTER.x1 - 0.03, F, STOVE_BASE_Y - 0.03, STOVE_BAY.z0, STOVE_BAY.z1, "furnitureMat");
+solid(STOVE_BAY.x0, COUNTER.x1, STOVE_BASE_Y - 0.035, STOVE_BASE_Y, STOVE_BAY.z0, STOVE_BAY.z1, "tableTopMat");
 
 // Funnel casing: floor to ceiling round the pipe from the engine below.
 solid(CASING.x0, CASING.x1, F, CABIN_CEILING_Y + 0.01, CASING.z0, CASING.z1, "casingMat", "metal");

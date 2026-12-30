@@ -75,7 +75,7 @@ How the lighter, the bottle and the hook draw things together: [special-interact
   The lighter alone is drawn to
   one place, the fuse: a pale wick on the tank's shoulder. It leans in there, lid behind the
   flame where it can. Being near, or touching the lantern elsewhere, does not light it
-  (2026-12-26; a slighter pull, and any part of the base, were tried first). Only a dark lantern opens it, only in the
+  (2026-12-26; a slighter pull, and any part of the base, were tried first). Only a dark lantern, or the unlit stove ([galley-design.md](galley-design.md)), opens it, only in the
   hand; it stays open beside the one it lit until taken away or let go.
   - Its only sound is its click. The lantern catching or going out is silent.
     Knocked, it clinks like the compass, a small metal clank pitched up.

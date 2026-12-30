@@ -121,13 +121,13 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(before.audio.decodedCount, 0, `${label}: buffers should not decode before start`);
   assert.equal(before.hasDebugPanel, false, `${label}: #audioDebug must not render without ?audioDebug=1`);
 
-  // 2. Start via real #startBtn click and wait for all 67 MP3 buffers to decode.
+  // 2. Start via real #startBtn click and wait for all 70 MP3 buffers to decode.
   await page.click('#startBtn');
   await page.waitForFunction(
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 67;
+        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 70;
     },
     null,
     { timeout: 25000 }
@@ -135,7 +135,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
 
   const afterStart = await page.evaluate(() => window.__littleTugTest.getAudioState());
   assert.equal(afterStart.started, true, `${label}: audio started after #startBtn`);
-  assert.equal(afterStart.decodedCount, 67, `${label}: expected 67 decoded buffers`);
+  assert.equal(afterStart.decodedCount, 70, `${label}: expected 70 decoded buffers`);
   assert.equal(afterStart.decodeErrors, 0, `${label}: expected 0 decode errors`);
 
   await takeOver(page);
@@ -831,7 +831,7 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   assert.equal(errorBoxState?.hidden, true, `${label}: #errorBox visible: ${errorBoxState?.text}`);
 
   await context.close();
-  console.log(`[PASS] ${label} (decoded=67, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
+  console.log(`[PASS] ${label} (decoded=70, dropEvent=ok, contDragRollHinge=ok, stepsRustleLatch=ok, bedSwing=${beds.map((b) => b.swing.toFixed(1)).join('/')}dB, crossDoorLP=${Math.round(batchB.crossDeck.lastCutoffHz)}Hz, shutLP=${Math.round(res.cabinShut.outdoorCutoffHz)}Hz)`);
 }
 
 async function runDebugPanelTest(browser, url) {
@@ -859,7 +859,7 @@ async function runDebugPanelTest(browser, url) {
     () => {
       const a = window.__littleTugTest.getAudioState();
       return a.buffersReady && a.boatBuffersReady && a.impactBuffersReady &&
-        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 67;
+        a.continuousBuffersReady && a.playerBuffersReady && a.gullBuffersReady && a.decodedCount === 70;
     },
     null,
     { timeout: 25000 }
@@ -914,7 +914,7 @@ async function runDebugPanelTest(browser, url) {
   assert.deepEqual(pageErrors, [], `audioDebug pageErrors: ${pageErrors.join('; ')}`);
   assert.deepEqual(consoleErrors, [], `audioDebug consoleErrors: ${consoleErrors.join('; ')}`);
   await context.close();
-  console.log('[PASS] ?audioDebug=1 tuner panel (67/67 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
+  console.log('[PASS] ?audioDebug=1 tuner panel (70/70 decoded, sliders incl. Impacts & Drag/Roll + WEAK/STRONG/KNOCK buttons, 0 errors)');
 }
 
 // Cues and gulls: what an event can do to the ambient sounds, and that it is heard at the speakers.

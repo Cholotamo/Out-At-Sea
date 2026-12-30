@@ -1,7 +1,7 @@
 # The galley
 
-The stove, water, and what is cooked. Agreed 2026-12-30. **Nothing here is built yet**; the hot drink (versions 1 to 3 below) is settled in
-detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
+The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (v0.41.0, not yet tried on the phone). The hot drink (versions 1 to 3
+below) is settled in detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
 
@@ -23,9 +23,9 @@ detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). 
   galley is one piece. The porthole stays clear.
 - After the user's picture, in real shapes: black iron body, brass rail round the top, one burner ring, red wheel on the front, brass
   cradle, elbowed flue, copper fuel pipe. Rust and the "SHIPMATE No 2 DIESEL" plate are painted on. No oven and no oven door, no second ring.
-- **It swings** on real pivots, at its front and back, so it stays level as the boat rolls side to side. Heavily damped, with little travel. Shoves, heavy
-  pots and hauling on the wheel rock it; a full kettle never slides off by itself.
-- **Wheel:** taken at the rim and carried round by the hand, most easily with the window wipe. About one turn from shut to open. Off, low and high, in
+- **It swings** on pivots at its two sides, as in the picture, so it stays level as the boat rolls side to side. Heavily damped, with little travel. Shoves, heavy
+  pots and hauling on the wheel rock it; a full kettle never slides off by itself. Why the pivots are not a joint: `physics/stove.js`. It cannot be taken hold of.
+- **Wheel:** taken at the rim, right where it is touched, and carried round by the hand, most easily with the window wipe. Anticlockwise opens. About one turn from shut to open. Off, low and high, in
   hard steps. Diesel never runs out.
 - **Lighting:** the lighter is drawn to one spot on the edge of the ring, always while it is not burning, and lights it in about a second if the fuel is on. A kettle in
   the way keeps the lighter out only by being there. A lighting hole on the front was turned down. It starts unlit; shutting the wheel puts it out.
@@ -33,7 +33,7 @@ detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). 
 - **Fire:** looks like the lighter's flame: flat shapes, dotted halo, dotted bands of warm tint close by. No shadows. A little smoke from the funnel.
   It never hurts you, and only food burns.
 - One fire, so one pot, pan or kettle cooks at a time. The rest of the top is plain iron to put things down on.
-- A slight magnet centres what is set down on the ring, only while it is in the hand. It is on the fire or it is not.
+- *Not built yet, comes with the kettle:* a slight magnet centres what is set down on the ring, only while it is in the hand. It is on the fire or it is not.
 
 ## Water
 
@@ -59,10 +59,9 @@ detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). 
 
 ## Sounds
 
-From the user, freesound.org, all CC0 (checked 2026-12-30). Measured, not heard, by an agent:
+Those in the game are in the sounds README. Still to be cut, from the user, freesound.org, both CC0 (checked 2026-12-30), measured, not heard, by an agent:
 
 | Clip | What to cut |
 | --- | --- |
 | 264475 kettle whistle, aglinder | sputters 27 to 53 s, whistles steadily 54 to 60 s, dies away 60.5 to 66 s |
 | 519123 boiling water, LilMati | steady 6 to 28 s, then slowly fades; a click near 75.5 s |
-| 611001 burning stove, door closed, crowcountingman | even for all 27 s, small clicks at 24 and 26 s. Nearly all of it is one narrow band near 3 kHz, so it may be a hiss and not a rumble |

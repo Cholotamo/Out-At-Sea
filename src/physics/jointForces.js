@@ -15,6 +15,21 @@ import {
 } from "./boatPhysics.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 
+/** Which way its joint points and where it is, now, in the world. A hinge is on the boat, or on what it is mounted on:
+    the stove, for its wheel. Only then do the rest of its numbers go by that instead of the boat. */
+export function jointAxis(item) {
+  return item.mount ? item.joint.axis.clone().applyQuaternion(quatOf(item.mount.body)) : boatLocalToWorldDir(item.joint.axis);
+}
+export function jointAnchor(item) {
+  if (!item.mount) return boatLocalToWorldPoint(item.joint.anchor);
+  var at = item.mount.body.translation();
+  return item.joint.anchor.clone().sub(item.mount.at).applyQuaternion(quatOf(item.mount.body)).add(new THREE.Vector3(at.x, at.y, at.z));
+}
+function quatOf(body) {
+  var r = body.rotation();
+  return new THREE.Quaternion(r.x, r.y, r.z, r.w);
+}
+
 /** On a slide (a drawer), not a hinge. */
 export function slides(item) { return item.joint.type === "prismatic"; }
 
@@ -25,11 +40,13 @@ export function jointAngle(item) {
     return new THREE.Vector3(at.x, at.y, at.z).sub(shut).dot(boatLocalToWorldDir(item.joint.axis));
   }
   var q = item.body.rotation(), axis = item.joint.axis;
-  var qRel = activeBoatQuat().clone().invert()
+  var qRel = (item.mount ? quatOf(item.mount.body) : activeBoatQuat().clone()).invert()
     .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
   if (qRel.w < 0) qRel.set(-qRel.x, -qRel.y, -qRel.z, -qRel.w);
-  return 2 * Math.atan2(
+  var angle = 2 * Math.atan2(
     qRel.x * axis.x + qRel.y * axis.y + qRel.z * axis.z, qRel.w);
+  // Round further than half a turn: counted on from where it was at the last step.
+  return item.joint.turns ? item.woundTo + Math.atan2(Math.sin(angle - item.woundTo), Math.cos(angle - item.woundTo)) : angle;
 }
 /** How fast it opens: rad/s on a hinge, m/s on a slide. */
 export function jointOmega(item) {
@@ -38,15 +55,15 @@ export function jointOmega(item) {
     var out = boatLocalToWorldDir(item.joint.axis);
     return (lv.x - bv.x) * out.x + (lv.y - bv.y) * out.y + (lv.z - bv.z) * out.z;
   }
-  var av = item.body.angvel(), bav = boatState.angVel;
-  var axisW = boatLocalToWorldDir(item.joint.axis);
+  var av = item.body.angvel(), bav = item.mount ? item.mount.body.angvel() : boatState.angVel;
+  var axisW = jointAxis(item);
   return (av.x - bav.x) * axisW.x +
     (av.y - bav.y) * axisW.y +
     (av.z - bav.z) * axisW.z;
 }
 /** Push along the way it opens: a torque on a hinge, a force on a slide. */
 export function addJointEffort(item, effort) {
-  var out = boatLocalToWorldDir(item.joint.axis).multiplyScalar(effort);
+  var out = jointAxis(item).multiplyScalar(effort);
   if (slides(item)) item.body.addForce(out, true);
   else item.body.addTorque(out, true);
 }
@@ -60,6 +77,14 @@ function slideFriction(item, omega, effort) {
   var stop = -(m * omega / PHYS_DT + pull + effort);
   return Math.max(-item.jointFriction, Math.min(item.jointFriction, stop));
 }
+/* The same on what turns freely round, with the stop at either end, which is a spring: the solver's own stops only work
+   to half a turn. */
+function turnFriction(item, theta, omega, effort) {
+  var T = item.joint.turns, past = theta - Math.max(item.joint.limits[0], Math.min(item.joint.limits[1], theta));
+  if (past) effort -= T.stop * past + T.damping * omega;
+  var still = -(T.inertia * omega / PHYS_DT + effort);
+  return effort + Math.max(-item.jointFriction, Math.min(item.jointFriction, still));
+}
 export function applyJointForces(item) {
   var body = item.body;
   if (!body) return;
@@ -69,9 +94,10 @@ export function applyJointForces(item) {
     body.resetForces(true);
     body.resetTorques(true);
   }
-  var theta = jointAngle(item);
+  var theta = item.woundTo = jointAngle(item);
   var omega = jointOmega(item);
   var torque = -item.jointDamping * omega;
+  if (item.joint.turns) { addJointEffort(item, turnFriction(item, theta, omega, torque)); return; }
   if (!slides(item) && Math.abs(omega) > 0.02) {
     torque -= item.jointFriction * Math.sign(omega);
   }

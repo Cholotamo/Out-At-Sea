@@ -4,7 +4,7 @@
  * shelf, the drawer unit's case) and adds its walking blockers. Solid boxes come from
  * `config/furniture.js`; `physics/world.js` builds prop colliders from the same
  * list. Everything sharing a material is merged into one mesh. The chair
- * is a loose prop (`world/props.js`); the drawers are `world/drawers.js`.
+ * is a loose prop (`world/props.js`); the drawers are `world/drawers.js`, the stove `world/stove.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -52,7 +52,7 @@ export function buildFurniture() {
 
   var toe = CABIN_FLOOR_Y + 0.07;
   fronts(BUNK.x0, -1, BUNK.z0, BUNK.z1, 3, toe, BUNK_BASE_Y, 1, "cabinTrimMat", true);
-  fronts(COUNTER.x1 - 0.03, 1, COUNTER.z0, COUNTER.z1 - 0.03, 3, toe, COUNTER_TOP_Y - 0.045, 1,
+  fronts(COUNTER.x1 - 0.03, 1, COUNTER.z0, COUNTER.z1 - 0.03, 4, toe, COUNTER_TOP_Y - 0.045, 1,
     "cupboardFrontMat", true);
 
   // Riveted bands round the casing, and an inspection plate facing the room.

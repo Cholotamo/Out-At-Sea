@@ -196,6 +196,7 @@ export function installTestHook() {
       magnets: worldState.magnets,
       lantern: worldState.lantern,
       lighter: worldState.lighter,
+      stove: worldState.stove,
       oilBottle: worldState.oilBottle,
       compass: worldState.compass,
       notebook: worldState.notebook, pen: worldState.pen, emptyNotebook: emptyNotebook, hasInk: hasInk,

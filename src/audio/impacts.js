@@ -29,6 +29,7 @@ import glassTink03Url from "../assets/sounds/props/glass_tink_03.mp3";
 import windowTink01Url from "../assets/sounds/props/window_tink_01.mp3";
 import windowTink02Url from "../assets/sounds/props/window_tink_02.mp3";
 import windowTink03Url from "../assets/sounds/props/window_tink_03.mp3";
+import burnerCatchUrl from "../assets/sounds/galley/burner_catch.mp3";
 import lighterClick01Url from "../assets/sounds/props/lighter_click_01.mp3";
 import lighterClick02Url from "../assets/sounds/props/lighter_click_02.mp3";
 import lighterClick03Url from "../assets/sounds/props/lighter_click_03.mp3";
@@ -73,6 +74,7 @@ import {
   IMPACT_TIN_RATE,
   GLASS_ROLL_TICK_MUL,
   GLASS_TINK_GAIN,
+  BURNER_CATCH_GAIN,
   LIGHTER_CLICK_GAIN,
   WINDOW_HIT,
   WINDOW_TINK_GAIN,
@@ -167,6 +169,13 @@ var GROUPS = {
     trims: [1.0, 1.0, 1.0],
     gain: LIGHTER_CLICK_GAIN,
     counter: "lighter"
+  },
+  burner: {
+    keys: ["imp_burner_catch"],
+    urls: [burnerCatchUrl],
+    trims: [1.0],
+    gain: BURNER_CATCH_GAIN,
+    counter: "burner"
   },
   glass: {
     keys: ["imp_glass_1", "imp_glass_2", "imp_glass_3"],
@@ -583,6 +592,12 @@ export function notifyMagnetRattle(prop, shake, localX, localZ) {
 export function notifyLighterClick(strength, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("lighter", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "lighter" });
+}
+
+/** The stove's burner catching. */
+export function notifyBurnerCatch(localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("burner", 1, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "burner" });
 }
 
 /** The compass's lid: the lighter's click, pitched below it. */
