@@ -13,8 +13,9 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - It opens where it was left.
 - Out of the pocket it comes open too, as the compass does. (built so in v0.33.0)
 - Held lower it is carried like a tool, its cover tipped towards you.
-- **The hand has it by the spine,** low down, open and shut (2026-12-30; it was the lower right corner). Shut, that is the far side for the right
-  hand: looking up with something in the other hand, that arm goes across the chest for a quarter of a second as the book comes up. Seen in the shadow only; left so (2026-12-30).
+- **Each hand has it by its own side,** the left one by the left, the right one by the right, low down; as it opens the left hand goes
+  along with the left cover (2026-12-30). By the spine was tried in v0.40.0: shut, that is the far side for the right hand, whose arm
+  went across the chest. The chest turns towards the book, not towards that hand, or it is turned aside while writing.
 - **The view zooms in** (asked for 2026-12-28, v0.36.0). The book is small: to fill the view it was held 16 cm from the
   eyes, which had the body hold it in its face. Now it is 35 cm off, and in the same third of a second as it opens the
   view narrows from 72 to 33 degrees. The page looks the same; the room round it looks about 2.4 times nearer. With a wall

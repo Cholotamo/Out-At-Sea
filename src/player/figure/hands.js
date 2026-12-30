@@ -38,7 +38,7 @@ export function newHands() {
     tip: 0, crouch: 0, hips: 0, dir: new V(0, 0, -1), brace: { side: 1, by: 0 } };
 }
 
-/** The natural place for a hand near where it took hold (`tuning.handSpots`), else right there. */
+/** The natural place for a hand near where it took hold (`tuning.handSpots`), else right there; `tuning.handSpotOf(side, out)`: one that depends on the hand, and may move. With that goes `tuning.faceTo(out)`: what the chest turns to instead of the hand. */
 function chooseSpot(hand, hold, taken) {
   var best = null, bestD = P.spotNear;
   (hold.prop.tuning.handSpots || []).forEach(function (at) {
@@ -47,7 +47,9 @@ function chooseSpot(hand, hold, taken) {
   });
   hand.spotOf = best;
   hand.spot.copy(best || hold.local);
+  followSpot(hand, hold);
 }
+function followSpot(hand, hold) { if (hold.prop.tuning.handSpotOf) hold.prop.tuning.handSpotOf(hand.side, hand.spot); }
 /** The hand does something else from now on: it moves over from where it is. */
 export function changed(hand) {
   hand.t = 0;
@@ -89,7 +91,10 @@ export function findGrips(hands, shoulder, feet, dt) {
       gripOf(hand.spot, hold.prop, feet, _p).distanceTo(hand.at) * P.handPocketFar));
   });
   all.forEach(function (hand) {
+    if (hand.hold) followSpot(hand, hand.hold);
     hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V()) : null;
+    var faceTo = hand.hold && hand.hold.prop.tuning.faceTo;
+    hand.beside = faceTo ? gripOf(faceTo(_p), hand.hold.prop, feet, hand.beside || new V()).sub(hand.grip) : null;
   });
   // Something held in both hands may turn right round: the arms do not stay crossed.
   var r = all[0], l = all[1];
@@ -114,7 +119,7 @@ export function findGrips(hands, shoulder, feet, dt) {
     } else hand.goal = null;
   });
 }
-var _dir = new V();
+var _dir = new V(), _face = new V();
 export function throwDir(hand) { return _dir.copy(hand.thrown.dir).applyAxisAngle(UP, player.yaw); }
 
 /** Its head is where it will be this frame: what is held near the face goes along. */
@@ -130,7 +135,9 @@ export function leanToGrips(hands, shoulder, dt) {
     var to = _p.copy(hand.goal).sub(shoulder(hand.side)), far = Math.max(0, to.length() - P.armEasy);
     rise += to.y;
     // That shoulder comes forward, and the chest turns a little towards the thing.
-    var round = wrap(Math.atan2(-hand.goal.x, -hand.goal.z) - player.yaw);
+    var facing = _face.copy(hand.goal);
+    if (hand.beside) facing.add(hand.beside);   // a book, not the edge the hand has it by
+    var round = wrap(Math.atan2(-facing.x, -facing.z) - player.yaw);
     turn += hand.side * Math.min(P.shoulderTurn, far) + Math.max(-0.8, Math.min(0.8, round)) * P.turnTowards;
     want.add(to.setLength(Math.max(0, far - 0.15 * Math.min(1, far * 3))));
     count++; side += hand.side;

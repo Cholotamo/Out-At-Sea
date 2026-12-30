@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.40.0</div>
+      <div class="version" id="version">v0.40.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -23212,8 +23212,14 @@ three/build/three.module.js:
         outward: 0,
         roll: 0
       },
-      handSpots: [new THREE.Vector3(-0.2 * 0.3, 0, -0.14 / 2)],
-      // low on its spine, open and shut
+      // Each hand has it by its own side, low down; open, its left side is that of the left cover.
+      handSpotOf: function(side2, out) {
+        return out.set(-0.2 * 0.3, 0, side2 > 0 ? N.w * 0.4 : -0.14 * (0.4 + worldState.notebook.lid));
+      },
+      faceTo: function(out) {
+        return out.set(-0.2 * 0.3, 0, -0.14 / 2 * worldState.notebook.lid);
+      },
+      // its middle, open its spine
       gravityComp: 1,
       handForceMul: 1,
       torqueMul: 0.06,
@@ -25385,6 +25391,10 @@ three/build/three.module.js:
     });
     hand.spotOf = best;
     hand.spot.copy(best || hold.local);
+    followSpot(hand, hold);
+  }
+  function followSpot(hand, hold) {
+    if (hold.prop.tuning.handSpotOf) hold.prop.tuning.handSpotOf(hand.side, hand.spot);
   }
   function changed(hand) {
     hand.t = 0;
@@ -25425,7 +25435,10 @@ three/build/three.module.js:
       ));
     });
     all.forEach(function(hand) {
+      if (hand.hold) followSpot(hand, hand.hold);
       hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$7()) : null;
+      var faceTo = hand.hold && hand.hold.prop.tuning.faceTo;
+      hand.beside = faceTo ? gripOf(faceTo(_p$5), hand.hold.prop, feet, hand.beside || new V$7()).sub(hand.grip) : null;
     });
     var r = all[0], l = all[1];
     if (r.hold && r.hold.pairPartner && r.hold.pairPartner === l.hold) {
@@ -25452,7 +25465,7 @@ three/build/three.module.js:
       } else hand.goal = null;
     });
   }
-  var _dir = new V$7();
+  var _dir = new V$7(), _face = new V$7();
   function throwDir(hand) {
     return _dir.copy(hand.thrown.dir).applyAxisAngle(UP$5, player.yaw);
   }
@@ -25467,7 +25480,9 @@ three/build/three.module.js:
       if (!hand.goal) return;
       var to = _p$5.copy(hand.goal).sub(shoulder(hand.side)), far = Math.max(0, to.length() - PLAYER_FIGURE.armEasy);
       rise += to.y;
-      var round = wrap(Math.atan2(-hand.goal.x, -hand.goal.z) - player.yaw);
+      var facing2 = _face.copy(hand.goal);
+      if (hand.beside) facing2.add(hand.beside);
+      var round = wrap(Math.atan2(-facing2.x, -facing2.z) - player.yaw);
       turn2 += hand.side * Math.min(PLAYER_FIGURE.shoulderTurn, far) + Math.max(-0.8, Math.min(0.8, round)) * PLAYER_FIGURE.turnTowards;
       want.add(to.setLength(Math.max(0, far - 0.15 * Math.min(1, far * 3))));
       count++;

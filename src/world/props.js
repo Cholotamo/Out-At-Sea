@@ -220,7 +220,11 @@ function buildNotebook() {
     holdClass: "gripped-tool", minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.02, as: 0.6 },
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.6, servoKd: 0.06, servoCap: 3,
       headPitch: 0.6, pitchFollow: 0, outward: 0, roll: 0 },
-    handSpots: [new THREE.Vector3(-N.d * 0.3, 0, -N.w / 2)],   // low on its spine, open and shut
+    // Each hand has it by its own side, low down; open, its left side is that of the left cover.
+    handSpotOf: function (side, out) {
+      return out.set(-N.d * 0.3, 0, side > 0 ? N.w * 0.4 : -N.w * (0.4 + worldState.notebook.lid));
+    },
+    faceTo: function (out) { return out.set(-N.d * 0.3, 0, -N.w / 2 * worldState.notebook.lid); },   // its middle, open its spine
     gravityComp: 1, handForceMul: 1, torqueMul: 0.06, throwMul: 1.0,
     walkLoad: 0.01, heldAngDamp: 4,
     boundRadius: 0.14, releaseLinCap: 10, releaseAngCap: 12,
