@@ -60,6 +60,10 @@ Coffee and tea, all found on v0.50.2 (2026-12-30) and tested by `npm run test:dr
 | S29 Letting go of a tin as it tips | Its lid snaps shut in a frame | Fixed, v0.50.3 |
 | S30 Dry powder: into the pocket, or tipped over the bucket | Gone | Fixed, v0.50.3: not pocketed; falls where it falls |
 | S31 The tap overfills a mug with powder afloat | The powder never runs over | Fixed, v0.50.3 |
+| S32 Head right back, then a quick look down | 8 to 34 ml past the mouth | Fixed, v0.51.0: the mug waits for the lips |
+| S33 Turning fast while drinking | About 25 ml on the floor | Fixed, v0.51.0 |
+| S34 Cold coffee, or powder on cold water | Cannot be warmed | Fixed, v0.51.0: on the stove's ring |
+| S35 Half drunk and the rest thrown out; mostly spilled and the last sip drunk | Counts as nothing; as a whole one | Fixed, v0.51.0: by the amount |
 
 S1 to S24: "found" and "measured" below tell how it was on v0.32.0.
 

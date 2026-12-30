@@ -89,11 +89,13 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   The mug at the mouth is left alone, by the kettle too. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
   there, and refusing a second scoop.
 - **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.
+- **A mug warms on the stove's ring** like the kettle, about 20 s from cold: gone cold it steams again, and powder afloat dissolves. It never whistles.
 - **Drinking** (from v0.50.0) is no animation of its own. Pulled right in, the mug comes to the mouth and stays level there, handle to the hand's side, so that you see into it.
   Looking up leans it, and what runs over its lip is drunk: a little up is a sip, further up more, all the way back empties it. Looking level again stops it.
   Glancing up a little, walking, or looking up with the mug held out drinks nothing. Looking down at the feet, or with a compass or book up in the other hand, it comes away from the mouth.
+- At the mouth the mug never spills: it waits until its lip is at yours, however quickly you look or turn. Let go of, it does.
 - Plain water can be drunk too, and hot drinks do no harm.
-- **The player is silent**: no sip, swallow or breath. A finished drink is just an empty mug. How many coffees and teas were finished is counted, not shown.
+- **The player is silent**: no sip, swallow or breath. A finished drink is just an empty mug. Coffee and tea are counted by the amount drunk, a full mug's worth as one, whichever mug it came from; not shown.
 - Turned down: about five fixed sips that tilt the mug by themselves.
 - The mug starts on the counter, the two tins by the wall there until there are cupboards. The lighter stays in the top drawer.
 

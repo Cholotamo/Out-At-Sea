@@ -58,7 +58,7 @@ export function updateStoveFire(dt) {
   // Caught, it jumps up and settles.
   var jump = 1 + 0.9 * Math.exp(-stove.litFor * 6);
   // Under a kettle it spreads, and licks out all round its foot.
-  var under = worldState.kettle.onRing, wide = under ? B.spread : 1;
+  var under = worldState.vessels.some(function (v) { return v.onRing; }), wide = under ? B.spread : 1;
   fire.userData.flames.scale.set(wide, (stove.glow < 1 ? B.low : B.high) * jump * (1 + flick) * (under ? 0.75 : 1), wide);
   fire.userData.flames.rotation.y = still ? 0 : Math.floor(t * 7) * 0.7;   // hard steps, like the rest of it
   fire.userData.hot.uniforms.uEmissive.value.setRGB(0.85, 0.2, 0.05).multiplyScalar(stove.glow * (1 + flick));

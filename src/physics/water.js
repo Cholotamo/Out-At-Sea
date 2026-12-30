@@ -2,7 +2,7 @@
  * @module physics/water
  * The tap and the kettle, once per physics step. The lever turns the tap on; its stream falls into whatever stands under it
  * (`vessels.js`), and the kettle there lifts its lid (`kettleLid.js`). On the ring, over the fire, the kettle's water warms, boils,
- * steams and whistles, and off it cools. In the hand it is drawn a little to the middle of the ring.
+ * steams and whistles, and off it cools. A mug standing there warms just the same. In the hand it is drawn a little to the middle of the ring.
  * Settings: `config/water.js`. Drawn by `render/water.js`, heard by `audio/continuous.js`.
  */
 
@@ -25,6 +25,7 @@ import {
   WHISTLE_S
 } from "../config/water.js";
 import { RING } from "../config/stove.js";
+import { VESSELS } from "../config/vessels.js";
 import { physicsState } from "../state/physics.js";
 import { runtimeState } from "../state/runtime.js";
 import { worldState } from "../state/world.js";
@@ -60,17 +61,24 @@ function stepTap(tap) {
   tap.into = to.vessel;
 }
 
-function isOnRing(at, up) {
-  var foot = new THREE.Vector3().copy(at).addScaledVector(up, -KETTLE.h / 2);
+function isOnRing(v) {
+  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body));
+  var foot = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(up, -v.shape.foot);
   foot = boatWorldToLocalPoint(foot);
   return Math.hypot(foot.x - ON_RING.x, foot.z - ON_RING.z) < RING_NEAR && Math.abs(foot.y - ON_RING.y - RING.up) < RING_HIGH;
 }
 
+/** Kettle or mug on the ring: the more water, the longer. Returns how hot the fire under it is, 0 if it does nothing. */
+function warm(v, glow) {
+  var share = v.litres / VESSELS.kettle.litres, over = v.onRing && share > KETTLE_LEAST ? glow : 0;
+  v.onFire = !!over;
+  if (over) v.heat = Math.min(1, v.heat + PHYS_DT * over / (BOIL_S.dry + BOIL_S.water * share));
+  return over;
+}
+
 function stepHeat(kettle, glow) {
-  var wet = fullness(kettle) > KETTLE_LEAST, over = kettle.onRing && wet ? glow : 0;
-  kettle.onFire = !!over;
-  if (!wet) kettle.heat = 0;
-  else if (over) kettle.heat = Math.min(1, kettle.heat + PHYS_DT * over / (BOIL_S.dry + BOIL_S.water * fullness(kettle)));
+  var over = warm(kettle, glow);
+  if (fullness(kettle) <= KETTLE_LEAST) kettle.heat = 0;
   kettle.boiling = over > 0 && kettle.heat >= 1;
   var hot = Math.max(0, (kettle.heat - STEAM_FROM) / (1 - STEAM_FROM));
   kettle.steam = ease(kettle.steam, kettle.boiling ? 1 : 0.42 * hot, STEAM_S.up, STEAM_S.down);
@@ -97,7 +105,7 @@ function drawToRing(prop, hold, share) {
 /** Once per substep, after the hands' forces and before the step. */
 export function stepWater() {
   var tap = worldState.tap, kettle = worldState.kettle, prop = kettle.prop, hold = holdForProp(prop);
-  var at = prop.body.translation(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body));
+  var up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body));
   var toMug = stepKettlePour();
   if (hold) drawToRing(prop, hold, 1 - toMug);
   stepTap(tap);
@@ -105,6 +113,10 @@ export function stepWater() {
   noteKnocks();
   stepLid(kettle, hold, up);
   stepVessels();
-  kettle.onRing = isOnRing(at, up);
+  worldState.vessels.forEach(function (v) {
+    if (!v.shape.foot) return;
+    v.onRing = isOnRing(v);
+    if (runtimeState.started && v !== kettle) warm(v, worldState.stove.glow);
+  });
   if (runtimeState.started) stepHeat(kettle, worldState.stove.glow);
 }

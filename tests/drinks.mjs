@@ -5,7 +5,8 @@
  * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
  * The sound: one for each scoop, once it is falling, the same dry or wet; none while the tin only waits there.
  * Edge cases (docs/stress-cases.md, S26 on): a tin pulled across the mug or set down beside it; kettle and tin leave the mug at the mouth alone; the lid shuts
- * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water.
+ * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water; quick looks and turns
+ * spill nothing at the mouth; a mug warms on the stove's ring; what is drunk counts by the amount.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -138,6 +139,27 @@ try {
   assert.deepEqual(e.pockets, [true, false], 'no powder in the pocket');
   assert.ok(e.moved[0] === 0 && e.moved[1] === 1 && near(e.over, 0.8, 0.01), `powder goes where it falls ${JSON.stringify([e.moved, e.over])}`);
   console.log('[PASS] A tin passes by the mug, leaves it alone at the mouth, and no powder is lost on the way');
+
+  // 5c. Edge cases of drinking, and warming it up.
+  const c = await page.evaluate(() => {
+    const { t, step, stand, drop, place, hand, V } = window.game, P = t.player, M = t.vessels.find((v) => v.prop.name === 'mug'), D = t.drinks, out = {}, wet = () => t.puddles.reduce((a, p) => a + p.wet, 0);
+    const look = (to, by) => { while (Math.abs(to - P.pitch) > 1e-3) { P.pitch += Math.max(-by, Math.min(by, to - P.pitch)); step(1); } };
+    const up = (litres) => { drop(); t.puddles.forEach((p) => { p.wet = 0; }); Object.assign(D, { litres: 0, brewed: 0, finished: 0 }); stand(0.2, 3.2, 0, 0); const h = hand(M.prop, 0.5, 1); t.setLitres(M, litres); M.strength = 1; M.color = [0.1, 0.05, 0.02]; t.setHeldDepthTarget(0.2, h); step(90); return h; };
+    out.quick = [0.08, 0.25, 1.3].map((by) => { up(0.4); let most = 0; for (let i = 0; i < 3; i++) { look(1.3, by); step(20); most = Math.max(most, wet()); look(-0.3, by); step(20); most = Math.max(most, wet()); } return [most, M.litres + D.litres]; });
+    up(0.4); look(0.75, 0.03); step(60, () => { P.yaw += 0.12; }); out.turning = [wet(), M.litres + D.litres];
+    // Half of one, the rest poured away, and half of the next.
+    up(0.4); look(1, 0.03); for (let i = 0; M.litres > 0.2 && i < 900; i++) step(1); look(0, 0.03); const half = D.finished; t.setLitres(M, 0); t.setLitres(M, 0.4 - D.brewed); M.strength = 1; look(1.3, 0.03); for (let i = 0; M.litres && i < 900; i++) step(1);
+    out.halves = [half, D.finished, D.brewed]; look(0, 0.03); drop();
+    // Cold, with powder afloat, on the ring.
+    const s = t.stove, ring = s.group.localToWorld(new V(0.04, 0.19 + 0.014 + 0.05, -0.11)); s.lit = true;
+    place(t.kettle.prop, ...t.sceneState.boatRoot.localToWorld(new V(0.3, 1.5, 2)).toArray()); place(M.prop, ring.x, ring.y, ring.z); t.setLitres(M, 0.4); M.heat = 0; M.strength = 0; M.powder.coffee = 1; step(40);
+    out.stove = { on: M.onRing, up: new V(0, 1, 0).applyQuaternion(M.prop.group.quaternion).y }; const was = s.glow; let n = 0;
+    while (M.heat < 0.99 && n < 1800) { s.glow = 1; step(1); n++; } out.warm = { s: n / 60, heat: M.heat, powder: M.powder.coffee, strength: M.strength }; s.glow = was; s.lit = false; t.respawnProp(M.prop); t.respawnProp(t.kettle.prop); return out;
+  });
+  assert.ok([...c.quick, c.turning].every(([w, all]) => w === 0 && near(all, 0.4, 1e-6)), `quick looks and turns spill nothing ${JSON.stringify(c)}`);
+  assert.ok(c.halves[0] === 0 && c.halves[1] === 1, `counted by the amount ${JSON.stringify(c.halves)}`);
+  assert.ok(c.stove.on && c.stove.up > 0.99 && c.warm.s < 28 && c.warm.powder < 0.1 && c.warm.strength > 1, `a mug warms on the ring ${JSON.stringify([c.stove, c.warm])}`);
+  console.log('[PASS] Quick looks spill nothing, halves count, and cold coffee warms on the ring');
 
   // 6. The powder is heard, on a page with sound.
   const loud = await openGame(browser, { audio: true, errors });

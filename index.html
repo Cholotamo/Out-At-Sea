@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.50.3</div>
+      <div class="version" id="version">v0.51.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5685,7 +5685,7 @@ three/build/three.module.js:
     kettle: null,
     puddles: [],
     vessels: [],
-    drinks: { litres: 0, finished: 0 },
+    drinks: { litres: 0, brewed: 0, finished: 0 },
     tins: [],
     oilBottle: null,
     compass: null,
@@ -6146,6 +6146,7 @@ three/build/three.module.js:
   var VESSELS = {
     kettle: {
       litres: 1.6,
+      foot: KETTLE.h / 2,
       floor: -0.05,
       rim: KETTLE.h / 2,
       full: 0.052,
@@ -6156,7 +6157,7 @@ three/build/three.module.js:
       stream: 0.011,
       shown: 0.5
     },
-    mug: { litres: 0.4, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 7e-3, shown: 0.8 },
+    mug: { litres: 0.4, foot: 0.049, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 7e-3, shown: 0.8 },
     bucket: {
       litres: 8,
       floor: -0.178,
@@ -18188,16 +18189,21 @@ three/build/three.module.js:
     tap.fall = to.fall;
     tap.into = to.vessel;
   }
-  function isOnRing(at2, up2) {
-    var foot2 = new THREE.Vector3().copy(at2).addScaledVector(up2, -0.13 / 2);
+  function isOnRing(v) {
+    var up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(v.prop.body));
+    var foot2 = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(up2, -v.shape.foot);
     foot2 = boatWorldToLocalPoint(foot2);
     return Math.hypot(foot2.x - ON_RING.x, foot2.z - ON_RING.z) < RING_NEAR && Math.abs(foot2.y - ON_RING.y - RING.up) < RING_HIGH;
   }
+  function warm(v, glow) {
+    var share = v.litres / VESSELS.kettle.litres, over = v.onRing && share > KETTLE_LEAST ? glow : 0;
+    v.onFire = !!over;
+    if (over) v.heat = Math.min(1, v.heat + PHYS_DT * over / (BOIL_S.dry + BOIL_S.water * share));
+    return over;
+  }
   function stepHeat(kettle, glow) {
-    var wet = fullness(kettle) > KETTLE_LEAST, over = kettle.onRing && wet ? glow : 0;
-    kettle.onFire = !!over;
-    if (!wet) kettle.heat = 0;
-    else if (over) kettle.heat = Math.min(1, kettle.heat + PHYS_DT * over / (BOIL_S.dry + BOIL_S.water * fullness(kettle)));
+    var over = warm(kettle, glow);
+    if (fullness(kettle) <= KETTLE_LEAST) kettle.heat = 0;
     kettle.boiling = over > 0 && kettle.heat >= 1;
     var hot = Math.max(0, (kettle.heat - STEAM_FROM) / (1 - STEAM_FROM));
     kettle.steam = ease(kettle.steam, kettle.boiling ? 1 : 0.42 * hot, STEAM_S.up, STEAM_S.down);
@@ -18219,7 +18225,7 @@ three/build/three.module.js:
   }
   function stepWater() {
     var tap = worldState.tap, kettle = worldState.kettle, prop = kettle.prop, hold = holdForProp(prop);
-    var at2 = prop.body.translation(), up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(prop.body));
+    var up2 = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(prop.body));
     var toMug = stepKettlePour();
     if (hold) drawToRing(prop, hold, 1 - toMug);
     stepTap(tap);
@@ -18227,7 +18233,11 @@ three/build/three.module.js:
     noteKnocks();
     stepLid(kettle, hold, up2);
     stepVessels();
-    kettle.onRing = isOnRing(at2, up2);
+    worldState.vessels.forEach(function(v) {
+      if (!v.shape.foot) return;
+      v.onRing = isOnRing(v);
+      if (runtimeState.started && v !== kettle) warm(v, worldState.stove.glow);
+    });
     if (runtimeState.started) stepHeat(kettle, worldState.stove.glow);
   }
   var UP$7 = new THREE.Vector3(0, 1, 0);
@@ -20618,6 +20628,7 @@ three/build/three.module.js:
       spillFall: 0,
       spillTo: null,
       drunk: false,
+      sips: false,
       runs: [],
       rim: new THREE.Vector3(),
       slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
@@ -20711,9 +20722,15 @@ three/build/three.module.js:
     if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : void 0) };
     return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
   }
+  function drink(litres, liquid) {
+    var d = worldState.drinks;
+    d.litres += litres;
+    if (liquid.strength > 0.1) d.brewed += litres;
+    d.finished = Math.floor(d.brewed / VESSELS.mug.litres + 1e-6);
+  }
   function pourInto(from, litres, liquid, source) {
     var to = streamFrom(from, source);
-    if (to.mouth) worldState.drinks.litres += litres;
+    if (to.mouth) drink(litres, liquid);
     else if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
     else {
       spillOnto(from, litres, liquid);
@@ -20742,10 +20759,13 @@ three/build/three.module.js:
   function spill(v) {
     var up2 = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up2.y * up2.y));
     var keeps = up2.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up2.y - s.floor) / (s.full - s.floor)));
-    var hold = holdForProp(v.prop), sips = !!hold && sipLean(hold) > 0.05, flow = s.flow;
+    var hold = holdForProp(v.prop), flow = s.flow;
+    var sips = !!hold && (sipLean(hold) > 0.05 || v.sips && slant > 0.15 && heldUpBy(hold) > 0.5);
+    v.sips = sips;
     if (sips) {
       v.slop = 0;
       flow = DRINK.flow[0] + (DRINK.flow[1] - DRINK.flow[0]) * Math.min(1, Math.max(0, v.litres - keeps) / s.litres / DRINK.well);
+      if (slant < 0.03 || !toLips(new THREE.Vector3(0, -1, 0).addScaledVector(up2, up2.y).setLength(s.r1).addScaledVector(up2, s.rim).add(v.prop.body.translation()))) keeps = s.litres;
     } else if (hold && up2.y > Math.cos(HELD_LEAN)) {
       keeps = s.litres;
       v.slop = 0;
@@ -20799,7 +20819,6 @@ three/build/three.module.js:
     v.spillFall = to.fall;
     v.spillTo = to.vessel;
     v.drunk = !!to.mouth;
-    if (to.mouth && !v.litres && liquid.strength > 0.1) worldState.drinks.finished++;
   }
   function swing$1(v) {
     var s = v.slosh, now = new THREE.Vector3().copy(v.prop.body.linvel()), up2 = upOf(v);
@@ -24788,7 +24807,9 @@ three/build/three.module.js:
     }
     var flick = still2 ? 0 : 0.07 * Math.sin(t * 11) + 0.05 * Math.sin(t * 19 + 2);
     var jump = 1 + 0.9 * Math.exp(-stove.litFor * 6);
-    var under2 = worldState.kettle.onRing, wide = under2 ? B.spread : 1;
+    var under2 = worldState.vessels.some(function(v) {
+      return v.onRing;
+    }), wide = under2 ? B.spread : 1;
     fire.userData.flames.scale.set(wide, (stove.glow < 1 ? B.low : B.high) * jump * (1 + flick) * (under2 ? 0.75 : 1), wide);
     fire.userData.flames.rotation.y = still2 ? 0 : Math.floor(t * 7) * 0.7;
     fire.userData.hot.uniforms.uEmissive.value.setRGB(0.85, 0.2, 0.05).multiplyScalar(stove.glow * (1 + flick));

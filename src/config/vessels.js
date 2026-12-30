@@ -7,14 +7,14 @@
 import { KETTLE } from "./water.js";
 
 /**
- * `floor`, `rim`: heights inside; `full`: of the water when full, some way under the rim, so that a swell spills nothing;
+ * `foot`: from its middle down to what it stands on, for one that can stand on the stove's ring; `floor`, `rim`: heights inside; `full`: of the water when full, some way under the rim, so that a swell spills nothing;
  * `r0`, `r1`: inner radius at floor and rim; `lip`: where a stream over the rim falls clear, standing straight; `outline`: in its place, the outside from the rim down, which water runs down until it curves in under it; `flow`: l/s over
  * the rim; `handle`: with water in it, it is taken here wherever it is tapped; `steady`: a full one swings that much less in the hand; `sloshes`: its water is heard; `stream`: how thick, m; `shown`: the hand makes up for this share of the water's weight, the rest drags it down.
  */
 export var VESSELS = {
-  kettle: { litres: 1.6, floor: -0.05, rim: KETTLE.h / 2, full: 0.052, r0: KETTLE.neck - 0.003, r1: KETTLE.neck - 0.003,
+  kettle: { litres: 1.6, foot: KETTLE.h / 2, floor: -0.05, rim: KETTLE.h / 2, full: 0.052, r0: KETTLE.neck - 0.003, r1: KETTLE.neck - 0.003,
     outline: KETTLE.outline, flow: 1, stream: 0.011, shown: 0.5 },
-  mug: { litres: 0.4, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 0.007, shown: 0.8 },
+  mug: { litres: 0.4, foot: 0.049, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, stream: 0.007, shown: 0.8 },
   bucket: { litres: 8, floor: -0.178, rim: 0.215, full: 0.14, r0: 0.18, r1: 0.232, lip: 0.285, flow: 4, stream: 0.026, shown: 0.65,
     handle: { x: 0, y: 0.455, z: 0 }, steady: 5, sloshes: true }
 };

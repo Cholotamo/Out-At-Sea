@@ -57,10 +57,10 @@ export var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STO
 export var RING_NEAR = 0.055, RING_HIGH = 0.02;
 /** The magnet, only in the hand: all of its pull within `full` of the middle, none beyond `gone`, nor higher than `above`. */
 export var RING_DRAW = { share: 0.8, full: 0.04, gone: 0.13, above: 0.16 };
-/** To boil on high, s: `dry` and so much more for a full one. That is 60 full and 20 with a mug, a quarter. */
+/** To boil on high, s: `dry` and so much more for a full kettle's water. Any vessel with a `foot`. That is 60 full and 20 with a mug, a quarter. */
 export var BOIL_S = { dry: 6.7, water: 53.3 };
 export var COOL_S = 170;                    // off the fire, until about a third of its heat is left
-export var KETTLE_LEAST = 0.03;             // less full than this it does not boil
+export var KETTLE_LEAST = 0.03;             // less than this share of a full kettle does not boil
 export var STEAM_FROM = 0.6;                // share of boiling hot at which wisps begin
 export var STEAM_S = { up: 2.2, down: 1.1 };
 export var WHISTLE_S = { up: 5, down: 2.2 };  // from nothing to full, and back

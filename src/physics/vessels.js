@@ -28,7 +28,7 @@ var KINDS = ["coffee", "tea"];
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: { coffee: 0, tea: 0 }, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFall: 0, spillTo: null, drunk: false, runs: [], rim: new THREE.Vector3(),
+    spilling: false, spillFall: 0, spillTo: null, drunk: false, sips: false, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
@@ -106,10 +106,17 @@ export function streamFrom(from, source) {
   if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : undefined) };
   return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
 }
+/** Counted by the amount, however many mugs it was; water is only water. */
+function drink(litres, liquid) {
+  var d = worldState.drinks;
+  d.litres += litres;
+  if (liquid.strength > 0.1) d.brewed += litres;
+  d.finished = Math.floor(d.brewed / VESSELS.mug.litres + 1e-6);
+}
 /** `litres` of what `drawOff()` gives fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
 export function pourInto(from, litres, liquid, source) {
   var to = streamFrom(from, source);
-  if (to.mouth) worldState.drinks.litres += litres;
+  if (to.mouth) drink(litres, liquid);
   else if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
   else {
     spillOnto(from, litres, liquid);
@@ -139,10 +146,15 @@ export function noteKnocks() {
 function spill(v) {
   var up = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up.y * up.y));
   var keeps = up.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up.y - s.floor) / (s.full - s.floor)));
-  var hold = holdForProp(v.prop), sips = !!hold && sipLean(hold) > 0.05, flow = s.flow;
+  var hold = holdForProp(v.prop), flow = s.flow;
+  // At the mouth until it is level again: after a quick look down the mug is still on its way there.
+  var sips = !!hold && (sipLean(hold) > 0.05 || v.sips && slant > 0.15 && heldUpBy(hold) > 0.5);
+  v.sips = sips;
   if (sips) {
     v.slop = 0;
     flow = DRINK.flow[0] + (DRINK.flow[1] - DRINK.flow[0]) * Math.min(1, Math.max(0, v.litres - keeps) / s.litres / DRINK.well);
+    // The head is ahead of it, or it is held aside: it waits for the lips.
+    if (slant < 0.03 || !toLips(new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y).setLength(s.r1).addScaledVector(up, s.rim).add(v.prop.body.translation()))) keeps = s.litres;
   } else if (hold && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
   if (v.shut) { keeps = s.litres; v.slop = 0; }
   v.slop = Math.min(v.slop, v.litres);
@@ -186,7 +198,6 @@ function spill(v) {
   v.spillFall = to.fall;
   v.spillTo = to.vessel;
   v.drunk = !!to.mouth;
-  if (to.mouth && !v.litres && liquid.strength > 0.1) worldState.drinks.finished++;
 }
 /** Its water, hung like a pendulum from the middle of the vessel: `at`, how far it leans from the vessel's own up, in the world.
     `swung`: how hard the last swing was, as it turned back. For the sound; nothing is drawn or spilled by it. */
