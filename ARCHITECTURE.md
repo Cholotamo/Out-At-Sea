@@ -114,6 +114,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Joystick; touches whose lift was lost | `input/joystick.js`; `input/touchRecovery.js` | |
 | Start menu, Controls screen | `startFlow.js`, `index.html`, `styles.css` | player-figure |
 | Impacts, slams, splashes, panes | `audio/impacts.js`, `physics/world.js` (`hitWindow()`) | sounds README |
+| Water sloshing, spills landing | `audio/splashes.js`, `physics/vessels.js` (`swing()`) | sounds README |
 | Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |
 | Footsteps, rustles, latches, pages | `audio/playerSounds.js` | sounds README |
 | Ambience, muffling, hull creaks | `audio/surroundings.js`, `audio/boatCreaks.js` | sounds README |

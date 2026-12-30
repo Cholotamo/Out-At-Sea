@@ -164,7 +164,10 @@ export var audioState = {
       doorSlam: 0,
       hatchSlam: 0,
       splashBig: 0,
-      splashSmall: 0
+      splashSmall: 0,
+      slosh: 0,
+      spillBig: 0,
+      spillSmall: 0
     }
   },
   continuous: {

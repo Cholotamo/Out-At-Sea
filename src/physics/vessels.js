@@ -8,19 +8,23 @@
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
+import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING } from "../config/vessels.js";
 import { COOL_S } from "../config/water.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
+import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { spillOnto } from "../world/puddles.js";
+import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { quatOf } from "./drawing.js";
 
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
     spilling: false, spillFor: 0, spillFall: 0, spillTo: null, rim: new THREE.Vector3(),
+    slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
+    fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
   worldState.vessels.push(v);
   return v;
@@ -83,7 +87,14 @@ export function streamFrom(from, source) {
 export function pourInto(from, litres, heat, source) {
   var to = streamFrom(from, source);
   if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
-  else spillOnto(from, litres);
+  else {
+    spillOnto(from, litres);
+    if (source && !to.vessel && to.fall < STREAM_REACH) {
+      source.fell += litres;
+      source.fellBy = to.fall;
+      source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
+    }
+  }
   return to;
 }
 
@@ -127,12 +138,40 @@ function spill(v) {
   v.spillFall = to.fall;
   v.spillTo = to.vessel;
 }
+/** Its water, hung like a pendulum from the middle of the vessel: `at`, how far it leans from the vessel's own up, in the world.
+    `swung`: how hard the last swing was, as it turned back. For the sound; nothing is drawn or spilled by it. */
+function swing(v) {
+  var s = v.slosh, now = new THREE.Vector3().copy(v.prop.body.linvel()), up = upOf(v);
+  if (!v.litres || up.y < 0.3 || pocketHas(v.prop)) { s.at.set(0, 0, 0); s.going.set(0, 0, 0); s.was = null; s.fastest = 0; return; }
+  // Where still water would lie: against gravity and whatever the vessel is being pushed by.
+  var lies = s.was ? now.clone().sub(s.was).divideScalar(9.81 * PHYS_DT) : new THREE.Vector3();
+  lies.y += 1;
+  lies.projectOnPlane(up);
+  if (!s.was) s.at.copy(lies);
+  s.was = now;
+  s.at.projectOnPlane(up);
+  s.going.addScaledVector(lies.sub(s.at), SWING.w * SWING.w * PHYS_DT).multiplyScalar(Math.exp(-SWING.damp * PHYS_DT))
+    .projectOnPlane(up).clampLength(0, SWING.most * SWING.w);
+  var step = Math.floor(player.bobPhase / Math.PI);
+  if (step !== s.step && player.bobAmp > 0.3 && holdForProp(v.prop)) {
+    var jolt = (SWING.step[0] + Math.random() * (SWING.step[1] - SWING.step[0])) * (step % 2 ? 1 : -1) * SWING.w;
+    s.going.x += Math.cos(player.yaw) * jolt;
+    s.going.z -= Math.sin(player.yaw) * jolt;
+  }
+  s.step = step;
+  var before = s.going.dot(s.at);
+  s.at.addScaledVector(s.going, PHYS_DT);
+  s.fastest = Math.max(s.fastest, s.going.length() / SWING.w);
+  if (before > 0) s.out = true;
+  else if (s.out) { s.out = false; s.swung = Math.max(s.swung, s.fastest); s.fastest = 0; }
+}
 /** Once per substep, after the tap and the lid. */
 export function stepVessels() {
   worldState.vessels.forEach(function (v) {
     if (v.prop.inWater) empty(v);
     if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
     if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
+    if (v.shape.sloshes) swing(v);
     spill(v);
   });
 }

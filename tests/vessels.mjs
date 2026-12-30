@@ -9,7 +9,7 @@ import { launchBrowser, openGame } from './kit.js';
 
 const browser = await launchBrowser();
 try {
-  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, mode: 'touch' });
+  const { page, errors } = await openGame(browser, { audio: true, viewport: { width: 900, height: 415 }, mode: 'touch' });
   const r = await page.evaluate(() => {
     const { t, step, stand, hand, drop, place, press, lookAt, V } = window.game, out = {}, S = t.sceneState;
     const K = t.kettle, by = (n) => t.vessels.find((v) => v.prop.name === n), M = by('mug'), B = by('bucket');
@@ -93,6 +93,26 @@ try {
   assert.ok(r.pour.concat(r.inHand).every((p) => p.full > 2 && p.full < 5 && p.mug > 0.399 && Math.abs(p.kettle - 1.2) < 0.02 && !p.wet && Math.abs(p.lost) < 0.01 && p.up > 0.97 && p.beside && !p.on && !p.lid && p.mugUp > 0.97 && p.parted) && r.pour.every((p) => p.moved < 0.04), `the kettle over the mug ${JSON.stringify([r.pour, r.inHand])}`);
   assert.ok(!r.snatched.on && r.snatched.wet < 0.12 && Math.abs(r.snatched.lost) < 0.01 && !r.bucket.tip && !r.bucket.on && !r.bucket.litres, `only over the mug ${JSON.stringify([r.snatched, r.bucket])}`);
   console.log('[PASS] Near the mug the kettle tips and fills it, in either hand, and waits beside it; not over the bucket');
+  // 6. Heard: the bucket slops as it is carried and not as it stands, and a spill splashes as it comes down.
+  // Each is a call of its own, for the sounds before it to end: only so many play at once.
+  const heard = (what) => page.evaluate((what) => {
+    const { t, step, stand, place, hand, press, drop, V, FLOOR } = window.game;
+    const v = t.vessels.find((q) => q.prop.name === (what === 'mug' ? 'mug' : 'bucket')), c = () => t.getAudioState().impacts.counts, c0 = { ...c() };
+    const world = (x, y, z) => t.sceneState.boatRoot.localToWorld(new V(x, y, z)).toArray();
+    const all = () => ({ slosh: c().slosh - c0.slosh, big: c().spillBig - c0.spillBig, small: c().spillSmall - c0.spillSmall });
+    if (what === 'still' || what === 'dry') { drop(); place(v.prop, ...world(0.2, FLOOR + 0.226, 1.7)); step(60); t.setLitres(v, what === 'dry' ? 0 : 4); step(60); Object.assign(c0, c()); }
+    if (what === 'still') step(600);
+    if (what === 'walk' || what === 'dry') { stand(0.4, 10, 0, -0.2); hand(v.prop, 0.6, 1); step(40); Object.assign(c0, c()); press('w', 150); step(60); }
+    if (what === 'spill' || what === 'mug') { drop(); stand(0.2, 5, 0, -0.5); t.setLitres(v, what === 'mug' ? 0.4 : 8); place(v.prop, ...world(0.2, FLOOR + 1.2, 1.9)); v.prop.body.setRotation({ x: 0, y: 0, z: 0.71, w: 0.7 }, true);
+      let first = 0, ran = 0; step(90, (i) => { if (v.spilling && !ran) ran = i + 1; if (!first && (all().big || all().small)) first = i + 1; }); return { ...all(), after: (first - ran) / 60 }; }
+    return all();
+  }, what);
+  const sounds = {};
+  for (const what of ['still', 'walk', 'dry', 'spill', 'mug']) { sounds[what] = await heard(what); await new Promise((f) => setTimeout(f, 1300)); }
+  console.log(JSON.stringify(sounds));
+  assert.ok(!sounds.still.slosh && !sounds.dry.slosh && sounds.walk.slosh >= 3, `sloshing ${JSON.stringify(sounds)}`);
+  assert.ok(sounds.spill.big && sounds.spill.after > 0.2 && sounds.spill.after < 0.7 && sounds.mug.small && !sounds.mug.big, `splashing ${JSON.stringify(sounds)}`);
+  console.log('[PASS] The bucket slops as it is carried, not standing or empty; a spill splashes as it lands');
   assert.deepEqual(errors, []);
   console.log('\nALL VESSEL CHECKS PASSED!');
 } finally {

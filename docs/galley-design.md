@@ -70,6 +70,8 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 - **Kettle over the mug** (from v0.45.0): held near it, the kettle is drawn to the mug's side, on the side of the hand that has it, turns its spout to it, tips
   and fills it in about 2.5 s. The mug stands on something or is in the other hand. Full, the kettle rights itself and waits there until the hand moves off;
   let go at once, it went through the mug to where the hand pointed. It does not pour again until a quarter of the mug is gone. The spout pours nowhere else.
+- **Heard** (from v0.46.0): the bucket's water slops as it is carried, knocked or set down, not as it stands in a swell; spilled water splashes when it lands, not when
+  it leaves. Only the bucket sloshes. The tap was too loud at a gain of 0.3 and is at half that.
 - Turned down: drawing the kettle to the bucket, and pouring from the spout by turning the kettle by hand.
 
 ## Coffee and tea

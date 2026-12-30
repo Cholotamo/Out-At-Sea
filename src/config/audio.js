@@ -336,7 +336,7 @@ export var VALVE_RATE_MAX = 1.2;
 export var BURNER_GAIN = 0.8;                // on high; low, by its brightness
 export var BURNER_RATE_LOW = 0.92;
 // Tap and kettle, all between -21 and -25 dB as cut.
-export var TAP_GAIN = 0.3;
+export var TAP_GAIN = 0.15;
 export var FILL_GAIN = 0.5;
 export var FILL_RATE = [0.85, 1.35];         // empty, full
 export var KETTLE_POUR_GAIN = 0.14, SPILL_RATE = 1.3;   // of any vessel; lower for a wide stream, higher into a fuller vessel
@@ -344,6 +344,13 @@ export var BOIL_GAIN = 0.5;
 export var WHISTLE_GAIN = 0.34;
 export var WHISTLE_RATE = 0.8;               // as it starts, and as it dies away
 export var WHISTLE_THROUGH = 2400;           // Hz it still has through the shut cabin
+/** The bucket's water slapping its side: how hard it must swing to be heard, and at its loudest (`physics/vessels.js`, `SWING`);
+    rate nearly empty and full; loudness nearly empty, 1 full; s between two. */
+export var SLOSH_GAIN = 0.4;
+export var SLOSH = { least: 0.07, most: 0.6, rate: [1.1, 0.85], share: 0.35, gapS: 0.22 };
+/** Spilled water landing: loudest at `litres` at once, the big ones above `big`, nothing below `least`; s between two of one spill. */
+export var SPILL_SPLASH_GAIN = 0.5;
+export var SPILL_SPLASH = { least: 0.015, big: 0.4, litres: 1.6, gapS: [0.3, 0.5] };
 export var TAP_CLICK = { rate: 0.82, mul: 0.35 };
 export var LID_RATTLE = { rate: 1.3, mul: 0.1 };
 

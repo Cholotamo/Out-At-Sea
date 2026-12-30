@@ -38,6 +38,17 @@ import hatchSlamUrl from "../assets/sounds/door-hatch/hatch_slam.mp3";
 import splashBig01Url from "../assets/sounds/water/splash_big_01.mp3";
 import splashBig02Url from "../assets/sounds/water/splash_big_02.mp3";
 import splashSmall01Url from "../assets/sounds/water/splash_small_01.mp3";
+import slosh01Url from "../assets/sounds/water/slosh_01.mp3";
+import slosh02Url from "../assets/sounds/water/slosh_02.mp3";
+import slosh03Url from "../assets/sounds/water/slosh_03.mp3";
+import slosh04Url from "../assets/sounds/water/slosh_04.mp3";
+import slosh05Url from "../assets/sounds/water/slosh_05.mp3";
+import spillBig01Url from "../assets/sounds/water/spill_splash_big_01.mp3";
+import spillBig02Url from "../assets/sounds/water/spill_splash_big_02.mp3";
+import spillBig03Url from "../assets/sounds/water/spill_splash_big_03.mp3";
+import spillSmall01Url from "../assets/sounds/water/spill_splash_small_01.mp3";
+import spillSmall02Url from "../assets/sounds/water/spill_splash_small_02.mp3";
+import spillSmall03Url from "../assets/sounds/water/spill_splash_small_03.mp3";
 
 import {
   IMPACT_CRATE_GAIN,
@@ -119,6 +130,8 @@ import {
   SPLASH_BUCKET_RATE,
   SPLASH_COOLDOWN_MS,
   SPLASH_SMALL_GAIN,
+  SLOSH_GAIN,
+  SPILL_SPLASH_GAIN,
   SPLASH_SPEED_MAX,
   SPLASH_SPEED_MIN,
   audioTuning
@@ -227,6 +240,27 @@ var GROUPS = {
     trims: [1.0],
     gain: SPLASH_SMALL_GAIN,
     counter: "splashSmall"
+  },
+  slosh: {
+    keys: ["imp_slosh_1", "imp_slosh_2", "imp_slosh_3", "imp_slosh_4", "imp_slosh_5"],
+    urls: [slosh01Url, slosh02Url, slosh03Url, slosh04Url, slosh05Url],
+    trims: [1, 1, 1, 1, 1],
+    gain: SLOSH_GAIN,
+    counter: "slosh"
+  },
+  spillBig: {
+    keys: ["imp_spill_big_1", "imp_spill_big_2", "imp_spill_big_3"],
+    urls: [spillBig01Url, spillBig02Url, spillBig03Url],
+    trims: [1, 1, 1],
+    gain: SPILL_SPLASH_GAIN,
+    counter: "spillBig"
+  },
+  spillSmall: {
+    keys: ["imp_spill_small_1", "imp_spill_small_2", "imp_spill_small_3"],
+    urls: [spillSmall01Url, spillSmall02Url, spillSmall03Url],
+    trims: [1, 1, 1],
+    gain: SPILL_SPLASH_GAIN,
+    counter: "spillSmall"
   }
 };
 
@@ -607,6 +641,16 @@ export function notifyTapLever(on, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("metalSmall", 0.4, computeImpactSpatial(localX, localZ, { localY: localY }),
     { rate: TAP_CLICK.rate * (on ? 1 : 0.9), layerMul: TAP_CLICK.mul, label: "tapLever" });
+}
+
+/** Water slapping the side of what it is in, and spilled water landing (`splashes.js`). */
+export function notifySlosh(strength, rate, share, localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("slosh", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { rate: rate, layerMul: share, label: "slosh" });
+}
+export function notifySpillSplash(strength, big, localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup(big ? "spillBig" : "spillSmall", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "spill" });
 }
 
 /** The kettle's lid, jumping as it boils. */

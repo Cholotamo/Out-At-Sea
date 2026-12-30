@@ -45,6 +45,7 @@ import {
   updateImpacts
 } from "./impacts.js";
 import { endAmbienceCue, startAmbienceCue, updateAmbienceCues } from "./ambienceCues.js";
+import { updateSplashes } from "./splashes.js";
 import { startGullCall, startGulls, updateGulls } from "./gulls.js";
 import {
   startContinuous,
@@ -108,6 +109,7 @@ export function updateAudio(dt) {
   updateGulls(dt);
   updateImpacts(dt);
   updateContinuous(dt);
+  updateSplashes(dt);
   updateAudioDebugPanel();
 }
 
@@ -204,7 +206,10 @@ export function getAudioSnapshot() {
         doorSlam: imp.counts.doorSlam,
         hatchSlam: imp.counts.hatchSlam,
         splashBig: imp.counts.splashBig,
-        splashSmall: imp.counts.splashSmall
+        splashSmall: imp.counts.splashSmall,
+        slosh: imp.counts.slosh,
+        spillBig: imp.counts.spillBig,
+        spillSmall: imp.counts.spillSmall
       }
     },
     continuous: {
