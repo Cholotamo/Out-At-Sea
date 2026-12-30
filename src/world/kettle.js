@@ -25,8 +25,7 @@ export function buildKettle() {
   var long = out.length(), lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize());
   var middle = from.clone().add(to).multiplyScalar(0.5);
   part(g, mergeGeos([
-    [turned([[0, -half], [K.foot, -half], [K.r, -half + 0.018], [K.r - 0.003, -half + 0.055], [K.r - 0.017, half - 0.03],
-      [K.neck + 0.002, half - 0.008], [K.neck + 0.002, half], [K.neck - 0.003, half]]), new THREE.Matrix4()],
+    [turned([[0, -half], [K.foot, -half]].concat(K.outline.slice().reverse(), [[K.neck - 0.003, half]])), new THREE.Matrix4()],
     [new THREE.CylinderGeometry(0.0105, 0.021, long, 7), new THREE.Matrix4().compose(middle, lean, new THREE.Vector3(1, 1, 1))]
   ]), iron, 0, 0, 0);
   part(g, flatGeo(turned([[0, -half + 0.012], [K.neck - 0.003, -half + 0.012], [K.neck - 0.003, half]])),

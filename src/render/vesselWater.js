@@ -121,13 +121,39 @@ function showSurface(v, mesh) {
   pos.needsUpdate = normal.needsUpdate = true;
 }
 
+/** The water on its way from the hole down the outside, to where it falls: a thread half sunk in the wall. */
+function buildRun(group, r) {
+  var stream = buildStream(r), mesh = stream.thread;   // the same rings, laid otherwise
+  sceneState.scene.remove(stream.thread, stream.drops);
+  group.add(mesh);
+  return mesh;
+}
+function showRun(v, mesh) {
+  mesh.visible = v.spilling && v.runs.length > 0;
+  if (!mesh.visible) return;
+  // In the vessel's own space, y is its up.
+  var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
+  var line = [[v.shape.r1 - 0.012, v.shape.rim - 0.004]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
+  for (var k = 0; k <= STREAM.rings; k++) {
+    var p = line[Math.min(k, last)], a = line[Math.max(0, Math.min(k, last) - 1)], b = line[Math.min(last, k + 1)];
+    var along = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nr = -(b[1] - a[1]) / along, ny = (b[0] - a[0]) / along;   // out of the wall
+    for (var i = 0; i < SIDES; i++) {
+      var c = Math.cos(i / SIDES * Math.PI * 2) * r * 0.7, s = Math.sin(i / SIDES * Math.PI * 2) * r * 1.2;
+      var d = p[0] + nr * c;
+      pos.setXYZ(k * SIDES + i, out.x * d - out.z * s, p[1] + ny * c, out.z * d + out.x * s);
+    }
+  }
+  pos.needsUpdate = true;
+}
+
 export function streamOf(v) { return drawn.get(v).stream; }
 /** After everything has been placed for this frame. */
 export function updateVessels() {
   worldState.vessels.forEach(function (v) {
     var d = drawn.get(v);
-    if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream) });
+    if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
     showSurface(v, d.surface);
+    if (d.run) showRun(v, d.run);
     showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
   });
 }

@@ -121,6 +121,19 @@ try {
   console.log('[PASS] The bucket slops as it is carried, not standing or empty; a spill splashes as it lands, a mug\'s higher and softer');
   assert.ok(r.short.seen > r.short.ran + 12 && r.short.low < 0.05 && r.short.landed > 15 && Math.abs(r.short.puddleAt - r.short.landed) < 8, `a short spill falls all the way ${JSON.stringify(r.short)}`);
   console.log('[PASS] A short spill falls all the way down, and only then is there a puddle');
+  // Out of the kettle's hole the water runs down its side: nowhere is the stream away from it.
+  const side = await page.evaluate(() => {
+    const { t, step, drop, V } = window.game, K = t.kettle, B = K.prop.body, root = t.sceneState.boatRoot, Q = root.quaternion.constructor; drop();
+    return [0.25, 0.45, 0.8, 1.3].map((lean) => {
+      const set = () => { B.setTranslation(root.localToWorld(new V(0.2, 2.35, 1.9)), true); B.setLinvel({ x: 0, y: 0, z: 0 }, true); B.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        B.setRotation(root.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 0, 1), lean)), true); };
+      K.lidOff = true; for (let i = 0; i < 20; i++) { t.setLitres(K, 1.6); set(); step(1); }
+      const at = K.rim.clone().applyQuaternion(K.prop.group.quaternion.clone().invert()), end = K.runs[K.runs.length - 1] || [9, 9];
+      return { on: K.spilling, from: K.runs[0], gap: Math.hypot(Math.hypot(at.x, at.z) - end[0], at.y - end[1]) };
+    });
+  });
+  assert.ok(side.every((s) => s.on && Math.abs(s.from[0] - 0.064) < 0.001 && s.gap < 0.01), `down the kettle's side ${JSON.stringify(side)}`);
+  console.log('[PASS] Spilled from its hole, the water runs down the kettle');
   // 7. Puddles that meet: no darker middle, and colour spreads to both without being lost.
   const met = await page.evaluate(() => {
     const { t, step, stand, drop, V } = window.game, S = t.sceneState, R = S.renderer, at = (x, z) => S.boatRoot.localToWorld(new V(x, 1.9, z));

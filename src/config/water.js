@@ -34,6 +34,8 @@ export var TAP_SOLIDS = [
 export var KETTLE = {
   h: 0.13, r: 0.095, foot: 0.084, neck: 0.062,   // height and radius of the body, its foot, and the hole under the lid
   handleTop: 0.185, spout: { x: 0.152, y: 0.066 },
+  // Its outline from the rim of the hole down, radius and height: water spilled from it runs down this.
+  outline: [[0.064, 0.065], [0.064, 0.057], [0.078, 0.035], [0.092, -0.01], [0.095, -0.047]],
   mass: 1.3                                      // empty; what it holds: config/vessels.js
 };
 export var KETTLE_SPAWN = {

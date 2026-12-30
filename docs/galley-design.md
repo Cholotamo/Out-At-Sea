@@ -65,6 +65,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   Walking and the swell spill nothing: held, a vessel must lean right over first.
 - **Streams** fall on after the vessel stops spilling, front and end alike; the splash and a new puddle come as the first of it lands. Drawn only while it ran, a short
   spill vanished halfway down.
+- **Out of the kettle's hole** the water runs down its side and falls where that curves in under it. Falling from its widest edge, it hung in the air beside the kettle.
 - **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains, in the sea it is gone. Stains: [later.md](later.md).
 - **Puddles that meet** (agreed 2026-12-30) look like one: no darker middle, no seam. Colours run smoothly into each other and even out in about 10 s. Water thins
   a coloured one, and what is spilled into a puddle mixes by amount, so a few drops barely tint it. Vessels are to mix the same way with coffee and tea.

@@ -22,7 +22,7 @@ import { quatOf } from "./drawing.js";
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFall: 0, spillTo: null, rim: new THREE.Vector3(),
+    spilling: false, spillFall: 0, spillTo: null, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
@@ -132,7 +132,19 @@ function spill(v) {
   var way = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y);
   if (slant < 0.03) way.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up);
   if (way.lengthSq() < 1e-8) way.set(1, 0, 0).projectOnPlane(up);
-  v.rim.copy(way.setLength(slant < 0.6 ? s.lip : s.r1).addScaledVector(up, s.rim));
+  way.normalize();
+  v.runs = [];
+  var r = slant < 0.6 ? s.lip : s.r1, y = s.rim;
+  if (s.outline) {
+    // Down its outside for as long as that leads further out.
+    var o = s.outline, i = 0;
+    function reach(p) { return p[0] * up.y + p[1] * slant; }
+    while (i < o.length - 1 && reach(o[i + 1]) > reach(o[i])) i++;
+    r = o[i][0] + 0.003;
+    y = o[i][1];
+    v.runs = o.slice(0, i + 1);
+  }
+  v.rim.copy(way.multiplyScalar(r).addScaledVector(up, y));
   var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, heat, v);
   v.spillFall = to.fall;
   v.spillTo = to.vessel;

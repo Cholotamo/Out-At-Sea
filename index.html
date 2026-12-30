@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.47.0</div>
+      <div class="version" id="version">v0.47.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9432,6 +9432,8 @@ three/build/three.module.js:
     // height and radius of the body, its foot, and the hole under the lid
     handleTop: 0.185,
     spout: { x: 0.152, y: 0.066 },
+    // Its outline from the rim of the hole down, radius and height: water spilled from it runs down this.
+    outline: [[0.064, 0.065], [0.064, 0.057], [0.078, 0.035], [0.092, -0.01], [0.095, -0.047]],
     mass: 1.3
     // empty; what it holds: config/vessels.js
   };
@@ -9491,7 +9493,7 @@ three/build/three.module.js:
       full: 0.052,
       r0: KETTLE.neck - 3e-3,
       r1: KETTLE.neck - 3e-3,
-      lip: KETTLE.r + 0.01,
+      outline: KETTLE.outline,
       flow: 1,
       stream: 0.011,
       shown: 0.5
@@ -20420,6 +20422,7 @@ three/build/three.module.js:
       spilling: false,
       spillFall: 0,
       spillTo: null,
+      runs: [],
       rim: new THREE.Vector3(),
       slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
       fell: 0,
@@ -20546,7 +20549,20 @@ three/build/three.module.js:
     var way = new THREE.Vector3(0, -1, 0).addScaledVector(up2, up2.y);
     if (slant < 0.03) way.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up2);
     if (way.lengthSq() < 1e-8) way.set(1, 0, 0).projectOnPlane(up2);
-    v.rim.copy(way.setLength(slant < 0.6 ? s.lip : s.r1).addScaledVector(up2, s.rim));
+    way.normalize();
+    v.runs = [];
+    var r = slant < 0.6 ? s.lip : s.r1, y = s.rim;
+    if (s.outline) {
+      let reach2 = function(p) {
+        return p[0] * up2.y + p[1] * slant;
+      };
+      var o = s.outline, i = 0;
+      while (i < o.length - 1 && reach2(o[i + 1]) > reach2(o[i])) i++;
+      r = o[i][0] + 3e-3;
+      y = o[i][1];
+      v.runs = o.slice(0, i + 1);
+    }
+    v.rim.copy(way.multiplyScalar(r).addScaledVector(up2, y));
     var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, heat, v);
     v.spillFall = to.fall;
     v.spillTo = to.vessel;
@@ -25909,16 +25925,7 @@ three/build/three.module.js:
     var long = out.length(), lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize());
     var middle2 = from.clone().add(to).multiplyScalar(0.5);
     part(g2, mergeGeos([
-      [turned2([
-        [0, -half],
-        [K.foot, -half],
-        [K.r, -half + 0.018],
-        [K.r - 3e-3, -half + 0.055],
-        [K.r - 0.017, half - 0.03],
-        [K.neck + 2e-3, half - 8e-3],
-        [K.neck + 2e-3, half],
-        [K.neck - 3e-3, half]
-      ]), new THREE.Matrix4()],
+      [turned2([[0, -half], [K.foot, -half]].concat(K.outline.slice().reverse(), [[K.neck - 3e-3, half]])), new THREE.Matrix4()],
       [new THREE.CylinderGeometry(0.0105, 0.021, long, 7), new THREE.Matrix4().compose(middle2, lean, new THREE.Vector3(1, 1, 1))]
     ]), iron, 0, 0, 0);
     part(
@@ -28697,14 +28704,37 @@ three/build/three.module.js:
     }
     pos.needsUpdate = normal.needsUpdate = true;
   }
+  function buildRun(group, r) {
+    var stream = buildStream(r), mesh = stream.thread;
+    sceneState.scene.remove(stream.thread, stream.drops);
+    group.add(mesh);
+    return mesh;
+  }
+  function showRun(v, mesh) {
+    mesh.visible = v.spilling && v.runs.length > 0;
+    if (!mesh.visible) return;
+    var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
+    var line = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
+    for (var k = 0; k <= STREAM.rings; k++) {
+      var p = line[Math.min(k, last)], a = line[Math.max(0, Math.min(k, last) - 1)], b = line[Math.min(last, k + 1)];
+      var along = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nr = -(b[1] - a[1]) / along, ny = (b[0] - a[0]) / along;
+      for (var i = 0; i < SIDES; i++) {
+        var c = Math.cos(i / SIDES * Math.PI * 2) * r * 0.7, s = Math.sin(i / SIDES * Math.PI * 2) * r * 1.2;
+        var d = p[0] + nr * c;
+        pos.setXYZ(k * SIDES + i, out.x * d - out.z * s, p[1] + ny * c, out.z * d + out.x * s);
+      }
+    }
+    pos.needsUpdate = true;
+  }
   function streamOf(v) {
     return drawn.get(v).stream;
   }
   function updateVessels() {
     worldState.vessels.forEach(function(v) {
       var d = drawn.get(v);
-      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream) });
+      if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
       showSurface(v, d.surface);
+      if (d.run) showRun(v, d.run);
       showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
     });
   }
