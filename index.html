@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.46.1</div>
+      <div class="version" id="version">v0.46.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6711,7 +6711,7 @@ three/build/three.module.js:
   var TAP_GAIN = 0.15;
   var FILL_GAIN = 0.5;
   var FILL_RATE = [0.85, 1.35];
-  var KETTLE_POUR_GAIN = 0.14, SPILL_RATE = 1.3;
+  var KETTLE_POUR_GAIN = 0.14, KETTLE_POUR_RATE = [1.18, 1.48];
   var BOIL_GAIN = 0.5;
   var WHISTLE_GAIN = 0.34;
   var WHISTLE_RATE = 0.8;
@@ -20395,13 +20395,11 @@ three/build/three.module.js:
   function pourInto(from, litres, heat, source) {
     var to = streamFrom(from, source);
     if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
-    else {
-      spillOnto(from, litres);
-      if (source && !to.vessel && to.fall < STREAM_REACH) {
-        source.fell += litres;
-        source.fellBy = to.fall;
-        source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
-      }
+    else spillOnto(from, litres);
+    if (source && (!to.vessel || source.spilling) && to.fall < STREAM_REACH) {
+      source.fell += litres;
+      source.fellBy = to.fall;
+      source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
     }
     return to;
   }
@@ -21159,19 +21157,8 @@ three/build/three.module.js:
     var there = computeContinuousSpatial(lever.x, lever.z, false, lever.y);
     drive("tap", "tap", tap.on ? TAP_GAIN * (tap.into ? 0.35 : 1) : 0, 1, there);
     drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], tap.into ? fullness(tap.into) : 0), there);
-    var from = worldState.vessels.reduce(function(a, v) {
-      return v.spilling && (!a || v.shape.flow > a.shape.flow) ? v : a;
-    }, null);
-    if (!from && kettle.pour.on) from = kettle;
-    var to = from && (from === kettle && kettle.pour.on ? kettle.pour.to : from.spillTo), fm = from && from.prop.audioMotion;
-    drive(
-      "spill",
-      "pour",
-      from ? KETTLE_POUR_GAIN : 0,
-      from ? SPILL_RATE - 0.12 * from.shape.flow + (to ? 0.3 * fullness(to) : 0) : SPILL_RATE,
-      fm ? computeContinuousSpatial(fm.localX, fm.localZ, false, fm.localY) : there
-    );
-    var at2 = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
+    var at2 = computeContinuousSpatial(am.localX, am.localZ, false, am.localY), pour = kettle.pour;
+    drive("kettlePour", "pour", pour.on ? KETTLE_POUR_GAIN : 0, lerp(KETTLE_POUR_RATE[0], KETTLE_POUR_RATE[1], pour.to ? fullness(pour.to) : 0), at2);
     drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at2);
     if (at2.crossDoor) at2.cutoffHz = Math.max(at2.cutoffHz, WHISTLE_THROUGH);
     drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(kettle.whistle, 1.4), lerp(WHISTLE_RATE, 1, kettle.whistle), at2);
