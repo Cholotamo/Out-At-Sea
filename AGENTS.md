@@ -64,6 +64,7 @@ What was agreed with the user, and what was tried and turned down. Read the one 
 | --- | --- |
 | The player's body or shadow, arms, a pose, the pocket, the camera's place, walking, the Character screen | `player-figure.md` (start: Adding a pose or action) |
 | The cabin room, steps, furniture, chair, light shafts, pillow, mug, can | `cabin-design.md` |
+| Stove, sink, kettle, cooking, food and drink | `galley-design.md` |
 | Drawers, use, lantern, lighter, oil, compass, glass sounds | `drawers-design.md` |
 | Notebook, pages, pen, letters | `book-design.md` |
 | Leaning over the rail or a drawer | `peek-design.md` |

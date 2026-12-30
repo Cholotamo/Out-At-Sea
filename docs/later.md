@@ -2,7 +2,8 @@
 
 Ideas already agreed in part. Nothing here is in the game, and nothing is built for it in advance.
 
-- **Drawers and cupboards:** the galley counter's cupboards (hinged doors), then the bunk's drawers. A stove and kettle on the counter.
+- **Galley:** stove, water, cooking, and the counter's cupboards: [galley-design.md](galley-design.md). Then the bunk's drawers.
+- **Stains** on the deck and furniture, from spilled drinks (2026-12-30).
 - **Books:** saving the notebook, and printed books: [book-design.md](book-design.md).
 - **Writing, small and optional** (from a review, 2026-12-30): draw again only the page that changed, not both (`markOn`; measure first); see
   whether a scribble blinks off for one frame when the pen is lost (from reading the code only); a test that the pad's shape in
