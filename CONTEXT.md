@@ -301,6 +301,10 @@ _Avoid_: God ray, sunbeam, volumetric light
 The lantern's warm light. It falls off in flat bands and is blocked by whatever is in its way, unlike the sun, which is even everywhere.
 _Avoid_: Glow, lamp radius
 
+**Wick**:
+A place the lighter can light: the lantern's fuse, the stove's ring.
+_Avoid_: Burner (the stove's ring itself), target
+
 **Dotted edge**:
 The narrow strip of mixed lit and shaded pixels where any light meets its shade.
 _Avoid_: Soft shadow, blur

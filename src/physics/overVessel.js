@@ -1,11 +1,15 @@
 /**
  * @module physics/overVessel
  * Where a tool in the hand goes to tip something into a vessel: the kettle (`physics/kettlePour.js`), the tins (`physics/scoop.js`).
- * Only the geometry they share. When each comes, tips and leaves is its own (docs/special-interactions.md). All in the world.
+ * Which one it goes to, and the geometry they share. When each comes, tips and leaves is its own (docs/special-interactions.md). All in the world.
  */
 
 import { THREE } from "../lib/three.js";
+import { heldUpBy } from "../interaction/heldUp.js";
+import { pocketHas } from "../interaction/pocket.js";
 import { player } from "../state/player.js";
+import { worldState } from "../state/world.js";
+import { upOf } from "./hollow.js";
 
 /** Level, from the vessel to the side it stands on: where it is, or, right above, the side of the hand, `handSide` m of it. */
 export function besideVessel(v, prop, hold, handSide) {
@@ -22,3 +26,18 @@ export function fromAbove(goal, prop, clear) {
   var from = prop.body.translation();
   return goal.clone().setY(goal.y + Math.min(clear, Math.hypot(from.x - goal.x, from.z - goal.z)));
 }
+/** Which vessel a tool in the hand is for: the nearest that `takesScoops`, or none. Whoever has begun with one keeps to it. */
+export function nearestTaker(prop) {
+  var from = prop.body.translation(), least = Infinity;
+  return worldState.vessels.reduce(function (best, v) {
+    if (!v.shape.takesScoops) return best;
+    var p = v.prop.body.translation(), far = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+    if (far >= least) return best;
+    least = far;
+    return v;
+  }, null);
+}
+/** Can anything be tipped into it: its up points at least so much up, and it is neither in a pocket nor in the sea. */
+export function standsReady(v, leastUp) { return upOf(v).y > leastUp && !pocketHas(v.prop) && !v.prop.inWater; }
+/** How much of it is to be had, 0..1: at the player's mouth it is left alone. `hold`: the hand that has it, or none. */
+export function toBeHad(hold) { return 1 - (hold ? heldUpBy(hold) : 0); }

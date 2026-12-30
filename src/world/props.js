@@ -6,15 +6,16 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { addWick } from "../physics/lighter.js";
 import { reading } from "../interaction/reading.js";
 import { canSit, sitDown } from "../player/sit.js";
-import { putOut } from "../physics/fire.js";
+import { lightLantern, putOut, wayOut } from "../physics/fire.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y, LAYER_NO_SHADOW } from "../config/boat.js";
 import { BUCKET_ROLL_RADIUS } from "../config/audio.js";
 import { CABIN_CEILING_Y, CABIN_FLOOR_Y } from "../config/cabin.js";
 import { CAN, CAN_SPAWN, CHAIR, CHAIR_SPAWN, MUG, MUG_SPAWN, PILLOW, PILLOW_SPAWN } from "../config/furniture.js";
 import { FILLER, FUSE, LANTERN, LANTERN_HOOK } from "../config/lantern.js";
-import { LIGHTER, LIGHTER_SPAWN } from "../config/lighter.js";
+import { LIGHTER, LIGHTER_AT_FUSE, LIGHTER_SPAWN } from "../config/lighter.js";
 import { BOTTLE, BOTTLE_SPAWN, OIL_COLOR } from "../config/oilBottle.js";
 import { PEN, PEN_SPAWN } from "../config/pen.js";
 import { COMPASS, COMPASS_SPAWN, NEEDLE } from "../config/compass.js";
@@ -523,6 +524,8 @@ function buildLantern() {
       material: "steel and glass"
     });
   worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true, oil: 1, litFor: 99, glow: 1 };
+  addWick({ of: worldState.lantern, light: lightLantern, prop: lantern, lean: LIGHTER_AT_FUSE,
+    mid: { x: 0, y: L.bottom + L.tankH, z: 0 }, out: wayOut(FUSE), seen: { x: 0, y: 0, z: 0 } });
   // The hook: a plate on the ceiling, a rod, and a bend for the handle to sit in.
   var bend = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
     [new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), new THREE.Matrix4().makeTranslation(0, CABIN_CEILING_Y - H.y - 0.006, 0)],

@@ -94,5 +94,5 @@ export function buildKettle() {
   // Its spout. It pours last of all, but sounds like the rest of the kettle's water.
   kettle.pour = Object.assign(addStream({ prop: prop, of: kettle, r: KETTLE_POUR.stream, flow: KETTLE_POUR.flow, heard: VESSELS.kettle.flow,
     at: function () { return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position); }
-  }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0 });
+  }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0, side: null, over: null });
 }

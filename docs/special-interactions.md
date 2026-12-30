@@ -80,8 +80,8 @@ does, what releases it. Then pick the kind:
 runs it. An entry binds a loose prop with compound colliders either to a hinged
 `fixture`, like the chair and the door, or to a fixed `hook` on the boat.
 
-**Held tool:** there is no list to add to yet. Each has its own step (`src/physics/fire.js`,
-`src/physics/pour.js`) and settings, and works in the same order: find the place and pose on
+**Held tool:** something new to light is a row (`addWick()`, `src/physics/lighter.js`), something new to scoop or pour into a `takesScoops` in
+`src/config/vessels.js`. A new tool has its own step (`src/physics/lighter.js`, `src/physics/pour.js`) and settings, and works in the same order: find the place and pose on
 the target, ask how much of the tool the target has (`handOff()`, `drawAt()`), draw it there
 (`drawTo()`), turn it by `prop.tip`, and act only once it is settled in place. Keep to one
 fixed, visible place on the target: pouring anywhere round the lantern felt wrong.
@@ -96,7 +96,7 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 ## The lighter and the lantern
 
 - Not a `MAGNETS` entry: they never join, and the lantern can be anywhere, moving or in
-  the other hand. `src/physics/fire.js` runs it, with the lantern's oil.
+  the other hand. `src/physics/lighter.js` runs it.
 - The pull, for the lighter and the bottle alike (`DRAW`, `drawTo()`), adds no force of its
   own: it moves the hand's own spring over to the place. How much goes by where the hand is
   aimed, not where the thing is, so it lets go as readily as it takes hold. Looking 13 to 20
@@ -135,7 +135,7 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 
 ## The coffee and tea tins and the mug
 
-- Held tools: `src/physics/scoop.js`; the geometry it shares with the kettle is `src/physics/overVessel.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
+- Held tools: `src/physics/scoop.js`; what it shares with the kettle, which mug it goes to and the geometry, is `src/physics/overVessel.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
 - Whatever vessel is under the tin's edge as the scoop falls gets the powder; if the mug has gone, it is lost.
 
 ## The lantern and its roof hook

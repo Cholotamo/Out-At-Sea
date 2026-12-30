@@ -5,8 +5,11 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { ON_RING } from "../config/water.js";
+import { lightStove } from "../physics/fire.js";
+import { addWick } from "../physics/lighter.js";
 import { CASING, STOVE_BASE_Y } from "../config/furniture.js";
-import { FLUE, RING, SMOKE, STOVE, STOVE_AT, STOVE_TOP, WHEEL } from "../config/stove.js";
+import { FLUE, LIGHTER_AT_RING, RING, SMOKE, STOVE, STOVE_AT, STOVE_TOP, WHEEL } from "../config/stove.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
@@ -157,4 +160,5 @@ export function buildStove() {
   stove.smoke = buildPuffs(SMOKE);
   stove.smoke.position.set(SMOKE.x, SMOKE.y, SMOKE.z);
   sceneState.boatWorldParts.add(stove.smoke);
+  addWick({ of: stove, light: lightStove, lean: LIGHTER_AT_RING, mid: ON_RING, out: new THREE.Vector3(1, 0, 0), seen: ON_RING });
 }

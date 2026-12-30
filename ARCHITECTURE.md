@@ -95,7 +95,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Lantern: held, hung, its oil and flame | `config/lantern.js`, `world/props.js`, `physics/fire.js`, `physics/magnets.js` | drawers-design |
 | Lamplight, dotted shadow edges, shadow quality | `render/lampLight.js`, `config/lantern.js` | drawers-design |
 | Tool in the hand drawn to its place | `config/drawing.js`, `physics/drawing.js` | special-interactions |
-| Lighter | `config/lighter.js`, `physics/fire.js`, `render/lighterFlame.js` | drawers-design |
+| Lighter, and what it can light | `config/lighter.js`, `physics/lighter.js` (`addWick()`), `render/lighterFlame.js` | drawers-design |
 | Stove: wheel, fire, smoke | `config/stove.js`, `world/stove.js`, `physics/fire.js`, `render/stoveFire.js` | galley-design |
 | Sink, tap, kettle; heat, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `physics/heat.js`, `render/water.js`, `render/puffs.js` | galley-design |
 | Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js`, `physics/overVessel.js` (geometry shared with the tins) | galley-design |

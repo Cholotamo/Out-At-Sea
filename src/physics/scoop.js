@@ -8,16 +8,14 @@
 import { THREE } from "../lib/three.js";
 import { tell } from "../state/events.js";
 import { easeTo } from "../lib/maths.js";
-import { besideVessel, fromAbove, leantOver } from "./overVessel.js";
-import { rimOf, upOf } from "./hollow.js";
+import { besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
+import { rimOf } from "./hollow.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SCOOP } from "../config/tins.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { heldUpBy } from "../interaction/heldUp.js";
-import { pocketHas } from "../interaction/pocket.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff } from "./drawing.js";
 import { streamFrom } from "./streams.js";
@@ -37,16 +35,16 @@ function pose(tin, mug, hold) {
   return { middle: goal, via: fromAbove(goal, tin.prop, P.clear), rest: rest, quat: quat };
 }
 
-function step(tin, mug) {
-  var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off = Infinity;
-  var upright = upOf(mug).y > P.upright;
-  if (hold && upright && !pocketHas(mug.prop) && !mug.prop.inWater && !prop.inWater) {
+/** What it has begun with one mug it ends there. */
+function step(tin) {
+  if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop);
+  var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off = Infinity;
+  if (hold && mug && standsReady(mug, P.upright) && !prop.inWater) {
     var to = pose(tin, mug, hold);
-    // At the player's mouth the mug is left alone.
     var mugHold = holdForProp(mug.prop);
     off = handOff(prop, mug.prop.body.translation(), hold, to.rest);
     var range = tin.given ? P.waits : tin.tipping || tin.falling ? DRAW : P.draw;   // what it has begun it finishes
-    pull = drawAt(off, range) * (1 - (mugHold ? heldUpBy(mugHold) : 0));
+    pull = drawAt(off, range) * toBeHad(mugHold);
     drawTo(prop, mug.prop.body, hold, to.via, pull);
     tip.quat.copy(to.quat);
     var dist = to.middle.distanceTo(prop.body.translation());
@@ -75,5 +73,5 @@ function step(tin, mug) {
 
 /** Once per substep, after the hands' forces and before the step. */
 export function stepScoops() {
-  worldState.tins.forEach(function (tin) { step(tin, worldState.mug); });
+  worldState.tins.forEach(step);
 }

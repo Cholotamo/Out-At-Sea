@@ -8,8 +8,8 @@
 
 import { THREE } from "../lib/three.js";
 import { easeTo } from "../lib/maths.js";
-import { besideVessel, fromAbove, leantOver } from "./overVessel.js";
-import { rimOf, upOf } from "./hollow.js";
+import { besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
+import { rimOf } from "./hollow.js";
 import { fullness } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
@@ -18,20 +18,19 @@ import { KETTLE_POUR } from "../config/vessels.js";
 import { KETTLE } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
-import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
 import { streamFrom } from "./streams.js";
 import { orAll, pourInto, takeOut } from "./vessels.js";
 
-var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
+var P = KETTLE_POUR;
 
 /** Its spout over the middle of the mug: where the kettle's middle goes as far as it has tipped, and how it is turned when it has. */
 function pose(kettle, mug, hold) {
   var at = mug.prop.body.translation(), from = kettle.prop.body.translation();
   // From the side it is on, or that of the hand; settled before it starts to turn.
-  if (kettle.prop.tip.amount < 0.03) side = besideVessel(mug, kettle.prop, hold, P.handSide);
-  var quat = leantOver(side, kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))));
+  if (kettle.prop.tip.amount < 0.03 || !kettle.pour.side) kettle.pour.side = besideVessel(mug, kettle.prop, hold, P.handSide);
+  var side = kettle.pour.side, quat = leantOver(side, kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))));
   var spout = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(quat);
   var over = rimOf(mug);
   over.y += P.over + P.lift * (1 - kettle.pour.lean);
@@ -50,14 +49,14 @@ function pose(kettle, mug, hold) {
 
 /** Once per substep, after the hands' forces. */
 export function stepKettlePour() {
-  var kettle = worldState.kettle, mug = worldState.mug, pour = kettle.pour;
+  var kettle = worldState.kettle, pour = kettle.pour;
   var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
-  var upright = upOf(mug).y > (pour.beside ? P.keeps : P.upright);
-  if (hold && upright && !pocketHas(prop) && !pocketHas(mug.prop) && !mug.prop.inWater && worldState.tap.into !== kettle) {
+  if (!pour.beside && !pour.on) pour.over = nearestTaker(prop);
+  var mug = pour.over;
+  if (hold && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
     to = pose(kettle, mug, hold);
-    // At the player's mouth the mug is left alone.
     var mugHold = holdForProp(mug.prop);
-    pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * (1 - (mugHold ? heldUpBy(mugHold) : 0));
+    pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * toBeHad(mugHold);
     pour.filling = pull > 0 && kettle.litres > 0 && fullness(mug) < (pour.filling ? 1 : P.refill);
     // Done, it waits beside the mug until the hand moves off: given back at once, it would go through the mug to where the hand points.
     pour.beside = pull > 0 && (pour.beside || pour.filling);

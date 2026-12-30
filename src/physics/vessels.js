@@ -39,7 +39,6 @@ export function addVessel(prop, shape) {
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
   v.spill = addStream({ prop: prop, of: v, r: shape.stream, flow: shape.flow, heard: shape.flow, at: function () { return v.rim.clone().add(prop.group.position); } });
   worldState.vessels.push(v);
-  if (shape.takesScoops) worldState.mug = v;
   return v;
 }
 /** With water or powder in it, it does not go in a pocket. */
