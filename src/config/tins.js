@@ -14,6 +14,8 @@ export var TINS = [
     spawn: { x: -1.965, y: COUNTER_TOP_Y + 0.05, z: -1.52, yaw: 0.12 } }
 ];
 export var SCOOP = {
+  // How near the hand must be, m (`DRAW`, config/drawing.js, less of it): before its scoop, and after, when it only waits. While it tips, all of `DRAW`.
+  draw: { full: 0.06, gone: 0.12 }, waits: { full: 0.04, gone: 0.1 },
   over: 0.03,              // from the mug's rim up to the tin's edge
   lift: 0.12,              // comes in this much higher, so that its foot clears the mug,
   clear: 0.1,              // and higher yet while it is that far to the side

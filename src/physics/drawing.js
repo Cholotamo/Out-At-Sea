@@ -34,9 +34,9 @@ export function middleWith(grip, prop, hold) {
 }
 
 /** How much of a held thing the place has, 0..1, for a hand `off` from its place. It goes
-    by where the hand is, not the thing, so it lets go as readily as it takes hold. */
-export function drawAt(off) {
-  var t = Math.max(0, Math.min(1, (off - DRAW.full) / (DRAW.gone - DRAW.full)));
+    by where the hand is, not the thing, so it lets go as readily as it takes hold. `range`, { full, gone }: `DRAW` unless told. */
+export function drawAt(off, range) {
+  var R = range || DRAW, t = Math.max(0, Math.min(1, (off - R.full) / (R.gone - R.full)));
   return 1 - t * t * (3 - 2 * t);
 }
 

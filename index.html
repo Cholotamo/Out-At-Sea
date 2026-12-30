@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.50.2</div>
+      <div class="version" id="version">v0.50.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14935,8 +14935,8 @@ three/build/three.module.js:
   function middleWith(grip2, prop, hold) {
     return grip2.sub(hold.local.clone().applyQuaternion(quatOf$1(prop.body)));
   }
-  function drawAt(off2) {
-    var t = Math.max(0, Math.min(1, (off2 - DRAW.full) / (DRAW.gone - DRAW.full)));
+  function drawAt(off2, range) {
+    var R = range || DRAW, t = Math.max(0, Math.min(1, (off2 - R.full) / (R.gone - R.full)));
     return 1 - t * t * (3 - 2 * t);
   }
   function drawTo(prop, body, hold, via, amount) {
@@ -17960,6 +17960,9 @@ three/build/three.module.js:
     }
   ];
   var SCOOP = {
+    // How near the hand must be, m (`DRAW`, config/drawing.js, less of it): before its scoop, and after, when it only waits. While it tips, all of `DRAW`.
+    draw: { full: 0.06, gone: 0.12 },
+    waits: { full: 0.04, gone: 0.1 },
     over: 0.03,
     // from the mug's rim up to the tin's edge
     lift: 0.12,
@@ -18006,23 +18009,26 @@ three/build/three.module.js:
     return { middle: goal, via: goal.clone().setY(goal.y + Math.min(P$1.clear, off2)), rest, quat };
   }
   function step(tin, mug) {
-    var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false;
+    var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off2 = Infinity;
     var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(mug.prop.body)).y > P$1.upright;
     if (hold && upright && !pocketHas(mug.prop) && !mug.prop.inWater && !prop.inWater) {
       var to = pose$1(tin, mug, hold);
-      pull = drawAt(handOff(prop, mug.prop.body.translation(), hold, to.rest));
+      var mugHold = holdForProp(mug.prop);
+      off2 = handOff(prop, mug.prop.body.translation(), hold, to.rest);
+      var range = tin.given ? P$1.waits : tin.tipping || tin.falling ? DRAW : P$1.draw;
+      pull = drawAt(off2, range) * (1 - (mugHold ? heldUpBy(mugHold) : 0));
       drawTo(prop, mug.prop.body, hold, to.via, pull);
       tip.quat.copy(to.quat);
       var dist = to.middle.distanceTo(prop.body.translation());
       ready = pull > DRAW.lean && dist < (tin.tipping ? P$1.tipFar : P$1.tipNear) && to.quat.angleTo(quatOf$1(prop.body)) < P$1.facing;
     }
     tin.beside = pull > 0;
-    if (!tin.beside) tin.given = false;
+    if (off2 > DRAW.gone) tin.given = false;
     tin.tipping = ready && !tin.given;
     var ease2 = 1 - Math.exp(-PHYS_DT / P$1.tipS);
     tin.lean += ((tin.tipping ? 1 : 0) - tin.lean) * ease2;
     tip.amount += ((pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0) - tip.amount) * ease2;
-    if (!hold) tin.lean = tip.amount = 0;
+    if (!hold) tip.amount = 0;
     tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf$1(prop.body)).add(prop.body.translation());
     if (!tin.falling && tin.tipping && tin.lean > P$1.pours) tin.falling = P$1.s;
     if (!tin.falling) return;
@@ -18128,13 +18134,13 @@ three/build/three.module.js:
     var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf$1(mug.prop.body)).y > (pour.beside ? P.keeps : P.upright);
     if (hold && upright && !pocketHas(prop) && !pocketHas(mug.prop) && !mug.prop.inWater && worldState.tap.into !== kettle) {
       to = pose(kettle, mug, hold);
-      pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest));
+      var mugHold = holdForProp(mug.prop);
+      pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * (1 - (mugHold ? heldUpBy(mugHold) : 0));
       pour.filling = pull > 0 && kettle.litres > 0 && fullness(mug) < (pour.filling ? 1 : P.refill);
       pour.beside = pull > 0 && (pour.beside || pour.filling);
       if (!pour.beside) pull = 0;
       drawTo(prop, mug.prop.body, hold, to.via, pull);
       if (tip.amount > 0.01) holdOver(prop, hold, pull * tip.amount);
-      var mugHold = holdForProp(mug.prop);
       if (mugHold) holdOver(mug.prop, mugHold, pull);
       if (pour.beside) {
         dist = to.middle.distanceTo(prop.body.translation());
@@ -20636,6 +20642,9 @@ three/build/three.module.js:
   function levelIn(v) {
     return v.shape.floor + (v.shape.full - v.shape.floor) * fullness(v);
   }
+  function pocketOrNot(v) {
+    v.prop.pocketable = v.pockets && !v.litres && !v.powder.coffee && !v.powder.tea;
+  }
   function setLitres(v, litres) {
     if (litres === v.litres) return;
     var prop = v.prop;
@@ -20643,7 +20652,7 @@ three/build/three.module.js:
     v.litres = litres;
     prop.colliders[0].setMass(v.dryPart + litres);
     prop.mass = v.dry + v.shape.shown * litres;
-    prop.pocketable = v.pockets && !litres;
+    pocketOrNot(v);
     prop.carryAt = litres && v.shape.handle || null;
     if (!litres) v.heat = v.strength = 0;
   }
@@ -20756,7 +20765,7 @@ three/build/three.module.js:
     }
     v.slop = Math.max(0, v.slop - out);
     if (v.litres - out < LEAST) out = v.litres;
-    var had = v.litres, liquid = drawOff(v, out);
+    var had = v.litres, liquid = drawOff(v, (out + v.brim) * had / (had + v.brim));
     setLitres(v, had - out);
     out = had - v.litres + v.brim;
     v.brim = 0;
@@ -20829,13 +20838,15 @@ three/build/three.module.js:
     if (v && !v.shut) v.powder[kind] += scoops;
   }
   function brew(v) {
+    if (!v.litres && !v.shut && (v.powder.coffee || v.powder.tea) && upOf(v).y < 0.2) {
+      var under2 = streamFrom(upOf(v).multiplyScalar(v.shape.rim).add(v.prop.body.translation()), v);
+      KINDS$1.forEach(function(k) {
+        addPowder(under2.vessel, k, v.powder[k]);
+        v.powder[k] = 0;
+      });
+    }
     KINDS$1.forEach(function(k) {
-      if (!v.powder[k]) return;
-      if (!v.litres) {
-        if (upOf(v).y < 0.2) v.powder[k] = 0;
-        return;
-      }
-      if (v.heat < BREW.heat) return;
+      if (!v.powder[k] || !v.litres || v.heat < BREW.heat) return;
       var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
       v.powder[k] -= goes;
       colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
@@ -20851,6 +20862,7 @@ three/build/three.module.js:
       if (hold) holdOver(v.prop, hold, 0.7 * heldUpBy(hold));
       brew(v);
       spill(v);
+      pocketOrNot(v);
     });
   }
   function empty(v) {

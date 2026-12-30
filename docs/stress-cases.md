@@ -50,7 +50,18 @@ looks wrong. Between equals, what happens more easily in normal play on the phon
 | S23 The crate to the bow | Torn from the hands at the very bow | Accepted: an awkward place to be |
 | S25 Leaning out quickly with the compass up | Caught behind the high rail, 15 of 42 times | Left: benign |
 
-"Found" and "Measured" below tell how it was on v0.32.0.
+Coffee and tea, all found on v0.50.2 (2026-12-30) and tested by `npm run test:drinks`:
+
+| Case | On v0.50.2 | Now |
+| --- | --- | --- |
+| S26 A tin pulled across the mug | A scoop unasked, 2 of 12 times | Fixed, v0.50.3: a weaker pull |
+| S27 A tin taken away or set down by the mug | Clings: parts 20 degrees off, cannot be set down within 18 cm | Fixed, v0.50.3: 8 degrees, 12 cm |
+| S28 Kettle or tin in the other hand, the mug at the mouth | Drawn to it, 27 cm from the eyes | Fixed, v0.50.3: the mug is left alone there |
+| S29 Letting go of a tin as it tips | Its lid snaps shut in a frame | Fixed, v0.50.3 |
+| S30 Dry powder: into the pocket, or tipped over the bucket | Gone | Fixed, v0.50.3: not pocketed; falls where it falls |
+| S31 The tap overfills a mug with powder afloat | The powder never runs over | Fixed, v0.50.3 |
+
+S1 to S24: "found" and "measured" below tell how it was on v0.32.0.
 
 ## Tested
 

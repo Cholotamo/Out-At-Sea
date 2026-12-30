@@ -4,6 +4,8 @@
  * scoop each time either is held to the mug, on the counter or in the other hand, dry or with water in it, and it is not knocked over.
  * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
  * The sound: one for each scoop, once it is falling, the same dry or wet; none while the tin only waits there.
+ * Edge cases (docs/stress-cases.md, S26 on): a tin pulled across the mug or set down beside it; kettle and tin leave the mug at the mouth alone; the lid shuts
+ * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -69,7 +71,7 @@ try {
       drop(); t.vessels.forEach((v) => { t.setLitres(v, 0); v.powder.coffee = v.powder.tea = 0; }); [M.prop, t.tins[0].prop].forEach((p) => t.respawnProp(p)); step(40); stand(-1.1, -1.42);
       take(M.prop, M.prop.body.translation(), -side); t.setHeldDepthTarget(0.5); step(30); take(t.tins[0].prop, t.tins[0].prop.body.translation(), side); t.setHeldDepthTarget(0.5); step(30);
       t.player.yaw += 1.5; t.player.pitch = -0.2; step(60); const o = { apart: M.powder.coffee };
-      const hold = t.holdForProp(t.tins[0].prop); for (let i = 0; i < 300; i++) { hold.offsetLat = Math.max(-0.5, Math.min(0.5, hold.offsetLat - side * 0.005)); step(1); }
+      const hold = t.holdForProp(t.tins[0].prop); for (let i = 0; i < 300; i++) { if (!t.tins[0].tipping && !t.tins[0].given) hold.offsetLat = Math.max(-0.5, Math.min(0.5, hold.offsetLat - side * 0.005)); step(1); }
       o.one = M.powder.coffee; o.up = up(M.prop); o.held = !!t.holdForProp(M.prop) && !!t.holdForProp(t.tins[0].prop); return o;
     });
     drop(); return { out, both };
@@ -103,6 +105,39 @@ try {
     assert.ok(o.left === 0 && o.emptied < 900 && near(o.drunk, 0.4, 1e-6) && o.finished === 1 && o.wet === 0 && o.held, `all of it drunk ${JSON.stringify(o)}`);
   }
   console.log('[PASS] Pulled right in, looking up drinks it, in either hand; none is spilled');
+
+  // 5b. Edge cases of the tins.
+  const e = await page.evaluate(() => {
+    const { t, step, stand, take, lookAt, drop, place, hand, V } = window.game, P = t.player, vessel = (n) => t.vessels.find((v) => v.prop.name === n), M = vessel('mug'), B = vessel('bucket'), K = t.kettle, out = {};
+    const reset = () => { drop(); t.vessels.forEach((v) => { t.setLitres(v, 0); v.powder.coffee = v.powder.tea = 0; t.respawnProp(v.prop); }); t.tins.forEach((x) => t.respawnProp(x.prop)); P.pitch = 0; step(40); };
+    const aim = (h, x, y, z) => { const m = M.prop.body.translation(), at = { x: m.x + x, y: m.y + y, z: m.z + z }; lookAt(at); const eye = t.eyePos(); t.setHeldDepthTarget(Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z), h); step(1); return at; };
+    const got = () => M.powder.coffee + M.powder.tea;
+    out.pulled = t.tins.flatMap((tin) => [-1.42, -1, -1.9].map((z) => {
+      reset(); stand(-1.1, z); const h = take(tin.prop, tin.prop.body.translation(), 1); let fell = false;
+      for (let i = 0; i < 200; i++) { t.setHeldDepthTarget(Math.max(0.5, h.depthTarget - 0.01), h); step(1); fell = fell || tin.falling > 0; } return fell;
+    }));
+    reset(); stand(-1.1, -1.42); { const tin = t.tins[0], h = take(tin.prop, tin.prop.body.translation(), 1); t.setHeldDepthTarget(0.5, h); step(40); let at; for (let i = 0; i < 150; i++) at = aim(h, 0, 0.02, -0.18); out.beside = [got(), tin.prop.body.translation().z - at.z]; }
+    // At the mouth.
+    out.mouth = [[K.prop, 0.2], [t.tins[0].prop, 0.2]].map(([p, lat]) => {
+      reset(); stand(0.2, 3.2); const m = hand(M.prop, 0.5, 1); t.setHeldDepthTarget(0.2, m); step(90); if (p === K.prop) t.setLitres(K, 1.6);
+      P.yaw = 0.5; step(20); const h = hand(p, 0.6, -1); P.yaw = 0; t.setHeldDepthTarget(0.5, h); let beside = false;
+      for (let i = 0; i < 200; i++) { h.offsetLat = Math.min(lat, h.offsetLat + 0.004); step(1); beside = beside || (p === K.prop ? K.pour.beside : t.tins[0].beside); } return beside;
+    });
+    // Let go of in the middle of it.
+    reset(); stand(-1.1, -1.42); { const tin = t.tins[0], h = take(tin.prop, tin.prop.body.translation(), 1); t.setHeldDepthTarget(0.5, h); step(30); for (let i = 0; !tin.falling && i < 200; i++) aim(h, 0, 0.1, 0); step(15);
+      let was = tin.lidPart.rotation.z, most = 0; drop(); step(60, () => { most = Math.max(most, Math.abs(tin.lidPart.rotation.z - was)); was = tin.lidPart.rotation.z; }); out.lid = [most, was]; }
+    // The powder.
+    reset(); out.pockets = [M.prop.pocketable]; M.powder.coffee = 1; step(1); out.pockets.push(M.prop.pocketable);
+    { const c = B.prop.body.translation(); place(M.prop, c.x, c.y + 0.5, c.z); M.prop.body.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true); step(2); out.moved = [M.powder.coffee, B.powder.coffee]; }
+    reset(); t.setLitres(M, 0.4); M.powder.tea = 1; M.brim = 0.1; step(1); out.over = M.powder.tea; reset();
+    return out;
+  });
+  assert.ok(e.pulled.every((f) => !f) && e.beside[0] === 0 && Math.abs(e.beside[1]) < 0.05, `a tin passing by the mug ${JSON.stringify(e)}`);
+  assert.ok(e.mouth.every((f) => !f), `the mug at the mouth is left alone ${JSON.stringify(e.mouth)}`);
+  assert.ok(e.lid[0] < 0.5 && e.lid[1] < 0.05, `the lid shuts softly ${JSON.stringify(e.lid)}`);
+  assert.deepEqual(e.pockets, [true, false], 'no powder in the pocket');
+  assert.ok(e.moved[0] === 0 && e.moved[1] === 1 && near(e.over, 0.8, 0.01), `powder goes where it falls ${JSON.stringify([e.moved, e.over])}`);
+  console.log('[PASS] A tin passes by the mug, leaves it alone at the mouth, and no powder is lost on the way');
 
   // 6. The powder is heard, on a page with sound.
   const loud = await openGame(browser, { audio: true, errors });

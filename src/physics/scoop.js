@@ -12,6 +12,7 @@ import { SCOOP } from "../config/tins.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
+import { heldUpBy } from "../interaction/heldUp.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
@@ -39,23 +40,28 @@ function pose(tin, mug, hold) {
 }
 
 function step(tin, mug) {
-  var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false;
+  var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off = Infinity;
   var upright = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(mug.prop.body)).y > P.upright;
   if (hold && upright && !pocketHas(mug.prop) && !mug.prop.inWater && !prop.inWater) {
     var to = pose(tin, mug, hold);
-    pull = drawAt(handOff(prop, mug.prop.body.translation(), hold, to.rest));
+    // At the player's mouth the mug is left alone.
+    var mugHold = holdForProp(mug.prop);
+    off = handOff(prop, mug.prop.body.translation(), hold, to.rest);
+    var range = tin.given ? P.waits : tin.tipping || tin.falling ? DRAW : P.draw;   // what it has begun it finishes
+    pull = drawAt(off, range) * (1 - (mugHold ? heldUpBy(mugHold) : 0));
     drawTo(prop, mug.prop.body, hold, to.via, pull);
     tip.quat.copy(to.quat);
     var dist = to.middle.distanceTo(prop.body.translation());
     ready = pull > DRAW.lean && dist < (tin.tipping ? P.tipFar : P.tipNear) && to.quat.angleTo(quatOf(prop.body)) < P.facing;
   }
   tin.beside = pull > 0;
-  if (!tin.beside) tin.given = false;
+  // Let go of early, it is not away yet: that takes the hand well clear.
+  if (off > DRAW.gone) tin.given = false;
   tin.tipping = ready && !tin.given;
   var ease = 1 - Math.exp(-PHYS_DT / P.tipS);
   tin.lean += ((tin.tipping ? 1 : 0) - tin.lean) * ease;
   tip.amount += ((pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0) - tip.amount) * ease;
-  if (!hold) tin.lean = tip.amount = 0;
+  if (!hold) tip.amount = 0;   // its lid still takes its time to shut
 
   tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
   // Once it has begun, the whole scoop falls.

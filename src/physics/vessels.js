@@ -40,7 +40,9 @@ function upOf(v) { return new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.pr
 /** How high the water stands in it, upright. */
 export function levelIn(v) { return v.shape.floor + (v.shape.full - v.shape.floor) * fullness(v); }
 
-/** It weighs what is in it, low down, and with water in it does not go in a pocket. */
+/** With water or powder in it, it does not go in a pocket. */
+function pocketOrNot(v) { v.prop.pocketable = v.pockets && !v.litres && !v.powder.coffee && !v.powder.tea; }
+/** It weighs what is in it, low down. */
 export function setLitres(v, litres) {
   if (litres === v.litres) return;
   var prop = v.prop;
@@ -48,7 +50,7 @@ export function setLitres(v, litres) {
   v.litres = litres;
   prop.colliders[0].setMass(v.dryPart + litres);
   prop.mass = v.dry + v.shape.shown * litres;   // the hand pulls by this: the rest hangs on it, and is felt
-  prop.pocketable = v.pockets && !litres;
+  pocketOrNot(v);
   prop.carryAt = litres && v.shape.handle || null;
   if (!litres) v.heat = v.strength = 0;
 }
@@ -151,7 +153,7 @@ function spill(v) {
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
   if (v.litres - out < LEAST) out = v.litres;
-  var had = v.litres, liquid = drawOff(v, out);
+  var had = v.litres, liquid = drawOff(v, (out + v.brim) * had / (had + v.brim));
   setLitres(v, had - out);
   out = had - v.litres + v.brim;
   v.brim = 0;
@@ -215,12 +217,14 @@ function swing(v) {
 }
 /** So many scoops fall into `v`; into nothing, they are lost. */
 export function addPowder(v, kind, scoops) { if (v && !v.shut) v.powder[kind] += scoops; }
-/** Powder in hot water becomes coffee or tea; in cold it stays as it is, and tipped out dry it is gone. */
+/** Powder in hot water becomes coffee or tea; in cold it stays as it is, and dry it falls out of what is turned over. */
 function brew(v) {
+  if (!v.litres && !v.shut && (v.powder.coffee || v.powder.tea) && upOf(v).y < 0.2) {
+    var under = streamFrom(upOf(v).multiplyScalar(v.shape.rim).add(v.prop.body.translation()), v);
+    KINDS.forEach(function (k) { addPowder(under.vessel, k, v.powder[k]); v.powder[k] = 0; });
+  }
   KINDS.forEach(function (k) {
-    if (!v.powder[k]) return;
-    if (!v.litres) { if (upOf(v).y < 0.2) v.powder[k] = 0; return; }
-    if (v.heat < BREW.heat) return;
+    if (!v.powder[k] || !v.litres || v.heat < BREW.heat) return;
     var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
     v.powder[k] -= goes;
     colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
@@ -238,6 +242,7 @@ export function stepVessels() {
     if (hold) holdOver(v.prop, hold, 0.7 * heldUpBy(hold));
     brew(v);
     spill(v);
+    pocketOrNot(v);
   });
 }
 function empty(v) {

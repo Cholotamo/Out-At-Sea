@@ -85,7 +85,8 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 
 - Straight in the mug, powder and hot water in either order. It darkens over a few seconds: coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
 - **The tins** (from v0.49.0): held near the mug, on the counter or in the other hand, the tin is drawn to it, opens, and tips in **one scoop**. It rights itself, waits there like the
-  kettle does, and gives another only once the hand has moved off and come back. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
+  kettle does, and gives another only once the hand has moved well off and come back. It is drawn more weakly than other tools, so that it passes by and comes away easily; only while it tips does it hold on.
+  The mug at the mouth is left alone, by the kettle too. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
   there, and refusing a second scoop.
 - **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.
 - **Drinking** (from v0.50.0) is no animation of its own. Pulled right in, the mug comes to the mouth and stays level there, handle to the hand's side, so that you see into it.
