@@ -87,12 +87,13 @@ export function streamFrom(from, source) {
 export function pourInto(from, litres, heat, source) {
   var to = streamFrom(from, source);
   if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
-  else spillOnto(from, litres);
-  // Heard as it lands: on the boat, or spilled into another vessel. The kettle over the mug only runs.
-  if (source && (!to.vessel || source.spilling) && to.fall < STREAM_REACH) {
-    source.fell += litres;
-    source.fellBy = to.fall;
-    source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
+  else {
+    spillOnto(from, litres);
+    if (source && !to.vessel && to.fall < STREAM_REACH) {
+      source.fell += litres;
+      source.fellBy = to.fall;
+      source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
+    }
   }
   return to;
 }

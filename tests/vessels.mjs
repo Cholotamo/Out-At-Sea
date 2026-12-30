@@ -97,25 +97,20 @@ try {
   // Each is a call of its own, for the sounds before it to end: only so many play at once.
   const heard = (what) => page.evaluate((what) => {
     const { t, step, stand, place, hand, press, drop, V, FLOOR } = window.game;
-    const v = t.vessels.find((q) => q.prop.name === (what === 'mug' || what === 'pour' ? 'mug' : 'bucket')), c = () => t.getAudioState().impacts.counts, c0 = { ...c() };
+    const v = t.vessels.find((q) => q.prop.name === (what === 'mug' ? 'mug' : 'bucket')), c = () => t.getAudioState().impacts.counts, c0 = { ...c() };
     const world = (x, y, z) => t.sceneState.boatRoot.localToWorld(new V(x, y, z)).toArray();
     const all = () => ({ slosh: c().slosh - c0.slosh, spill: c().spill - c0.spill });
     if (what === 'still' || what === 'dry') { drop(); place(v.prop, ...world(0.2, FLOOR + 0.226, 1.7)); step(60); t.setLitres(v, what === 'dry' ? 0 : 4); step(60); Object.assign(c0, c()); }
     if (what === 'still') step(600);
     if (what === 'walk' || what === 'dry') { stand(0.4, 10, 0, -0.2); hand(v.prop, 0.6, 1); step(40); Object.assign(c0, c()); press('w', 150); step(60); }
-    if (what === 'into') { const K = t.kettle; drop(); stand(0.2, 5, 0, -0.5); t.setLitres(v, 0); place(v.prop, ...world(0.2, FLOOR + 0.226, 1.7)); step(40); t.setLitres(K, 1.6); K.prop.body.setTranslation(new V(...world(0.2, FLOOR + 1.07, 1.7)), true); K.prop.body.setRotation({ x: 0, y: 0, z: 0.7, w: 0.714 }, true); step(120); return { ...all(), litres: v.litres }; }
-    if (what === 'pour') { const K = t.kettle; drop(); t.respawnProp(K.prop); stand(0.05, 0.5, -1.4, -0.5); t.setLitres(K, 1.6); t.setLitres(v, 0); place(v.prop, ...world(0.62, 2.17, 0.25)); step(20); hand(K.prop, 0.6, 1); step(60);
-      const h = t.holdForProp(K.prop), q = new V().copy(v.prop.body.translation()); q.y += 0.2; window.game.lookAt(q); h.depth = h.depthTarget = t.eyePos().distanceTo(q) - 0.1; h.offsetLat = h.offsetVert = 0; Object.assign(c0, c());
-      let runs = 0; step(150, () => { if (K.pour.on && t.getAudioState().continuous.activeSummary.includes('kettlePour')) runs++; }); drop(); return { ...all(), runs }; }
-    if (what === 'spill' || what === 'mug') { let ran2 = 0; drop(); stand(0.2, 5, 0, -0.5); t.setLitres(v, what === 'mug' ? 0.4 : 8); place(v.prop, ...world(0.2, FLOOR + 1.2, 1.9)); v.prop.body.setRotation({ x: 0, y: 0, z: 0.71, w: 0.7 }, true);
-      let first = 0, ran = 0, seen = 0, rate = 9, most = 0; step(90, (i) => { if (/[pP]our/.test(t.getAudioState().continuous.activeSummary)) ran2++; if (v.spilling && !ran) ran = i + 1; const n = all().spill, im = t.getAudioState().impacts; if (n && !first) first = i + 1; if (n > seen && im.lastLabel === 'spill') { seen = n; rate = Math.min(rate, im.lastRate); most = Math.max(most, im.lastGain); } }); return { ...all(), rate, most, runs: ran2, after: (first - ran) / 60 }; }
+    if (what === 'spill' || what === 'mug') { drop(); stand(0.2, 5, 0, -0.5); t.setLitres(v, what === 'mug' ? 0.4 : 8); place(v.prop, ...world(0.2, FLOOR + 1.2, 1.9)); v.prop.body.setRotation({ x: 0, y: 0, z: 0.71, w: 0.7 }, true);
+      let first = 0, ran = 0, seen = 0, rate = 9, most = 0; step(90, (i) => { if (v.spilling && !ran) ran = i + 1; const n = all().spill, im = t.getAudioState().impacts; if (n && !first) first = i + 1; if (n > seen && im.lastLabel === 'spill') { seen = n; rate = Math.min(rate, im.lastRate); most = Math.max(most, im.lastGain); } }); return { ...all(), rate, most, after: (first - ran) / 60 }; }
     return all();
   }, what);
   const sounds = {};
-  for (const what of ['still', 'walk', 'dry', 'spill', 'mug', 'into', 'pour']) { sounds[what] = await heard(what); await new Promise((f) => setTimeout(f, 1300)); }
+  for (const what of ['still', 'walk', 'dry', 'spill', 'mug']) { sounds[what] = await heard(what); await new Promise((f) => setTimeout(f, 1300)); }
   console.log(JSON.stringify(sounds));
   assert.ok(!sounds.still.slosh && !sounds.dry.slosh && sounds.walk.slosh >= 3, `sloshing ${JSON.stringify(sounds)}`);
-  assert.ok(sounds.into.spill && sounds.into.litres > 0.4 && !sounds.pour.spill && sounds.pour.runs > 60 && !sounds.spill.runs && !sounds.mug.runs, `running only into the mug ${JSON.stringify(sounds)}`);
   assert.ok(sounds.spill.spill && sounds.spill.after > 0.2 && sounds.spill.after < 0.7 && sounds.mug.spill && sounds.spill.rate < 0.95 && sounds.mug.rate > 1.15 && sounds.spill.most > sounds.mug.most * 1.4, `splashing ${JSON.stringify(sounds)}`);
   console.log('[PASS] The bucket slops as it is carried, not standing or empty; a spill splashes as it lands, a mug\'s higher and softer');
   assert.deepEqual(errors, []);

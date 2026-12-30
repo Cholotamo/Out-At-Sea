@@ -339,7 +339,7 @@ export var BURNER_RATE_LOW = 0.92;
 export var TAP_GAIN = 0.15;
 export var FILL_GAIN = 0.5;
 export var FILL_RATE = [0.85, 1.35];         // empty, full
-export var KETTLE_POUR_GAIN = 0.14, KETTLE_POUR_RATE = [1.18, 1.48];   // into the mug, empty and full
+export var KETTLE_POUR_GAIN = 0.14, SPILL_RATE = 1.3;   // of any vessel; lower for a wide stream, higher into a fuller vessel
 export var BOIL_GAIN = 0.5;
 export var WHISTLE_GAIN = 0.34;
 export var WHISTLE_RATE = 0.8;               // as it starts, and as it dies away

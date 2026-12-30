@@ -3,8 +3,8 @@
  * Water that slaps about in the bucket, and water that lands where it is spilled. Both follow the water itself (`slosh`, `fell`
  * of a vessel, `physics/vessels.js`): a slap each time it swings from one side to the other hard enough, louder the harder and
  * the fuller; a splash as what was spilled comes down, and again while more follows, louder, lower and longer
- * the more it is. Nothing runs
- * steadily under a spill. Settings: `SLOSH`, `SPILL_SPLASH` in `config/audio.js`.
+ * the more it is. The steady running of a
+ * spill is a voice of `continuous.js`. Settings: `SLOSH`, `SPILL_SPLASH` in `config/audio.js`.
  */
 
 import { SLOSH, SPILL_SPLASH } from "../config/audio.js";
