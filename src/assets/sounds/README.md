@@ -1,9 +1,9 @@
 # Sounds
 
-All 92 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 93 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (89 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
+- All other folders (90 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -102,8 +102,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `splash_small_01.mp3` | Small item enters water | one-shot | wrench overboard entry, muffled from shut cabin. |
 | `splash_big_01..02.mp3` | Big item enters water | one-shot variants | crate (`1.0x`) & bucket (`0.8x`, `1.10x` rate), muffled from shut cabin. |
 | `slosh_01..05.mp3` | Water slapping about in the bucket | one-shot variants, 0.3-0.5 s | `splashes.js`: as it swings, louder the harder, lower the fuller. Cut from Cholo's upload, freesound.org 165197 (CC0), at 18.53, 24.57, 25.58, 26.37 and 11.39 s, lows below 170 Hz taken out. |
-| `spill_splash_big_01..03.mp3` | A lot of spilled water landing | one-shot variants, 0.4-0.7 s | `splashes.js`, from any vessel, again and again while more falls. Cut from Cholo's upload, freesound.org 196399 (CC0), at 12.14, 13.64 and 17.55 s, lows below 170 Hz taken out. |
-| `spill_splash_small_01..03.mp3` | A little spilled water landing | one-shot variants, 0.3-0.45 s | As above, at 10.82, 20.13 and 32.3 s. |
+| `spill_splash_01..07.mp3` | Spilled water landing | one-shot variants, 0.6-0.85 s | `splashes.js`, from any vessel, again while more falls. All seven for any size: the more water, the louder, lower (`1.6x` to `0.82x`) and longer. Cut from Cholo's uploads, all CC0, lows below 120 Hz taken out: `_01..04` freesound.org 403500 (on porcelain) at 0.13, 1.46, 4.32 and 2.85 s; `_05..07` 770039 (on the ground) at 11.9, 20.19 and 23.44 s. Chosen by ear; shorter dribbles from 770039 were turned down, too much like calm pouring into a vessel. |
 | `plop_01.mp3` | Small plop | one-shot | Fishing bobber later. |
 
 Retro feel comes from a gentle lowpass on the

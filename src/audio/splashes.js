@@ -2,7 +2,8 @@
  * @module audio/splashes
  * Water that slaps about in the bucket, and water that lands where it is spilled. Both follow the water itself (`slosh`, `fell`
  * of a vessel, `physics/vessels.js`): a slap each time it swings from one side to the other hard enough, louder the harder and
- * the fuller; a splash as what was spilled comes down, and again while more follows, by how much it is. The steady running of a
+ * the fuller; a splash as what was spilled comes down, and again while more follows, louder, lower and longer
+ * the more it is. The steady running of a
  * spill is a voice of `continuous.js`. Settings: `SLOSH`, `SPILL_SPLASH` in `config/audio.js`.
  */
 
@@ -34,7 +35,9 @@ function splash(v, dt) {
   v.falling = false;
   if (litres < S.least) return;
   v.splashIn = S.gapS[0] + Math.random() * (S.gapS[1] - S.gapS[0]);
-  notifySpillSplash(Math.min(1, Math.sqrt(litres / S.litres)), litres > S.big, v.fellAt.x, v.fellAt.z, v.fellAt.y);
+  var much = Math.min(1, Math.sqrt(litres / S.litres));
+  function by(range) { return range[0] + (range[1] - range[0]) * much; }
+  notifySpillSplash(much, { rate: by(S.rate), length: by(S.length), fadeOut: S.fadeOut }, v.fellAt.x, v.fellAt.z, v.fellAt.y);
 }
 
 export function updateSplashes(dt) {

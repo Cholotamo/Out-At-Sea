@@ -193,6 +193,7 @@ export function getAudioSnapshot() {
       lastDistMul: imp.lastDistMul,
       lastCutoffHz: imp.lastCutoffHz,
       lastGain: imp.lastGain,
+      lastRate: imp.lastRate,
       counts: {
         crate: imp.counts.crate,
         metalBig: imp.counts.metalBig,
@@ -208,8 +209,7 @@ export function getAudioSnapshot() {
         splashBig: imp.counts.splashBig,
         splashSmall: imp.counts.splashSmall,
         slosh: imp.counts.slosh,
-        spillBig: imp.counts.spillBig,
-        spillSmall: imp.counts.spillSmall
+        spill: imp.counts.spill
       }
     },
     continuous: {

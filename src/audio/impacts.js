@@ -43,12 +43,13 @@ import slosh02Url from "../assets/sounds/water/slosh_02.mp3";
 import slosh03Url from "../assets/sounds/water/slosh_03.mp3";
 import slosh04Url from "../assets/sounds/water/slosh_04.mp3";
 import slosh05Url from "../assets/sounds/water/slosh_05.mp3";
-import spillBig01Url from "../assets/sounds/water/spill_splash_big_01.mp3";
-import spillBig02Url from "../assets/sounds/water/spill_splash_big_02.mp3";
-import spillBig03Url from "../assets/sounds/water/spill_splash_big_03.mp3";
-import spillSmall01Url from "../assets/sounds/water/spill_splash_small_01.mp3";
-import spillSmall02Url from "../assets/sounds/water/spill_splash_small_02.mp3";
-import spillSmall03Url from "../assets/sounds/water/spill_splash_small_03.mp3";
+import spill01Url from "../assets/sounds/water/spill_splash_01.mp3";
+import spill02Url from "../assets/sounds/water/spill_splash_02.mp3";
+import spill03Url from "../assets/sounds/water/spill_splash_03.mp3";
+import spill04Url from "../assets/sounds/water/spill_splash_04.mp3";
+import spill05Url from "../assets/sounds/water/spill_splash_05.mp3";
+import spill06Url from "../assets/sounds/water/spill_splash_06.mp3";
+import spill07Url from "../assets/sounds/water/spill_splash_07.mp3";
 
 import {
   IMPACT_CRATE_GAIN,
@@ -248,19 +249,12 @@ var GROUPS = {
     gain: SLOSH_GAIN,
     counter: "slosh"
   },
-  spillBig: {
-    keys: ["imp_spill_big_1", "imp_spill_big_2", "imp_spill_big_3"],
-    urls: [spillBig01Url, spillBig02Url, spillBig03Url],
-    trims: [1, 1, 1],
+  spill: {
+    keys: ["imp_spill_1", "imp_spill_2", "imp_spill_3", "imp_spill_4", "imp_spill_5", "imp_spill_6", "imp_spill_7"],
+    urls: [spill01Url, spill02Url, spill03Url, spill04Url, spill05Url, spill06Url, spill07Url],
+    trims: [1, 1, 1, 1, 1, 1, 1],
     gain: SPILL_SPLASH_GAIN,
-    counter: "spillBig"
-  },
-  spillSmall: {
-    keys: ["imp_spill_small_1", "imp_spill_small_2", "imp_spill_small_3"],
-    urls: [spillSmall01Url, spillSmall02Url, spillSmall03Url],
-    trims: [1, 1, 1],
-    gain: SPILL_SPLASH_GAIN,
-    counter: "spillSmall"
+    counter: "spill"
   }
 };
 
@@ -424,6 +418,8 @@ function playImpactGroup(groupName, strength, spatial, opts) {
     offset: IMPACT_ONESHOT_OFFSET_SEC,
     fadeIn: IMPACT_ONESHOT_FADEIN_SEC,
     lowpassHz: lowpassHz,
+    duration: opts.duration,
+    fadeOut: opts.fadeOut,
     onEnded: releaseVoice
   });
   if (!src) {
@@ -439,6 +435,7 @@ function playImpactGroup(groupName, strength, spatial, opts) {
   imp.lastDistMul = spatial.distMul;
   imp.lastCutoffHz = lowpassHz;
   imp.lastGain = gain;
+  imp.lastRate = opts.rate != null ? opts.rate : 1.0;
   return true;
 }
 
@@ -648,9 +645,11 @@ export function notifySlosh(strength, rate, share, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("slosh", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { rate: rate, layerMul: share, label: "slosh" });
 }
-export function notifySpillSplash(strength, big, localX, localZ, localY) {
+/** `sound`: { rate, length (s of the clip), fadeOut }. */
+export function notifySpillSplash(strength, sound, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
-  return playImpactGroup(big ? "spillBig" : "spillSmall", strength, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "spill" });
+  return playImpactGroup("spill", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
+    { rate: sound.rate, duration: sound.length, fadeOut: sound.fadeOut, label: "spill" });
 }
 
 /** The kettle's lid, jumping as it boils. */

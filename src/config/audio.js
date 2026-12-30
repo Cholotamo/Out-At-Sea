@@ -348,9 +348,10 @@ export var WHISTLE_THROUGH = 2400;           // Hz it still has through the shut
     rate nearly empty and full; loudness nearly empty, 1 full; s between two. */
 export var SLOSH_GAIN = 0.4;
 export var SLOSH = { least: 0.07, most: 0.6, rate: [1.1, 0.85], share: 0.35, gapS: 0.22 };
-/** Spilled water landing: loudest at `litres` at once, the big ones above `big`, nothing below `least`; s between two of one spill. */
-export var SPILL_SPLASH_GAIN = 0.5;
-export var SPILL_SPLASH = { least: 0.015, big: 0.4, litres: 1.6, gapS: [0.3, 0.5] };
+/** Spilled water landing: one set of clips for all. From a few drops to `litres` at once it gets louder,
+    lower (`rate`) and longer (`length`, s of the clip); nothing below `least`; `gapS`: between two of one spill. */
+export var SPILL_SPLASH_GAIN = 0.42;
+export var SPILL_SPLASH = { least: 0.015, litres: 1.6, rate: [1.6, 0.82], length: [0.26, 0.9], fadeOut: 0.12, gapS: [0.3, 0.5] };
 export var TAP_CLICK = { rate: 0.82, mul: 0.35 };
 export var LID_RATTLE = { rate: 1.3, mul: 0.1 };
 

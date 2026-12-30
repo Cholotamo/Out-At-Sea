@@ -146,6 +146,7 @@ export var audioState = {
     lastDistMul: 1,
     lastCutoffHz: 0,
     lastGain: 0,
+    lastRate: 1,
     settleUntil: 0,
     propCooldownUntil: new WeakMap(),
     jointCooldownUntil: new WeakMap(),
@@ -166,8 +167,7 @@ export var audioState = {
       splashBig: 0,
       splashSmall: 0,
       slosh: 0,
-      spillBig: 0,
-      spillSmall: 0
+      spill: 0
     }
   },
   continuous: {
