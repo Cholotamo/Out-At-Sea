@@ -1,12 +1,12 @@
 /**
  * @module world/kettle
  * The kettle, a loose thing of black iron: its body, open under a lid that lifts by itself, spout with its whistling cap, and the
- * handle it is always held by. Sizes and all it does are in `config/water.js`, the doing in `physics/water.js` and `render/water.js`.
+ * handle it is always held by; and the same lid once more, as a loose thing for when it is off (`physics/kettleLid.js`). Sizes and all it does are in `config/water.js`, the doing in `physics/water.js` and `render/water.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
-import { KETTLE, KETTLE_SPAWN } from "../config/water.js";
+import { KETTLE, KETTLE_SPAWN, LID_PROP } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
@@ -40,8 +40,11 @@ export function buildKettle() {
   var lid = new THREE.Group();
   lid.position.set(0, half, -K.neck);
   lid.userData.moves = true;
-  part(lid, mergeGeos([[turned([[0, 0.013], [K.neck * 0.6, 0.01], [K.neck + 0.005, 0.001], [K.neck + 0.005, -0.001], [0, -0.001]].reverse()), new THREE.Matrix4()]]), iron, 0, 0, K.neck);
-  part(lid, mergeGeos([[new THREE.SphereGeometry(0.011, 7, 5), new THREE.Matrix4().makeTranslation(0, 0.022, 0)]]), brass, 0, 0, K.neck);
+  function lidShape(to, iron, brass, z) {
+    part(to, mergeGeos([[turned([[0, 0.013], [K.neck * 0.6, 0.01], [K.neck + 0.005, 0.001], [K.neck + 0.005, -0.001], [0, -0.001]].reverse()), new THREE.Matrix4()]]), iron, 0, 0, z);
+    part(to, mergeGeos([[new THREE.SphereGeometry(0.011, 7, 5), new THREE.Matrix4().makeTranslation(0, 0.022, 0)]]), brass, 0, 0, z);
+  }
+  lidShape(lid, iron, brass, K.neck);
   g.add(lid);
   var cap = new THREE.Group();
   cap.position.copy(to).add(new THREE.Vector3(-0.012, 0.009, 0));
@@ -74,6 +77,21 @@ export function buildKettle() {
     buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 1.5 }
   });
   prop.restAngDamp = 0.3;
-  worldState.kettle = { prop: prop, lidPart: lid, cap: cap, level: level, water: 0, heat: 0, onRing: false, boiling: false,
-    steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0, pouring: false, pourFor: 0, pourFall: 0 };
+
+  var L = LID_PROP, off = new THREE.Group(), looseIron = psxMaterial({ color: 0x495057 }), looseBrass = psxMaterial({ color: 0xb08a45 });
+  lidShape(off, looseIron, looseBrass, 0);
+  var loose = registerProp("kettle lid", off, spot.clone().add(new THREE.Vector3(0, half + 0.01, 0)), KETTLE_SPAWN.yaw, L.mass, [looseIron, looseBrass], {
+    sound: "tin", pitch: 1.1, startsClose: true, pocketable: false,
+    handForceMul: 1, torqueMul: 0.04, throwMul: 1, walkLoad: 0, heldAngDamp: 2.4, gravityComp: 0.92,
+    boundRadius: 0.1, releaseLinCap: 10, releaseAngCap: 14, colliders: [
+      { cylinder: { r: L.r, hy: L.h / 2 }, at: { x: 0, y: 0.005, z: 0 }, massFrac: 0.9 },
+      { cylinder: { r: 0.011, hy: 0.011 }, at: { x: 0, y: 0.022, z: 0 }, massFrac: 0.1 }
+    ],
+    colliderFriction: 0.4, colliderRestitution: 0.12, rollRadius: L.r,
+    pushHalf: { x: L.r, y: L.h, z: L.r }, pushMu: 0.4, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.9, pushHeight: 0.03,
+    buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 }
+  });
+  worldState.kettle = { prop: prop, lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() },
+    wasGoing: null, slop: 0, lidPart: lid, cap: cap, level: level, water: 0, heat: 0, onRing: false, boiling: false,
+    steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0, spilling: false, spillFor: 0, spillFall: 0, rim: new THREE.Vector3() };
 }

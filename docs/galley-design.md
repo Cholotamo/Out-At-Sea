@@ -1,7 +1,7 @@
 # The galley
 
 The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0), **sink, tap and
-kettle** (from v0.42.0, not yet tried on the phone). The hot drink (versions 1 to 3
+kettle** (from v0.42.0). The hot drink (versions 1 to 3
 below) is settled in detail, the rest only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
@@ -48,12 +48,16 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 - Black iron, held by its top handle, upright, in one hand. Not pocketable. Starts empty on the stove, beside the ring.
 - It fills only standing upright with the stream over the hole under its lid; anything else there just gets wet. A mug does not fill at
   the tap yet: with version 3.
-- The lid stays on and lifts by itself under the tap. Holds about four mugs, fills in about 8 s, and is clearly heavier full.
+- The lid lifts by itself under the tap. Holds about four mugs, fills in about 8 s, and is clearly heavier full.
 - Boils in about 60 s full and 20 s with one mug, on high: a faint hiss, wisps, then strong steam and a rattling lid. Hot for a few minutes off the
-  fire. Never boils dry. On its side it runs out,
-  so that it can be emptied. The flames spread out round its foot, or they would be hidden under it.
-- **It whistles:** rising over a few seconds once it boils, for as long as it is left, dying away off the fire. Heard on deck, muffled. The cap on its
-  spout flips open to pour.
+  fire. Never boils dry. The flames spread out round its foot, or they would be hidden under it.
+- **The lid comes off** (2026-12-30) when the kettle, out of the hand, is knocked or tilted past about 60 degrees: a loose thing, to be picked up
+  like any other, not pocketable. In the hand it stays on. Picking up the kettle brings the lid back onto it by itself, from anywhere.
+- **It spills over the open rim**, never out of the spout: what it is too tilted to keep, and on a knock a part of what is in it. Water running out of
+  the spout whenever it lay on its side was turned down; the spout pours only into the mug, with version 3.
+- **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains. Tea and coffee stains: later.
+- **It whistles:** rising over a few seconds once it boils, for as long as it is left, dying away off the fire. Heard on deck, muffled. Without its lid it
+  only steams. The cap on its spout flips open to pour (version 3).
 
 ## Coffee and tea
 

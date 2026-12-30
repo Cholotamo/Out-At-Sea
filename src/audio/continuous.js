@@ -505,7 +505,7 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
   return v.active;
 }
 
-/** The tap, and the kettle filling, boiling, whistling and running out. */
+/** The tap, and the kettle filling, boiling, whistling and spilling. */
 function updateWaterSounds(dt, activeLabels) {
   var tap = worldState.tap, kettle = worldState.kettle, lever = tap.lever.joint.anchor, am = kettle.prop.audioMotion || { localX: kettle.prop.spawn.x, localZ: kettle.prop.spawn.z };
   function drive(voice, group, gain, rate, spatial) { if (driveVoice(voice, group, gain, rate, spatial, dt)) activeLabels.push(voice); }
@@ -514,7 +514,7 @@ function updateWaterSounds(dt, activeLabels) {
   // The fuller, the higher.
   drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], kettle.water), there);
   var at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
-  drive("kettlePour", "pour", kettle.pouring ? KETTLE_POUR_GAIN : 0, 1.2, at);
+  drive("kettlePour", "pour", kettle.spilling ? KETTLE_POUR_GAIN : 0, 1.2, at);
   drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at);
   // So shrill a thing is heard through a shut door, where a hum would be lost.
   if (at.crossDoor) at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);

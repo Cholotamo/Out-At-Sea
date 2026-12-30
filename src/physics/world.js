@@ -91,6 +91,7 @@ import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
 import { putOut, stepFire } from "./fire.js";
 import { stepPour } from "./pour.js";
+import { lidWentOverboard } from "./kettleLid.js";
 import { stepWater } from "./water.js";
 import { stepCompass } from "./compass.js";
 import { applyMagnets, hangUp, initMagnets, magnetReach, takeOffHook } from "./magnets.js";
@@ -648,6 +649,7 @@ export function respawnProp(prop) {
   if (prop.whole) prop.whole.forEach(respawnOne); else respawnOne(prop);
 }
 function respawnOne(prop) {
+  if (lidWentOverboard(prop)) return;
   forgetPocketed(prop);
   if (prop.body) prop.body.setEnabled(true);
   var respawnHold = holdForProp(prop);

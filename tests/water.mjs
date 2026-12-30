@@ -2,7 +2,8 @@
  * The tap, the sink and the kettle (docs/galley-design.md): the lever turned by a hand and staying where it is put, on or off; the
  * stream landing on what is under it; the kettle picked up by its handle, upright, not pocketable, heavier full; filled in about
  * 8 s under the tap with its lid up; drawn to the middle of the ring; boiling in 60 s full and 20 s with a mug, whistling, quiet
- * off the fire; tipped out; and staying put in a swell; against the built ./index.html?test=1.
+ * off the fire; its lid coming off when tilted or knocked, the water spilling over the rim into a puddle and never out of the spout;
+ * the lid back as it is picked up; and all staying put in a swell; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -74,10 +75,28 @@ try {
     out.mug = boil(0.25); put(0); light(); step(600); out.dry = { heat: k.heat, boiling: k.boiling };
     fuel(1.5); out.low = boil(0.25); fuel(0);
 
-    // 7. Tipped over it runs out.
-    k.water = 0.5; stand(0.3, 2.2); kp.body.setTranslation(world(0, 1.33 + 0.12, 1.2), true);
-    kp.body.setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, true); step(10);
-    out.tipped = { pouring: k.pouring, up: up() }; step(240); out.empty = k.water;
+    // 7. The lid: on under 60 degrees, off when lying, and the water with it, into a puddle.
+    const FLOOR = 1.33 + 0.12, wet = () => t.puddles.reduce((a, p) => a + p.wet, 0), listed = () => !!prop('kettle lid');
+    const lay = (deg) => { kp.body.setTranslation(world(0, FLOOR, 1.2), true); kp.body.setLinvel({ x: 0, y: 0, z: 0 }, true); kp.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      const a = deg * Math.PI / 360; kp.body.setRotation({ x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }, true); };
+    out.before = { wet: wet(), listed: listed(), off: k.lidOff };
+    k.water = 0.5; stand(0.3, 2.2); lay(40); step(2); out.leant = { off: k.lidOff, water: k.water };
+    lay(90); step(10); out.tipped = { spilling: k.spilling, off: k.lidOff, up: up(), listed: listed() }; step(300);
+    const lp = k.lidProp, lidAt = S.boatRoot.worldToLocal(lp.group.position.clone());
+    out.empty = { water: k.water, wet: wet(), n: t.puddles.filter((p) => p.wet > 0).length, seen: t.puddles.some((p) => p.mesh.visible), lidY: lidAt.y, apart: lp.group.position.distanceTo(kp.group.position), spilling: k.spilling };
+    // It can be picked up by itself; the kettle taken in the other hand has it back.
+    stand(lidAt.x, lidAt.z + 0.6, 0, -1.1); const lpick = pickAt(lp.group.position.clone()); out.lidPicked = lpick && lpick.prop.name;
+    if (lpick) { take(lp, lpick.point, -1); step(60); } out.lidHeld = !!t.holdForProp(lp);
+    hand(kp, 0.6, 1); step(2); out.flying = k.lidBack; step(60);
+    out.back = { off: k.lidOff, listed: listed(), held: !!t.holdForProp(lp), shown: k.lidPart.visible, loose: lp.group.visible, up: up(), fly: k.lidBack }; drop();
+    // Dropped from half a metre, upright: off, and some of the water out. Set down from a few centimetres: on.
+    const fall = (h) => { place(kp, ...world(0.6, 1.33 + 0.065 + h, 2).toArray()); k.water = 0.8; step(1); let off = false; step(90, () => { off = off || k.lidOff; }); return { off, water: k.water, up: up() }; };
+    stand(0.3, 4); out.set = fall(0.06); out.fell = fall(0.5);
+    t.respawnProp(kp); step(60); out.home = { off: k.lidOff, listed: listed(), d: aboard().distanceTo(home) };
+    // A puddle on the counter keeps to it; and they dry.
+    k.water = 1; place(kp, ...world(-1.77, TOP + 0.1, -0.45).toArray()); k.lidOff || lay(0); kp.body.setTranslation(world(-1.77, TOP + 0.1, -0.45), true); kp.body.setRotation({ x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 }, true); step(150);
+    out.edges = t.puddles.filter((p) => p.wet > 0 && p.y > TOP - 0.02).map((p) => ({ reach: Math.max(...p.reach), least: Math.min(...p.reach), wet: p.wet }));
+    t.respawnProp(kp); const w1 = wet(); step(600); out.dries = w1 - wet();
     out.pocketable = kp.pocketable;
     // Something else under the tap only gets wet.
     const mug = prop('mug'); stand(-1.05, -0.95); place(mug, ...world(SINK.x, TOP - 0.1, SINK.z).toArray()); step(60); turn(true); step(60);
@@ -100,8 +119,12 @@ try {
   assert.ok(r.first < 0.1 && r.boiled.whistle === 1 && r.boiled.steam > 0.9 && /boil/.test(r.boiled.heard) && /whistle/.test(r.boiled.heard) && r.boiled.wide > 1.5 && r.keeps === 1, `whistles, and never boils dry ${JSON.stringify(r.boiled)}`);
   assert.ok(r.off.whistle === 0 && r.off.noise < 0.05 && r.off.heat > 0.9 && r.off.steam > 0.1 && r.off.steam < 0.5, `quiet off the fire, still hot ${JSON.stringify(r.off)}`);
   console.log('[PASS] Centred on the ring; boils by how much is in it, steams, whistles, and quietens off the fire');
-  assert.ok(r.tipped.pouring && r.empty === 0, `tipped over it runs out ${JSON.stringify([r.tipped, r.empty])}`);
-  console.log('[PASS] Tipped over, it runs out');
+  assert.ok(!r.before.wet && !r.before.listed && r.before.off === false && !r.leant.off && r.leant.water === 0.5, `the lid stays on ${JSON.stringify([r.before, r.leant])}`);
+  assert.ok(r.tipped.spilling && r.tipped.off && r.tipped.listed && r.empty.water < 0.02 && !r.empty.spilling && r.empty.wet > 0.4 && r.empty.wet <= 0.5 && r.empty.n < 4 && r.empty.seen && r.empty.lidY < 1.45 && r.empty.apart > 0.06, `tipped over, the lid falls off and it spills ${JSON.stringify([r.tipped, r.empty])}`);
+  assert.ok(r.lidPicked === 'kettle lid' && r.lidHeld && r.flying > 0 && !r.back.off && !r.back.listed && !r.back.held && r.back.shown && !r.back.loose && !r.back.fly && r.back.up > 0.97, `the lid comes back ${JSON.stringify([r.lidPicked, r.lidHeld, r.flying, r.back])}`);
+  assert.ok(!r.set.off && r.set.water === 0.8 && r.fell.off && r.fell.water < 0.65, `knocked off by a fall ${JSON.stringify([r.set, r.fell])}`);
+  assert.ok(!r.home.off && !r.home.listed && r.home.d < 0.05 && r.edges.length && r.edges.every((e) => e.least < 0.3) && r.dries > 0.02, `puddles ${JSON.stringify([r.home, r.edges, r.dries])}`);
+  console.log('[PASS] Tilted or knocked, the lid comes off and the water spills into a puddle; picked up, it has its lid again');
   assert.deepEqual(errors, []);
   console.log('\nALL WATER CHECKS PASSED!');
 } finally {

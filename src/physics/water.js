@@ -1,7 +1,8 @@
 /**
  * @module physics/water
  * The tap and the kettle, once per physics step. The lever turns the tap on; the stream falls on whatever is under it, and a
- * kettle standing upright there lifts its lid and fills, grows heavier, and runs out again when tipped over. On the ring, over the
+ * kettle standing upright there lifts its lid and fills, and grows heavier. With its lid off (`kettleLid.js`) it spills over its rim
+ * when tilted or knocked, into puddles (`world/puddles.js`); its spout pours nothing. On the ring, over the
  * fire, its water warms, boils, steams and whistles, and off it cools. In the hand it is drawn a little to the middle of the ring.
  * Settings: `config/water.js`. Drawn by `render/water.js`, heard by `audio/continuous.js`.
  */
@@ -15,7 +16,6 @@ import {
   KETTLE_EMPTY_S,
   KETTLE_FILL_S,
   KETTLE_LEAST,
-  KETTLE_RUNS_OUT,
   LEVER,
   LID,
   ON_RING,
@@ -34,9 +34,11 @@ import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { handPlace } from "../interaction/handPlace.js";
 import { notifyLidRattle, notifyTapLever } from "../audio/index.js";
+import { spillOnto } from "../world/puddles.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawTo, middleWith, quatOf } from "./fire.js";
 import { jointAngle } from "./jointForces.js";
+import { stepLid } from "./kettleLid.js";
 
 var ray = null;
 /** How far straight down from a point the first solid thing is, but for `not`, up to `reach`; and which loose thing, if one. */
@@ -81,15 +83,28 @@ function setWater(kettle, water) {
   prop.mass = KETTLE.mass + KETTLE.water * KETTLE.shown * water;
 }
 
-/** Runs out of the spout, tipped far enough. */
-function runOut(kettle, up) {
-  var pouring = up.y < KETTLE_RUNS_OUT && kettle.water > 0;
-  kettle.pourFor = pouring ? kettle.pourFor + PHYS_DT : 0;
-  kettle.pouring = pouring;
-  if (!pouring) return;
-  setWater(kettle, Math.max(0, kettle.water - PHYS_DT / KETTLE_EMPTY_S));
-  var tip = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(quatOf(kettle.prop.body)).add(kettle.prop.body.translation());
-  kettle.pourFall = below(tip, 3, kettle.prop.body).fall;
+/** Over the lowest part of its open rim: what it is too tilted to keep, and what a knock threw up. */
+function spill(kettle, up) {
+  var slant = Math.sqrt(Math.max(0, 1 - up.y * up.y));
+  var keeps = up.y <= 0.01 ? 0 : Math.max(0, 1 - KETTLE.neck * slant / up.y / KETTLE.h);
+  kettle.slop = kettle.lidOff ? Math.min(kettle.slop, kettle.water) : 0;
+  var spilling = kettle.lidOff && kettle.water > 0 && (kettle.water > keeps || kettle.slop > 0);
+  kettle.spillFor = spilling ? kettle.spillFor + PHYS_DT : 0;
+  kettle.spilling = spilling;
+  if (!spilling) return;
+  var least = Math.max(0, Math.min(keeps, kettle.water - kettle.slop)), was = kettle.water;
+  setWater(kettle, Math.max(least, was - PHYS_DT / KETTLE_EMPTY_S));
+  if (kettle.water < 0.004) setWater(kettle, 0);
+  var gone = was - kettle.water;
+  kettle.slop = Math.max(0, kettle.slop - gone);
+  // Down the slope; standing straight, where the lid went.
+  var out = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y);
+  if (slant < 0.05) out.copy(kettle.lidProp.body.translation()).sub(kettle.prop.body.translation()).projectOnPlane(up);
+  if (out.lengthSq() < 1e-6) out.set(1, 0, 0).projectOnPlane(up);
+  out.setLength(slant < 0.6 ? KETTLE.r + 0.01 : KETTLE.neck).addScaledVector(up, KETTLE.h / 2);
+  kettle.rim.copy(out);
+  kettle.spillFall = below(out.add(kettle.prop.body.translation()), 3, kettle.prop.body).fall;
+  spillOnto(out, gone);
 }
 
 function isOnRing(at, up) {
@@ -107,9 +122,9 @@ function stepHeat(kettle, glow) {
   var hot = Math.max(0, (kettle.heat - STEAM_FROM) / (1 - STEAM_FROM));
   kettle.steam = ease(kettle.steam, kettle.boiling ? 1 : 0.42 * hot, STEAM_S.up, STEAM_S.down);
   kettle.noise = ease(kettle.noise, kettle.boiling ? 1 : over ? 0.35 * hot : 0, 1.5, 0.6);
-  // The cap is what whistles: open, it cannot.
-  kettle.whistle = toward(kettle.whistle, kettle.boiling && kettle.steam > 0.6 && !kettle.pouring ? 1 : 0, WHISTLE_S.up, WHISTLE_S.down);
-  if (!kettle.boiling) return;
+  // The steam must go through the spout: without its lid it cannot whistle.
+  kettle.whistle = toward(kettle.whistle, kettle.boiling && kettle.steam > 0.6 && !kettle.lidOff ? 1 : 0, WHISTLE_S.up, WHISTLE_S.down);
+  if (!kettle.boiling || kettle.lidOff) return;
   kettle.rattleIn -= PHYS_DT;
   if (kettle.rattleIn > 0) return;
   kettle.rattleIn = LID.gap[0] + (LID.gap[1] - LID.gap[0]) * Math.random();
@@ -134,12 +149,13 @@ export function stepWater() {
   if (prop.inWater) { setWater(kettle, 0); kettle.heat = 0; }
   stepTap(tap, kettle, up.y > 0.8);
   kettle.lid = ease(kettle.lid, tap.into ? 1 : 0, LID.s, LID.s);
-  if (tap.into && kettle.lid > 0.5 && kettle.water < 1) {
+  if (tap.into && (kettle.lidOff || kettle.lid > 0.5) && kettle.water < 1) {
     var more = Math.min(1, kettle.water + PHYS_DT / KETTLE_FILL_S);
     kettle.heat *= kettle.water / more;   // cold water in it
     setWater(kettle, more);
   }
-  runOut(kettle, up);
+  stepLid(kettle, hold, up);
+  spill(kettle, up);
   kettle.onRing = isOnRing(at, up);
   if (runtimeState.started) stepHeat(kettle, worldState.stove.glow);
 }

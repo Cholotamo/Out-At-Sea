@@ -41,8 +41,15 @@ export var KETTLE_SPAWN = {
   x: STOVE_AT.x + 0.075, y: STOVE_AT.y + STOVE_TOP + KETTLE.h / 2, z: STOVE_AT.z + 0.125, yaw: 0.25
 };
 export var KETTLE_FILL_S = 8;
-/** Tipped so far that its up points less than this up, it runs out, in so many seconds if full. */
-export var KETTLE_RUNS_OUT = 0.45, KETTLE_EMPTY_S = 3;
+/** Without its lid it spills over its rim whatever it is too tilted to keep, a full one in so many seconds. */
+export var KETTLE_EMPTY_S = 1.6;
+/**
+ * The lid comes off, out of the hand, when the kettle's up points less than `tilt` up, or when a knock changes its speed by `knock`
+ * m/s at once; `slop` of its water for each m/s goes over the rim then, `most` at most. It hops off at `up` and `out` m/s,
+ * and flies back in `back` s when the kettle is picked up.
+ */
+export var LID_OFF = { tilt: 0.5, knock: 1.8, slop: 0.13, most: 0.6, up: 0.7, out: 0.8, back: 0.22 };
+export var LID_PROP = { r: 0.067, h: 0.012, mass: 0.18 };
 export var LID = { open: 1.75, s: 0.13, rattle: 0.09, gap: [0.16, 0.5] };   // the last: s between two rattles that are heard
 
 /* ================= On the fire ================= */
@@ -61,3 +68,8 @@ export var STEAM_S = { up: 2.2, down: 1.1 };
 export var WHISTLE_S = { up: 5, down: 2.2 };  // from nothing to full, and back
 export var STEAM = { puffs: 12, life: 1.5, rise: 0.34, drift: 0.02, from: 0.013, to: 0.085, sway: 0.03, jet: 0.17,
   color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]], strength: 1.35 };
+
+/* ================= Puddles ================= */
+/** `r`: of a whole kettle, m; `spokes` round its edge, `ragged` by so much; `join`: water landing this near adds to it; `dry` s for a whole one. */
+export var PUDDLE = { most: 8, r: 0.42, spokes: 24, ragged: 0.22, join: 0.2, step: 0.03, lift: 0.003, spread: 0.5, dry: 300,
+  wet: [0.035, 0.085, 0.1, 0.5], glint: [0.32, 0.4, 0.41, 0.6] };   // light it adds, and share of what is under it that it hides

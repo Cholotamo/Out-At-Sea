@@ -69,7 +69,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | --- | --- | --- | --- |
 | `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | scaled by impact strength; softened on rope coil; metal accent on hard metal hits. Pitched up for a drawer slamming (`1.4x`) and meeting its open stop (`1.7x`, soft), and under the notebook's thump (`2x`, soft). |
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | medium/hard bucket impacts; paired with wrench/crate on prop hits. |
-| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the kettle, its lid rattling as it boils and the tap's lever (`impacts.js`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
+| `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the kettle, its lid (rattling as it boils, put back, or dropped) and the tap's lever (`impacts.js`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
 | `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | wood/deck drops (softened on rope coil). |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | crate drag, and drawers sliding (`1.25x`, lows cut); blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
@@ -80,7 +80,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`notifyGlassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
 | `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |
 | `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
-| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, the kettle running out. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
+| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, the kettle spilling. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## galley/
