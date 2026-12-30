@@ -33,6 +33,7 @@ import { notifyLidRattle, notifyTapLever } from "../audio/index.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawTo, middleWith, quatOf } from "./drawing.js";
 import { jointAngle } from "./jointForces.js";
+import { stepKettlePour } from "./kettlePour.js";
 import { stepLid } from "./kettleLid.js";
 import { fullness, noteKnocks, pourInto, stepVessels } from "./vessels.js";
 
@@ -83,19 +84,20 @@ function stepHeat(kettle, glow) {
 }
 
 /** Over the ring, the hand's own pull is moved part of the way to the middle of it, never up or down. */
-function drawToRing(prop, hold) {
+function drawToRing(prop, hold, share) {
   var want = boatWorldToLocalPoint(middleWith(handPlace(hold), prop, hold)), D = RING_DRAW;
   var high = want.y - KETTLE.h / 2 - ON_RING.y;
   if (high > D.above || high < -D.above) return;
   var t = Math.max(0, Math.min(1, (Math.hypot(want.x - ON_RING.x, want.z - ON_RING.z) - D.full) / (D.gone - D.full)));
-  drawTo(prop, physicsState.boatBody, hold, boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }), D.share * (1 - t * t * (3 - 2 * t)));
+  drawTo(prop, physicsState.boatBody, hold, boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }), share * D.share * (1 - t * t * (3 - 2 * t)));
 }
 
 /** Once per substep, after the hands' forces and before the step. */
 export function stepWater() {
   var tap = worldState.tap, kettle = worldState.kettle, prop = kettle.prop, hold = holdForProp(prop);
   var at = prop.body.translation(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body));
-  if (hold) drawToRing(prop, hold);
+  var toMug = stepKettlePour();
+  if (hold) drawToRing(prop, hold, 1 - toMug);
   stepTap(tap);
   kettle.lid = ease(kettle.lid, tap.into === kettle ? 1 : 0, LID.s, LID.s);
   noteKnocks();

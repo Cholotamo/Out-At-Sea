@@ -74,6 +74,7 @@ export function buildKettle() {
     buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 1.5 }
   });
   prop.restAngDamp = 0.3;
+  prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
 
   var L = LID_PROP, off = new THREE.Group(), looseIron = psxMaterial({ color: 0x495057 }), looseBrass = psxMaterial({ color: 0xb08a45 });
   lidShape(off, looseIron, looseBrass, 0);
@@ -90,6 +91,7 @@ export function buildKettle() {
   });
   worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
+    pour: { filling: false, beside: false, tipping: false, lean: 0, on: false, runFor: 0, fall: 0, to: null },
     onRing: false, onFire: false, boiling: false, steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0
   });
 }

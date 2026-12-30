@@ -124,6 +124,15 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 - Not a `MAGNETS` entry: nothing holds it there but its weight. `drawToRing()` in `src/physics/water.js` moves part of the
   hand's spring towards the middle of the ring with `drawTo()`, sideways only, so setting it down and lifting it off stay the hand's own.
 
+## The kettle and the mug
+
+- A held tool: `src/physics/kettlePour.js`. The kettle alone is drawn, coming in from above so that it does not sweep the mug off the table, and it
+  tips only once it stands beside the mug and faces it.
+- The hand holds the kettle above its middle and would hang it upright again, so while it tips that turning is taken out (`holdOver()`).
+- With the mug in the other hand the kettle hangs lower than the mug: it goes out from under it first, then up. That hand steadies the mug, or the
+  water beside its handle tilts it and the pour breaks off and starts again.
+- Unlike the oil bottle it is not let go when full: see [galley-design.md](galley-design.md).
+
 ## The lantern and its roof hook
 
 - The magnet only helps the hand bring the handle to the hook, from about 35 cm.

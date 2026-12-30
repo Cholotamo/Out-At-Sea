@@ -28,7 +28,7 @@ function placeLid(kettle, group) {
 
 /** After the boat and the kettle have been placed for this frame. */
 export function updateWater(dt) {
-  parts = parts || { tap: buildStream(0.0075), steam: unseen(buildPuffs(STEAM)) };
+  parts = parts || { tap: buildStream(0.0075), spout: buildStream(0.006), steam: unseen(buildPuffs(STEAM)) };
   if (!parts.steam.parent) sceneState.scene.add(parts.steam);
   var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
   showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }), tap.fall, tap.runFor, !tap.into || tap.into.shut);
@@ -39,7 +39,9 @@ export function updateWater(dt) {
   var shake = kettle.boiling ? Math.abs(Math.sin(runtimeState.elapsed * 31) * Math.sin(runtimeState.elapsed * 13)) * (still ? 0.3 : 1) : 0;
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
   placeLid(kettle, group);
-  kettle.cap.rotation.z = 0.12 * shake * kettle.whistle;
+  var pour = kettle.pour;
+  showStream(parts.spout, pour.on && seen, tip, pour.fall, pour.runFor, !pour.to);
+  kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
 
   var steam = parts.steam, u = steam.material.uniforms;
   u.uAmount.value = kettle.steam;

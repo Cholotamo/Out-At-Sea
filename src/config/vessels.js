@@ -28,3 +28,21 @@ export var CATCH_UP = 0.6;
 export var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
 /** The stream is followed this far down. */
 export var STREAM_REACH = 3;
+
+/** The kettle over the mug (`physics/kettlePour.js`). How near the hand must be: `DRAW`, config/drawing.js, over `near`. */
+export var KETTLE_POUR = {
+  flow: 0.16,               // l/s: a mug in 2.5 s
+  near: 0.75,
+  over: 0.03,               // m from the mug's rim up to the spout
+  lift: 0.09,               // comes in this much higher, so that it clears the mug as it tips,
+  clear: 0.1,               // and higher yet while it is that far to the side
+  handSide: 0.25,           // stands beside the mug, m from it, on the side of the hand that has it
+  low: 0.05, out: 0.22,     // from further than this below its place, it first goes so far out to the side
+  facing: 0.7,              // rad it may still be turned off as it starts to tip
+  lean: [0.6, 1],           // rad it leans, full, and nearly empty
+  dip: 0.3,                 // pours while the spout points at least this much down
+  keeps: 0.6,               // and goes on until it leans further than this
+  upright: 0.9,             // only into a mug whose up points this much up
+  tipNear: 0.06, tipFar: 0.15, tipS: 0.25,     // as for the oil bottle
+  refill: 0.75              // once full it does not pour again until less than this is left
+};

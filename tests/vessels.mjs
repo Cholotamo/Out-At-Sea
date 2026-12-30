@@ -1,7 +1,8 @@
 /**
  * Water between vessels (docs/galley-design.md): the kettle thrown into the bucket empties into it; the bucket tipped over the mug;
  * a mug brim-full runs over; the tap into mug and bucket; no litre lost on the way; none spilled by walking or the swell, but by a
- * fall; a full bucket still carried; a mug with water in it kept out of the pocket; against the built ./index.html?test=1.
+ * fall; a full bucket still carried; the kettle in either hand drawn to the mug, on the table or in the other hand, tipping, filling it
+ * and waiting beside it, and not tipping over the bucket; a mug with water in it kept out of the pocket; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -10,7 +11,7 @@ const browser = await launchBrowser();
 try {
   const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, mode: 'touch' });
   const r = await page.evaluate(() => {
-    const { t, step, stand, hand, drop, place, press, V } = window.game, out = {}, S = t.sceneState;
+    const { t, step, stand, hand, drop, place, press, lookAt, V } = window.game, out = {}, S = t.sceneState;
     const K = t.kettle, by = (n) => t.vessels.find((v) => v.prop.name === n), M = by('mug'), B = by('bucket');
     const world = (x, y, z) => S.boatRoot.localToWorld(new V(x, y, z)).toArray(), FLOOR = 1.33, at = (v) => S.boatRoot.worldToLocal(new V().copy(v.prop.body.translation()));
     const up = (v) => new V(0, 1, 0).applyQuaternion(v.prop.group.quaternion).y;
@@ -59,6 +60,22 @@ try {
     // Dropped from half a metre, some goes.
     place(M.prop, ...world(0.3, FLOOR + 0.6, 1)); t.setLitres(M, 0.4); step(120); out.fell = { mug: M.litres, wet: wet() };
     t.respawnProp(B.prop); out.back = B.litres;
+
+    // 5. The kettle held near the mug.
+    const near = (v, side, mugIn) => { drop(); dry(); t.respawnProp(K.prop); place(B.prop, ...world(-0.6, FLOOR + 0.226, 1.8)); stand(0.05, 0.5, -1.4, -0.5); t.setLitres(K, 1.6);
+      if (v === M) place(M.prop, ...world(0.62, 2.17, 0.25)); step(20); if (mugIn) { t.setActiveHand(-side); hand(M.prop, 0.6, -side); step(60); }
+      if (v === B) stand(0.1, 2.4, 0.7, -0.6);
+      hand(K.prop, 0.6, side); step(60); aim(v); };
+    const aim = (v) => { const h = t.holdForProp(K.prop), q = new V().copy(v.prop.body.translation()); q.y += 0.2; const e = t.eyePos(); if (!t.holdForProp(v.prop)) lookAt(q); h.depth = h.depthTarget = e.distanceTo(q) - 0.1; if (!t.holdForProp(v.prop)) h.offsetLat = h.offsetVert = 0; };
+    const pour = (side, mugIn) => { near(M, side, mugIn); if (mugIn) { const h = t.holdForProp(K.prop), m = t.holdForProp(M.prop); h.offsetLat = -0.12 * side; m.offsetLat = 0.12 * side; h.offsetVert = 0.08; }
+      const from = new V().copy(M.prop.body.translation()), was = all(); let full = 0, dip = 0;
+      step(400, (i) => { if (!full && M.litres >= 0.3999) full = i / 60; dip = Math.max(dip, K.prop.tip.amount * K.pour.lean); });
+      const o = { full, dip, mug: M.litres, kettle: K.litres, wet: wet(), lost: was - all(), moved: from.distanceTo(new V().copy(M.prop.body.translation())), up: up(K), beside: K.pour.beside, on: K.pour.on, lid: K.lidOff, mugUp: up(M) };
+      t.player.yaw += 1.2; step(60); o.parted = !K.pour.beside; return o; };
+    out.pour = [pour(1), pour(-1)]; out.inHand = [pour(1, true), pour(-1, true)];
+    // Snatched away while it runs: it stops soon, and what fell is on the table.
+    near(M, 1); step(60); { const was = all(); M.prop.body.setTranslation(new V(...world(1, 1.5, 3)), true); step(90); out.snatched = { on: K.pour.on, wet: wet(), lost: was - all() }; }
+    near(B, 1); step(120); out.bucket = { tip: K.prop.tip.amount, on: K.pour.on, litres: B.litres }; drop();
     return out;
   });
   console.log(JSON.stringify(r));
@@ -73,6 +90,9 @@ try {
   assert.ok(r.carried.every((c) => c.held && !c.wet) && r.carried[0].left === 8 && r.carried[1].left === 0.4 && r.carried[0].sag > r.empty.sag + 0.04 && r.carried[0].sag < 0.3, `carried ${JSON.stringify([r.empty, r.carried])}`);
   assert.ok(r.swell.bucket === 8 && r.swell.mug === 0.4 && !r.swell.wet && r.fell.mug < 0.35 && r.fell.wet > 0.04 && r.back === 0, `the swell, and a fall ${JSON.stringify([r.swell, r.fell, r.back])}`);
   console.log('[PASS] Carrying and the swell spill nothing, a fall does; a full bucket hangs heavy');
+  assert.ok(r.pour.concat(r.inHand).every((p) => p.full > 2 && p.full < 5 && p.mug > 0.399 && Math.abs(p.kettle - 1.2) < 0.02 && !p.wet && Math.abs(p.lost) < 0.01 && p.up > 0.97 && p.beside && !p.on && !p.lid && p.mugUp > 0.97 && p.parted) && r.pour.every((p) => p.moved < 0.04), `the kettle over the mug ${JSON.stringify([r.pour, r.inHand])}`);
+  assert.ok(!r.snatched.on && r.snatched.wet < 0.12 && Math.abs(r.snatched.lost) < 0.01 && !r.bucket.tip && !r.bucket.on && !r.bucket.litres, `only over the mug ${JSON.stringify([r.snatched, r.bucket])}`);
+  console.log('[PASS] Near the mug the kettle tips and fills it, in either hand, and waits beside it; not over the bucket');
   assert.deepEqual(errors, []);
   console.log('\nALL VESSEL CHECKS PASSED!');
 } finally {

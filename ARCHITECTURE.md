@@ -90,7 +90,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Lighter | `config/lighter.js`, `physics/fire.js`, `render/lighterFlame.js` | drawers-design |
 | Stove: wheel, fire, smoke | `config/stove.js`, `world/stove.js`, `physics/fire.js`, `render/stoveFire.js` | galley-design |
 | Sink, tap, kettle, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `render/water.js`, `render/puffs.js` | galley-design |
-| Kettle's lid | `physics/kettleLid.js` | galley-design |
+| Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js` | galley-design |
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
 | Compass; held up before the eyes | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design |
