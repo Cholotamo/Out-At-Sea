@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.51.0</div>
+      <div class="version" id="version">v0.52.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6176,6 +6176,7 @@ three/build/three.module.js:
   };
   var LEAST = 6e-3;
   var HELD_LEAN = 1.05;
+  var DIP = { flow: 1.2, heard: 0.35 };
   var CATCH_UP = 0.6;
   var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
   var SWING = { w: 8.5, most: 1.5, step: [0.08, 0.2] };
@@ -18155,9 +18156,9 @@ three/build/three.module.js:
     pour.lean += ((pour.tipping ? 1 : 0) - pour.lean) * (1 - Math.exp(-PHYS_DT / P.tipS));
     tip.amount += ((turning || pour.lean > 0.1 ? 1 : 0) - tip.amount) * (1 - Math.exp(-PHYS_DT / P.tipS));
     if (!hold) tip.amount = pour.lean = 0;
-    var turn2 = quatOf$1(prop.body), dip = -new THREE.Vector3(1, 0, 0).applyQuaternion(turn2).y;
+    var turn2 = quatOf$1(prop.body), dip2 = -new THREE.Vector3(1, 0, 0).applyQuaternion(turn2).y;
     var mouth2 = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(turn2).add(prop.body.translation());
-    pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
+    pour.on = !!hold && kettle.litres > 0 && dip2 > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
     if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
     if (!pour.on) return pull;
     var out = Math.min(P.flow * PHYS_DT, kettle.litres), liquid;
@@ -20629,6 +20630,7 @@ three/build/three.module.js:
       spillTo: null,
       drunk: false,
       sips: false,
+      dipped: false,
       runs: [],
       rim: new THREE.Vector3(),
       slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
@@ -20756,9 +20758,32 @@ three/build/three.module.js:
       else v.slop = Math.max(v.slop, v.litres * Math.min(KNOCK.most, KNOCK.slop * v.knock));
     });
   }
+  function keepsAt(s, up2, slant) {
+    return up2.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up2.y - s.floor) / (s.full - s.floor)));
+  }
+  function dip(v) {
+    var up2 = upOf(v), s = v.shape, was = v.dipped;
+    v.dipped = false;
+    if (v.shut || up2.y <= 0.01 || pocketHas(v.prop)) return;
+    var slant = Math.sqrt(Math.max(0, 1 - up2.y * up2.y)), rim = new THREE.Vector3(0, -1, 0).addScaledVector(up2, up2.y);
+    rim.setLength(slant < 0.03 ? 0 : s.r1).addScaledVector(up2, s.rim).add(v.prop.body.translation());
+    worldState.vessels.forEach(function(w) {
+      var o = w.shape, upW = upOf(w);
+      if (w === v || w.shut || !w.litres || o.r0 <= s.r1 || upW.y < CATCH_UP) return;
+      var off2 = rim.clone().sub(w.prop.body.translation()), high = off2.dot(upW), under2 = levelIn(w) - high;
+      if (under2 <= 0 || high < o.floor || off2.addScaledVector(upW, -high).length() > o.r1) return;
+      v.dipped = true;
+      var take = Math.min(keepsAt(s, up2, slant) - v.litres, DIP.flow * PHYS_DT, under2 / (o.full - o.floor) * o.litres);
+      if (take <= 0) return;
+      if (!was) w.slosh.swung = Math.max(w.slosh.swung, DIP.heard);
+      var had = w.litres, liquid = drawOff(w, take);
+      setLitres(w, had - take);
+      takeIn(v, take, liquid);
+    });
+  }
   function spill(v) {
     var up2 = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up2.y * up2.y));
-    var keeps = up2.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up2.y - s.floor) / (s.full - s.floor)));
+    var keeps = keepsAt(s, up2, slant);
     var hold = holdForProp(v.prop), flow = s.flow;
     var sips = !!hold && (sipLean(hold) > 0.05 || v.sips && slant > 0.15 && heldUpBy(hold) > 0.5);
     v.sips = sips;
@@ -20770,7 +20795,7 @@ three/build/three.module.js:
       keeps = s.litres;
       v.slop = 0;
     }
-    if (v.shut) {
+    if (v.shut || v.dipped) {
       keeps = s.litres;
       v.slop = 0;
     }
@@ -20880,6 +20905,7 @@ three/build/three.module.js:
       var hold = v.prop.tuning.heldUp && holdForProp(v.prop);
       if (hold) holdOver(v.prop, hold, 0.7 * heldUpBy(hold));
       brew(v);
+      dip(v);
       spill(v);
       pocketOrNot(v);
     });
@@ -29105,8 +29131,8 @@ three/build/three.module.js:
       if (player.bobTimer >= hold) {
         player.bobTimer %= hold;
         var amp = player.bobAmp;
-        var dip = Math.pow(0.5 + 0.5 * Math.cos(player.bobPhase * 2), 1.3);
-        player.bobY = (BOB_RISE - (BOB_RISE + BOB_DIP) * dip) * amp;
+        var dip2 = Math.pow(0.5 + 0.5 * Math.cos(player.bobPhase * 2), 1.3);
+        player.bobY = (BOB_RISE - (BOB_RISE + BOB_DIP) * dip2) * amp;
       }
     }
     player.feetY = standingLevelY(player.x, player.z);

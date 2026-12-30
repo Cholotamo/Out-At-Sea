@@ -2,7 +2,8 @@
  * Water between vessels (docs/galley-design.md): the kettle thrown into the bucket empties into it; the bucket tipped over the mug;
  * a mug brim-full runs over; the tap into mug and bucket; no litre lost on the way; none spilled by walking or the swell, but by a
  * fall; a full bucket still carried; the kettle in either hand drawn to the mug, on the table or in the other hand, tipping, filling it
- * and waiting beside it, and not tipping over the bucket; a mug with water in it kept out of the pocket; against the built ./index.html?test=1.
+ * and waiting beside it, and not tipping over the bucket; a mug with water in it kept out of the pocket; a mug dipped in the bucket comes out full;
+ * against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -99,6 +100,29 @@ try {
   assert.ok(r.pour.concat(r.inHand).every((p) => p.full > 2 && p.full < 5 && p.mug > 0.399 && Math.abs(p.kettle - 1.2) < 0.02 && !p.wet && Math.abs(p.lost) < 0.01 && p.up > 0.97 && p.beside && !p.on && !p.lid && p.mugUp > 0.97 && p.parted) && r.pour.every((p) => p.moved < 0.04), `the kettle over the mug ${JSON.stringify([r.pour, r.inHand])}`);
   assert.ok(!r.snatched.on && r.snatched.wet < 0.12 && Math.abs(r.snatched.lost) < 0.01 && !r.bucket.tip && !r.bucket.on && !r.bucket.litres, `only over the mug ${JSON.stringify([r.snatched, r.bucket])}`);
   console.log('[PASS] Near the mug the kettle tips and fills it, in either hand, and waits beside it; not over the bucket');
+  // 5b. The mug in the bucket: left lying there and taken out, dipped by hand, in too little water, and upside down.
+  const d = await page.evaluate(() => {
+    const { t, step, stand, hand, take, drop, place, lookAt, V } = window.game, out = {}, by = (n) => t.vessels.find((v) => v.prop.name === n), M = by('mug'), B = by('bucket');
+    const world = (x, y, z) => t.sceneState.boatRoot.localToWorld(new V(x, y, z)).toArray(), c = () => B.prop.body.translation();
+    const got = () => ({ mug: M.litres, bucket: B.litres, heat: M.heat, strength: M.strength, held: !!t.holdForProp(M.prop) });
+    const put = (litres, high = 0.36) => { drop(); t.setLitres(M, 0); t.setLitres(B, litres); place(M.prop, c().x, c().y + high, c().z); };
+    drop(); stand(0, 2.85); place(B.prop, ...world(0, 1.6, 2.2)); step(60); t.setLitres(B, 8); B.strength = 0.5; B.color = [0.6, 0.25, 0.04]; B.heat = 0.5;
+    put(8); step(90); const h = take(M.prop, M.prop.body.translation(), 1);
+    step(120, () => { t.setHeldDepthTarget(Math.max(0.55, h.depthTarget - 0.01), h); t.player.pitch = Math.min(-0.3, t.player.pitch + 0.012); }); out.taken = got();
+    put(1); step(90); out.shallow = got();
+    put(8, 0.05); M.prop.body.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true); step(1); out.over = got();
+    // On the table, by hand: over it, down into it and up again.
+    drop(); t.setLitres(M, 0); place(B.prop, ...world(0.75, 2.35, 0)); step(60); t.setLitres(B, 8); step(30); stand(0, 0.1); lookAt(c()); const g = hand(M.prop, 0.5, 1);
+    for (let i = 0; i < 360; i++) {
+      const q = { x: c().x, y: c().y + (i < 120 ? 0.4 : i < 240 ? 0.4 - 0.004 * (i - 120) : -0.05 + (i - 240) * 0.005), z: c().z }, e = t.eyePos();
+      lookAt(q); t.setHeldDepthTarget(Math.hypot(q.x - e.x, q.y - e.y, q.z - e.z), g); step(1);
+    }
+    out.dipped = got(); drop(); t.setLitres(M, 0); t.setLitres(B, 0); t.respawnProp(M.prop); t.respawnProp(B.prop); step(30); return out;
+  });
+  assert.ok([d.taken, d.dipped].every((x) => x.held && Math.abs(x.mug - 0.4) < 0.01 && Math.abs(x.mug + x.bucket - 8) < 0.01) && d.taken.heat > 0.4 && Math.abs(d.taken.strength - 0.5) < 0.01, `dipped, it comes out full, of what was in there ${JSON.stringify(d)}`);
+  assert.ok(!d.shallow.mug && d.shallow.bucket === 1 && !d.over.mug, `not in too little, nor upside down ${JSON.stringify(d)}`);
+  console.log('[PASS] A mug dipped in the bucket comes out full, and the bucket is that much lower');
+
   // 6. Heard: the bucket slops as it is carried and not as it stands, and a spill splashes as it comes down.
   // Each is a call of its own, for the sounds before it to end: only so many play at once.
   const heard = (what) => page.evaluate((what) => {

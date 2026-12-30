@@ -64,6 +64,7 @@ Coffee and tea, all found on v0.50.2 (2026-12-30) and tested by `npm run test:dr
 | S33 Turning fast while drinking | About 25 ml on the floor | Fixed, v0.51.0 |
 | S34 Cold coffee, or powder on cold water | Cannot be warmed | Fixed, v0.51.0: on the stove's ring |
 | S35 Half drunk and the rest thrown out; mostly spilled and the last sip drunk | Counts as nothing; as a whole one | Fixed, v0.51.0: by the amount |
+| S36 A mug put in the full bucket and pulled out | Comes out empty | Fixed, v0.52.0: full (`npm run test:vessels`) |
 
 S1 to S24: "found" and "measured" below tell how it was on v0.32.0.
 

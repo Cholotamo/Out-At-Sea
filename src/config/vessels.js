@@ -22,6 +22,8 @@ export var VESSELS = {
 export var LEAST = 0.006;
 /** Held, none spills until it leans this far: swinging from the hand, the water is thrown into it, not out. */
 export var HELD_LEAN = 1.05;
+/** Dipped into a wider one it fills at so many l/s, and is heard as if the water there had swung so hard (`SLOSH`, config/audio.js). */
+export var DIP = { flow: 1.2, heard: 0.35 };
 /** It catches only while its up points this much up. */
 export var CATCH_UP = 0.6;
 /** Out of the hand, a knock that changes its speed by this at once, m/s, throws out `slop` of its water for each m/s, `most` at most. */

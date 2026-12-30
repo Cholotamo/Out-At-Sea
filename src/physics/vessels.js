@@ -2,14 +2,14 @@
  * @module physics/vessels
  * What holds water: the kettle, the mug and the bucket, each an entry of `worldState.vessels`. Water leaves one over its rim, tilted
  * or knocked, or brim-full, and falls straight down as a stream (`pourInto`): into the open vessel under it, or onto the boat as
- * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat, its colour and any powder along, and weighs. Powder in hot water makes coffee or tea of it. What runs over
+ * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat, its colour and any powder along, and weighs. Powder in hot water makes coffee or tea of it. Dipped into a wider one, it fills from it (`dip`). What runs over
  * at the player's mouth is drunk, without a sound. No fluid is simulated: a vessel
  * has an amount, and a stream is a line. Settings: `config/vessels.js`. Drawn by `render/vesselWater.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
+import { CATCH_UP, DIP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
@@ -28,7 +28,7 @@ var KINDS = ["coffee", "tea"];
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: { coffee: 0, tea: 0 }, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
-    spilling: false, spillFall: 0, spillTo: null, drunk: false, sips: false, runs: [], rim: new THREE.Vector3(),
+    spilling: false, spillFall: 0, spillTo: null, drunk: false, sips: false, dipped: false, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
@@ -142,10 +142,38 @@ export function noteKnocks() {
   });
 }
 
+/** What it can keep, tilted so, l. */
+function keepsAt(s, up, slant) {
+  return up.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up.y - s.floor) / (s.full - s.floor)));
+}
+/** With its rim under the water of a wider one it fills from there. Upside down it holds only air. */
+function dip(v) {
+  var up = upOf(v), s = v.shape, was = v.dipped;
+  v.dipped = false;
+  if (v.shut || up.y <= 0.01 || pocketHas(v.prop)) return;
+  // The lowest of its rim.
+  var slant = Math.sqrt(Math.max(0, 1 - up.y * up.y)), rim = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y);
+  rim.setLength(slant < 0.03 ? 0 : s.r1).addScaledVector(up, s.rim).add(v.prop.body.translation());
+  worldState.vessels.forEach(function (w) {
+    var o = w.shape, upW = upOf(w);
+    if (w === v || w.shut || !w.litres || o.r0 <= s.r1 || upW.y < CATCH_UP) return;
+    var off = rim.clone().sub(w.prop.body.translation()), high = off.dot(upW), under = levelIn(w) - high;
+    if (under <= 0 || high < o.floor || off.addScaledVector(upW, -high).length() > o.r1) return;
+    v.dipped = true;
+    // No lower than its rim is.
+    var take = Math.min(keepsAt(s, up, slant) - v.litres, DIP.flow * PHYS_DT, under / (o.full - o.floor) * o.litres);
+    if (take <= 0) return;
+    if (!was) w.slosh.swung = Math.max(w.slosh.swung, DIP.heard);
+    var had = w.litres, liquid = drawOff(w, take);
+    setLitres(w, had - take);
+    takeIn(v, take, liquid);
+  });
+}
+
 /** Over the lowest part of its rim: what it is too tilted to keep, what a knock threw up, and what no longer fits. */
 function spill(v) {
   var up = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up.y * up.y));
-  var keeps = up.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up.y - s.floor) / (s.full - s.floor)));
+  var keeps = keepsAt(s, up, slant);
   var hold = holdForProp(v.prop), flow = s.flow;
   // At the mouth until it is level again: after a quick look down the mug is still on its way there.
   var sips = !!hold && (sipLean(hold) > 0.05 || v.sips && slant > 0.15 && heldUpBy(hold) > 0.5);
@@ -156,7 +184,7 @@ function spill(v) {
     // The head is ahead of it, or it is held aside: it waits for the lips.
     if (slant < 0.03 || !toLips(new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y).setLength(s.r1).addScaledVector(up, s.rim).add(v.prop.body.translation()))) keeps = s.litres;
   } else if (hold && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
-  if (v.shut) { keeps = s.litres; v.slop = 0; }
+  if (v.shut || v.dipped) { keeps = s.litres; v.slop = 0; }
   v.slop = Math.min(v.slop, v.litres);
   var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, flow * PHYS_DT);
   var spilling = out > 1e-6 || v.brim > 1e-6, ran = v.spilling;
@@ -252,6 +280,7 @@ export function stepVessels() {
     var hold = v.prop.tuning.heldUp && holdForProp(v.prop);
     if (hold) holdOver(v.prop, hold, 0.7 * heldUpBy(hold));
     brew(v);
+    dip(v);
     spill(v);
     pocketOrNot(v);
   });
