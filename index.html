@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.1</div>
+      <div class="version" id="version">v0.54.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8500,6 +8500,70 @@ three/build/three.module.js:
     // 1/s: how closely the eyes follow all this
   };
   var SEAT_SERVO = { kp: 250, kd: 30, most: 170, turnKp: 30, turnKd: 2.5, turnMost: 12 };
+  function drag(clip, gain, rate, least, more) {
+    return Object.assign({ clip, from: DRAG_MIN_SPEED, to: DRAG_MAX_SPEED, gain, least, bend: 0.78, rate }, more);
+  }
+  function roll(clip, gain, rate, least, bend2, more) {
+    return Object.assign({ clip, from: ROLL_MIN_SPIN, to: ROLL_MAX_SPIN, gain, least, bend: bend2, rate }, more);
+  }
+  var WOOD = [DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX], SMALL = [DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX], METAL = [ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX];
+  var BIG_SPLASH = { clip: "splashBig", label: "splashBig" }, SMALL_SPLASH = { clip: "splashSmall", label: "splashSm" };
+  var FABRIC = drag("dragFabric", DRAG_FABRIC_GAIN, [DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX], 0.16);
+  var PROP_SOUNDS = {
+    crate: {
+      surface: "wood",
+      knock: [{ clip: "crate", label: "crate", ring: { clip: "metalSmall", label: "crate+metal", from: 0.45, strength: 0.7, mul: 0.38 } }],
+      splash: BIG_SPLASH,
+      drag: drag("dragWood", DRAG_WOOD_GAIN, WOOD, 0.16)
+    },
+    // The crate's knock, a touch drier.
+    chair: {
+      surface: "wood",
+      knock: [{ clip: "crate", label: "chair", rate: IMPACT_CHAIR_RATE, mul: IMPACT_CHAIR_MUL }],
+      splash: BIG_SPLASH,
+      drag: drag("dragWood", DRAG_WOOD_GAIN * DRAG_CHAIR_MUL, WOOD, 0.16, { rateMul: DRAG_CHAIR_RATE_MUL })
+    },
+    bucket: {
+      surface: "metal_big",
+      knock: [{ clip: "metalBig", label: "bucket", light: { clip: "metalSmall", label: "bucketTap", below: 0.35 } }],
+      splash: { clip: "splashBig", label: "splashBkt", rate: SPLASH_BUCKET_RATE, mul: SPLASH_BUCKET_GAIN_MUL },
+      drag: drag("dragMetal", DRAG_METAL_GAIN, [DRAG_METAL_RATE_MIN, DRAG_METAL_RATE_MAX], 0.16, { label: "bktDrag" }),
+      roll: roll("rollMetal", ROLL_METAL_GAIN, METAL, 0.16, 0.75, { label: "bktRoll" })
+    },
+    wrench: {
+      surface: "metal_small",
+      knock: [{ clip: "wrench", label: "wrench", light: { clip: "metalSmall", label: "wrenchClank", below: 0.28, onMetal: true } }],
+      splash: SMALL_SPLASH,
+      drag: drag("dragSmall", DRAG_SMALL_GAIN, SMALL, 0.18, { label: "wrDrag" })
+    },
+    tin: {
+      surface: "metal_small",
+      knock: [{ clip: "metalSmall", label: "tin", rate: IMPACT_TIN_RATE, mul: IMPACT_TIN_MUL }],
+      splash: SMALL_SPLASH,
+      drag: drag("dragSmall", DRAG_SMALL_GAIN, SMALL, 0.18),
+      // The bucket's roll, small and high.
+      roll: roll("rollMetal", ROLL_METAL_GAIN * ROLL_TIN_MUL, METAL, 0.16, 0.75, { rateMul: ROLL_TIN_RATE_MUL })
+    },
+    glass: {
+      surface: "glass",
+      knock: [{ clip: "glass", label: "glass" }],
+      splash: BIG_SPLASH,
+      drag: drag("dragSmall", DRAG_SMALL_GAIN * DRAG_GLASS_MUL, SMALL, 0.18, { label: "glassDrag" }),
+      // `tinks`: a soft tink every so many radians.
+      roll: roll("rollGlass", ROLL_GLASS_GAIN, [ROLL_GLASS_RATE_MIN, ROLL_GLASS_RATE_MAX], 0.25, 0.6, { label: "glassRoll", tinks: GLASS_ROLL_TICK_RAD })
+    },
+    // A small thump with a little wood in it.
+    book: {
+      surface: "soft",
+      knock: [
+        { clip: "crate", label: "bookKnock", rate: IMPACT_BOOK_KNOCK_RATE, mul: IMPACT_BOOK_KNOCK_MUL, open: true },
+        { clip: "thump", label: "book", rate: IMPACT_BOOK_RATE, mul: IMPACT_BOOK_MUL, open: true }
+      ],
+      splash: SMALL_SPLASH,
+      drag: drag("dragSmall", DRAG_SMALL_GAIN, SMALL, 0.18)
+    },
+    bedding: { surface: "bedding", splash: SMALL_SPLASH }
+  };
   const crateImpact01Url = "data:audio/mpeg;base64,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";
   const crateImpact02Url = "data:audio/mpeg;base64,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JKwISCZCYSjjulhGhEjPSNqu0Z7vS5S/9bLE/hdjakpLZ5tdXYBxEJjrGNEh6SPBkaAsep/LFaOIgMe8FSuVd/d0zWVVBKYlbAMjUYoCqH4VAd0pgqIjROORHJB6mJhnYTaLkFmJiwFBRJ4kNEK3EVHxjXkmmULFRSocRUgcmbIixYoVBnG1I1JsNjDf//tSxHmACkwxR4ewxMFfmCjwxI1I/09Kuw9/6XNvBSHQQEtjSwOVKQLB8uHkGq8dToeR16p0fLeOTFb1l1Zj9hQMBNSY4BCmh57HwmNf/6salIpf+zX2OAVCtrAICw0HWtBnBUt8RAUBHv/nvnp7/pVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEggAKIDdBh7DBgUoX5SGGDHhVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7UsSOA8AAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
   const crateImpact03Url = "data:audio/mpeg;base64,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AIfbJLJ2uEbU501bTTHKWZ3ltviirdNajdq6SKWpDyKcLOVabiAdBUDotRgCmIgiSShKEonLjIyMjo0iRIhOObNNWkZNRclvqtNI4CtQNBxR4FQ0VBUFXBtYaLA1UDQdbfK2Fganet34NBrfxKCuSiYrBICoqGseCWYGYQgkacWUeYfcblSzs15s0aUW//tSxGMACuBxPyekaMFPi2b0xhgwWUJDQMg0LCwOGviws1BkFgkLC4qRd////4qKioqYNAyKiosLB41Fhb9QsLCwsKsVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LEa4PJSEy0BjDAgAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";
@@ -8679,15 +8743,8 @@ three/build/three.module.js:
       counter: "powder"
     }
   };
-  function propMaterialKind(prop) {
-    if (!prop) return "wood";
-    if (prop.name === "crate") return "wood";
-    if (prop.name === "bucket") return "metal_big";
-    if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
-    if (prop.tuning.sound === "bedding") return "bedding";
-    if (prop.tuning.sound === "book") return "soft";
-    if (prop.tuning.sound === "glass") return "glass";
-    return "wood";
+  function surfaceOf(prop) {
+    return PROP_SOUNDS[prop.tuning.sound].surface;
   }
   function isMetalSurface(mat) {
     return mat === "metal" || mat === "metal_big" || mat === "metal_small";
@@ -8826,8 +8883,7 @@ three/build/three.module.js:
     return true;
   }
   function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
-    opts = opts || {};
-    var isCloth = prop.tuning.sound === "bedding";
+    var isCloth = surfaceOf(prop) === "bedding";
     if (isCloth || otherMaterial === "bedding") {
       var kg = Math.max(0.1, prop.mass);
       return playImpactGroup("thump", strength, spatial, {
@@ -8836,94 +8892,30 @@ three/build/three.module.js:
         label: "thump"
       });
     }
-    var name = prop ? prop.name : "";
     if (otherMaterial === "window") return playWindowHit(prop, strength, spatial, opts);
-    var isSoft = otherMaterial === "soft";
-    var softMul = isSoft ? IMPACT_SOFT_SURFACE_MUL : 1;
-    var lpHz = isSoft ? IMPACT_SOFT_SURFACE_LP_HZ : 0;
-    var layerMul = opts.layerMul != null ? opts.layerMul : 1;
-    if (name === "crate") {
-      var okCrate = playImpactGroup("crate", strength, spatial, {
-        softMul,
-        lowpassHz: lpHz,
-        layerMul,
-        label: isSoft ? "crate(soft)" : "crate"
+    var isSoft = otherMaterial === "soft", onMetal = isMetalSurface(otherMaterial), played = false;
+    PROP_SOUNDS[prop.tuning.sound].knock.forEach(function(layer) {
+      var light = layer.light, as = light && (strength < light.below || light.onMetal && onMetal) ? light : layer;
+      played = playImpactGroup(as.clip, strength, spatial, {
+        rate: (layer.rate || 1) * (prop.tuning.pitch || 1),
+        softMul: isSoft ? IMPACT_SOFT_SURFACE_MUL : 1,
+        lowpassHz: isSoft && !layer.open ? IMPACT_SOFT_SURFACE_LP_HZ : 0,
+        layerMul: opts.layerMul * (layer.mul || 1) * (prop.tuning.loudness || 1),
+        label: isSoft ? layer.label + "(soft)" : as.label
       });
-      if (!opts.skipAccent && isMetalSurface(otherMaterial) && strength >= 0.45) {
-        playImpactGroup("metalSmall", strength * 0.7, spatial, {
-          softMul: 1,
-          layerMul: layerMul * 0.38,
-          label: "crate+metal"
-        });
+      var ring = layer.ring;
+      if (ring && !opts.plain && onMetal && strength >= ring.from) {
+        playImpactGroup(ring.clip, strength * ring.strength, spatial, { layerMul: opts.layerMul * ring.mul, label: ring.label });
       }
-      return okCrate;
-    }
-    if (name === "bucket") {
-      var grpName = strength >= 0.35 ? "metalBig" : "metalSmall";
-      return playImpactGroup(grpName, strength, spatial, {
-        softMul,
-        lowpassHz: lpHz,
-        layerMul,
-        label: isSoft ? "bucket(soft)" : grpName === "metalBig" ? "bucket" : "bucketTap"
-      });
-    }
-    if (name === "wrench") {
-      var useClank = isMetalSurface(otherMaterial) || strength < 0.28;
-      var wGrp = useClank ? "metalSmall" : "wrench";
-      return playImpactGroup(wGrp, strength, spatial, {
-        softMul,
-        lowpassHz: lpHz,
-        layerMul,
-        label: isSoft ? "wrench(soft)" : wGrp === "wrench" ? "wrench" : "wrenchClank"
-      });
-    }
-    if (prop && prop.tuning.sound === "glass") {
-      return playImpactGroup("glass", strength, spatial, {
-        softMul,
-        lowpassHz: lpHz,
-        layerMul,
-        label: isSoft ? "glass(soft)" : "glass"
-      });
-    }
-    if (prop && prop.tuning.sound === "tin") {
-      return playImpactGroup("metalSmall", strength, spatial, {
-        rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
-        softMul,
-        lowpassHz: lpHz,
-        layerMul: layerMul * IMPACT_TIN_MUL * (prop.tuning.loudness || 1),
-        label: isSoft ? "tin(soft)" : "tin"
-      });
-    }
-    if (prop && prop.tuning.sound === "book") {
-      playImpactGroup("crate", strength, spatial, {
-        rate: IMPACT_BOOK_KNOCK_RATE,
-        softMul,
-        layerMul: layerMul * IMPACT_BOOK_KNOCK_MUL,
-        label: "bookKnock"
-      });
-      return playImpactGroup("thump", strength, spatial, {
-        rate: IMPACT_BOOK_RATE,
-        softMul,
-        layerMul: layerMul * IMPACT_BOOK_MUL,
-        label: "book"
-      });
-    }
-    var isChair = !!prop && prop.tuning.sound === "chair";
-    return playImpactGroup("crate", strength, spatial, {
-      rate: isChair ? IMPACT_CHAIR_RATE : 1,
-      softMul,
-      lowpassHz: lpHz,
-      layerMul: layerMul * (isChair ? IMPACT_CHAIR_MUL : 1),
-      label: isChair ? "chair" : "prop"
     });
+    return played;
   }
   function playWindowHit(prop, strength, spatial, opts) {
-    var kind = propMaterialKind(prop);
-    if (kind === "soft" || kind === "glass" || prop.figure) return playPropMaterialLayer(prop, "wood", strength, spatial, opts);
+    var kind = surfaceOf(prop);
+    if (kind === "soft" || kind === "glass") return playPropMaterialLayer(prop, "wood", strength, spatial, opts);
     var hit = WINDOW_HIT[kind === "metal_small" ? "light" : prop.mass < 3 ? "middling" : "heavy"];
-    var layerMul = opts.layerMul != null ? opts.layerMul : 1;
-    playPropMaterialLayer(prop, "wood", strength, spatial, { layerMul: layerMul * hit.knock });
-    return playImpactGroup("window", strength, spatial, { rate: hit.rate, layerMul: layerMul * hit.tink, label: "window" });
+    playPropMaterialLayer(prop, "wood", strength, spatial, { layerMul: opts.layerMul * hit.knock });
+    return playImpactGroup("window", strength, spatial, { rate: hit.rate, layerMul: opts.layerMul * hit.tink, label: "window" });
   }
   function cooldownKey(prop) {
     return prop && prop.whole && prop.tuning.sharedThump ? prop.whole : prop;
@@ -8959,13 +8951,13 @@ three/build/three.module.js:
     });
     var played = false;
     if (info.propB) {
-      var p1 = playPropMaterialLayer(info.propA, propMaterialKind(info.propB), strength, spatial, {
+      var p1 = playPropMaterialLayer(info.propA, surfaceOf(info.propB), strength, spatial, {
         layerMul: 0.9,
-        skipAccent: true
+        plain: true
       });
-      var p2 = playPropMaterialLayer(info.propB, propMaterialKind(info.propA), strength, spatial, {
+      var p2 = playPropMaterialLayer(info.propB, surfaceOf(info.propA), strength, spatial, {
         layerMul: IMPACT_PAIR_SECOND_MUL,
-        skipAccent: true
+        plain: true
       });
       played = p1 || p2;
     } else {
@@ -8982,7 +8974,7 @@ three/build/three.module.js:
   function playMagnet(prop, knock, click2, localX, localZ, label) {
     if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
     var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
-    var a = prop.tuning.sound !== "tin" && playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
+    var a = !isMetalSurface(surfaceOf(prop)) && playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
     var b = playImpactGroup("metalSmall", click2, spatial, { layerMul: MAGNET_CLICK_MUL, label });
     return a || b;
   }
@@ -9125,14 +9117,8 @@ three/build/three.module.js:
       alwaysOutside: true,
       isDoorThreshold: false
     });
-    var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "bedding" || prop.tuning.sound === "book";
-    var isBucket = prop.name === "bucket";
-    var grpName = isSmall ? "splashSmall" : "splashBig";
-    var played = playImpactGroup(grpName, strength, spatial, {
-      rate: isBucket ? SPLASH_BUCKET_RATE : 1,
-      layerMul: isBucket ? SPLASH_BUCKET_GAIN_MUL : 1,
-      label: isSmall ? "splashSm" : isBucket ? "splashBkt" : "splashBig"
-    });
+    var splash2 = PROP_SOUNDS[prop.tuning.sound].splash;
+    var played = playImpactGroup(splash2.clip, strength, spatial, { rate: splash2.rate, layerMul: splash2.mul, label: splash2.label });
     if (played) {
       imp.splashCooldownUntil.set(prop, now + SPLASH_COOLDOWN_MS);
     }
@@ -9460,12 +9446,12 @@ three/build/three.module.js:
       mainEncMul = lerp(CABIN_MAIN_OPEN_MUL, CABIN_MAIN_SHUT_MUL, tShut);
       lapEncMul = lerp(CABIN_LAP_OPEN_MUL, CABIN_LAP_SHUT_MUL, tShut);
     }
-    var roll = boatState.seaCalm ? 0 : boatState.roll;
+    var roll2 = boatState.seaCalm ? 0 : boatState.roll;
     var rollRate = 0;
     var dipX = 0;
     if (!boatState.seaCalm) {
       rollRate = boatWorldToLocalDir(boatState.angVel).z;
-      dipX = Math.max(-1.5, Math.min(1.5, -roll / WATER_LAP_ROLL_REF_RAD));
+      dipX = Math.max(-1.5, Math.min(1.5, -roll2 / WATER_LAP_ROLL_REF_RAD));
     }
     var dipClamped = Math.max(-1, Math.min(1, dipX));
     var halfW = deckHalfWidthWorld(pz);
@@ -9545,7 +9531,7 @@ three/build/three.module.js:
     m.enginePan = enginePan;
     m.doorLeak = doorLeak;
     m.waterLapRollMul = waterLapRollMul;
-    m.rollDeg = roll * 180 / Math.PI;
+    m.rollDeg = roll2 * 180 / Math.PI;
     m.rollRate = rollRate;
     return m;
   }
@@ -9705,10 +9691,10 @@ three/build/three.module.js:
     return g2.decodePromise;
   }
   function composeCall() {
-    var roll = Math.random();
+    var roll2 = Math.random();
     var count = 1;
-    while (count < GULL_CRY_COUNT_ODDS.length && roll >= GULL_CRY_COUNT_ODDS[count - 1]) {
-      roll -= GULL_CRY_COUNT_ODDS[count - 1];
+    while (count < GULL_CRY_COUNT_ODDS.length && roll2 >= GULL_CRY_COUNT_ODDS[count - 1]) {
+      roll2 -= GULL_CRY_COUNT_ODDS[count - 1];
       count++;
     }
     var kinds = ["full"];
@@ -10006,6 +9992,18 @@ three/build/three.module.js:
       muffleGain
     };
   }
+  function placeOf$1(prop) {
+    var am = prop.audioMotion;
+    return am ? computeContinuousSpatial(am.localX, am.localZ, false, am.localY) : computeContinuousSpatial(prop.spawn.x, prop.spawn.z, false);
+  }
+  function swell(speed, voice, pitch) {
+    var t = clamp01((speed - voice.from) / Math.max(0.01, voice.to - voice.from));
+    return {
+      share: t,
+      gain: speed >= voice.from ? voice.gain * (voice.least + (1 - voice.least) * Math.pow(t, voice.bend)) : 0,
+      rate: lerp(voice.rate[0], voice.rate[1], t) * (voice.rateMul || 1) * (pitch || 1)
+    };
+  }
   function getOrCreateVoiceRecord(voiceId) {
     var voices = audioState.continuous.voices;
     var v = voices[voiceId];
@@ -10280,95 +10278,30 @@ three/build/three.module.js:
       smoothParam(audioState.buses.worldContinuousBus.gain, busGain, ctx.currentTime);
     }
     var activeLabels = [];
-    var props = worldState.props;
-    for (var i = 0; i < props.length; i++) {
-      var prop = props[i];
-      var am = prop.audioMotion;
-      var slideSpeed = am && am.contactActive && !prop.pocketedSide && !prop.inWater ? am.slideSpeed : 0;
-      var rollSpeed = am && am.contactActive && !prop.pocketedSide && !prop.inWater ? am.rollSpeed : 0;
-      var lx = am ? am.localX : prop.spawn.x;
-      var lz = am ? am.localZ : prop.spawn.z;
-      var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : void 0);
+    function drive(voice, clip, sound, spatial, label, more) {
+      if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, more)) activeLabels.push(label);
+    }
+    worldState.props.forEach(function(prop) {
+      var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound], spatial = placeOf$1(prop);
+      var moves = am && am.contactActive && !prop.pocketedSide && !prop.inWater;
+      var slideSpeed = moves ? am.slideSpeed : 0, rollSpeed = moves ? am.rollSpeed : 0;
       var brushSpeed = 0;
       if (am && am.onBedding) {
         brushSpeed = Math.max(slideSpeed, rollSpeed * (prop.tuning.rollRadius || 0));
         slideSpeed = rollSpeed = 0;
       }
-      var ft = clamp01((brushSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-      var fg = brushSpeed >= DRAG_MIN_SPEED ? DRAG_FABRIC_GAIN * (0.16 + 0.84 * Math.pow(ft, 0.78)) : 0;
-      var fr = lerp(DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX, ft);
-      if (driveVoice("fabric:" + prop.name, "dragFabric", fg, fr, spatial, dt)) activeLabels.push("fabric");
-      if (prop.name === "crate" || prop.tuning.sound === "chair") {
-        var chair = prop.name !== "crate";
-        var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-        var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
-        var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
-        if (chair) {
-          wg *= DRAG_CHAIR_MUL;
-          wr *= DRAG_CHAIR_RATE_MUL;
-        }
-        if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
-          activeLabels.push(chair ? "chair" : "crate");
-        }
-      } else if (prop.tuning.sound === "glass") {
-        var gt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-        var gg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * DRAG_GLASS_MUL * (0.18 + 0.82 * Math.pow(gt, 0.78)) : 0;
-        if (driveVoice(
-          "drag:" + prop.name,
-          "dragSmall",
-          gg,
-          lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, gt),
-          spatial,
-          dt
-        )) activeLabels.push("glassDrag");
-        var glassSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
-        var rolls = glassSpin >= ROLL_MIN_SPIN, lt = clamp01((glassSpin - ROLL_MIN_SPIN) / (ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-        if (driveVoice(
-          "roll:" + prop.name,
-          "rollGlass",
-          rolls ? ROLL_GLASS_GAIN * (0.25 + 0.75 * Math.pow(lt, 0.6)) : 0,
-          lerp(ROLL_GLASS_RATE_MIN, ROLL_GLASS_RATE_MAX, lt),
-          spatial,
-          dt
-        )) activeLabels.push("glassRoll");
-        if (rolls) {
-          am.toTick = (am.toTick || 0) - rollSpeed * dt;
-          if (am.toTick <= 0) {
-            am.toTick = lerp(GLASS_ROLL_TICK_RAD[0], GLASS_ROLL_TICK_RAD[1], Math.random());
-            notifyGlassRoll(0.1 + 0.6 * lt, spatial);
-          }
-        }
-        var pouring = worldState.oilBottle.prop === prop && worldState.oilBottle.pouring;
-        if (driveVoice("pour", "pour", pouring ? POUR_GAIN : 0, 1, spatial, dt)) activeLabels.push("pour");
-      } else if (prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "book") {
-        var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-        var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
-        var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
-        if (driveVoice("drag:" + prop.name, "dragSmall", sg, sr, spatial, dt)) {
-          activeLabels.push(prop.name === "wrench" ? "wrDrag" : prop.name);
-        }
-        if (worldState.pen.prop === prop) {
-          var writing = worldState.pen.noise;
-          if (driveVoice("write", "write", writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, 0.9 + 0.25 * writing, spatial, dt)) activeLabels.push("write");
-        }
-        if (prop.tuning.rollRadius) {
-          var tinSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
-          var tt = clamp01((tinSpin - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-          var tg = tinSpin >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * ROLL_TIN_MUL * (0.16 + 0.84 * Math.pow(tt, 0.75)) : 0;
-          var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL * (prop.tuning.pitch || 1);
-          if (driveVoice("roll:" + prop.name, "rollMetal", tg, tr, spatial, dt)) activeLabels.push(prop.name + "Roll");
-        }
-      } else if (prop.name === "bucket") {
-        var rt = clamp01((rollSpeed - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-        var rg = rollSpeed >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * (0.16 + 0.84 * Math.pow(rt, 0.75)) : 0;
-        var rr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, rt);
-        if (driveVoice("roll:bucket", "rollMetal", rg, rr, spatial, dt)) activeLabels.push("bktRoll");
-        var mt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-        var mg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_METAL_GAIN * (0.16 + 0.84 * Math.pow(mt, 0.78)) : 0;
-        var mr = lerp(DRAG_METAL_RATE_MIN, DRAG_METAL_RATE_MAX, mt);
-        if (driveVoice("drag:bucket", "dragMetal", mg, mr, spatial, dt)) activeLabels.push("bktDrag");
+      drive("fabric:" + prop.name, FABRIC.clip, swell(brushSpeed, FABRIC), spatial, "fabric");
+      if (row.drag) drive("drag:" + prop.name, row.drag.clip, swell(slideSpeed, row.drag), spatial, row.drag.label || prop.name);
+      if (!row.roll || !prop.tuning.rollRadius) return;
+      var turning2 = swell(rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS, row.roll, prop.tuning.pitch);
+      drive("roll:" + prop.name, row.roll.clip, turning2, spatial, row.roll.label || prop.name + "Roll");
+      if (!row.roll.tinks || !turning2.gain) return;
+      am.toTick = (am.toTick || 0) - rollSpeed * dt;
+      if (am.toTick <= 0) {
+        am.toTick = lerp(row.roll.tinks[0], row.roll.tinks[1], Math.random());
+        notifyGlassRoll(0.1 + 0.6 * turning2.share, spatial);
       }
-    }
+    });
     var items = worldState.constrainedInteractables;
     for (var j = 0; j < items.length; j++) {
       var item = items[j];
@@ -10419,6 +10352,9 @@ three/build/three.module.js:
         activeLabels.push(isHatch ? "hatch" : "door");
       }
     }
+    drive("pour", "pour", { gain: worldState.oilBottle.pouring ? POUR_GAIN : 0, rate: 1 }, placeOf$1(worldState.oilBottle.prop), "pour");
+    var writing = worldState.pen.noise;
+    drive("write", "write", { gain: writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, rate: 0.9 + 0.25 * writing }, placeOf$1(worldState.pen.prop), "write");
     var stove = worldState.stove, hub = stove.wheel.joint.anchor;
     if (driveVoice(
       "burner",
@@ -14664,12 +14600,12 @@ three/build/three.module.js:
   var _v$a = new THREE.Vector3(), _to$3 = new THREE.Vector3(), _dir$2 = new THREE.Vector3(), _pole = new THREE.Vector3(), _hold = new THREE.Vector3();
   var _x$1 = new THREE.Vector3(), _y$2 = new THREE.Vector3(), _z$2 = new THREE.Vector3(), _m$4 = new THREE.Matrix4();
   function nurse(figure) {
-    var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend2 = 0, nod = 0, arch = 0, roll = 0;
+    var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend2 = 0, nod = 0, arch = 0, roll2 = 0;
     pain.sores.forEach(function(sore) {
       var k = nursed(sore) * pain.bent, way = FIGURE_NURSE[sore.where];
       if (sore.back) {
         arch = Math.max(arch, way.bend * k * 0.3);
-        if (!reaches(figure, 0, sore) && !reaches(figure, 1, sore)) roll = Math.max(roll, 0.12 * k);
+        if (!reaches(figure, 0, sore) && !reaches(figure, 1, sore)) roll2 = Math.max(roll2, 0.12 * k);
       } else bend2 = Math.max(bend2, way.bend * k);
       nod = Math.max(nod, way.nod * k);
       pain.low = Math.max(pain.low, way.low * k);
@@ -14679,8 +14615,8 @@ three/build/three.module.js:
       }
     });
     bend2 = bend2 || -arch;
-    if (bend2 || nod || roll) {
-      turns.chest.multiply(_q$a.setFromAxisAngle(X, -bend2)).multiply(_q$a.setFromAxisAngle(Z, roll * Math.sin(pain.clock * 3)));
+    if (bend2 || nod || roll2) {
+      turns.chest.multiply(_q$a.setFromAxisAngle(X, -bend2)).multiply(_q$a.setFromAxisAngle(Z, roll2 * Math.sin(pain.clock * 3)));
       turns.head.multiply(_q$a.setFromAxisAngle(X, -bend2 * 0.5 - nod));
     }
     layHands(figure);
@@ -14976,8 +14912,8 @@ three/build/three.module.js:
     _spine$1.copy(UP$b).applyQuaternion(body);
     var side2 = _axis.set(1, 0, 0).applyQuaternion(body), right = side2.y - side2.dot(_to$2) > 0;
     var over = right ? "right " : "left ", under2 = right ? "left " : "right ";
-    var roll = _axis.copy(UP$b).cross(_to$2).dot(_spine$1), lean = back2 ? -0.4 * 0.7 : W2.twist * power;
-    _twist.setFromAxisAngle(_spine$1, Math.sign(roll) * lean * Math.min(1, Math.abs(roll) * 2));
+    var roll2 = _axis.copy(UP$b).cross(_to$2).dot(_spine$1), lean = back2 ? -0.4 * 0.7 : W2.twist * power;
+    _twist.setFromAxisAngle(_spine$1, Math.sign(roll2) * lean * Math.min(1, Math.abs(roll2) * 2));
     turns.pelvis.copy(body);
     turns.chest.copy(_twist).multiply(body);
     turns.head.copy(turns.chest);
@@ -14990,12 +14926,12 @@ three/build/three.module.js:
     turns["right foot"].copy(turns["right shin"]);
     turns["left foot"].copy(turns["left shin"]);
     if (!on2) return;
-    if (w.edge) roll *= 0.3;
-    var turn2 = (back2 ? -4 * 0.4 : W2.spin) * roll, push = back2 ? 0 : power;
+    if (w.edge) roll2 *= 0.3;
+    var turn2 = (back2 ? -4 * 0.4 : W2.spin) * roll2, push = back2 ? 0 : power;
     [pelvis2, chest2].forEach(function(limb) {
       var v = limb.body.angvel(), b = boatState.angVel;
       var now = (v.x - b.x) * _spine$1.x + (v.y - b.y) * _spine$1.y + (v.z - b.z) * _spine$1.z;
-      var torque = Math.max(-1, Math.min(1, (turn2 - now) / 2)) * W2.torque * power * Math.abs(roll) * PHYS_DT / 2;
+      var torque = Math.max(-1, Math.min(1, (turn2 - now) / 2)) * W2.torque * power * Math.abs(roll2) * PHYS_DT / 2;
       limb.body.applyTorqueImpulse({ x: _spine$1.x * torque, y: _spine$1.y * torque, z: _spine$1.z * torque }, true);
       var speed = weight.vx * _to$2.x + weight.vz * _to$2.z;
       var force2 = Math.max(0, Math.min(1, (W2.speed - speed) / 0.4)) * (w.edge ? W2.pull : W2.push) * push * PHYS_DT / 2;
@@ -15315,8 +15251,8 @@ three/build/three.module.js:
       var far = Math.max(0.35, Math.min(THIGH$2 + SHIN$2 - 2e-3, Math.hypot(side2, down, ahead)));
       var knee = Math.PI - Math.acos((THIGH$2 * THIGH$2 + SHIN$2 * SHIN$2 - far * far) / (2 * THIGH$2 * SHIN$2));
       var pitch = Math.atan2(ahead, down) + Math.asin(Math.min(1, SHIN$2 * Math.sin(knee) / far));
-      var roll = Math.atan2(side2, down);
-      var aim = kind === "thigh" ? [pitch, 0, roll] : kind === "shin" ? [-knee] : [knee - pitch, 0, -roll];
+      var roll2 = Math.atan2(side2, down);
+      var aim = kind === "thigh" ? [pitch, 0, roll2] : kind === "shin" ? [-knee] : [knee - pitch, 0, -roll2];
       made.axes.forEach(function(axis2, i) {
         axis2.aim = Math.max(axis2.lo, Math.min(axis2.hi, aim[i]));
       });
@@ -15461,9 +15397,9 @@ three/build/three.module.js:
     });
     _side.set(1, 0, 0).applyQuaternion(m.facing);
     var lean = step2 ? 0 : m.side * (1 - m.legs), sway = m.sway * sure;
-    var slide2 = step2 && step2.catching ? 0 : mix2(S2.slide, M.slide) * (1 - m.legs), drag = mix2(S2.slideDrag, M.slideDrag);
-    var fx = (footX + _side.x * lean - weight.x) * slide2 - (weight.vx - figure.go.x - _side.x * sway) * drag;
-    var fz = (footZ + _side.z * lean - weight.z) * slide2 - (weight.vz - figure.go.z - _side.z * sway) * drag;
+    var slide2 = step2 && step2.catching ? 0 : mix2(S2.slide, M.slide) * (1 - m.legs), drag2 = mix2(S2.slideDrag, M.slideDrag);
+    var fx = (footX + _side.x * lean - weight.x) * slide2 - (weight.vx - figure.go.x - _side.x * sway) * drag2;
+    var fz = (footZ + _side.z * lean - weight.z) * slide2 - (weight.vz - figure.go.z - _side.z * sway) * drag2;
     var k = Math.min(1, mix2(S2.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on2 / 2;
     var up2 = sure * m.legs, lift2 = S2.lift + (M.lift - S2.lift) * up2, liftMax = S2.liftMax + (M.liftMax - S2.liftMax) * up2;
     var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift2 - weight.vy * S2.liftDrag)) * on2 / 2;
@@ -15540,12 +15476,12 @@ three/build/three.module.js:
     arm2.body.applyTorqueImpulse({ x: _pull.x * k, y: _pull.y * k, z: _pull.z * k }, true);
     made.a.body.applyTorqueImpulse({ x: -_pull.x * k, y: -_pull.y * k, z: -_pull.z * k }, true);
     _child$1.premultiply(_turn$3).invert().premultiply(_want$1);
-    var roll = 2 * Math.atan2(_child$1.x * _down.x + _child$1.y * _down.y + _child$1.z * _down.z, _child$1.w);
-    roll = Math.atan2(Math.sin(roll), Math.cos(roll));
+    var roll2 = 2 * Math.atan2(_child$1.x * _down.x + _child$1.y * _down.y + _child$1.z * _down.z, _child$1.w);
+    roll2 = Math.atan2(Math.sin(roll2), Math.cos(roll2));
     var out = _v$5.set(0, -1, 0).applyQuaternion(fore.limb.hang).applyQuaternion(_turn$3.set(r.x, r.y, r.z, r.w)).cross(_along$1).lengthSq();
     v = fore.body.angvel();
     spin = (v.x - w.x) * _along$1.x + (v.y - w.y) * _along$1.y + (v.z - w.z) * _along$1.z;
-    var turn2 = (Math.max(-1, Math.min(1, roll)) * N.twist - spin * N.twistDrag) * out * k;
+    var turn2 = (Math.max(-1, Math.min(1, roll2)) * N.twist - spin * N.twistDrag) * out * k;
     fore.body.applyTorqueImpulse({ x: _along$1.x * turn2, y: _along$1.y * turn2, z: _along$1.z * turn2 }, true);
     made.a.body.applyTorqueImpulse({ x: -_along$1.x * turn2, y: -_along$1.y * turn2, z: -_along$1.z * turn2 }, true);
   }
@@ -15662,11 +15598,11 @@ three/build/three.module.js:
     if (!over && !brace && axis2.eased) return;
     axis2.eased = !over && !brace;
     var loose = 1 - brace, ease2 = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace * made.stiff, soft = 0;
-    var drag = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold * made.stiff) * brace;
+    var drag2 = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold * made.stiff) * brace;
     if (over) {
       var room = over < 0 ? axis2.softLo - axis2.lo : axis2.hi - axis2.softHi;
       soft = FIGURE_SOFT_STOP_PULL * loose;
-      drag += FIGURE_SOFT_STOP_DRAG * loose * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
+      drag2 += FIGURE_SOFT_STOP_DRAG * loose * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
     }
     var pull = Math.max(ease2 + hold + soft, 1e-6);
     made.joint.rawSet.jointConfigureMotor(
@@ -15675,7 +15611,7 @@ three/build/three.module.js:
       (ease2 * axis2.ease + hold * axis2.aim + soft * edge) / pull,
       0,
       pull,
-      drag
+      drag2
     );
   }
   function reachPose(figure, made, brace) {
@@ -20179,7 +20115,7 @@ three/build/three.module.js:
       setPose(prop, prop.spawn, prop.spawnQuat);
       var body = prop.body;
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
-      var propMatKind = prop.name === "bucket" ? "metal_big" : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small" : prop.tuning.sound === "bedding" ? "bedding" : prop.tuning.sound === "book" ? "soft" : prop.tuning.sound === "glass" ? "glass" : "wood";
+      var propMatKind = PROP_SOUNDS[prop.tuning.sound].surface;
       var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
       if (prop.name === "bucket") {
         var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
@@ -20510,7 +20446,7 @@ three/build/three.module.js:
       var baseRvy = lv.y - bptv.y;
       var baseRvz = lv.z - bptv.z;
       var contactActive = false;
-      var onBedding = prop.tuning.sound === "bedding";
+      var onBedding = PROP_SOUNDS[prop.tuning.sound].surface === "bedding";
       var bestTSpeed = 0;
       var bestTvx = 0;
       var bestTvy = 0;
@@ -25282,6 +25218,7 @@ three/build/three.module.js:
   }
   function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
     if (!MATERIALS[tuning.material]) throw new Error("Out-At-Sea: what is the " + name + " made of? Give it a `material` of src/config/floating.js: it decides whether it floats.");
+    if (!PROP_SOUNDS[tuning.sound]) throw new Error("Out-At-Sea: how does the " + name + " sound? Give it a `sound` of src/config/propSounds.js.");
     group.position.copy(spawn);
     group.rotation.y = spawnYaw;
     sceneState.scene.add(group);
@@ -26159,6 +26096,7 @@ three/build/three.module.js:
         1.2,
         [bucketMat, bucketInnerMat, bucketDarkMat],
         {
+          sound: "bucket",
           handForceMul: 1,
           torqueMul: 1,
           throwMul: 1.05,
@@ -26232,6 +26170,7 @@ three/build/three.module.js:
           // carry. If either hand is busy, grabbing it
           // does nothing at all.
           holdClass: "two-handed",
+          sound: "crate",
           pairGrip: { mirror: "point" },
           handForceMul: 0.92,
           torqueMul: 0.9,
@@ -26407,6 +26346,7 @@ three/build/three.module.js:
         0.45,
         [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
         {
+          sound: "wrench",
           handForceMul: 1,
           torqueMul: 1.05,
           throwMul: 1.08,
@@ -27465,8 +27405,8 @@ three/build/three.module.js:
     _f.applyQuaternion(_q$3.setFromUnitVectors(DOWN, _u).invert());
     return Math.atan2(-_f.x * arm2.side, -_f.z);
   }
-  function beyondShoulder(roll) {
-    return Math.max(0, roll - PLAYER_FIGURE.rollIn, -1.15 - roll);
+  function beyondShoulder(roll2) {
+    return Math.max(0, roll2 - PLAYER_FIGURE.rollIn, -1.15 - roll2);
   }
   var _c = new V$8(), _s = new V$8();
   function fromChest(arm2, at2, out) {
@@ -27728,8 +27668,8 @@ three/build/three.module.js:
         plant(foot2, foot2.swing.to, foot2.yaw);
       }
       if (foot2.swing) return stepFoot(foot2, yaw);
-      var roll = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
-      foot2.pitch = (foot2.landed || 0) * (1 - smooth(c / 0.16)) + roll * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
+      var roll2 = smooth((c - 0.5) / (stand2 - 0.5)) * Math.min(1, stride);
+      foot2.pitch = (foot2.landed || 0) * (1 - smooth(c / 0.16)) + roll2 * (f.back ? -0.28 : PLAYER_FIGURE.toeOff);
       if (far > PLAYER_FIGURE.reach * 0.85) lift(foot2, PLAYER_FIGURE.stepTime);
       return;
     }

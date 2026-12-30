@@ -23,6 +23,7 @@
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
 
+import { FABRIC, PROP_SOUNDS } from "../config/propSounds.js";
 import { fullness } from "../physics/liquids.js";
 import { clamp01, lerp, logLerp } from "../lib/maths.js";
 import dragWood01Url from "../assets/sounds/props/dragging_wood_01.mp3";
@@ -67,15 +68,10 @@ import {
   VALVE_MIN_OMEGA,
   VALVE_RATE_MAX,
   VALVE_RATE_MIN,
-  DRAG_GLASS_MUL,
-  GLASS_ROLL_TICK_RAD,
   POUR_GAIN,
   WRITE_BED_RMS,
   WRITE_CUT,
   WRITE_GAIN,
-  ROLL_GLASS_GAIN,
-  ROLL_GLASS_RATE_MAX,
-  ROLL_GLASS_RATE_MIN,
   CONT_CROSS_DOOR_OPEN_HZ,
   CONT_CROSS_DOOR_OPEN_MUL,
   CONT_CROSS_DOOR_SHUT_MUL,
@@ -94,22 +90,9 @@ import {
   DRAG_DRAWER_MUL,
   DRAG_DRAWER_RATE_MUL,
   DRAG_FABRIC_BED_RMS,
-  DRAG_FABRIC_GAIN,
-  DRAG_FABRIC_RATE_MAX,
-  DRAG_FABRIC_RATE_MIN,
-  DRAG_MAX_SPEED,
   DRAG_METAL_BED_RMS,
-  DRAG_METAL_GAIN,
-  DRAG_METAL_RATE_MAX,
-  DRAG_METAL_RATE_MIN,
-  DRAG_MIN_SPEED,
   DRAG_RELEASE_TAU,
   DRAG_SMALL_BED_RMS,
-  DRAG_SMALL_GAIN,
-  DRAG_SMALL_RATE_MAX,
-  DRAG_SMALL_RATE_MIN,
-  DRAG_CHAIR_MUL,
-  DRAG_CHAIR_RATE_MUL,
   DRAG_STOP_HOLD_SEC,
   DRAG_WOOD_BED_RMS,
   DRAG_WOOD_GAIN,
@@ -124,13 +107,6 @@ import {
   HINGE_HATCH_RATE_MAX,
   HINGE_HATCH_RATE_MIN,
   HINGE_MIN_OMEGA,
-  ROLL_MAX_SPIN,
-  ROLL_METAL_GAIN,
-  ROLL_METAL_RATE_MAX,
-  ROLL_METAL_RATE_MIN,
-  ROLL_TIN_MUL,
-  ROLL_TIN_RATE_MUL,
-  ROLL_MIN_SPIN,
   audioTuning
 } from "../config/audio.js";
 import { isInsideCabin } from "../config/cabin.js";
@@ -254,6 +230,18 @@ function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
     cutoffHz: cutoffHz,
     muffleGain: muffleGain
   };
+}
+
+function placeOf(prop) {
+  var am = prop.audioMotion;
+  return am ? computeContinuousSpatial(am.localX, am.localZ, false, am.localY) : computeContinuousSpatial(prop.spawn.x, prop.spawn.z, false);
+}
+
+/** How loud and high a voice of config/propSounds.js is at a speed, and how far along its speeds that is (`share`). */
+function swell(speed, voice, pitch) {
+  var t = clamp01((speed - voice.from) / Math.max(0.01, voice.to - voice.from));
+  return { share: t, gain: speed >= voice.from ? voice.gain * (voice.least + (1 - voice.least) * Math.pow(t, voice.bend)) : 0,
+    rate: lerp(voice.rate[0], voice.rate[1], t) * (voice.rateMul || 1) * (pitch || 1) };
 }
 
 function getOrCreateVoiceRecord(voiceId) {
@@ -523,18 +511,15 @@ export function updateContinuous(dt) {
 
   var activeLabels = [];
 
-  // 1. Free props: drag (crate/bucket/wrench) & tipped bucket roll blend.
-  var props = worldState.props;
-  for (var i = 0; i < props.length; i++) {
-    var prop = props[i];
-    var am = prop.audioMotion;
-    var slideSpeed = (am && am.contactActive && !prop.pocketedSide && !prop.inWater)
-      ? am.slideSpeed : 0;
-    var rollSpeed = (am && am.contactActive && !prop.pocketedSide && !prop.inWater)
-      ? am.rollSpeed : 0;
-    var lx = am ? am.localX : prop.spawn.x;
-    var lz = am ? am.localZ : prop.spawn.z;
-    var spatial = computeContinuousSpatial(lx, lz, false, am ? am.localY : undefined);
+  function drive(voice, clip, sound, spatial, label, more) {
+    if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, more)) activeLabels.push(label);
+  }
+
+  // 1. Loose things: dragged, rolling, or over bedding, by their rows in config/propSounds.js.
+  worldState.props.forEach(function (prop) {
+    var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound], spatial = placeOf(prop);
+    var moves = am && am.contactActive && !prop.pocketedSide && !prop.inWater;
+    var slideSpeed = moves ? am.slideSpeed : 0, rollSpeed = moves ? am.rollSpeed : 0;
 
     // Bedding hushes the prop's own scrape and roll; only cloth is heard.
     var brushSpeed = 0;
@@ -542,69 +527,19 @@ export function updateContinuous(dt) {
       brushSpeed = Math.max(slideSpeed, rollSpeed * (prop.tuning.rollRadius || 0));
       slideSpeed = rollSpeed = 0;
     }
-    var ft = clamp01((brushSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-    var fg = brushSpeed >= DRAG_MIN_SPEED ? DRAG_FABRIC_GAIN * (0.16 + 0.84 * Math.pow(ft, 0.78)) : 0;
-    var fr = lerp(DRAG_FABRIC_RATE_MIN, DRAG_FABRIC_RATE_MAX, ft);
-    if (driveVoice("fabric:" + prop.name, "dragFabric", fg, fr, spatial, dt)) activeLabels.push("fabric");
-
-    if (prop.name === "crate" || prop.tuning.sound === "chair") {
-      var chair = prop.name !== "crate";
-      var wt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-      var wg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_WOOD_GAIN * (0.16 + 0.84 * Math.pow(wt, 0.78)) : 0;
-      var wr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, wt);
-      if (chair) { wg *= DRAG_CHAIR_MUL; wr *= DRAG_CHAIR_RATE_MUL; }
-      if (driveVoice("drag:" + prop.name, "dragWood", wg, wr, spatial, dt)) {
-        activeLabels.push(chair ? "chair" : "crate");
-      }
-    } else if (prop.tuning.sound === "glass") {
-      var gt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-      var gg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * DRAG_GLASS_MUL * (0.18 + 0.82 * Math.pow(gt, 0.78)) : 0;
-      if (driveVoice("drag:" + prop.name, "dragSmall", gg, lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, gt),
-        spatial, dt)) activeLabels.push("glassDrag");
-      var glassSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
-      var rolls = glassSpin >= ROLL_MIN_SPIN, lt = clamp01((glassSpin - ROLL_MIN_SPIN) / (ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-      if (driveVoice("roll:" + prop.name, "rollGlass", rolls ? ROLL_GLASS_GAIN * (0.25 + 0.75 * Math.pow(lt, 0.6)) : 0,
-        lerp(ROLL_GLASS_RATE_MIN, ROLL_GLASS_RATE_MAX, lt), spatial, dt)) activeLabels.push("glassRoll");
-      if (rolls) {
-        am.toTick = (am.toTick || 0) - rollSpeed * dt;
-        if (am.toTick <= 0) {
-          am.toTick = lerp(GLASS_ROLL_TICK_RAD[0], GLASS_ROLL_TICK_RAD[1], Math.random());
-          notifyGlassRoll(0.1 + 0.6 * lt, spatial);
-        }
-      }
-      var pouring = worldState.oilBottle.prop === prop && worldState.oilBottle.pouring;
-      if (driveVoice("pour", "pour", pouring ? POUR_GAIN : 0, 1, spatial, dt)) activeLabels.push("pour");
-    } else if (prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "book") {
-      var st = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-      var sg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_SMALL_GAIN * (0.18 + 0.82 * Math.pow(st, 0.78)) : 0;
-      var sr = lerp(DRAG_SMALL_RATE_MIN, DRAG_SMALL_RATE_MAX, st);
-      if (driveVoice("drag:" + prop.name, "dragSmall", sg, sr, spatial, dt)) {
-        activeLabels.push(prop.name === "wrench" ? "wrDrag" : prop.name);
-      }
-      if (worldState.pen.prop === prop) {
-        var writing = worldState.pen.noise;
-        if (driveVoice("write", "write", writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, 0.9 + 0.25 * writing, spatial, dt)) activeLabels.push("write");
-      }
-      if (prop.tuning.rollRadius) {
-        // Judged by rim speed, as the bucket's spin is at its own radius.
-        var tinSpin = rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS;
-        var tt = clamp01((tinSpin - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-        var tg = tinSpin >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * ROLL_TIN_MUL * (0.16 + 0.84 * Math.pow(tt, 0.75)) : 0;
-        var tr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, tt) * ROLL_TIN_RATE_MUL * (prop.tuning.pitch || 1);
-        if (driveVoice("roll:" + prop.name, "rollMetal", tg, tr, spatial, dt)) activeLabels.push(prop.name + "Roll");
-      }
-    } else if (prop.name === "bucket") {
-      var rt = clamp01((rollSpeed - ROLL_MIN_SPIN) / Math.max(0.01, ROLL_MAX_SPIN - ROLL_MIN_SPIN));
-      var rg = rollSpeed >= ROLL_MIN_SPIN ? ROLL_METAL_GAIN * (0.16 + 0.84 * Math.pow(rt, 0.75)) : 0;
-      var rr = lerp(ROLL_METAL_RATE_MIN, ROLL_METAL_RATE_MAX, rt);
-      if (driveVoice("roll:bucket", "rollMetal", rg, rr, spatial, dt)) activeLabels.push("bktRoll");
-
-      var mt = clamp01((slideSpeed - DRAG_MIN_SPEED) / Math.max(0.01, DRAG_MAX_SPEED - DRAG_MIN_SPEED));
-      var mg = slideSpeed >= DRAG_MIN_SPEED ? DRAG_METAL_GAIN * (0.16 + 0.84 * Math.pow(mt, 0.78)) : 0;
-      var mr = lerp(DRAG_METAL_RATE_MIN, DRAG_METAL_RATE_MAX, mt);
-      if (driveVoice("drag:bucket", "dragMetal", mg, mr, spatial, dt)) activeLabels.push("bktDrag");
+    drive("fabric:" + prop.name, FABRIC.clip, swell(brushSpeed, FABRIC), spatial, "fabric");
+    if (row.drag) drive("drag:" + prop.name, row.drag.clip, swell(slideSpeed, row.drag), spatial, row.drag.label || prop.name);
+    if (!row.roll || !prop.tuning.rollRadius) return;
+    // Judged by the speed of its rim, as the spin of the bucket the roll was made for.
+    var turning = swell(rollSpeed * prop.tuning.rollRadius / BUCKET_ROLL_RADIUS, row.roll, prop.tuning.pitch);
+    drive("roll:" + prop.name, row.roll.clip, turning, spatial, row.roll.label || prop.name + "Roll");
+    if (!row.roll.tinks || !turning.gain) return;
+    am.toTick = (am.toTick || 0) - rollSpeed * dt;
+    if (am.toTick <= 0) {
+      am.toTick = lerp(row.roll.tinks[0], row.roll.tinks[1], Math.random());
+      notifyGlassRoll(0.1 + 0.6 * turning.share, spatial);
     }
-  }
+  });
 
   // 2. Constrained fixtures: drawers sliding, cabin door & fore hatch hinge creaks.
   var items = worldState.constrainedInteractables;
@@ -646,7 +581,10 @@ export function updateContinuous(dt) {
     }
   }
 
-  // 3. The stove's fire.
+  // 3. What pours and writes, and the stove's fire.
+  drive("pour", "pour", { gain: worldState.oilBottle.pouring ? POUR_GAIN : 0, rate: 1 }, placeOf(worldState.oilBottle.prop), "pour");
+  var writing = worldState.pen.noise;
+  drive("write", "write", { gain: writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, rate: 0.9 + 0.25 * writing }, placeOf(worldState.pen.prop), "write");
   var stove = worldState.stove, hub = stove.wheel.joint.anchor;
   if (driveVoice("burner", "burner", BURNER_GAIN * stove.glow, stove.glow < 1 ? BURNER_RATE_LOW : 1,
     computeContinuousSpatial(hub.x, hub.z, false, hub.y), dt)) activeLabels.push("burner");

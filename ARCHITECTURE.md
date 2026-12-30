@@ -116,6 +116,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Start menu, Controls screen | `startFlow.js`, `index.html`, `styles.css` | player-figure |
 | Impacts, slams, splashes, panes | `audio/impacts.js`, `physics/world.js` (`hitWindow()`) | sounds README |
 | Water sloshing, spills landing | `audio/splashes.js`, `physics/vessels.js` (`swing()`) | sounds README |
+| How each loose thing sounds | `config/propSounds.js` | sounds README |
 | Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |
 | Footsteps, rustles, latches, pages | `audio/playerSounds.js` | sounds README |
 | Ambience, muffling, hull creaks | `audio/surroundings.js`, `audio/boatCreaks.js` | sounds README |

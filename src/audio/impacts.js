@@ -8,6 +8,7 @@
  * `physics/jointForces.js` so the module graph stays acyclic.
  */
 
+import { PROP_SOUNDS } from "../config/propSounds.js";
 import { clamp01, lerp, logLerp } from "../lib/maths.js";
 import crateImpact01Url from "../assets/sounds/props/crate_impact_01.mp3";
 import crateImpact02Url from "../assets/sounds/props/crate_impact_02.mp3";
@@ -82,15 +83,9 @@ import {
   IMPACT_PITCH_JITTER,
   IMPACT_SOFT_SURFACE_LP_HZ,
   IMPACT_SOFT_SURFACE_MUL,
-  IMPACT_BOOK_KNOCK_MUL,
-  IMPACT_BOOK_KNOCK_RATE,
   IMPACT_BOOK_MUL,
   BOOK_SHUT,
   IMPACT_BOOK_RATE,
-  IMPACT_CHAIR_MUL,
-  IMPACT_CHAIR_RATE,
-  IMPACT_TIN_MUL,
-  IMPACT_TIN_RATE,
   GLASS_ROLL_TICK_MUL,
   GLASS_TINK_GAIN,
   BURNER_CATCH_GAIN,
@@ -134,8 +129,6 @@ import {
   SLAM_OPEN_RATE_MUL,
   SPLASH_BIG_GAIN,
   SPLASH_BIG_TRIMS,
-  SPLASH_BUCKET_GAIN_MUL,
-  SPLASH_BUCKET_RATE,
   SPLASH_COOLDOWN_MS,
   SPLASH_SMALL_GAIN,
   SLOSH_GAIN,
@@ -273,17 +266,7 @@ var GROUPS = {
   }
 };
 
-function propMaterialKind(prop) {
-  if (!prop) return "wood";
-  if (prop.name === "crate") return "wood";
-  if (prop.name === "bucket") return "metal_big";
-  if (prop.name === "wrench" || prop.tuning.sound === "tin") return "metal_small";
-  if (prop.tuning.sound === "bedding") return "bedding";
-  if (prop.tuning.sound === "book") return "soft";
-  if (prop.tuning.sound === "glass") return "glass";
-  return "wood";
-}
-
+function surfaceOf(prop) { return PROP_SOUNDS[prop.tuning.sound].surface; }
 function isMetalSurface(mat) {
   return mat === "metal" || mat === "metal_big" || mat === "metal_small";
 }
@@ -438,9 +421,9 @@ function playImpactGroup(groupName, strength, spatial, opts) {
   return true;
 }
 
+// How a thing sounds against `otherMaterial`: its row in config/propSounds.js. `opts`: { layerMul, plain: no metal ringing along }.
 function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
-  opts = opts || {};
-  var isCloth = prop.tuning.sound === "bedding";
+  var isCloth = surfaceOf(prop) === "bedding";
   if (isCloth || otherMaterial === "bedding") {
     var kg = Math.max(0.1, prop.mass);
     return playImpactGroup("thump", strength, spatial, {
@@ -449,95 +432,33 @@ function playPropMaterialLayer(prop, otherMaterial, strength, spatial, opts) {
       label: "thump"
     });
   }
-  var name = prop ? prop.name : "";
   if (otherMaterial === "window") return playWindowHit(prop, strength, spatial, opts);
-  var isSoft = otherMaterial === "soft";
-  var softMul = isSoft ? IMPACT_SOFT_SURFACE_MUL : 1.0;
-  var lpHz = isSoft ? IMPACT_SOFT_SURFACE_LP_HZ : 0;
-  var layerMul = opts.layerMul != null ? opts.layerMul : 1.0;
-
-  if (name === "crate") {
-    var okCrate = playImpactGroup("crate", strength, spatial, {
-      softMul: softMul,
-      lowpassHz: lpHz,
-      layerMul: layerMul,
-      label: isSoft ? "crate(soft)" : "crate"
+  var isSoft = otherMaterial === "soft", onMetal = isMetalSurface(otherMaterial), played = false;
+  PROP_SOUNDS[prop.tuning.sound].knock.forEach(function (layer) {
+    var light = layer.light, as = light && (strength < light.below || light.onMetal && onMetal) ? light : layer;
+    played = playImpactGroup(as.clip, strength, spatial, {
+      rate: (layer.rate || 1) * (prop.tuning.pitch || 1),
+      softMul: isSoft ? IMPACT_SOFT_SURFACE_MUL : 1,
+      lowpassHz: isSoft && !layer.open ? IMPACT_SOFT_SURFACE_LP_HZ : 0,
+      layerMul: opts.layerMul * (layer.mul || 1) * (prop.tuning.loudness || 1),
+      label: isSoft ? layer.label + "(soft)" : as.label
     });
-    if (!opts.skipAccent && isMetalSurface(otherMaterial) && strength >= 0.45) {
-      playImpactGroup("metalSmall", strength * 0.7, spatial, {
-        softMul: 1.0,
-        layerMul: layerMul * 0.38,
-        label: "crate+metal"
-      });
+    var ring = layer.ring;
+    if (ring && !opts.plain && onMetal && strength >= ring.from) {
+      playImpactGroup(ring.clip, strength * ring.strength, spatial, { layerMul: opts.layerMul * ring.mul, label: ring.label });
     }
-    return okCrate;
-  }
-
-  if (name === "bucket") {
-    var grpName = strength >= 0.35 ? "metalBig" : "metalSmall";
-    return playImpactGroup(grpName, strength, spatial, {
-      softMul: softMul,
-      lowpassHz: lpHz,
-      layerMul: layerMul,
-      label: isSoft ? "bucket(soft)" : (grpName === "metalBig" ? "bucket" : "bucketTap")
-    });
-  }
-
-  if (name === "wrench") {
-    var useClank = isMetalSurface(otherMaterial) || strength < 0.28;
-    var wGrp = useClank ? "metalSmall" : "wrench";
-    return playImpactGroup(wGrp, strength, spatial, {
-      softMul: softMul,
-      lowpassHz: lpHz,
-      layerMul: layerMul,
-      label: isSoft ? "wrench(soft)" : (wGrp === "wrench" ? "wrench" : "wrenchClank")
-    });
-  }
-
-  if (prop && prop.tuning.sound === "glass") {
-    return playImpactGroup("glass", strength, spatial, {
-      softMul: softMul, lowpassHz: lpHz, layerMul: layerMul, label: isSoft ? "glass(soft)" : "glass"
-    });
-  }
-
-  if (prop && prop.tuning.sound === "tin") {
-    return playImpactGroup("metalSmall", strength, spatial, {
-      rate: IMPACT_TIN_RATE * (prop.tuning.pitch || 1),
-      softMul: softMul,
-      lowpassHz: lpHz,
-      layerMul: layerMul * IMPACT_TIN_MUL * (prop.tuning.loudness || 1),
-      label: isSoft ? "tin(soft)" : "tin"
-    });
-  }
-
-  if (prop && prop.tuning.sound === "book") {
-    playImpactGroup("crate", strength, spatial, {
-      rate: IMPACT_BOOK_KNOCK_RATE, softMul: softMul, layerMul: layerMul * IMPACT_BOOK_KNOCK_MUL, label: "bookKnock"
-    });
-    return playImpactGroup("thump", strength, spatial, {
-      rate: IMPACT_BOOK_RATE, softMul: softMul, layerMul: layerMul * IMPACT_BOOK_MUL, label: "book"
-    });
-  }
-
-  var isChair = !!prop && prop.tuning.sound === "chair";
-  return playImpactGroup("crate", strength, spatial, {
-    rate: isChair ? IMPACT_CHAIR_RATE : 1.0,
-    softMul: softMul,
-    lowpassHz: lpHz,
-    layerMul: layerMul * (isChair ? IMPACT_CHAIR_MUL : 1.0),
-    label: isChair ? "chair" : "prop"
   });
+  return played;
 }
 
 // A pane never breaks. Something soft only thumps on it; anything hard gives its own
 // knock and a tink, lower the bigger it is. The oil bottle is all tink already.
 function playWindowHit(prop, strength, spatial, opts) {
-  var kind = propMaterialKind(prop);
-  if (kind === "soft" || kind === "glass" || prop.figure) return playPropMaterialLayer(prop, "wood", strength, spatial, opts);
+  var kind = surfaceOf(prop);
+  if (kind === "soft" || kind === "glass") return playPropMaterialLayer(prop, "wood", strength, spatial, opts);
   var hit = WINDOW_HIT[kind === "metal_small" ? "light" : prop.mass < 3 ? "middling" : "heavy"];
-  var layerMul = opts.layerMul != null ? opts.layerMul : 1.0;
-  playPropMaterialLayer(prop, "wood", strength, spatial, { layerMul: layerMul * hit.knock });
-  return playImpactGroup("window", strength, spatial, { rate: hit.rate, layerMul: layerMul * hit.tink, label: "window" });
+  playPropMaterialLayer(prop, "wood", strength, spatial, { layerMul: opts.layerMul * hit.knock });
+  return playImpactGroup("window", strength, spatial, { rate: hit.rate, layerMul: opts.layerMul * hit.tink, label: "window" });
 }
 
 function cooldownKey(prop) {
@@ -580,13 +501,13 @@ export function notifyPropImpact(info) {
 
   var played = false;
   if (info.propB) {
-    var p1 = playPropMaterialLayer(info.propA, propMaterialKind(info.propB), strength, spatial, {
+    var p1 = playPropMaterialLayer(info.propA, surfaceOf(info.propB), strength, spatial, {
       layerMul: 0.90,
-      skipAccent: true
+      plain: true
     });
-    var p2 = playPropMaterialLayer(info.propB, propMaterialKind(info.propA), strength, spatial, {
+    var p2 = playPropMaterialLayer(info.propB, surfaceOf(info.propA), strength, spatial, {
       layerMul: IMPACT_PAIR_SECOND_MUL,
-      skipAccent: true
+      plain: true
     });
     played = p1 || p2;
   } else {
@@ -608,7 +529,7 @@ function playMagnet(prop, knock, click, localX, localZ, label) {
   if (!prop || !audioState.started || !audioState.impactBuffersReady) return false;
   var spatial = computeImpactSpatial(localX, localZ, { isDoorThreshold: true });
   // Metal on a metal hook is all click.
-  var a = prop.tuning.sound !== "tin" &&
+  var a = !isMetalSurface(surfaceOf(prop)) &&
     playPropMaterialLayer(prop, "wood", knock, spatial, { layerMul: MAGNET_KNOCK_MUL });
   var b = playImpactGroup("metalSmall", click, spatial, { layerMul: MAGNET_CLICK_MUL, label: label });
   return a || b;
@@ -766,14 +687,8 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
     isDoorThreshold: false
   });
 
-  var isSmall = prop.name === "wrench" || prop.tuning.sound === "tin" || prop.tuning.sound === "bedding" || prop.tuning.sound === "book";
-  var isBucket = prop.name === "bucket";
-  var grpName = isSmall ? "splashSmall" : "splashBig";
-  var played = playImpactGroup(grpName, strength, spatial, {
-    rate: isBucket ? SPLASH_BUCKET_RATE : 1.0,
-    layerMul: isBucket ? SPLASH_BUCKET_GAIN_MUL : 1.0,
-    label: isSmall ? "splashSm" : (isBucket ? "splashBkt" : "splashBig")
-  });
+  var splash = PROP_SOUNDS[prop.tuning.sound].splash;
+  var played = playImpactGroup(splash.clip, strength, spatial, { rate: splash.rate, layerMul: splash.mul, label: splash.label });
 
   if (played) {
     imp.splashCooldownUntil.set(prop, now + SPLASH_COOLDOWN_MS);

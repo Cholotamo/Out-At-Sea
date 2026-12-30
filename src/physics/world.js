@@ -7,6 +7,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { PROP_SOUNDS } from "../config/propSounds.js";
 import { quatOf } from "../lib/pose.js";
 import { smooth } from "../lib/maths.js";
 import { hasRapier, getRapier } from "../lib/rapier.js";
@@ -352,10 +353,7 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule &&
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
-    var propMatKind = prop.name === "bucket" ? "metal_big"
-      : prop.name === "wrench" || prop.tuning.sound === "tin" ? "metal_small"
-      : prop.tuning.sound === "bedding" ? "bedding" : prop.tuning.sound === "book" ? "soft"
-      : prop.tuning.sound === "glass" ? "glass" : "wood";
+    var propMatKind = PROP_SOUNDS[prop.tuning.sound].surface;
     var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
     if (prop.name === "bucket") {
       // Hollow tapered hexagon compound that rolls. Two smooth
@@ -715,7 +713,7 @@ function updateAudioMotion() {
     var baseRvz = lv.z - bptv.z;
 
     var contactActive = false;
-    var onBedding = prop.tuning.sound === "bedding";
+    var onBedding = PROP_SOUNDS[prop.tuning.sound].surface === "bedding";
     var bestTSpeed = 0;
     var bestTvx = 0;
     var bestTvy = 0;

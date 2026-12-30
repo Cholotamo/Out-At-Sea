@@ -20,6 +20,7 @@ import { buildStream } from "../render/oilStream.js";
 import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
 import { MATERIALS } from "../config/floating.js";
+import { PROP_SOUNDS } from "../config/propSounds.js";
 import { MAGNETS } from "../config/magnets.js";
 import { sceneState } from "../state/scene.js";
 import { VESSELS } from "../config/vessels.js";
@@ -33,6 +34,7 @@ import { box, mergeGeos, part } from "./buildHelpers.js";
 
 export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
   if (!MATERIALS[tuning.material]) throw new Error("Out-At-Sea: what is the " + name + " made of? Give it a `material` of src/config/floating.js: it decides whether it floats.");
+  if (!PROP_SOUNDS[tuning.sound]) throw new Error("Out-At-Sea: how does the " + name + " sound? Give it a `sound` of src/config/propSounds.js.");
   group.position.copy(spawn);
   group.rotation.y = spawnYaw;
   sceneState.scene.add(group);
@@ -573,7 +575,7 @@ export function buildProps() {
     addVessel(registerProp("bucket", g,
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
-      { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
+      { sound: "bucket", handForceMul: 1, torqueMul: 1, throwMul: 1.05,
         handSpots: [new THREE.Vector3(0, 0.455, 0), new THREE.Vector3(0.25, 0.225, 0), new THREE.Vector3(-0.25, 0.225, 0)],
         minDepth: 0.44, rollRadius: BUCKET_ROLL_RADIUS,
         gravityComp: 0.35, walkLoad: 0.018, heldAngDamp: 1.55,
@@ -629,7 +631,7 @@ export function buildProps() {
         // noticeably slower than the old one-hand
         // carry. If either hand is busy, grabbing it
         // does nothing at all.
-        holdClass: "two-handed",
+        holdClass: "two-handed", sound: "crate",
         pairGrip: { mirror: "point" },
         handForceMul: 0.92, torqueMul: 0.9, throwMul: 1.08,
         minDepth: 0.50,
@@ -783,7 +785,7 @@ export function buildProps() {
     registerProp("wrench", g,
       new THREE.Vector3(-2.22, 2.247, 6.54), 0.7, 0.45,
       [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
-      { handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
+      { sound: "wrench", handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
         hurts: 2.2,   // hard and narrow (config/figure.js FIGURE_PAIN)
         // Gripped tool: stronger gravity compensation
         // and angular damping than a free prop, so it
