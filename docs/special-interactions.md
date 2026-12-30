@@ -121,7 +121,7 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 
 ## The kettle and the ring
 
-- Not a `MAGNETS` entry: nothing holds it there but its weight. `drawToRing()` in `src/physics/water.js` moves part of the
+- Not a `MAGNETS` entry: nothing holds it there but its weight. `drawToRing()` in `src/physics/heat.js` moves part of the
   hand's spring towards the middle of the ring with `drawTo()`, sideways only, so setting it down and lifting it off stay the hand's own.
 
 ## The kettle and the mug

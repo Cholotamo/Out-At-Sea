@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.8</div>
+      <div class="version" id="version">v0.54.9</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5524,9 +5524,8 @@ three/build/three.module.js:
   var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING.z };
   var RING_NEAR = 0.055, RING_HIGH = 0.02;
   var RING_DRAW = { share: 0.8, full: 0.04, gone: 0.13, above: 0.16 };
-  var BOIL_S = { dry: 6.7, water: 53.3 };
+  var BOIL = { dry: 6.7, water: 53.3, litres: 1.6, least: 0.03 };
   var COOL_S = 170;
-  var KETTLE_LEAST = 0.03;
   var STEAM_FROM = 0.6;
   var STEAM_S = { up: 2.2, down: 1.1 };
   var WHISTLE_S = { up: 5, down: 2.2 };
@@ -5542,6 +5541,7 @@ three/build/three.module.js:
     color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]],
     strength: 1.35
   };
+  var MUGFUL = 0.4;
   var LIQUIDS = {
     water: { color: [0, 0, 0], strength: 0 },
     coffee: { color: [0.12, 0.055, 0.022], strength: 1.1 },
@@ -5582,9 +5582,11 @@ three/build/three.module.js:
       flow: 1,
       fills: 0.5,
       stream: 0.011,
-      shown: 0.5
+      shown: 0.5,
+      boils: true,
+      whistles: true
     },
-    mug: { litres: 0.4, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 7e-3, shown: 0.8, takesScoops: true },
+    mug: { litres: MUGFUL, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 7e-3, shown: 0.8, takesScoops: true, steams: true },
     bucket: {
       litres: 8,
       wide: 0.206,
@@ -6932,8 +6934,8 @@ three/build/three.module.js:
     return { ahead: NECK_TO_EYES.ahead * c - NECK_TO_EYES.up * s - NECK_TO_EYES.ahead, up: NECK_TO_EYES.up * c + NECK_TO_EYES.ahead * s - NECK_TO_EYES.up };
   }
   function neckNow() {
-    var n = neckSwing(), share = 1 - Math.max(0, Math.min(1, player.peek.by));
-    return { ahead: n.ahead * share * (1 - player.peek.drawer.by), up: n.up * share };
+    var n = neckSwing(), share2 = 1 - Math.max(0, Math.min(1, player.peek.by));
+    return { ahead: n.ahead * share2 * (1 - player.peek.drawer.by), up: n.up * share2 };
   }
   function neckAboard(n) {
     var yaw = player.yaw - boatState.yaw;
@@ -10726,11 +10728,11 @@ three/build/three.module.js:
     var off2 = wrap(now - m.face);
     if (Math.abs(off2) > M.turned) m.face += off2 - Math.sign(off2) * M.turned;
     var ratio = Math.min(1.2, figure.pace / W2.speed), want = busy ? 0 : (Math.sqrt(0.5625 + ratio) - 0.75) / 0.5;
-    var ease2 = PHYS_DT / M.blend;
-    m.walk += Math.max(-ease2, Math.min(ease2, want - m.walk));
+    var ease = PHYS_DT / M.blend;
+    m.walk += Math.max(-ease, Math.min(ease, want - m.walk));
     var round = LOOPS[figure.spin > 0 ? "turn left" : "turn right"];
     var spin = busy ? 0 : Math.min(1, Math.abs(figure.spin / round.spin)) * Math.max(0, 1 - 2 * m.walk);
-    m.turn += Math.max(-ease2, Math.min(ease2, spin - m.turn));
+    m.turn += Math.max(-ease, Math.min(ease, spin - m.turn));
     m.legs = Math.min(1, (m.walk + m.turn) * M.legs);
     var keep = m.walk > 0.05 ? Math.max(M.strain, Math.min(1.7, 1 + M.keep * trailing(figure, m))) : 1;
     m.going += (keep - m.going) * PHYS_DT / 0.08;
@@ -11917,8 +11919,8 @@ three/build/three.module.js:
   function carryFeet(figure, height) {
     var m = figure.motion, M = FIGURE_MOTION, hips = figure.byName.pelvis.body.translation();
     ["left foot", "right foot"].forEach(function(name, i) {
-      var feet = m.feet[1 - i], up = m.swing[1 - i], ease2 = PHYS_DT / 0.05;
-      figure.carry[i] += Math.max(-ease2, Math.min(ease2, up - figure.carry[i]));
+      var feet = m.feet[1 - i], up = m.swing[1 - i], ease = PHYS_DT / 0.05;
+      figure.carry[i] += Math.max(-ease, Math.min(ease, up - figure.carry[i]));
       var to = figure.carryTo[i].copy(feet).applyQuaternion(m.facing).add(hips);
       to.y = hips.y - height + 0.042 + m.lift[1 - i] + M.clear * figure.carry[i];
       if (figure.carry[i] > 0.05) guideFoot(figure.byName[name].body, to, figure.carry[i] * M.carry);
@@ -11958,8 +11960,8 @@ three/build/three.module.js:
   function swing$2(figure, G) {
     var step2 = figure.step, foot2 = step2.foot.body;
     step2.t += PHYS_DT / step2.time;
-    var u = Math.min(1, step2.t), ease2 = u * u * (3 - 2 * u);
-    step2.now = boatLocalToWorldPoint(_v$7.lerpVectors(step2.from, step2.to, ease2), step2.now || new THREE.Vector3());
+    var u = Math.min(1, step2.t), ease = u * u * (3 - 2 * u);
+    step2.now = boatLocalToWorldPoint(_v$7.lerpVectors(step2.from, step2.to, ease), step2.now || new THREE.Vector3());
     step2.now.y += G.lift * Math.sin(Math.PI * u);
     guideFoot(foot2, step2.now);
     if (step2.t >= 1.15) figure.step = null;
@@ -12292,20 +12294,20 @@ three/build/three.module.js:
     var joint = physicsState.world.createImpulseJoint(data, a.body, b.body, true);
     joint.setContactsEnabled(false);
     var axes = (spec.hinge ? [spec.hinge] : [spec.x, spec.y, spec.z]).map(function(range, i) {
-      var lo = range[0], hi = range[1], ease2 = spec.ease[i];
+      var lo = range[0], hi = range[1], ease = spec.ease[i];
       if (side2 < 0 && i > 0) {
         var t = lo;
         lo = -hi;
         hi = -t;
-        ease2 = -ease2;
+        ease = -ease;
       }
       joint.rawSet.jointSetLimits(joint.handle, ANG_X + i, lo, hi);
       var soft = Math.min(FIGURE_SOFT_STOP_MAX, (hi - lo) * FIGURE_SOFT_STOP);
       return {
         id: ANG_X + i,
-        ease: ease2,
-        softLo: Math.min(lo + soft, ease2),
-        softHi: Math.max(hi - soft, ease2),
+        ease,
+        softLo: Math.min(lo + soft, ease),
+        softHi: Math.max(hi - soft, ease),
         stand: side2 < 0 && i > 0 ? -spec.stand[i] : spec.stand[i],
         aim: 0,
         lo,
@@ -12333,18 +12335,18 @@ three/build/three.module.js:
     var edge = Math.max(axis2.softLo, Math.min(axis2.softHi, angle)), over = angle - edge;
     if (!over && !brace && axis2.eased) return;
     axis2.eased = !over && !brace;
-    var loose = 1 - brace, ease2 = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace * made.stiff, soft = 0;
+    var loose = 1 - brace, ease = FIGURE_EASE_PULL * loose, hold = made.spec.reach ? 0 : made.spec.hold * brace * made.stiff, soft = 0;
     var drag2 = FIGURE_JOINT_DRAG * loose + 2 * Math.sqrt(made.spec.hold * made.stiff) * brace;
     if (over) {
       var room = over < 0 ? axis2.softLo - axis2.lo : axis2.hi - axis2.softHi;
       soft = FIGURE_SOFT_STOP_PULL * loose;
       drag2 += FIGURE_SOFT_STOP_DRAG * loose * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
     }
-    var pull = Math.max(ease2 + hold + soft, 1e-6);
+    var pull = Math.max(ease + hold + soft, 1e-6);
     made.joint.rawSet.jointConfigureMotor(
       made.joint.handle,
       axis2.id,
-      (ease2 * axis2.ease + hold * axis2.aim + soft * edge) / pull,
+      (ease * axis2.ease + hold * axis2.aim + soft * edge) / pull,
       0,
       pull,
       drag2
@@ -14898,10 +14900,10 @@ three/build/three.module.js:
       true
     );
   }
-  function holdOver(prop, hold, share) {
+  function holdOver(prop, hold, share2) {
     var arm2 = hold.local.clone().applyQuaternion(quatOf(prop.body)), t = prop.body.translation();
     var pull = new THREE.Vector3().copy(handPlace(hold)).sub(arm2).sub(t).multiplyScalar(HAND_SPRING).add(new THREE.Vector3(0, 9.81 * (1 - (prop.tuning.gravityComp || 0)), 0));
-    prop.body.addTorque(arm2.cross(pull).multiplyScalar(-prop.mass * share), true);
+    prop.body.addTorque(arm2.cross(pull).multiplyScalar(-prop.mass * share2), true);
   }
   function putOut(lantern) {
     lantern.lit = false;
@@ -15189,9 +15191,9 @@ three/build/three.module.js:
         p.axes.forEach(function(a) {
           tall += Math.abs(axis.copy(a).applyQuaternion(q).y);
         });
-        var share2 = Math.max(0, Math.min(1, (water.height(at$1.x, at$1.z) - at$1.y) / (2 * tall) + 0.5));
-        var up2 = share2 * p.share * all * water.density * 9.81;
-        under2 += share2 * p.share * all;
+        var share3 = Math.max(0, Math.min(1, (water.height(at$1.x, at$1.z) - at$1.y) / (2 * tall) + 0.5));
+        var up2 = share3 * p.share * all * water.density * 9.81;
+        under2 += share3 * p.share * all;
         most += p.share * all;
         push += up2;
         turning.add(arm.copy(at$1).sub(middle$1).cross(force.set(0, up2, 0)));
@@ -15213,7 +15215,7 @@ three/build/three.module.js:
       });
     }
     if (!under2) return 0;
-    var share = under2 / most, grip2 = Math.max(share, Math.min(3, under2 * water.density / mass)), held = !!holdForProp(prop), going = body.linvel();
+    var share2 = under2 / most, grip2 = Math.max(share2, Math.min(3, under2 * water.density / mass)), held = !!holdForProp(prop), going = body.linvel();
     var fast = FLOAT.slam * 10 * Math.pow(under2, 2 / 3) / 2 * Math.hypot(water.going.x - going.x, water.going.y - going.y, water.going.z - going.z) / mass;
     var slows = held ? 0 : 1 - Math.exp(-(FLOAT.drag * grip2 + fast) * PHYS_DT);
     var limit = Math.min(1, FLOAT.heavy * mass * 9.81 / push);
@@ -15226,7 +15228,7 @@ three/build/three.module.js:
       var spin = body.angvel(), stays = Math.exp(-(v && v.shape.turns || FLOAT.spin) * grip2 * PHYS_DT);
       body.setAngvel({ x: spin.x * stays, y: spin.y * stays, z: spin.z * stays }, true);
     }
-    return share;
+    return share2;
   }
   function floatProp(prop) {
     if (!prop.body || prop.pocketedSide || pocketHas(prop)) {
@@ -15234,27 +15236,27 @@ three/build/three.module.js:
       return;
     }
     var from = prop.body.translation(), sea = holdForProp(prop) ? null : seaAt(from), inside2 = vesselWaterAt(prop, from), was = prop.afloatIn;
-    var parts2 = partsOf(prop), litres = solidLitres(prop) / parts2.length, share = 0, water = inside2 || sea;
+    var parts2 = partsOf(prop), litres = solidLitres(prop) / parts2.length, share2 = 0, water = inside2 || sea;
     prop.afloatIn = inside2 ? inside2.vessel : null;
     if (water) {
       var going = prop.body.linvel(), hard = Math.hypot(going.x - water.going.x, going.y - water.going.y, going.z - water.going.z);
       parts2.forEach(function(part2) {
-        share += floatBody(prop, part2.body, water, litres) / parts2.length;
+        share2 += floatBody(prop, part2.body, water, litres) / parts2.length;
       });
-      if (inside2 && share && !was) inside2.vessel.slosh.swung = Math.max(inside2.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
-      if (share) dowse(prop, water);
+      if (inside2 && share2 && !was) inside2.vessel.slosh.swung = Math.max(inside2.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
+      if (share2) dowse(prop, water);
     }
     if (!sea) {
       leaveSea(prop);
       return;
     }
     if (!prop.inWater) {
-      if (!share && !inside2) return;
+      if (!share2 && !inside2) return;
       prop.inWater = true;
       var aboard = boatWorldToLocalPoint(from);
       if (!inside2) tell("splash", { prop, speed: Math.abs(going.y) + 0.35 * Math.hypot(going.x, going.z), at: aboard });
     }
-    prop.sunkTimer = share > 0.999 && !inside2 ? prop.sunkTimer + PHYS_DT : 0;
+    prop.sunkTimer = share2 > 0.999 && !inside2 ? prop.sunkTimer + PHYS_DT : 0;
     if (heldAsWhole(prop)) prop.overboardTimer = 0;
     else prop.overboardTimer += PHYS_DT;
   }
@@ -15438,7 +15440,7 @@ three/build/three.module.js:
     var d = worldState.drinks;
     d.litres += litres;
     if (liquid.strength > 0.1) d.brewed += litres;
-    d.finished = Math.floor(d.brewed / VESSELS.mug.litres + 1e-6);
+    d.finished = Math.floor(d.brewed / MUGFUL + 1e-6);
   }
   function addStream(spec) {
     var stream = Object.assign({ on: false, fall: 0, to: null, prop: null, of: null, heard: null, flow: 0 }, spec);
@@ -15601,13 +15603,13 @@ three/build/three.module.js:
   function evenOut(p, q, dt) {
     var both = p.wet + q.wet, k = 1 - Math.exp(-dt / PUDDLE.even), dyeP = p.wet * p.strength, dyeQ = q.wet * q.strength;
     if (dyeP + dyeQ <= 0) return;
-    var share = p.wet / both;
+    var share2 = p.wet / both;
     [0, 1, 2].forEach(function(i) {
       var a = p.color[i] * dyeP, b = q.color[i] * dyeQ, all = a + b;
-      p.color[i] = a + (all * share - a) * k;
-      q.color[i] = b + (all * (1 - share) - b) * k;
+      p.color[i] = a + (all * share2 - a) * k;
+      q.color[i] = b + (all * (1 - share2) - b) * k;
     });
-    var nowP = dyeP + ((dyeP + dyeQ) * share - dyeP) * k, nowQ = dyeP + dyeQ - nowP;
+    var nowP = dyeP + ((dyeP + dyeQ) * share2 - dyeP) * k, nowQ = dyeP + dyeQ - nowP;
     p.color = p.color.map(function(c) {
       return nowP > 0 ? c / nowP : 0;
     });
@@ -15660,12 +15662,12 @@ three/build/three.module.js:
       if (!p.mesh.visible) return;
       feelOut(p, r);
       var pos = p.mesh.geometry.attributes.position, n = P2.spokes, y = p.y + P2.lift;
-      function edge(i2, share) {
+      function edge(i2, share2) {
         i2 = (i2 + n) % n;
-        return Math.min(r * p.shape[i2], p.reach[i2]) * share;
+        return Math.min(r * p.shape[i2], p.reach[i2]) * share2;
       }
-      function put(at2, i2, share) {
-        var a = i2 / n * Math.PI * 2, d = edge(Math.round(i2), share);
+      function put(at2, i2, share2) {
+        var a = i2 / n * Math.PI * 2, d = edge(Math.round(i2), share2);
         pos.setXYZ(at2, p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d);
       }
       pos.setXYZ(0, p.x, y, p.z);
@@ -15752,6 +15754,13 @@ three/build/three.module.js:
       fellAt: { x: 0, y: 0, z: 0 },
       falling: false,
       splashIn: 0,
+      onRing: false,
+      onFire: false,
+      boiling: false,
+      steam: 0,
+      noise: 0,
+      whistle: 0,
+      rattleIn: 0,
       dry: prop.mass,
       dryPart: 0,
       pockets: prop.pocketable
@@ -15778,9 +15787,9 @@ three/build/three.module.js:
     if (!litres) v.heat = v.strength = 0;
   }
   function drawOff(v, litres) {
-    var share = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder2 = {};
+    var share2 = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder2 = {};
     POWDERS.forEach(function(k) {
-      powder2[k] = v.powder[k] * share;
+      powder2[k] = v.powder[k] * share2;
       v.powder[k] -= powder2[k];
     });
     return { heat: v.heat, color: v.color, strength: v.strength, powder: powder2 };
@@ -15949,7 +15958,7 @@ three/build/three.module.js:
       if (!v.powder[k] || !v.litres || v.heat < BREW.heat) return;
       var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
       v.powder[k] -= goes;
-      colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
+      colour(v, v.litres, goes * LIQUIDS[k].strength * MUGFUL, LIQUIDS[k].color);
     });
   }
   function stepVessels() {
@@ -16026,6 +16035,59 @@ three/build/three.module.js:
       step(tin, worldState.mug);
     });
   }
+  function toward(now, goal, up, down) {
+    return goal > now ? Math.min(goal, now + PHYS_DT / up) : Math.max(goal, now - PHYS_DT / down);
+  }
+  function isOnRing(v) {
+    var foot2 = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(upOf(v), -v.shape.foot);
+    foot2 = boatWorldToLocalPoint(foot2);
+    return Math.hypot(foot2.x - ON_RING.x, foot2.z - ON_RING.z) < RING_NEAR && Math.abs(foot2.y - ON_RING.y - RING.up) < RING_HIGH;
+  }
+  function share(v) {
+    return v.litres / BOIL.litres;
+  }
+  function warm(v, glow) {
+    var over = v.onRing && share(v) > BOIL.least ? glow : 0;
+    v.onFire = !!over;
+    if (over) v.heat = Math.min(1, v.heat + PHYS_DT * over / (BOIL.dry + BOIL.water * share(v)));
+    return over;
+  }
+  function boil(v, over) {
+    if (share(v) <= BOIL.least) v.heat = 0;
+    v.boiling = over > 0 && v.heat >= 1;
+    var hot = Math.max(0, (v.heat - STEAM_FROM) / (1 - STEAM_FROM)), steam = v.boiling ? 1 : 0.42 * hot, noise = v.boiling ? 1 : over ? 0.35 * hot : 0;
+    v.steam = easeTo(v.steam, steam, steam > v.steam ? STEAM_S.up : STEAM_S.down);
+    v.noise = easeTo(v.noise, noise, noise > v.noise ? 1.5 : 0.6);
+    var shut = v.shape.whistles && !v.lidOff;
+    v.whistle = toward(v.whistle, v.boiling && v.steam > 0.6 && shut ? 1 : 0, WHISTLE_S.up, WHISTLE_S.down);
+    if (!v.boiling || !shut) return;
+    v.rattleIn -= PHYS_DT;
+    if (v.rattleIn > 0) return;
+    v.rattleIn = LID.gap[0] + (LID.gap[1] - LID.gap[0]) * Math.random();
+    tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(v.prop.body.translation()) });
+  }
+  function drawToRing(v) {
+    var prop = v.prop, hold = holdForProp(prop), D = RING_DRAW;
+    if (!hold || !v.shape.boils) return;
+    var want = boatWorldToLocalPoint(middleWith(handPlace(hold), prop, hold)), high = want.y - v.shape.foot - ON_RING.y;
+    if (high > D.above || high < -D.above) return;
+    drawTo(
+      prop,
+      physicsState.boatBody,
+      hold,
+      boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }),
+      (1 - (v.pour ? v.pour.pull : 0)) * D.share * drawAt(Math.hypot(want.x - ON_RING.x, want.z - ON_RING.z), D)
+    );
+  }
+  function stepHeat() {
+    worldState.vessels.forEach(function(v) {
+      if (!v.shape.foot) return;
+      v.onRing = isOnRing(v);
+      if (!runtimeState.started) return;
+      var over = warm(v, worldState.stove.glow);
+      if (v.shape.boils) boil(v, over);
+    });
+  }
   var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
   function pose(kettle, mug, hold) {
     var at2 = mug.prop.body.translation(), from = kettle.prop.body.translation();
@@ -16065,6 +16127,7 @@ three/build/three.module.js:
     } else {
       pour.filling = pour.beside = false;
     }
+    pour.pull = pull;
     var turning2 = pour.beside && pull > DRAW.lean && !to.low;
     pour.tipping = pour.filling && turning2 && dist < (pour.tipping ? P.tipFar : P.tipNear) && tip.quat.angleTo(quatOf(prop.body)) < P.facing;
     pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS);
@@ -16074,11 +16137,10 @@ three/build/three.module.js:
     var mouth2 = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(turn2).add(prop.body.translation());
     pour.on = !!hold && kettle.litres > 0 && dip2 > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
     if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
-    if (!pour.on) return pull;
+    if (!pour.on) return;
     var out = orAll(kettle, Math.min(P.flow * PHYS_DT, kettle.litres)), into = pourInto(mouth2, out, takeOut(kettle, out), kettle);
     pour.fall = into.fall;
     pour.to = into.vessel;
-    return pull;
   }
   function putOn(kettle, flies) {
     var lid = kettle.lidProp, props = worldState.props, hold = holdForProp(lid);
@@ -16129,12 +16191,6 @@ three/build/three.module.js:
     return prop === kettle.lidProp;
   }
   var COLD = { heat: 0, color: LIQUIDS.water.color, strength: 0, powder: null };
-  function ease(now, goal, up, down) {
-    return easeTo(now, goal, goal > now ? up : down);
-  }
-  function toward(now, goal, up, down) {
-    return goal > now ? Math.min(goal, now + PHYS_DT / up) : Math.max(goal, now - PHYS_DT / down);
-  }
   function stepTap(tap) {
     var on2 = jointAngle(tap.lever) > LEVER.turn / 2;
     if (on2 !== tap.on) {
@@ -16148,52 +16204,16 @@ three/build/three.module.js:
     tap.into = to.vessel;
     tap.to = to.vessel && !to.vessel.shut ? to.vessel : null;
   }
-  function isOnRing(v) {
-    var foot2 = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(upOf(v), -v.shape.foot);
-    foot2 = boatWorldToLocalPoint(foot2);
-    return Math.hypot(foot2.x - ON_RING.x, foot2.z - ON_RING.z) < RING_NEAR && Math.abs(foot2.y - ON_RING.y - RING.up) < RING_HIGH;
-  }
-  function warm(v, glow) {
-    var share = v.litres / VESSELS.kettle.litres, over = v.onRing && share > KETTLE_LEAST ? glow : 0;
-    v.onFire = !!over;
-    if (over) v.heat = Math.min(1, v.heat + PHYS_DT * over / (BOIL_S.dry + BOIL_S.water * share));
-    return over;
-  }
-  function stepHeat(kettle, glow) {
-    var over = warm(kettle, glow);
-    if (fullness(kettle) <= KETTLE_LEAST) kettle.heat = 0;
-    kettle.boiling = over > 0 && kettle.heat >= 1;
-    var hot = Math.max(0, (kettle.heat - STEAM_FROM) / (1 - STEAM_FROM));
-    kettle.steam = ease(kettle.steam, kettle.boiling ? 1 : 0.42 * hot, STEAM_S.up, STEAM_S.down);
-    kettle.noise = ease(kettle.noise, kettle.boiling ? 1 : over ? 0.35 * hot : 0, 1.5, 0.6);
-    kettle.whistle = toward(kettle.whistle, kettle.boiling && kettle.steam > 0.6 && !kettle.lidOff ? 1 : 0, WHISTLE_S.up, WHISTLE_S.down);
-    if (!kettle.boiling || kettle.lidOff) return;
-    kettle.rattleIn -= PHYS_DT;
-    if (kettle.rattleIn > 0) return;
-    kettle.rattleIn = LID.gap[0] + (LID.gap[1] - LID.gap[0]) * Math.random();
-    tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(kettle.prop.body.translation()) });
-  }
-  function drawToRing(prop, hold, share) {
-    var want = boatWorldToLocalPoint(middleWith(handPlace(hold), prop, hold)), D = RING_DRAW;
-    var high = want.y - KETTLE.h / 2 - ON_RING.y;
-    if (high > D.above || high < -D.above) return;
-    drawTo(prop, physicsState.boatBody, hold, boatLocalToWorldPoint({ x: ON_RING.x, y: want.y, z: ON_RING.z }), share * D.share * drawAt(Math.hypot(want.x - ON_RING.x, want.z - ON_RING.z), D));
-  }
   function stepWater() {
-    var tap = worldState.tap, kettle = worldState.kettle, prop = kettle.prop, hold = holdForProp(prop);
-    var up = upOf(kettle), toMug = stepKettlePour();
-    if (hold) drawToRing(prop, hold, 1 - toMug);
+    var tap = worldState.tap, kettle = worldState.kettle, up = upOf(kettle);
+    stepKettlePour();
+    worldState.vessels.forEach(drawToRing);
     stepTap(tap);
     kettle.lid = easeTo(kettle.lid, tap.into === kettle ? 1 : 0, LID.s);
     noteKnocks();
-    stepLid(kettle, hold, up);
+    stepLid(kettle, holdForProp(kettle.prop), up);
     stepVessels();
-    worldState.vessels.forEach(function(v) {
-      if (!v.shape.foot) return;
-      v.onRing = isOnRing(v);
-      if (runtimeState.started && v !== kettle) warm(v, worldState.stove.glow);
-    });
-    if (runtimeState.started) stepHeat(kettle, worldState.stove.glow);
+    stepHeat();
   }
   var COMPASS = { r: 0.04, h: 0.016, lid: 4e-3, mass: 0.12 };
   var COMPASS_SPAWN = { drawer: "top drawer", x: -0.07, z: 0.12, yaw: 0.6 };
@@ -21346,7 +21366,7 @@ three/build/three.module.js:
       if (d.run) showRun(v, d.run);
     });
   }
-  var parts$1 = null, KINDS = TINS.map(function(T) {
+  var parts = null, KINDS = TINS.map(function(T) {
     return { name: T.powder, color: new THREE.Color(T.shows) };
   });
   function buildGrains(tin) {
@@ -21405,24 +21425,24 @@ three/build/three.module.js:
     if (!heap.visible) return;
     var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all));
     KINDS.forEach(function(k) {
-      var share = v.powder[k.name] / all;
-      color.r += k.color.r * share;
-      color.g += k.color.g * share;
-      color.b += k.color.b * share;
+      var share2 = v.powder[k.name] / all;
+      color.r += k.color.r * share2;
+      color.g += k.color.g * share2;
+      color.b += k.color.b * share2;
     });
     heap.position.set(0, wet ? levelIn(v) + 5e-4 : s.floor + 1e-3, 0);
     heap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), wet ? up : new THREE.Vector3(0, 1, 0));
     heap.scale.set(r, POWDER.high * Math.min(2, all) * (wet ? 0.35 : 1), r);
   }
   function updatePowder() {
-    parts$1 = parts$1 || { grains: worldState.tins.map(buildGrains), heaps: worldState.vessels.map(buildHeap) };
+    parts = parts || { grains: worldState.tins.map(buildGrains), heaps: worldState.vessels.map(buildHeap) };
     worldState.tins.forEach(function(tin, i) {
       var open2 = Math.min(1, tin.lean * 1.6);
       tin.lidPart.rotation.z = SCOOP.lid * open2 * open2 * (3 - 2 * open2);
-      showGrains(tin, parts$1.grains[i]);
+      showGrains(tin, parts.grains[i]);
     });
     worldState.vessels.forEach(function(v, i) {
-      showHeap(v, parts$1.heaps[i]);
+      showHeap(v, parts.heaps[i]);
     });
   }
   var done = false;
@@ -23602,14 +23622,7 @@ three/build/three.module.js:
       lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() },
       lidPart: lid,
       cap,
-      onRing: false,
-      onFire: false,
-      boiling: false,
-      steam: 0,
-      whistle: 0,
-      noise: 0,
-      lid: 0,
-      rattleIn: 0
+      lid: 0
     });
     kettle.pour = Object.assign(addStream({
       prop,
@@ -23620,7 +23633,7 @@ three/build/three.module.js:
       at: function() {
         return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position);
       }
-    }), { filling: false, beside: false, tipping: false, lean: 0 });
+    }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0 });
   }
   function eachLimb(each) {
     FIGURE_LIMBS.forEach(function(limb) {
@@ -23945,8 +23958,8 @@ three/build/three.module.js:
     [0.5, 0.244, 0.014]
   ];
   var ROUND = 18, CROWN = 0.31, PARTING = 4e-3;
-  function edgeAt(share) {
-    var s = Math.min(share, 1 - share), i = 1;
+  function edgeAt(share2) {
+    var s = Math.min(share2, 1 - share2), i = 1;
     while (s > EDGE[i][0]) i++;
     var a = EDGE[i - 1], b = EDGE[i], u = (s - a[0]) / (b[0] - a[0]);
     return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
@@ -23956,7 +23969,7 @@ three/build/three.module.js:
     downs.forEach(function(down, i) {
       var row = [], under2 = i === downs.length - 1;
       for (var j = 0; j <= ROUND; j++) {
-        var share = j % ROUND / ROUND, a = share * TAU, front2 = -Math.cos(a), at2 = edgeAt(share);
+        var share2 = j % ROUND / ROUND, a = share2 * TAU, front2 = -Math.cos(a), at2 = edgeAt(share2);
         var edge = at2[0] + (j % 2 ? 6e-3 : -4e-3) * (front2 < 0.95 ? 1 : 0);
         var y = CROWN - (CROWN - edge) * down;
         var high = Math.max(0, (y - 0.205) / (CROWN - 0.205)), out = Math.sqrt(Math.max(0, 1 - high * high));
@@ -23972,7 +23985,7 @@ three/build/three.module.js:
           Math.sin(a) * (0.1 * out + off2 * (1 - 0.8 * Math.max(0, front2))) + PARTING * (1 - down),
           y,
           Math.cos(a) * ((front2 < 0 ? 0.118 : 0.114) * out + off2) - 0.05 * (1 - down) * (1 - out),
-          1 - Math.abs(1 - 2 * share),
+          1 - Math.abs(1 - 2 * share2),
           down
         ]);
       }
@@ -24406,7 +24419,7 @@ three/build/three.module.js:
     }
     return best;
   }
-  function swing(way, want, share, most, arm2, hand) {
+  function swing(way, want, share2, most, arm2, hand) {
     var d = Math.max(0.05, arm2.at.distanceTo(hand)), long = Math.max(1, d / ((UPPER_ARM + FOREARM) * 0.999));
     var along = ((UPPER_ARM * UPPER_ARM - FOREARM * FOREARM) * long * long + d * d) / (2 * d);
     var c = circle(arm2, hand, along, Math.sqrt(Math.max(1e-6, UPPER_ARM * UPPER_ARM * long * long - along * along)), 0, true);
@@ -24423,7 +24436,7 @@ three/build/three.module.js:
       var round = turn2 - Math.sign(turn2) * 2 * Math.PI;
       turn2 = free(round) === round ? round : free(turn2);
     }
-    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share)));
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share2)));
     var past = turnBack(c, way);
     if (Math.abs(past) < most) way.applyAxisAngle(c.line, past);
     var all = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
@@ -24970,9 +24983,9 @@ three/build/three.module.js:
     hand.grip = (hand.grip || new V$6()).copy(capPoint(cap.s, cap.hang)).sub(feet);
     hand.grip.y += up;
   }
-  function settleElbow(e, shoulder, hand, ease2, sea, aside, hang, onto, dt) {
+  function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
     var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth(d / PEEK.elbowFirm);
-    var bend2 = ease2.clone().addScaledVector(line, -firm * ease2.dot(line) / Math.max(1e-4, d * d)).normalize();
+    var bend2 = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
     var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend2, Math.sqrt(Math.max(4e-3, UPPER_ARM * FOREARM - d * d / 4)));
     to.addScaledVector(sea, Math.min(0, _p$4.copy(hand).sub(to).dot(sea) - PEEK.elbowInside));
     if (hang) {
@@ -24986,10 +24999,10 @@ three/build/three.module.js:
   }
   function poseCapArm(hand, arm2, square, dt) {
     var sea = new V$6(0, 0, -1).applyAxisAngle(UP$4, square), aside = new V$6(hand.side, 0, 0).applyAxisAngle(UP$4, square);
-    var ease2 = capElbow(new V$6(), hand.side).applyAxisAngle(UP$4, square).normalize(), hang = smooth(hand.cap.hang);
-    settleElbow(hand.elbow, arm2.at, hand.at, ease2, sea, aside, hang, smooth(hand.t / PLAYER_FIGURE.ontoCap), dt);
+    var ease = capElbow(new V$6(), hand.side).applyAxisAngle(UP$4, square).normalize(), hang = smooth(hand.cap.hang);
+    settleElbow(hand.elbow, arm2.at, hand.at, ease, sea, aside, hang, smooth(hand.t / PLAYER_FIGURE.ontoCap), dt);
     var thumb = new V$6().crossVectors(UP$4, _v$2.copy(hand.at).sub(hand.elbow).normalize()).multiplyScalar(hand.side).addScaledVector(aside, -0.3).lerp(UP$4, hang);
-    plantArm(arm2, hand, PLAYER_FIGURE.rollPlanted * smooth(player.peek.by * 2 - 1), ease2.negate(), thumb, dt);
+    plantArm(arm2, hand, PLAYER_FIGURE.rollPlanted * smooth(player.peek.by * 2 - 1), ease.negate(), thumb, dt);
   }
   var V$5 = THREE.Vector3;
   var _p$3 = new V$5(), _q$2 = new THREE.Quaternion();
@@ -25150,9 +25163,9 @@ three/build/three.module.js:
     join(limbs);
     moveTrunk(limbs, new V$3(0, NECK_TO_EYES.up, -0.09).applyQuaternion(limbs.head.turn).add(limbs.head.at).negate().add(eyes));
   }
-  function bendOver(limbs, way, by, share) {
+  function bendOver(limbs, way, by, share2) {
     var about = new V$3().crossVectors(UP$2, way);
-    limbs.pelvis.turn.premultiply(_q$1.setFromAxisAngle(about, by * share));
+    limbs.pelvis.turn.premultiply(_q$1.setFromAxisAngle(about, by * share2));
     limbs.chest.turn.premultiply(_q$1.setFromAxisAngle(about, by));
     join(limbs);
   }
@@ -25452,8 +25465,8 @@ three/build/three.module.js:
     camera.aspect = sceneState.camera.aspect;
     camera.updateProjectionMatrix();
     var tall = Math.max(between2(WHOLE.tall, FACE.tall), between2(WHOLE.wide, FACE.wide) / camera.aspect);
-    var share = (WHOLE.tall - between2(WHOLE.tall, FACE.tall)) / (WHOLE.tall - FACE.tall);
-    var high = FAR_AWAY + WHOLE.high + (FACE.high - WHOLE.high) * share;
+    var share2 = (WHOLE.tall - between2(WHOLE.tall, FACE.tall)) / (WHOLE.tall - FACE.tall);
+    var high = FAR_AWAY + WHOLE.high + (FACE.high - WHOLE.high) * share2;
     var away = tall / 2 / Math.tan(FOV * Math.PI / 360);
     camera.rotation.set(-view$1.tiltNow, CAMERA_SIDE, 0, "YXZ");
     camera.position.set(0, 0, away).applyQuaternion(camera.quaternion);
@@ -28141,7 +28154,7 @@ three/build/three.module.js:
     return v.active;
   }
   function updateWaterSounds(dt, activeLabels) {
-    var tap = worldState.tap, kettle = worldState.kettle, lever = tap.lever.joint.anchor, am = kettle.prop.audioMotion || { localX: kettle.prop.spawn.x, localZ: kettle.prop.spawn.z };
+    var tap = worldState.tap, lever = tap.lever.joint.anchor;
     function drive(voice, group, gain, rate, spatial) {
       if (driveVoice(voice, group, gain, rate, spatial, dt)) activeLabels.push(voice);
     }
@@ -28158,10 +28171,13 @@ three/build/three.module.js:
       from ? SPILL_RATE - 0.12 * from.heard + (from.to ? 0.3 * fullness(from.to) : 0) : SPILL_RATE,
       fm ? computeContinuousSpatial(fm.localX, fm.localZ, false, fm.localY) : there
     );
-    var at2 = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
-    drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at2);
+    var hot = worldState.vessels.reduce(function(a, v) {
+      return v.shape.boils && (!a || v.noise > a.noise) ? v : a;
+    }, null);
+    var am = hot.prop.audioMotion || { localX: hot.prop.spawn.x, localZ: hot.prop.spawn.z }, at2 = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
+    drive("boil", "boil", BOIL_GAIN * hot.noise, 0.92 + 0.12 * hot.noise, at2);
     if (at2.crossDoor) at2.cutoffHz = Math.max(at2.cutoffHz, WHISTLE_THROUGH);
-    drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(kettle.whistle, 1.4), lerp(WHISTLE_RATE, 1, kettle.whistle), at2);
+    drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(hot.whistle, 1.4), lerp(WHISTLE_RATE, 1, hot.whistle), at2);
   }
   function updateContinuous(dt) {
     var busGain = Math.max(0, audioTuning.worldContinuousGain);
@@ -29237,7 +29253,7 @@ three/build/three.module.js:
     group.position.lerp(_to.applyQuaternion(onto.quaternion).add(onto.position), by);
     group.quaternion.slerp(_turn, by);
   }
-  var parts = null;
+  var steams = /* @__PURE__ */ new Map();
   function placeLid(kettle, group) {
     var lid = kettle.lidPart, home2 = new THREE.Vector3(0, KETTLE.h / 2, -0.062), k = kettle.lidBack * kettle.lidBack;
     lid.position.copy(home2);
@@ -29247,33 +29263,44 @@ three/build/three.module.js:
     lid.position.y += 0.25 * Math.sin(Math.PI * k) * k;
     lid.quaternion.copy(back2).multiply(kettle.lidFrom.turn).slerp(was, 1 - k);
   }
-  function showMugSteam(steam, dt) {
-    var mug = worldState.mug, g2 = mug.prop.group, u = steam.material.uniforms;
-    steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g2.visible;
+  function showWisps(v, steam, dt) {
+    var g2 = v.prop.group, u = steam.material.uniforms;
+    steam.visible = v.litres > 0 && v.heat > STEAM_FROM && g2.visible;
     if (!steam.visible) return;
-    var hold = holdForProp(mug.prop);
-    u.uAmount.value = (hold ? 1 - 0.6 * heldUpBy(hold) : 1) * (0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM));
+    var hold = holdForProp(v.prop);
+    u.uAmount.value = (hold ? 1 - 0.6 * heldUpBy(hold) : 1) * (0.55 + 0.45 * (v.heat - STEAM_FROM) / (1 - STEAM_FROM));
     u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 1);
-    steam.position.set(0, levelIn(mug), 0).applyQuaternion(g2.quaternion).add(g2.position);
+    steam.position.set(0, levelIn(v), 0).applyQuaternion(g2.quaternion).add(g2.position);
+  }
+  function showSteam(v, steam, dt) {
+    var g2 = v.prop.group, u = steam.material.uniforms, spout = v.pour && !v.lidOff;
+    u.uAmount.value = v.steam;
+    steam.visible = v.steam > 0.03 && g2.visible;
+    if (!steam.visible) return;
+    u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 0.55 + 0.75 * v.steam);
+    if (spout) steam.position.copy(v.pour.at());
+    else steam.position.set(0, v.shape.rim, 0).applyQuaternion(g2.quaternion).add(g2.position);
+    u.uOut.value.set(spout ? 0.72 : 0, 0.69, 0).applyQuaternion(g2.quaternion).multiplyScalar(v.steam * v.steam);
+  }
+  function buildSteam(look) {
+    var steam = unseen$1(buildPuffs(look));
+    sceneState.scene.add(steam);
+    return steam;
+  }
+  function showKettle(kettle) {
+    var t = runtimeState.elapsed, shake = kettle.boiling ? Math.abs(Math.sin(t * 31) * Math.sin(t * 13)) * (runtimeState.reducedMotion ? 0.3 : 1) : 0;
+    kettle.lidPart.rotation.set(-1.75 * kettle.lid - LID.rattle * shake, 0, 0);
+    placeLid(kettle, kettle.prop.group);
+    kettle.cap.rotation.z = kettle.pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
   }
   function updateWater(dt) {
-    parts = parts || { steam: unseen$1(buildPuffs(STEAM)), mugSteam: unseen$1(buildPuffs(MUG_STEAM)) };
-    if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
-    var kettle = worldState.kettle, group = kettle.prop.group, still2 = runtimeState.reducedMotion;
-    var pour = kettle.pour, tip = pour.at(), seen = group.visible;
-    var shake = kettle.boiling ? Math.abs(Math.sin(runtimeState.elapsed * 31) * Math.sin(runtimeState.elapsed * 13)) * (still2 ? 0.3 : 1) : 0;
-    kettle.lidPart.rotation.set(-1.75 * kettle.lid - LID.rattle * shake, 0, 0);
-    placeLid(kettle, group);
-    kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
-    showMugSteam(parts.mugSteam, dt);
-    var steam = parts.steam, u = steam.material.uniforms;
-    u.uAmount.value = kettle.steam;
-    steam.visible = kettle.steam > 0.03 && seen;
-    if (!steam.visible) return;
-    u.uTime.value += dt * (still2 ? 0.4 : 0.55 + 0.75 * kettle.steam);
-    if (kettle.lidOff) steam.position.set(0, KETTLE.h / 2, 0).applyQuaternion(group.quaternion).add(group.position);
-    else steam.position.copy(tip);
-    u.uOut.value.set(kettle.lidOff ? 0 : 0.72, 0.69, 0).applyQuaternion(group.quaternion).multiplyScalar(kettle.steam * kettle.steam);
+    showKettle(worldState.kettle);
+    worldState.vessels.forEach(function(v) {
+      var s = steams.get(v);
+      if (!s) steams.set(v, s = { boils: v.shape.boils && buildSteam(STEAM), wisps: v.shape.steams && buildSteam(MUG_STEAM) });
+      if (s.boils) showSteam(v, s.boils, dt);
+      if (s.wisps) showWisps(v, s.wisps, dt);
+    });
   }
   function buildTin(T) {
     var g2 = new THREE.Group(), lid = new THREE.Group(), half = T.h / 2, segs = T.round ? 12 : 4;

@@ -458,9 +458,9 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
   return v.active;
 }
 
-/** The tap, and the kettle filling, boiling, whistling, and what spills from any vessel. */
+/** The tap and what it fills, what runs from any vessel, and what boils and whistles. */
 function updateWaterSounds(dt, activeLabels) {
-  var tap = worldState.tap, kettle = worldState.kettle, lever = tap.lever.joint.anchor, am = kettle.prop.audioMotion || { localX: kettle.prop.spawn.x, localZ: kettle.prop.spawn.z };
+  var tap = worldState.tap, lever = tap.lever.joint.anchor;
   function drive(voice, group, gain, rate, spatial) { if (driveVoice(voice, group, gain, rate, spatial, dt)) activeLabels.push(voice); }
   var there = computeContinuousSpatial(lever.x, lever.z, false, lever.y);
   drive("tap", "tap", tap.on ? TAP_GAIN * (tap.into ? 0.35 : 1) : 0, 1, there);
@@ -470,11 +470,13 @@ function updateWaterSounds(dt, activeLabels) {
   var from = worldState.streams.reduce(function (a, s) { return s.on && s.heard && (!a || s.flow > a.flow) ? s : a; }, null), fm = from && from.prop.audioMotion;
   drive("spill", "pour", from ? KETTLE_POUR_GAIN : 0, from ? SPILL_RATE - 0.12 * from.heard + (from.to ? 0.3 * fullness(from.to) : 0) : SPILL_RATE,
     fm ? computeContinuousSpatial(fm.localX, fm.localZ, false, fm.localY) : there);
-  var at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
-  drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at);
+  // One voice, too, for all that boils: the loudest.
+  var hot = worldState.vessels.reduce(function (a, v) { return v.shape.boils && (!a || v.noise > a.noise) ? v : a; }, null);
+  var am = hot.prop.audioMotion || { localX: hot.prop.spawn.x, localZ: hot.prop.spawn.z }, at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
+  drive("boil", "boil", BOIL_GAIN * hot.noise, 0.92 + 0.12 * hot.noise, at);
   // So shrill a thing is heard through a shut door, where a hum would be lost.
   if (at.crossDoor) at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);
-  drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(kettle.whistle, 1.4), lerp(WHISTLE_RATE, 1, kettle.whistle), at);
+  drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(hot.whistle, 1.4), lerp(WHISTLE_RATE, 1, hot.whistle), at);
 }
 
 export function updateContinuous(dt) {

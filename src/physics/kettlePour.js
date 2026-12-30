@@ -48,7 +48,7 @@ function pose(kettle, mug, hold) {
   return { middle: middle, via: via, rest: rest, low: low, quat: quat };
 }
 
-/** Once per substep, after the hands' forces. Returns how much of the kettle the mug has, 0..1. */
+/** Once per substep, after the hands' forces. */
 export function stepKettlePour() {
   var kettle = worldState.kettle, mug = worldState.mug, pour = kettle.pour;
   var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
@@ -71,6 +71,7 @@ export function stepKettlePour() {
       tip.quat.copy(to.quat);
     }
   } else { pour.filling = pour.beside = false; }
+  pour.pull = pull;
   var turning = pour.beside && pull > DRAW.lean && !to.low;
   pour.tipping = pour.filling && turning && dist < (pour.tipping ? P.tipFar : P.tipNear) && tip.quat.angleTo(quatOf(prop.body)) < P.facing;
   pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS, PHYS_DT);
@@ -82,9 +83,8 @@ export function stepKettlePour() {
   // It starts only over the mug, and stops only as the spout comes up.
   pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
   if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
-  if (!pour.on) return pull;
+  if (!pour.on) return;
   var out = orAll(kettle, Math.min(P.flow * PHYS_DT, kettle.litres)), into = pourInto(mouth, out, takeOut(kettle, out), kettle);
   pour.fall = into.fall;
   pour.to = into.vessel;
-  return pull;
 }

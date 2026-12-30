@@ -89,10 +89,10 @@ export function buildKettle() {
   });
   var kettle = worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
-    onRing: false, onFire: false, boiling: false, steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0
+    lid: 0
   });
   // Its spout. It pours last of all, but sounds like the rest of the kettle's water.
   kettle.pour = Object.assign(addStream({ prop: prop, of: kettle, r: KETTLE_POUR.stream, flow: KETTLE_POUR.flow, heard: VESSELS.kettle.flow,
     at: function () { return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position); }
-  }), { filling: false, beside: false, tipping: false, lean: 0 });
+  }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0 });
 }

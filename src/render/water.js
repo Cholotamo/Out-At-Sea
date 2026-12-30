@@ -1,7 +1,7 @@
 /**
  * @module render/water
- * What is seen of the kettle: its lid and cap, its steam (`render/puffs.js`), and a hot mug's. What they do is
- * `physics/water.js`; the water in the kettle is drawn like any vessel's (`render/vesselWater.js`).
+ * What is seen of heat in water: the steam of what boils and over a hot drink (`render/puffs.js`), and the kettle's lid and cap. What they do is
+ * `physics/heat.js` and `physics/kettleLid.js`; the water in a vessel: `render/vesselWater.js`; what falls: `render/streams.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -15,7 +15,7 @@ import { heldUpBy } from "../interaction/heldUp.js";
 import { buildPuffs } from "./puffs.js";
 import { unseen } from "../world/buildHelpers.js";
 
-var parts = null;
+var steams = new Map();
 
 /** On its hinge, or on its way back to it from wherever it lay. */
 function placeLid(kettle, group) {
@@ -28,38 +28,48 @@ function placeLid(kettle, group) {
   lid.quaternion.copy(back).multiply(kettle.lidFrom.turn).slerp(was, 1 - k);
 }
 
-/** So long as it steams, it is hot enough for coffee and tea. */
-function showMugSteam(steam, dt) {
-  var mug = worldState.mug, g = mug.prop.group, u = steam.material.uniforms;
-  steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g.visible;
+/** Over a hot drink. So long as it steams, it is hot enough for coffee and tea. */
+function showWisps(v, steam, dt) {
+  var g = v.prop.group, u = steam.material.uniforms;
+  steam.visible = v.litres > 0 && v.heat > STEAM_FROM && g.visible;
   if (!steam.visible) return;
-  var hold = holdForProp(mug.prop);
-  u.uAmount.value = (hold ? 1 - 0.6 * heldUpBy(hold) : 1) * (0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM));   // close to the eyes it would hide the room
+  var hold = holdForProp(v.prop);
+  u.uAmount.value = (hold ? 1 - 0.6 * heldUpBy(hold) : 1) * (0.55 + 0.45 * (v.heat - STEAM_FROM) / (1 - STEAM_FROM));   // close to the eyes it would hide the room
   u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 1);
-  steam.position.set(0, levelIn(mug), 0).applyQuaternion(g.quaternion).add(g.position);
+  steam.position.set(0, levelIn(v), 0).applyQuaternion(g.quaternion).add(g.position);
+}
+/** Out of what boils: through its spout if it has one, and without its lid straight up out of the top. */
+function showSteam(v, steam, dt) {
+  var g = v.prop.group, u = steam.material.uniforms, spout = v.pour && !v.lidOff;
+  u.uAmount.value = v.steam;
+  steam.visible = v.steam > 0.03 && g.visible;
+  if (!steam.visible) return;
+  u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 0.55 + 0.75 * v.steam);
+  if (spout) steam.position.copy(v.pour.at());
+  else steam.position.set(0, v.shape.rim, 0).applyQuaternion(g.quaternion).add(g.position);
+  u.uOut.value.set(spout ? 0.72 : 0, 0.69, 0).applyQuaternion(g.quaternion).multiplyScalar(v.steam * v.steam);
+}
+function buildSteam(look) {
+  var steam = unseen(buildPuffs(look));
+  sceneState.scene.add(steam);
+  return steam;
 }
 
-/** After the boat and the kettle have been placed for this frame. */
-export function updateWater(dt) {
-  parts = parts || { steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
-  if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
-  var kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
-  var pour = kettle.pour, tip = pour.at(), seen = group.visible;
-
+function showKettle(kettle) {
   // Boiling, the lid jumps, and the cap with it.
-  var shake = kettle.boiling ? Math.abs(Math.sin(runtimeState.elapsed * 31) * Math.sin(runtimeState.elapsed * 13)) * (still ? 0.3 : 1) : 0;
+  var t = runtimeState.elapsed, shake = kettle.boiling ? Math.abs(Math.sin(t * 31) * Math.sin(t * 13)) * (runtimeState.reducedMotion ? 0.3 : 1) : 0;
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
-  placeLid(kettle, group);
-  kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
+  placeLid(kettle, kettle.prop.group);
+  kettle.cap.rotation.z = kettle.pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
+}
 
-  showMugSteam(parts.mugSteam, dt);
-  var steam = parts.steam, u = steam.material.uniforms;
-  u.uAmount.value = kettle.steam;
-  steam.visible = kettle.steam > 0.03 && seen;
-  if (!steam.visible) return;
-  u.uTime.value += dt * (still ? 0.4 : 0.55 + 0.75 * kettle.steam);
-  // Without its lid, straight up out of the top.
-  if (kettle.lidOff) steam.position.set(0, KETTLE.h / 2, 0).applyQuaternion(group.quaternion).add(group.position);
-  else steam.position.copy(tip);
-  u.uOut.value.set(kettle.lidOff ? 0 : 0.72, 0.69, 0).applyQuaternion(group.quaternion).multiplyScalar(kettle.steam * kettle.steam);
+/** After the boat and all loose things have been placed for this frame. */
+export function updateWater(dt) {
+  showKettle(worldState.kettle);
+  worldState.vessels.forEach(function (v) {
+    var s = steams.get(v);
+    if (!s) steams.set(v, s = { boils: v.shape.boils && buildSteam(STEAM), wisps: v.shape.steams && buildSteam(MUG_STEAM) });
+    if (s.boils) showSteam(v, s.boils, dt);
+    if (s.wisps) showWisps(v, s.wisps, dt);
+  });
 }

@@ -11,8 +11,8 @@ import { THREE } from "../lib/three.js";
 import { listen } from "../state/events.js";
 import { POWDERS } from "../config/tins.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, VESSELS } from "../config/vessels.js";
-import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
+import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
+import { BREW, COOL_S, LIQUIDS, MUGFUL } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
@@ -36,6 +36,7 @@ export function addVessel(prop, shape) {
     spilling: false, spill: null, sips: false, dipped: false, under: 0, runs: [], rim: new THREE.Vector3(),
     slosh: stillWater(),
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
+    onRing: false, onFire: false, boiling: false, steam: 0, noise: 0, whistle: 0, rattleIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
   v.spill = addStream({ prop: prop, of: v, r: shape.stream, flow: shape.flow, heard: shape.flow, at: function () { return v.rim.clone().add(prop.group.position); } });
   worldState.vessels.push(v);
@@ -218,7 +219,7 @@ function brew(v) {
     if (!v.powder[k] || !v.litres || v.heat < BREW.heat) return;
     var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
     v.powder[k] -= goes;
-    colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
+    colour(v, v.litres, goes * LIQUIDS[k].strength * MUGFUL, LIQUIDS[k].color);
   });
 }
 /** Once per substep, after the tap and the lid. */

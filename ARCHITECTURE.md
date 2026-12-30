@@ -97,7 +97,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Tool in the hand drawn to its place | `config/drawing.js`, `physics/drawing.js` | special-interactions |
 | Lighter | `config/lighter.js`, `physics/fire.js`, `render/lighterFlame.js` | drawers-design |
 | Stove: wheel, fire, smoke | `config/stove.js`, `world/stove.js`, `physics/fire.js`, `render/stoveFire.js` | galley-design |
-| Sink, tap, kettle, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `render/water.js`, `render/puffs.js` | galley-design |
+| Sink, tap, kettle; heat, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `physics/heat.js`, `render/water.js`, `render/puffs.js` | galley-design |
 | Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js`, `physics/overVessel.js` (geometry shared with the tins) | galley-design |
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/hollow.js` (its geometry), `physics/liquids.js`, `physics/streams.js` (all that falls), `render/streams.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |

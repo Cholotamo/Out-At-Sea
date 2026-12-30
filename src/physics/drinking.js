@@ -5,7 +5,8 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { DRINK, VESSELS } from "../config/vessels.js";
+import { DRINK } from "../config/vessels.js";
+import { MUGFUL } from "../config/water.js";
 import { heldUpBy, sipLean } from "../interaction/heldUp.js";
 import { mouthPos } from "../player/eyes.js";
 import { player } from "../state/player.js";
@@ -30,5 +31,5 @@ export function drink(litres, liquid) {
   var d = worldState.drinks;
   d.litres += litres;
   if (liquid.strength > 0.1) d.brewed += litres;
-  d.finished = Math.floor(d.brewed / VESSELS.mug.litres + 1e-6);
+  d.finished = Math.floor(d.brewed / MUGFUL + 1e-6);
 }
