@@ -24,18 +24,19 @@ function surface(from, down, reach) {
   return physicsState.world.castRayAndGetNormal(ray, reach, true, undefined, GROUPS_PROP_RIM);
 }
 
-/** How far out along each spoke the same level goes on. */
-function reaches(p) {
-  var P = PUDDLE, down = new THREE.Vector3(0, -1, 0).applyQuaternion(boatState.quat), up = 0.04, out = [];
+/** The level it lies on is felt out along each spoke only as far as the water comes, a little every frame; `ends` where it stops. */
+function feelOut(p, r) {
+  var P = PUDDLE, down = null, up = 0.04;
   for (var i = 0; i < P.spokes; i++) {
-    var a = i / P.spokes * Math.PI * 2, r = 0, far = P.far;
-    for (; r < far; r += P.step) {
-      var hit = surface(boatLocalToWorldPoint({ x: p.x + Math.cos(a) * (r + P.step), y: p.y + up, z: p.z + Math.sin(a) * (r + P.step) }), down, up + 0.02);
-      if (!hit || Math.abs(hit.timeOfImpact - up) > 0.006) break;
+    var a = i / P.spokes * Math.PI * 2, to = Math.min(P.far, r * p.shape[i]);
+    while (!p.ends[i] && p.reach[i] < to) {
+      down = down || new THREE.Vector3(0, -1, 0).applyQuaternion(boatState.quat);
+      var d = p.reach[i] + P.step;
+      var hit = surface(boatLocalToWorldPoint({ x: p.x + Math.cos(a) * d, y: p.y + up, z: p.z + Math.sin(a) * d }), down, up + 0.02);
+      if (!hit || Math.abs(hit.timeOfImpact - up) > 0.006) p.ends[i] = true;
+      else p.reach[i] = d;
     }
-    out.push(r);
   }
-  return out;
 }
 
 /** The water's own vertices, not the glints', have no colour of their own (alpha 0): theirs is blended here from `uWhere` (x, z, how wide)
@@ -74,7 +75,7 @@ function buildMesh() {
   var number = worldState.puddles.length + 1, looks = [], wheres = [];
   for (i = 0; i < P.most; i++) { wheres.push(new THREE.Vector3(0, 0, 1)); looks.push(new THREE.Vector4()); }
   var material = new THREE.MeshBasicMaterial({
-    vertexColors: true, stencilWrite: true, stencilRef: number, stencilFunc: THREE.GreaterEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexColors: true, stencilWrite: true, stencilRef: number, stencilFunc: THREE.GreaterEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
   });
@@ -87,6 +88,11 @@ function buildMesh() {
   mesh.frustumCulled = false;
   sceneState.boatRoot.add(mesh);
   return mesh;
+}
+
+/** All there will ever be, hidden until there is water for them. */
+export function buildPuddles() {
+  while (worldState.puddles.length < PUDDLE.most) worldState.puddles.push({ mesh: buildMesh(), wet: 0, shown: 0 });
 }
 
 /** How wide so much water lies. */
@@ -113,11 +119,11 @@ export function spillOnto(from, litres, liquid) {
   });
   if (!p) {
     p = all.find(function (q) { return q.wet <= 0; });
-    if (!p && all.length < P.most) all.push(p = { mesh: buildMesh() });
     if (!p) p = all.reduce(function (a, b) { return b.wet < a.wet ? b : a; });
     var turn = Math.random() * 7;
     p.x = at.x; p.y = at.y; p.z = at.z; p.wet = p.shown = p.strength = 0; p.color = [0, 0, 0]; p.comes = fallTime(hit.timeOfImpact);
-    p.reach = reaches(p);
+    p.reach = new Array(P.spokes).fill(0);
+    p.ends = new Array(P.spokes).fill(false);
     p.shape = p.reach.map(function (_, i) {
       var a = i / P.spokes * Math.PI * 2;
       return 1 + P.ragged * (0.55 * Math.sin(2 * a + turn) + 0.3 * Math.sin(3 * a + 2 * turn) + 0.15 * Math.sin(7 * a + turn));
@@ -173,12 +179,14 @@ function blend(dt) {
 export function updatePuddles(dt) {
   var P = PUDDLE;
   worldState.puddles.forEach(function (p) {
+    if (!p.wet && !p.mesh.visible) return;
     p.wet = Math.max(0, p.wet - dt / P.dry * Math.max(P.litres, p.wet));
     if (p.comes > 0) { p.comes -= dt; p.mesh.visible = false; return; }
     p.shown += (p.wet - p.shown) * (1 - Math.exp(-dt / P.spread));
     var r = width(p.shown);
     p.mesh.visible = p.wet > 0 && r > 0.012;
     if (!p.mesh.visible) return;
+    feelOut(p, r);
     var pos = p.mesh.geometry.attributes.position, n = P.spokes, y = p.y + P.lift;
     function edge(i, share) { i = (i + n) % n; return Math.min(r * p.shape[i], p.reach[i]) * share; }
     function put(at, i, share) {

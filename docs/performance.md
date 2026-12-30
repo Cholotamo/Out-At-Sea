@@ -16,6 +16,10 @@ Agreed 2026-12-24. Runs well on an iPhone 18 Pro Max at v0.4.0, before this work
 - **Measure first.** `?perf=1` shows frames per second, the longest frame, the game's
   own work, draws and shadow quality.
 
+- **Nothing is prepared in the middle of play.** The first spill made the game stop for a moment, once, while the phone prepared
+  how puddles are drawn (found 2026-12-30). Everything is now drawn once behind the start screen (`src/render/warmUp.js`), so what
+  may show later must be in the scene by then, hidden. `npm run test:vessels` fails if a spill has to prepare anything.
+
 ## When adding to the boat
 
 - A part that moves by itself must not share a merged shadow, or its shadow stays

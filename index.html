@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.47.2</div>
+      <div class="version" id="version">v0.47.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -12372,7 +12372,7 @@ three/build/three.module.js:
     });
   }
   var HANDS = ["right ", "left "];
-  function reaches$1(figure, i, sore) {
+  function reaches(figure, i, sore) {
     if (sore.where === "arm") return sore.side !== HANDS[i];
     if (sore.back) return (sore.limb.limb.kind === "pelvis" || sore.at.y < -0.08) && (sore.at.x > 0 ? 0 : 1) === i;
     if (sore.where === "head" && sore.at.z > 0.02) return (sore.at.x > 0 ? 0 : 1) === i;
@@ -12389,7 +12389,7 @@ three/build/three.module.js:
     var pain = figure.pain, hands = pain.hands, N = FIGURE_NURSE;
     hands.forEach(function(hand, i) {
       hand.since += PHYS_DT;
-      if (hand.want && (pain.sores.indexOf(hand.want) < 0 || !reaches$1(figure, i, hand.want))) send(hand, null);
+      if (hand.want && (pain.sores.indexOf(hand.want) < 0 || !reaches(figure, i, hand.want))) send(hand, null);
     });
     if (figure.rise && hands[0].want && hands[1].want) send(hands[lighter(hands)], null);
     [0, 1].sort(function(a, b) {
@@ -12400,12 +12400,12 @@ three/build/three.module.js:
       var extra = now && now === other.want && lighter(hands) === i;
       if (now && now === other.want && !extra) return;
       var worst = pain.sores.find(function(sore) {
-        if (sore === now || sore === other.want || !reaches$1(figure, i, sore) || pain.clock - sore.seen < N.notice) return false;
-        return other.want || handFor(sore) === i || !reaches$1(figure, 1 - i, sore);
+        if (sore === now || sore === other.want || !reaches(figure, i, sore) || pain.clock - sore.seen < N.notice) return false;
+        return other.want || handFor(sore) === i || !reaches(figure, 1 - i, sore);
       });
       var more = worst && now && !extra ? weigh(worst) / weigh(now) : Infinity;
       if (worst && (more > N.farWorse || more > N.worse && hand.since > N.stay)) send(hand, worst);
-      else if (!now && other.want && needsBoth(other.want) && reaches$1(figure, i, other.want)) send(hand, other.want);
+      else if (!now && other.want && needsBoth(other.want) && reaches(figure, i, other.want)) send(hand, other.want);
       else if (extra && !needsBoth(now)) send(hand, null);
     });
   }
@@ -12454,7 +12454,7 @@ three/build/three.module.js:
       var k = nursed(sore) * pain.bent, way = FIGURE_NURSE[sore.where];
       if (sore.back) {
         arch = Math.max(arch, way.bend * k * 0.3);
-        if (!reaches$1(figure, 0, sore) && !reaches$1(figure, 1, sore)) roll = Math.max(roll, 0.12 * k);
+        if (!reaches(figure, 0, sore) && !reaches(figure, 1, sore)) roll = Math.max(roll, 0.12 * k);
       } else bend2 = Math.max(bend2, way.bend * k);
       nod = Math.max(nod, way.nod * k);
       pain.low = Math.max(pain.low, way.low * k);
@@ -19977,8 +19977,8 @@ three/build/three.module.js:
       if (anim.phase === "settle") {
         var err = Math.abs(anim.shownP - anim.settleTo);
         var settleElapsed = now - anim.startT;
-        var done = err < 4e-3 && Math.abs(anim.shownVel || 0) < 0.04 || runtimeState.reducedMotion && settleElapsed >= anim.dur || settleElapsed >= anim.dur && rawDt > 0.08 || settleElapsed >= anim.dur + 180;
-        if (done) {
+        var done2 = err < 4e-3 && Math.abs(anim.shownVel || 0) < 0.04 || runtimeState.reducedMotion && settleElapsed >= anim.dur || settleElapsed >= anim.dur && rawDt > 0.08 || settleElapsed >= anim.dur + 180;
+        if (done2) {
           anim.shownP = anim.settleTo;
           anim.shownVel = 0;
           posePocketAnim(anim);
@@ -20204,17 +20204,18 @@ three/build/three.module.js:
     var ray2 = new globalThis.RAPIER.Ray({ x: from.x, y: from.y, z: from.z }, { x: down.x, y: down.y, z: down.z });
     return physicsState.world.castRayAndGetNormal(ray2, reach2, true, void 0, GROUPS_PROP_RIM);
   }
-  function reaches(p) {
-    var P2 = PUDDLE, down = new THREE.Vector3(0, -1, 0).applyQuaternion(boatState.quat), up2 = 0.04, out = [];
+  function feelOut(p, r) {
+    var P2 = PUDDLE, down = null, up2 = 0.04;
     for (var i = 0; i < P2.spokes; i++) {
-      var a = i / P2.spokes * Math.PI * 2, r = 0, far = P2.far;
-      for (; r < far; r += P2.step) {
-        var hit = surface(boatLocalToWorldPoint({ x: p.x + Math.cos(a) * (r + P2.step), y: p.y + up2, z: p.z + Math.sin(a) * (r + P2.step) }), down, up2 + 0.02);
-        if (!hit || Math.abs(hit.timeOfImpact - up2) > 6e-3) break;
+      var a = i / P2.spokes * Math.PI * 2, to = Math.min(P2.far, r * p.shape[i]);
+      while (!p.ends[i] && p.reach[i] < to) {
+        down = down || new THREE.Vector3(0, -1, 0).applyQuaternion(boatState.quat);
+        var d = p.reach[i] + P2.step;
+        var hit = surface(boatLocalToWorldPoint({ x: p.x + Math.cos(a) * d, y: p.y + up2, z: p.z + Math.sin(a) * d }), down, up2 + 0.02);
+        if (!hit || Math.abs(hit.timeOfImpact - up2) > 6e-3) p.ends[i] = true;
+        else p.reach[i] = d;
       }
-      out.push(r);
     }
-    return out;
   }
   function blended(shader) {
     Object.assign(shader.uniforms, this.userData.blend);
@@ -20258,6 +20259,7 @@ three/build/three.module.js:
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       toneMapped: false,
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
@@ -20276,6 +20278,9 @@ three/build/three.module.js:
     mesh.frustumCulled = false;
     sceneState.boatRoot.add(mesh);
     return mesh;
+  }
+  function buildPuddles() {
+    while (worldState.puddles.length < PUDDLE.most) worldState.puddles.push({ mesh: buildMesh(), wet: 0, shown: 0 });
   }
   function width(litres) {
     return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres);
@@ -20303,7 +20308,6 @@ three/build/three.module.js:
       p = all.find(function(q) {
         return q.wet <= 0;
       });
-      if (!p && all.length < P2.most) all.push(p = { mesh: buildMesh() });
       if (!p) p = all.reduce(function(a, b) {
         return b.wet < a.wet ? b : a;
       });
@@ -20314,7 +20318,8 @@ three/build/three.module.js:
       p.wet = p.shown = p.strength = 0;
       p.color = [0, 0, 0];
       p.comes = fallTime(hit.timeOfImpact);
-      p.reach = reaches(p);
+      p.reach = new Array(P2.spokes).fill(0);
+      p.ends = new Array(P2.spokes).fill(false);
       p.shape = p.reach.map(function(_, i) {
         var a = i / P2.spokes * Math.PI * 2;
         return 1 + P2.ragged * (0.55 * Math.sin(2 * a + turn2) + 0.3 * Math.sin(3 * a + 2 * turn2) + 0.15 * Math.sin(7 * a + turn2));
@@ -20376,6 +20381,7 @@ three/build/three.module.js:
   function updatePuddles(dt) {
     var P2 = PUDDLE;
     worldState.puddles.forEach(function(p) {
+      if (!p.wet && !p.mesh.visible) return;
       p.wet = Math.max(0, p.wet - dt / P2.dry * Math.max(P2.litres, p.wet));
       if (p.comes > 0) {
         p.comes -= dt;
@@ -20386,6 +20392,7 @@ three/build/three.module.js:
       var r = width(p.shown);
       p.mesh.visible = p.wet > 0 && r > 0.012;
       if (!p.mesh.visible) return;
+      feelOut(p, r);
       var pos = p.mesh.geometry.attributes.position, n = P2.spokes, y = p.y + P2.lift;
       function edge(i2, share) {
         i2 = (i2 + n) % n;
@@ -23931,6 +23938,23 @@ three/build/three.module.js:
     );
     sceneState.finalQuad.frustumCulled = false;
     sceneState.finalScene.add(sceneState.finalQuad);
+  }
+  var done = false;
+  function warmUp() {
+    if (done || !physicsState.ready) return;
+    done = true;
+    var was = [];
+    sceneState.scene.traverse(function(o) {
+      was.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    sceneState.renderer.setRenderTarget(sceneState.rt);
+    sceneState.renderer.render(sceneState.scene, sceneState.camera);
+    was.forEach(function(w) {
+      w[0].visible = w[1];
+      w[0].frustumCulled = w[2];
+    });
   }
   function canvasTexture(w, h, draw2) {
     var c = document.createElement("canvas");
@@ -29414,6 +29438,7 @@ three/build/three.module.js:
         drawCharacterScreen(dt);
       } else {
         drawAsHeld(renderShadowMap);
+        warmUp();
         sceneState.renderer.setRenderTarget(sceneState.rt);
         sceneState.renderer.render(sceneState.scene, sceneState.camera);
       }
@@ -29443,6 +29468,7 @@ three/build/three.module.js:
     buildSink();
     buildProps();
     buildKettle();
+    buildPuddles();
     buildFigure();
     buildFenders();
     buildPlayerFigure();

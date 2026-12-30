@@ -37,7 +37,7 @@ grep -A6 '@module' src/physics/*.js
 
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
-3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildDrawers()`, `buildStove()`, `buildProps()`, `buildFigure()`, `buildFenders()`
+3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildDrawers()`, `buildStove()`, `buildProps()`, `buildPuddles()`, `buildFigure()`, `buildFenders()`
 4. `buildPlayerFigure()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`), then `mergeShadowCasters()`
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
@@ -57,7 +57,7 @@ grep -A6 '@module' src/physics/*.js
 7. `updateReading(dt)` (the notebook before the eyes), `updatePen(dt)` (the pen onto its page), then `updatePlayerFigure(dt)`: its hands go where held objects now are. With `?body=1`, `aimBodyView(dt)` before the shadows and `drawBodyView()` after the normal view
 8. `updateGrabCue()`, flag sway
 9. `updateLightShafts()`, `updateLampLight()`, then `renderShadowMap()` (sun, then the lantern's sides)
-10. The scene at 240 lines, then the retro pass onto the screen
+10. `warmUp()`, once; the scene at 240 lines, then the retro pass onto the screen
 
 ## Where is it?
 

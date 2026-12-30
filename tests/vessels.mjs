@@ -173,6 +173,23 @@ try {
   assert.ok(met.n === 2 && met.bare[1] - met.one[1] > 8 && close(met.both[1], met.one[1]) && close(met.both[1], met.other[1]) && close(met.both[0], met.one[0]) && close(met.both[2], met.other[2]), `one darkness where puddles meet ${JSON.stringify(met)}`);
   assert.ok(met.early[0] - met.early[1] > 0.5 && Math.abs(met.late[0] - met.late[1]) < 0.12 && Math.abs(met.kept - 1) < 0.05 && met.color.every((c) => Math.abs(c[0] - 0.1) < 0.001) && met.thinned < met.late[0] * 0.75, `colours even out ${JSON.stringify(met)}`);
   console.log('[PASS] Puddles that meet are no darker, and their colours even out');
+  // 8. As a player has it, in its own time: the graphics card is asked to prepare nothing at the first spill, or the game would stop for it.
+  const own = await browser.newPage();
+  own.on('pageerror', (e) => errors.push(e.message));
+  await own.addInitScript(() => { const C = WebGL2RenderingContext.prototype, link = C.linkProgram; window.links = 0; C.linkProgram = function (p) { window.links++; return link.call(this, p); }; });
+  await own.goto(page.url());
+  await own.waitForFunction(() => window.__littleTugTest && window.__littleTugTest.physicsReady());
+  await own.waitForTimeout(1500);
+  const first = await own.evaluate(async () => {
+    const t = window.__littleTugTest, wait = (ms) => new Promise((f) => setTimeout(f, ms)), before = window.links;
+    Object.assign(t.player, { x: 0.2, z: 3.1, yaw: 0, pitch: -0.75 }); await wait(500);
+    t.spillOnto(t.sceneState.boatRoot.localToWorld(new (t.eyePos().constructor)(0.2, 2, 1.9)), 0.5);
+    for (let i = 0; i < 40 && !t.puddles.some((p) => p.mesh.visible); i++) await wait(100);
+    await wait(500);
+    return { before, after: window.links, seen: t.puddles.some((p) => p.mesh.visible) };
+  });
+  assert.ok(first.seen && first.before > 5 && first.after === first.before, `ready for the first spill ${JSON.stringify(first)}`);
+  console.log('[PASS] Nothing is left to prepare at the first spill');
   assert.deepEqual(errors, []);
   console.log('\nALL VESSEL CHECKS PASSED!');
 } finally {
