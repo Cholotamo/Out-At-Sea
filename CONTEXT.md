@@ -41,6 +41,22 @@ Water that is quite flat, for tests and for players who asked for reduced motion
 The floor-to-ceiling metal box in the cabin around the pipe from the engine to the funnel.
 _Avoid_: Chimney, boiler, trunk
 
+**Galley**:
+The cooking corner on the cabin's port side: the counter with its cupboards, the tap and the stove.
+_Avoid_: Kitchen, counter (when the whole corner is meant)
+
+**Gimbal**:
+What the stove hangs on: two pivots that let it stay level while the boat rolls round it.
+_Avoid_: Swing, hinge, cradle
+
+**Tin**:
+A sealed tin of food, opened with the tin opener.
+_Avoid_: Can, can opener
+
+**Coffee tin**:
+The tin with a lid that ground coffee is kept in. It is never sealed and never opened with the tin opener.
+_Avoid_: Tin (alone), jar, can
+
 **Drawer unit**:
 The chest of three drawers in the cabin, by the door on the starboard side.
 _Avoid_: Cabinet, dresser, cupboard (which has hinged doors)
