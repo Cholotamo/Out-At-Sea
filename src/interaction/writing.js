@@ -1,12 +1,9 @@
 /**
  * @module interaction/writing
  * Writing: the notebook read with the pen in the other hand (docs/book-design.md). In write mode what is scribbled in
- * the writing pad lands small in the cell, and the pen goes on to the next; in draw mode (`notebook.drawing`) the pen
+ * the writing pad lands small in the cell, and the pen goes on to the next (where to: interaction/scribbleLines.js); in draw mode (`notebook.drawing`) the pen
  * follows the finger on the page. Ink is only ever added. The ink itself: interaction/ink.js, the pad:
  * render/writingPad.js, where the pen is seen: interaction/penOnPage.js, which finger does what: input/bookInput.js.
- *
- * A scribble is as wide as it is: done, it closes up to the one before. So a line has no columns but places to be at
- * (`placesOn`): every scribble, and blanks where there is none. The pen's own is in `notebook.places`, for each pair of pages.
  */
 
 import { PAGE } from "../config/book.js";
@@ -16,6 +13,7 @@ import { drawPad, onPad, showPad } from "../render/writingPad.js";
 import { holdForProp } from "./handHelpers.js";
 import { newLine, putInk, within } from "./ink.js";
 import { reading } from "./reading.js";
+import { addScribble, cellAt, placeAlong, placeDown } from "./scribbleLines.js";
 
 var PAD = { x0: 0, y0: 0, x1: 1, y1: 1 }, PAPER = { x0: -PAGE.w, y0: 0, x1: PAGE.w, y1: PAGE.h };
 
@@ -27,67 +25,26 @@ export function writingHold() {
 
 /* ---------- where the pen is ---------- */
 function here() { var book = worldState.notebook; return book.places[book.spread]; }
-function scribblesOn(side, line) {
-  var book = worldState.notebook;
-  return book.scribbles[book.spread].filter(function (s) { return s.side === side && s.line === line; })
-    .sort(function (a, b) { return a.x - b.x; });
-}
-/** The scribble the pen is on, or undefined. */
-function under() { var at = here(); return scribblesOn(at.side, at.line).filter(function (s) { return s.x === at.x; })[0]; }
-/** Every place to be at on a line, from the left: its scribbles, blanks between them, and blanks on to its end. */
-function placesOn(side, line) {
-  var x = PAGE.margin, all = [];
-  function blanksTo(end) { for (; x + CELL.blank <= end; x += CELL.blank) all.push(x); }
-  scribblesOn(side, line).forEach(function (s) {
-    blanksTo(s.x);
-    all.push(s.x);
-    x = Math.max(x, s.x + s.w + 1);
-  });
-  if (x <= CELL.most) { all.push(x); x += CELL.blank; }
-  blanksTo(CELL.most + CELL.blank);
-  return all;
-}
-/** Just after what is written on a line, or the last place there is. */
-function endOf(side, line) {
-  var last = scribblesOn(side, line).pop();
-  return last ? Math.min(CELL.most, last.x + last.w + 1) : PAGE.margin;
-}
-function goTo(side, line, x) {
-  var at = here(), pen = worldState.pen;
-  at.side = side; at.line = line; at.x = x;
+function scribbled() { var book = worldState.notebook; return book.scribbles[book.spread]; }
+function goTo(place) {
+  var book = worldState.notebook, pen = worldState.pen;
+  book.places[book.spread] = place;
   pen.tip = null;
   pen.rev++;
 }
-/** One place on (1) or back (-1), on over the ends of lines and the fold; not off the open pages. */
-function stepAlong(by) {
-  var at = here(), all = placesOn(at.side, at.line), line = at.side * CELL.lines + at.line + by;
-  var next = by > 0 ? all.filter(function (x) { return x > at.x; })[0] : all.filter(function (x) { return x < at.x; }).pop();
-  if (next !== undefined) goTo(at.side, at.line, next);
-  else if (line >= 0 && line < 2 * CELL.lines) {
-    var side = line < CELL.lines ? 0 : 1;
-    line %= CELL.lines;
-    goTo(side, line, by > 0 ? placesOn(side, line)[0] : endOf(side, line));
-  }
-}
-/** The top left dot of the cell, on the open book: over the middle of a scribble that is there. */
+/** From dots of the page the pen is on to those of the open book. */
+function pageLeft() { return here().side ? 0 : -PAGE.w; }
+/** The top left dot of the cell, on the open book. */
 export function cellPlace() {
-  var at = here(), on = under(), x = at.x + (on ? Math.floor((on.w - (CELL.w - 1)) / 2) : 0);
-  return { x: (at.side ? 0 : -PAGE.w) + Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
+  var c = cellAt(scribbled(), here());
+  return { x: pageLeft() + c.x, y: c.y };
 }
 /** By a place along (-1, 1), or by a line up or down on the same page, to whatever is nearest there. */
 export function movePen(along, down) {
-  var pen = worldState.pen;
   if (worldState.notebook.drawing) return;
   finishScribble();
-  if (along) { stepAlong(along); pen.wish = null; }
-  if (down) {
-    var at = here(), line = at.line + down;
-    if (line < 0 || line >= CELL.lines) return;
-    if (pen.wish === null) pen.wish = at.x;
-    goTo(at.side, line, placesOn(at.side, line).reduce(function (best, x) {
-      return Math.abs(x - pen.wish) < Math.abs(best - pen.wish) ? x : best;
-    }));
-  }
+  if (along) goTo(placeAlong(scribbled(), here(), along));
+  if (down) goTo(placeDown(scribbled(), here(), down));
 }
 export function switchMode() {
   finishScribble();
@@ -191,19 +148,17 @@ export function strokeNone() {
  * stays where it was put, and the pen goes on to the next place. At the very end of the right page the pen stays on the last one.
  */
 export function finishScribble() {
-  var pen = worldState.pen, book = worldState.notebook;
+  var pen = worldState.pen;
   if (pen.stroke) strokeNone();
   pen.due = 0;
   if (!pen.trail.length) return;
-  var dots = pen.scribble, at = here(), on = under();
+  var dots = pen.scribble;
   pen.trail = []; pen.scribble = [];
-  pen.wish = null;
   if (!dots.length) { pen.rev++; return; }
-  var xs = dots.map(function (d) { return d[0]; }), left = Math.min.apply(null, xs), start = (at.side ? 0 : -PAGE.w) + at.x, by = on ? 0 : start - left;
+  var xs = dots.map(function (d) { return d[0] - pageLeft(); });
+  var by = addScribble(scribbled(), here(), Math.min.apply(null, xs), Math.max.apply(null, xs));
   dots.forEach(function (d) { putInk(d[0] + by, d[1]); });
-  if (!on) book.scribbles[book.spread].push({ side: at.side, line: at.line, x: at.x, w: Math.max.apply(null, xs) - left + 1 });
-  stepAlong(1);
-  pen.rev++;
+  goTo(placeAlong(scribbled(), here(), 1));
 }
 
 /* ---------- a keyboard ---------- */

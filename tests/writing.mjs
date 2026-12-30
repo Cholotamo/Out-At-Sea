@@ -51,7 +51,7 @@ async function boot(hasTouch = true, draws = false) {
     /** Where the pen is: page, line, and dots along. */
     k.cell = (n = b.spread) => { const q = b.places[n]; return [q.side, q.line, q.x]; };
     k.widths = () => b.scribbles[b.spread].map((q) => [q.x, q.w]);
-    k.clear = (side = 0, line = 0, x = 9) => { b.pages.fill(null); b.inked = b.inked.map((n) => n + 1); b.scribbles[b.spread] = []; Object.assign(b.places[b.spread], { side, line, x }); pen.rev++; k.run(50); };
+    k.clear = (side = 0, line = 0, x = 9) => { b.pages.fill(null); b.inked = b.inked.map((n) => n + 1); b.scribbles[b.spread] = []; b.places[b.spread] = { side, line, x, wish: null }; pen.rev++; k.run(50); };
     /** One finger swiped over the book, by so many px. */
     k.swipe = (dx, dy, ms = 150) => { const [x, y] = k.px(0, 0); k.stroke([[x, y], [x + dx, y + dy]], ms); k.run(50); };
     k.I = [[[0.5, 0.05], [0.5, 0.95]]];
@@ -109,6 +109,9 @@ try {
       // Each pair of pages has its own cell.
       const [x, y] = k.px(-190, 0); k.clear(0, 3, 21); k.stroke([[x, y], [x - 80, y]], 80); k.run(50); o.aside = pen.point.x; k.run(700); o.turned = [b.spread, k.cell()]; k.scribble(k.SLASH); o.wrote = [k.cell()[2] > 9, k.ink(2).n > 5];
       k.stroke([[x, y], [x + 80, y]], 80); k.run(700); o.returned = [b.spread, k.cell()];
+      // A page turned before a scribble is done: its ink stays on the page it was made on. And up and down starts afresh on the new one.
+      k.clear(0, 0, 21); k.swipe(0, 40); k.stroke(k.SLASH[0].map(k.on)); k.stroke([[x, y], [x - 80, y]], 80); k.run(700); b.places[1] = { side: 0, line: 0, x: 9, wish: null };
+      o.early = [b.spread, k.ink(0).n > 5, k.ink(2).n]; k.swipe(0, 40); o.afresh = k.cell(); k.stroke([[x, y], [x + 80, y]], 80); k.run(700);
       o.off = k.off; return o;
     }),
     /* ----- Draw mode, interruptions ----- */
@@ -183,6 +186,7 @@ try {
   check(b.end[0][0] === 1 && b.end[0][1] === 16 && b.end[0][2] === 132 && b.end[1] && b.end[2] && b.end[3][0] >= 130, 'at the very end the pen stays and still writes', b.end);
   check(b.aside > -200 && Math.abs(b.aside) > 150, 'the pen makes way for a turning page', b.aside);
   is([b.turned, b.wrote, b.returned], [[1, [0, 0, 9]], [true, true], [0, [0, 3, 21]]], 'every pair of pages has its own place for the pen');
+  is([b.early, b.afresh], [[1, true, 0], [0, 1, 9]], 'a page turned before a scribble is done: the ink stays on its page, and the pen keeps to its own column on the next');
   is(c.none, [true, false, 0, false, 0], 'no pen, no writing');
   is(c.mode, [true, false, 0], 'two fingers tapped twice: draw mode, no pad, and no ink from the fingers');
   check(c.tip && Math.abs(c.across[0] - 60) < 3 && Math.abs(c.across[1] - 60) < 3 && c.across[2] === 147 && c.across[3] === 0, 'the pen follows the finger, also across the fold', [c.tip, c.across]);

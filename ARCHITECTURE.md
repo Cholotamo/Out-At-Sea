@@ -90,7 +90,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
 | Compass; held up before the eyes | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js` | drawers-design |
 | Reading, zoom, turning pages | `interaction/reading.js`, `input/bookInput.js`, `world/notebook.js`, `render/bookPages.js`, `config/book.js` | book-design |
-| Writing, drawing, ink, the pad, the pen | `interaction/writing.js`, `interaction/ink.js`, `render/writingPad.js`, `interaction/penOnPage.js`, `input/bookInput.js`, `config/pen.js` | book-design |
+| Writing, drawing, ink, the pad, the pen | `interaction/writing.js`, `interaction/scribbleLines.js`, `interaction/ink.js`, `render/writingPad.js`, `interaction/penOnPage.js`, `input/bookInput.js`, `config/pen.js` | book-design |
 | Where the eyes are, which way they look; camera; neck | `player/eyes.js`; `player/neck.js`; `config/boat.js` (`EYE`) | player-figure |
 | Where the feet are | `player/silhouette.js` | |
 | Peeking over the rail; into a drawer | `player/peek.js`; `player/drawerPeek.js`; `config/peek.js` | peek-design |

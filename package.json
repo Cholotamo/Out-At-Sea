@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.40.1",
+  "version": "0.40.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "test:bodyview": "node tests/bodyView.mjs",
     "test:peek": "node tests/peek.mjs",
     "test:compass": "node tests/compass.mjs",
+    "test:lines": "node tests/lines.mjs",
     "test:writing": "node tests/writing.mjs",
     "test:book": "node tests/book.mjs",
     "test:oil": "node tests/oilBottle.mjs",

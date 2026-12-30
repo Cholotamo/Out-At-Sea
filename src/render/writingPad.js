@@ -24,6 +24,11 @@ export function onPad(clientX, clientY) {
   return [(clientX - r.left) / r.width, (clientY - r.top) / r.height];
 }
 
+export function overPad(clientX, clientY) {
+  var p = onPad(clientX, clientY);
+  return !!p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
+}
+
 /** Lines as arrays of places on the pad. */
 export function drawPad(lines) {
   if (!el) return;

@@ -29,7 +29,7 @@ import { pagePicture } from "../render/bookPages.js";
 import { bendPage } from "../world/notebook.js";
 import { giveScreenBack, giveScreenToBook } from "../input/bookInput.js";
 import { endClutch } from "./clutch.js";
-import { markOn, writingHold } from "./writing.js";
+import { finishScribble, markOn, writingHold } from "./writing.js";
 import { cameraOrientationQuat, eyePos, lookDir } from "../player/eyes.js";
 import { pocketHas } from "./pocket.js";
 import { holdForProp, holdList, holdMinDepth } from "./handHelpers.js";
@@ -83,8 +83,10 @@ export function shutBook() {
 }
 
 /* ---------- turning ---------- */
-/** Take a page: `from` 1 the right one, -1 the left; `at` where the finger is, in lines; the page goes with it from there. */
+/** Take a page: `from` 1 the right one, -1 the left; `at` where the finger is, in lines; the page goes with it from there.
+ * A scribble is finished first: its ink belongs on the pages still open. */
 export function takePage(from, at) {
+  finishScribble();
   var book = worldState.notebook, air = book.turning, sheet = null;
   // One still falling back this way is caught again; else the next one down.
   air.forEach(function (s) {

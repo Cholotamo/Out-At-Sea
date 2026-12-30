@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.40.1</div>
+      <div class="version" id="version">v0.40.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9336,9 +9336,9 @@ three/build/three.module.js:
       return Math.max(a, b);
     }, 0) * Math.pow(10, floorDb / 20);
     for (var j = 0; j <= levels.length; j++) {
-      var on = j < levels.length && levels[j] >= floor;
-      if (on && from < 0) from = j;
-      if (on || from < 0) continue;
+      var on2 = j < levels.length && levels[j] >= floor;
+      if (on2 && from < 0) from = j;
+      if (on2 || from < 0) continue;
       if ((j - from) * block >= least * rate) {
         var part2 = ctx.createBuffer(1, (j - from) * block, rate);
         part2.getChannelData(0).set(data.subarray(from * block, j * block));
@@ -13576,8 +13576,8 @@ three/build/three.module.js:
       var want = sore && busy < 2 && !(busy && (i === spare || sore.left <= 0)) && !armHeld(figure, HANDS[i]);
       hand.rest = !!want && sore.left <= 0 && !figure.rise && (hand.rest || !other.rest) && hand.since / N.again % 1 > N.keeps + aches(sore);
       if (hand.sore !== sore && hand.w <= 0 && sore) hand.sore = sore;
-      var on = want && !hand.rest && hand.sore === sore;
-      hand.w = Math.max(0, Math.min(1, hand.w + (on ? 1 : -1) * PHYS_DT / N.reach));
+      var on2 = want && !hand.rest && hand.sore === sore;
+      hand.w = Math.max(0, Math.min(1, hand.w + (on2 ? 1 : -1) * PHYS_DT / N.reach));
       var off2 = sore && sore === other.want ? (i ? -1 : 1) * (sore.where === "belly" ? -0.05 : 0.05) : 0;
       hand.off += Math.max(-5e-3, Math.min(5e-3, off2 - hand.off));
     });
@@ -13897,8 +13897,8 @@ three/build/three.module.js:
       }
     }
     var power = w.edge ? 1 : Math.min(1, W2.first + (1 - W2.first) * w.kick / (W2.kicks - 1));
-    var back2 = w.t < W2.back, swing2 = !back2 && w.t < W2.back + W2.swing, on = back2 || swing2;
-    figure.brace = Math.max(0, Math.min(1, figure.brace + (on ? 1 : -1) * PHYS_DT / W2.ramp));
+    var back2 = w.t < W2.back, swing2 = !back2 && w.t < W2.back + W2.swing, on2 = back2 || swing2;
+    figure.brace = Math.max(0, Math.min(1, figure.brace + (on2 ? 1 : -1) * PHYS_DT / W2.ramp));
     figure.sure = figure.brace * power;
     _to$2.normalize();
     if (far < 0.05) _to$2.set(1, 0, 0);
@@ -13919,7 +13919,7 @@ three/build/three.module.js:
     pointLimb(turns, under2 + "upper arm", under2 + "forearm", _v$9, 0.3, _hips);
     turns["right foot"].copy(turns["right shin"]);
     turns["left foot"].copy(turns["left shin"]);
-    if (!on) return;
+    if (!on2) return;
     if (w.edge) roll *= 0.3;
     var turn2 = (back2 ? -4 * 0.4 : W2.spin) * roll, push = back2 ? 0 : power;
     [pelvis2, chest2].forEach(function(limb) {
@@ -14052,10 +14052,10 @@ three/build/three.module.js:
       at.setLength(R.dragged);
     }
     layHands(figure);
-    var on = figure.brace * PHYS_DT / 2, worst = 0;
+    var on2 = figure.brace * PHYS_DT / 2, worst = 0;
     var fx = at.x * R.slide - weight.vx * R.slideDrag, fz = at.z * R.slide - weight.vz * R.slideDrag;
-    var k = Math.min(1, R.slideMax / (Math.hypot(fx, fz) || 1)) * on;
-    var fy = Math.max(0, Math.min(R.liftMax, (tall - height) * R.lift - weight.vy * R.liftDrag)) * on;
+    var k = Math.min(1, R.slideMax / (Math.hypot(fx, fz) || 1)) * on2;
+    var fy = Math.max(0, Math.min(R.liftMax, (tall - height) * R.lift - weight.vy * R.liftDrag)) * on2;
     [pelvis2, figure.byName.chest].forEach(function(limb) {
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var r = limb.body.rotation(), w = limb.body.angvel(), b = boatState.angVel;
@@ -14066,7 +14066,7 @@ three/build/three.module.js:
       _turn$5.x -= (w.x - b.x) * R.turnDrag;
       _turn$5.y -= (w.y - b.y) * R.turnDrag;
       _turn$5.z -= (w.z - b.z) * R.turnDrag;
-      limb.body.applyTorqueImpulse(_turn$5.clampLength(0, R.turnMax).multiplyScalar(on), true);
+      limb.body.applyTorqueImpulse(_turn$5.clampLength(0, R.turnMax).multiplyScalar(on2), true);
     });
     var behind = Math.max(0, tall - height) / R.behind + worst / R.turned;
     rise.clock = Math.min(time, rise.clock + PHYS_DT * Math.max(R.slowest, Math.min(1, 1.6 - behind)));
@@ -14376,7 +14376,7 @@ three/build/three.module.js:
     return Math.hypot(weight.vx, weight.vy, weight.vz);
   }
   function steady(figure, feet, weight, height, pelvis2, chest2) {
-    var S = FIGURE_STEADY, M = FIGURE_MOTION, on = figure.brace * PHYS_DT, m = figure.motion, sure = figure.sure;
+    var S = FIGURE_STEADY, M = FIGURE_MOTION, on2 = figure.brace * PHYS_DT, m = figure.motion, sure = figure.sure;
     function mix2(a, b) {
       return a + (b - a) * sure;
     }
@@ -14394,9 +14394,9 @@ three/build/three.module.js:
     var slide2 = step && step.catching ? 0 : mix2(S.slide, M.slide) * (1 - m.legs), drag = mix2(S.slideDrag, M.slideDrag);
     var fx = (footX + _side.x * lean - weight.x) * slide2 - (weight.vx - figure.go.x - _side.x * sway) * drag;
     var fz = (footZ + _side.z * lean - weight.z) * slide2 - (weight.vz - figure.go.z - _side.z * sway) * drag;
-    var k = Math.min(1, mix2(S.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on / 2;
+    var k = Math.min(1, mix2(S.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on2 / 2;
     var up = sure * m.legs, lift2 = S.lift + (M.lift - S.lift) * up, liftMax = S.liftMax + (M.liftMax - S.liftMax) * up;
-    var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift2 - weight.vy * S.liftDrag)) * on / 2;
+    var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift2 - weight.vy * S.liftDrag)) * on2 / 2;
     [pelvis2, chest2].forEach(function(limb) {
       limb.body.applyImpulse({ x: fx * k, y: fy, z: fz * k }, true);
       var w = limb.body.angvel(), b = boatState.angVel, r = limb.body.rotation();
@@ -14408,7 +14408,7 @@ three/build/three.module.js:
       _turn$4.y += _q$6.y * pull - (w.y - b.y - figure.spin) * slow2;
       _turn$4.z += _q$6.z * pull - (w.z - b.z) * slow2;
       var firm = firmness(figure, limb.limb.name);
-      limb.body.applyTorqueImpulse(_turn$4.clampLength(0, mix2(S.turnMax, M.turnMax)).multiplyScalar(on * firm / 2), true);
+      limb.body.applyTorqueImpulse(_turn$4.clampLength(0, mix2(S.turnMax, M.turnMax)).multiplyScalar(on2 * firm / 2), true);
     });
   }
   var BOUNCE = 1.5;
@@ -14773,14 +14773,14 @@ three/build/three.module.js:
     });
   }
   function absorbRebound(prop, dir) {
-    var pieces = prop.pieces, before = 0, after = 0;
+    var pieces = prop.pieces, before = 0, after2 = 0;
     pieces.forEach(function(piece) {
       var v = piece.body.linvel(), b = boatPointVelocityWorld(piece.body.translation());
       before += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
-      after += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
+      after2 += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
     });
-    var away = after > before ? 1 : -1;
-    var excess = after * away - Math.max(0, before * away);
+    var away = after2 > before ? 1 : -1;
+    var excess = after2 * away - Math.max(0, before * away);
     if (excess <= 0) return;
     pieces.forEach(function(piece) {
       var v = piece.body.linvel(), k = excess * away;
@@ -15039,6 +15039,81 @@ three/build/three.module.js:
     }
     return p.texture;
   }
+  function firstPlace() {
+    return { side: 0, line: 0, x: PAGE.margin, wish: null };
+  }
+  function on(scribbles, side2, line) {
+    return scribbles.filter(function(s) {
+      return s.side === side2 && s.line === line;
+    }).sort(function(a, b) {
+      return a.x - b.x;
+    });
+  }
+  function under(scribbles, at) {
+    return on(scribbles, at.side, at.line).filter(function(s) {
+      return s.x === at.x;
+    })[0];
+  }
+  function placesOn(scribbles, side2, line) {
+    var x = PAGE.margin, all = [];
+    function blanksTo(end) {
+      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
+    }
+    on(scribbles, side2, line).forEach(function(s) {
+      blanksTo(s.x);
+      all.push(s.x);
+      x = Math.max(x, s.end + 1);
+    });
+    if (x <= CELL.most) {
+      all.push(x);
+      x += CELL.blank;
+    }
+    blanksTo(CELL.most + CELL.blank);
+    return all;
+  }
+  function after(all, x) {
+    return all.filter(function(p) {
+      return p > x;
+    })[0];
+  }
+  function endOf(scribbles, side2, line) {
+    var last = on(scribbles, side2, line).pop(), all = placesOn(scribbles, side2, line);
+    if (!last) return all[0];
+    var next = after(all, last.x);
+    return next === void 0 ? last.x : next;
+  }
+  function placeAlong(scribbles, at, by) {
+    var all = placesOn(scribbles, at.side, at.line), line = at.side * CELL.lines + at.line + by;
+    var next = by > 0 ? after(all, at.x) : all.filter(function(x) {
+      return x < at.x;
+    }).pop();
+    if (next !== void 0) return { side: at.side, line: at.line, x: next, wish: null };
+    if (line < 0 || line >= 2 * CELL.lines) return { side: at.side, line: at.line, x: at.x, wish: null };
+    var side2 = line < CELL.lines ? 0 : 1;
+    line %= CELL.lines;
+    return { side: side2, line, x: by > 0 ? placesOn(scribbles, side2, line)[0] : endOf(scribbles, side2, line), wish: null };
+  }
+  function placeDown(scribbles, at, by) {
+    var line = at.line + by, wish = at.wish === null ? at.x : at.wish;
+    if (line < 0 || line >= CELL.lines) return at;
+    return { side: at.side, line, wish, x: placesOn(scribbles, at.side, line).reduce(function(best, x) {
+      return Math.abs(x - wish) < Math.abs(best - wish) ? x : best;
+    }) };
+  }
+  function cellAt(scribbles, at) {
+    var s = under(scribbles, at), x = at.x + (s ? Math.floor((s.w - (CELL.w - 1)) / 2) : 0);
+    return { x: Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
+  }
+  function addScribble(scribbles, at, left, right) {
+    var s = under(scribbles, at);
+    if (s) {
+      s.end = Math.max(s.end, right + 1);
+      return 0;
+    }
+    var w = right - left + 1;
+    scribbles.push({ side: at.side, line: at.line, x: at.x, w, end: at.x + w });
+    return at.x - left;
+  }
   var BOARD = 25e-4, ALONG = 10, UP$8 = 4;
   var W = PAGE.w * LINE, H = PAGE.h * LINE;
   var SPINE_Z = -0.14 / 2;
@@ -15140,13 +15215,9 @@ three/build/three.module.js:
       band,
       flat: flat2,
       sheets,
-      // Ink (interaction/ink.js), changes to it, where the pen is on each pair of pages, what was scribbled there, and whether in draw mode.
-      // Both as { side: 0 left, 1 right, line, x: dots from the page's left }, a scribble with its width `w`.
       pages: new Array(PAGE.count).fill(null),
       inked: new Array(PAGE.count).fill(0),
-      places: Array.from({ length: PAGE.count / 2 }, function() {
-        return { side: 0, line: 0, x: PAGE.margin };
-      }),
+      places: Array.from({ length: PAGE.count / 2 }, firstPlace),
       scribbles: Array.from({ length: PAGE.count / 2 }, function() {
         return [];
       }),
@@ -15178,6 +15249,10 @@ three/build/three.module.js:
     var r = el.getBoundingClientRect();
     return [(clientX - r.left) / r.width, (clientY - r.top) / r.height];
   }
+  function overPad(clientX, clientY) {
+    var p = onPad(clientX, clientY);
+    return !!p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
+  }
   function drawPad(lines) {
     if (!el) return;
     var k = RT_H / window.innerHeight, w = Math.max(1, Math.round(el.clientWidth * k)), h = Math.max(1, Math.round(el.clientHeight * k));
@@ -15205,83 +15280,28 @@ three/build/three.module.js:
     var book = worldState.notebook;
     return book.places[book.spread];
   }
-  function scribblesOn(side2, line) {
+  function scribbled() {
     var book = worldState.notebook;
-    return book.scribbles[book.spread].filter(function(s) {
-      return s.side === side2 && s.line === line;
-    }).sort(function(a, b) {
-      return a.x - b.x;
-    });
+    return book.scribbles[book.spread];
   }
-  function under() {
-    var at = here();
-    return scribblesOn(at.side, at.line).filter(function(s) {
-      return s.x === at.x;
-    })[0];
-  }
-  function placesOn(side2, line) {
-    var x = PAGE.margin, all = [];
-    function blanksTo(end) {
-      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
-    }
-    scribblesOn(side2, line).forEach(function(s) {
-      blanksTo(s.x);
-      all.push(s.x);
-      x = Math.max(x, s.x + s.w + 1);
-    });
-    if (x <= CELL.most) {
-      all.push(x);
-      x += CELL.blank;
-    }
-    blanksTo(CELL.most + CELL.blank);
-    return all;
-  }
-  function endOf(side2, line) {
-    var last = scribblesOn(side2, line).pop();
-    return last ? Math.min(CELL.most, last.x + last.w + 1) : PAGE.margin;
-  }
-  function goTo(side2, line, x) {
-    var at = here(), pen = worldState.pen;
-    at.side = side2;
-    at.line = line;
-    at.x = x;
+  function goTo(place2) {
+    var book = worldState.notebook, pen = worldState.pen;
+    book.places[book.spread] = place2;
     pen.tip = null;
     pen.rev++;
   }
-  function stepAlong(by) {
-    var at = here(), all = placesOn(at.side, at.line), line = at.side * CELL.lines + at.line + by;
-    var next = by > 0 ? all.filter(function(x) {
-      return x > at.x;
-    })[0] : all.filter(function(x) {
-      return x < at.x;
-    }).pop();
-    if (next !== void 0) goTo(at.side, at.line, next);
-    else if (line >= 0 && line < 2 * CELL.lines) {
-      var side2 = line < CELL.lines ? 0 : 1;
-      line %= CELL.lines;
-      goTo(side2, line, by > 0 ? placesOn(side2, line)[0] : endOf(side2, line));
-    }
+  function pageLeft() {
+    return here().side ? 0 : -148;
   }
   function cellPlace() {
-    var at = here(), on = under(), x = at.x + (on ? Math.floor((on.w - (CELL.w - 1)) / 2) : 0);
-    return { x: (at.side ? 0 : -148) + Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
+    var c = cellAt(scribbled(), here());
+    return { x: pageLeft() + c.x, y: c.y };
   }
   function movePen(along, down) {
-    var pen = worldState.pen;
     if (worldState.notebook.drawing) return;
     finishScribble();
-    if (along) {
-      stepAlong(along);
-      pen.wish = null;
-    }
-    if (down) {
-      var at = here(), line = at.line + down;
-      if (line < 0 || line >= CELL.lines) return;
-      if (pen.wish === null) pen.wish = at.x;
-      goTo(at.side, line, placesOn(at.side, line).reduce(function(best, x) {
-        return Math.abs(x - pen.wish) < Math.abs(best - pen.wish) ? x : best;
-      }));
-    }
+    if (along) goTo(placeAlong(scribbled(), here(), along));
+    if (down) goTo(placeDown(scribbled(), here(), down));
   }
   function switchMode() {
     finishScribble();
@@ -15389,27 +15409,25 @@ three/build/three.module.js:
     strokeOver(s);
   }
   function finishScribble() {
-    var pen = worldState.pen, book = worldState.notebook;
+    var pen = worldState.pen;
     if (pen.stroke) strokeNone();
     pen.due = 0;
     if (!pen.trail.length) return;
-    var dots = pen.scribble, at = here(), on = under();
+    var dots = pen.scribble;
     pen.trail = [];
     pen.scribble = [];
-    pen.wish = null;
     if (!dots.length) {
       pen.rev++;
       return;
     }
     var xs = dots.map(function(d) {
-      return d[0];
-    }), left = Math.min.apply(null, xs), start = (at.side ? 0 : -148) + at.x, by = on ? 0 : start - left;
+      return d[0] - pageLeft();
+    });
+    var by = addScribble(scribbled(), here(), Math.min.apply(null, xs), Math.max.apply(null, xs));
     dots.forEach(function(d) {
       putInk(d[0] + by, d[1]);
     });
-    if (!on) book.scribbles[book.spread].push({ side: at.side, line: at.line, x: at.x, w: Math.max.apply(null, xs) - left + 1 });
-    stepAlong(1);
-    pen.rev++;
+    goTo(placeAlong(scribbled(), here(), 1));
   }
   var KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], " ": [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function writeKey(key) {
@@ -16757,10 +16775,6 @@ three/build/three.module.js:
   function beside(at) {
     return Math.abs(at.x) > Math.min(PAGE.w, sceneState.rt.width / 2 - PAGE_TURN.edge);
   }
-  function padHas(x, y) {
-    var p = onPad(x, y);
-    return !!p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
-  }
   function bookDown(e) {
     if (!reading()) return false;
     if (e.pointerType === "touch") {
@@ -16788,7 +16802,7 @@ three/build/three.module.js:
     } else if (e.button !== 0) return true;
     var at = onBook(e.clientX, e.clientY);
     if (!turn$2 && !stroke && !slide) {
-      if (beside(at) && !padHas(e.clientX, e.clientY)) {
+      if (beside(at) && !overPad(e.clientX, e.clientY)) {
         turn$2 = { id: e.pointerId, sheet: null, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
       } else if (canStroke(e.clientX, e.clientY, at)) {
         stroke = { id: e.pointerId };
@@ -16815,7 +16829,6 @@ three/build/three.module.js:
       turn$2.trail.push({ t: now, x });
       while (turn$2.trail.length > 2 && now - turn$2.trail[0].t > 90) turn$2.trail.shift();
       if (!turn$2.sheet && Math.abs(x - turn$2.start) >= PAGE_TURN.start) {
-        finishScribble();
         turn$2.sheet = takePage(x < turn$2.start ? 1 : -1, turn$2.start * PAGE_TURN.gain);
         if (!turn$2.sheet) {
           turn$2 = null;
@@ -16975,6 +16988,7 @@ three/build/three.module.js:
     handState.wheelDepthGuardUntil = performance.now() + BOOK_PINCH.wheelRest;
   }
   function takePage(from, at) {
+    finishScribble();
     var book = worldState.notebook, air = book.turning, sheet2 = null;
     air.forEach(function(s) {
       if (!s.held && s.goal === (from > 0 ? 0 : 1) && (!sheet2 || s.k < sheet2.k === from > 0)) sheet2 = s;
@@ -17084,9 +17098,9 @@ three/build/three.module.js:
   var openBook = null;
   function zoom(book, dt) {
     var cam = sceneState.camera, wide = sceneState.viewFov, least = pageDistance(wide);
-    var on = book.reading && !runtimeState.reducedMotion;
-    book.zoom = Math.max(0, Math.min(1, (book.zoom || 0) + (on ? dt : -dt) / READING.zoomTime));
-    if (on) {
+    var on2 = book.reading && !runtimeState.reducedMotion;
+    book.zoom = Math.max(0, Math.min(1, (book.zoom || 0) + (on2 ? dt : -dt) / READING.zoomTime));
+    if (on2) {
       var room = Math.max(least, roomAhead());
       if (!book.away) book.away = book.awayTo = room;
       if (Math.abs(room - book.awayTo) > READING.slack || room === least || room === READING.away) book.awayTo = room;
@@ -18033,11 +18047,11 @@ three/build/three.module.js:
     [[1, 0, T.x1, T.z0, T.z1], [-1, 0, -T.x0, T.z0, T.z1], [0, 1, T.z1, T.x0, T.x1], [0, -1, -T.z0, T.x0, T.x1]].forEach(function(side2) {
       var nx = side2[0], nz = side2[1], off2 = Math.abs(wrap$3(Math.atan2(-nx, -nz) - pose.yaw));
       var out = pose.x * nx + pose.z * nz - side2[2], along = nx ? pose.z : pose.x;
-      var on = Math.max(side2[3] + SIT.tableCorner, Math.min(side2[4] - SIT.tableCorner, along));
-      if (off2 > SIT.tableFacing || out < -0.48 || out - CHAIR.depth / 2 > SIT.tableNear || Math.abs(along - on) > SIT.tableBeside) return;
+      var on2 = Math.max(side2[3] + SIT.tableCorner, Math.min(side2[4] - SIT.tableCorner, along));
+      if (off2 > SIT.tableFacing || out < -0.48 || out - CHAIR.depth / 2 > SIT.tableNear || Math.abs(along - on2) > SIT.tableBeside) return;
       if (best && best.off <= off2) return;
       var edge = side2[2] + SIT.tableOut;
-      best = { off: off2, x: nx ? nx * edge : on, z: nz ? nz * edge : on, yaw: Math.atan2(-nx, -nz) };
+      best = { off: off2, x: nx ? nx * edge : on2, z: nz ? nz * edge : on2, yaw: Math.atan2(-nx, -nz) };
     });
     return best;
   }
@@ -18056,9 +18070,9 @@ three/build/three.module.js:
   function seatHeight(pose) {
     return pose.y - HALF - stepSurfaceY(pose.x, pose.z);
   }
-  function weighSeat(prop, on) {
+  function weighSeat(prop, on2) {
     if (!prop.body) return;
-    if (on) prop.body.setAdditionalMassProperties(SIT.weight, SIT.weightAt, SIT.weightTurn, { x: 0, y: 0, z: 0, w: 1 }, true);
+    if (on2) prop.body.setAdditionalMassProperties(SIT.weight, SIT.weightAt, SIT.weightTurn, { x: 0, y: 0, z: 0, w: 1 }, true);
     else prop.body.setAdditionalMassProperties(0, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, true);
   }
   function seatMoved(prop) {
@@ -20887,14 +20901,14 @@ three/build/three.module.js:
   function magnetReach(prop) {
     return prop.magnet ? prop.magnet.reach : 0;
   }
-  function setConnected(m, on) {
-    if (m.connected === on) return;
-    m.connected = on;
-    var grip2 = on ? m.cfg.footFriction : m.prop.colliderFriction;
+  function setConnected(m, on2) {
+    if (m.connected === on2) return;
+    m.connected = on2;
+    var grip2 = on2 ? m.cfg.footFriction : m.prop.colliderFriction;
     m.prop.colliderSpecs.forEach(function(spec, i) {
       if (spec.foot) m.prop.colliders[i].setFriction(grip2);
     });
-    if (on) {
+    if (on2) {
       var at = boatWorldToLocalPoint(m.prop.body.translation());
       m.lastOmega = 0;
       notifyMagnetClick(m.prop, at.x, at.z);
@@ -23300,15 +23314,11 @@ three/build/three.module.js:
       up: 0,
       side: 1,
       point: new THREE.Vector3(),
-      // Writing: `tip` where its point is on the open book, null at rest in the cell; `trail` the lines on the writing pad;
-      // `scribble` its dots, on the open book, until it is done; `wish` how far along the line the pen would be, going up and down;
-      // `due` when the scribble is done; `rev` goes up with anything seen of it (interaction/writing.js).
       rev: 1,
       tip: null,
       stroke: null,
       trail: [],
       scribble: [],
-      wish: null,
       due: 0,
       spread: 0,
       drawn: 0,
@@ -24746,10 +24756,10 @@ three/build/three.module.js:
     });
     return hand && hand.hold && hand.hold.prop;
   }
-  function tube(slot, on, rings, sides, options) {
+  function tube(slot, on2, rings, sides, options) {
     var o = options || {}, top = rings[0][0], tall = top - rings[rings.length - 1][0];
     var from = o.from || 0, to = o.to || 1;
-    return sheet(slot, on, rings.map(function(r) {
+    return sheet(slot, on2, rings.map(function(r) {
       var row = [];
       for (var j = 0; j <= sides; j++) {
         var a = j % sides / sides * Math.PI * 2, s = Math.sin(a), c = Math.cos(a), k = o.square || 1;
@@ -24764,7 +24774,7 @@ three/build/three.module.js:
       return row;
     }));
   }
-  function sheet(slot, on, rows, bothSides) {
+  function sheet(slot, on2, rows, bothSides) {
     var points = [], uvs = [];
     function corner2(p) {
       points.push(p[0], p[1], p[2]);
@@ -24784,11 +24794,11 @@ three/build/three.module.js:
         triangle(rows[i][j + 1], rows[i + 1][j], rows[i + 1][j + 1]);
       }
     }
-    return { slot, points, normals: shade(points), uvs: place(uvs, on) };
+    return { slot, points, normals: shade(points), uvs: place(uvs, on2) };
   }
-  function place(uvs, on) {
+  function place(uvs, on2) {
     return uvs.map(function(at, i) {
-      return i % 2 ? 1 - (on[1] + (on[3] - on[1]) * at) / on[4] : (on[0] + (on[2] - on[0]) * at) / on[4];
+      return i % 2 ? 1 - (on2[1] + (on2[3] - on2[1]) * at) / on2[4] : (on2[0] + (on2[2] - on2[0]) * at) / on2[4];
     });
   }
   var SHARP = 0.35;
@@ -25721,12 +25731,12 @@ three/build/three.module.js:
     var busy = hands.all.some(function(other) {
       return other.hold;
     });
-    var on = !hand.hold && (player.sit.phase && player.sit.by > PLAYER_FIGURE.sitHands || busy && walk2 < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14));
-    if (on !== hand.onThigh) {
+    var on2 = !hand.hold && (player.sit.phase && player.sit.by > PLAYER_FIGURE.sitHands || busy && walk2 < 0.4 && hands.crouch > (hand.onThigh ? 0.08 : 0.14));
+    if (on2 !== hand.onThigh) {
       if (!hand.hold) changed(hand);
-      hand.onThigh = on;
+      hand.onThigh = on2;
     }
-    if (on) hand.grip = (hand.grip || new V$4()).copy(thigh2);
+    if (on2) hand.grip = (hand.grip || new V$4()).copy(thigh2);
   }
   function placeHand(hand, swinging, shoulder, chestTurn) {
     hand.shoulder.copy(shoulder);
@@ -26378,7 +26388,7 @@ three/build/three.module.js:
     }, { passive: false });
   }
   function bindCaptured() {
-    function on(type, act) {
+    function on2(type, act) {
       window.addEventListener(type, function(e) {
         if (!view.steering || !inputState.locked) return;
         e.preventDefault();
@@ -26399,11 +26409,11 @@ three/build/three.module.js:
       view.steering = null;
       view.fingers = {};
     });
-    on("mousemove", function(e) {
+    on2("mousemove", function(e) {
       turnBy(e.movementX, e.movementY, 23e-4);
     });
-    on("wheel", wheelZoom);
-    on("pointerdown", function() {
+    on2("wheel", wheelZoom);
+    on2("pointerdown", function() {
       view.part = PARTS[(PARTS.indexOf(view.part) + 1) % PARTS.length];
     });
   }

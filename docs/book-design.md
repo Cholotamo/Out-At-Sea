@@ -72,6 +72,8 @@ its capitals, backspace and keyboard typing (last in v0.38.15).
   stretched. Cells all of one width, 10 by 14 dots and then 7 by 10, were tried first: gaps round every thin letter.
 - **The cell is 8 by 11 dots,** 17 lines to a page (`CELL` in `src/config/pen.js`).
 - **On top of an old scribble nothing moves over:** the cell lies over its middle, and the pen then goes on to the next. So crossing out hits.
+  What is wider than the scribble below it, or than the blank it was put in, may run into the next one, as on paper (2026-12-30). But a
+  place there was not yet is clear of it: after crossing out a thin scribble the pen goes on to after the new ink.
 - **Moving the pen:** one finger swiped over the book. A short swipe is one place, a longer one goes on, and may turn. Along, the places are
   the scribbles, and blanks of 4 dots where there is none, which is how a space is made; on over the ends of lines and the fold. Up and
   down it is a line, to whatever is nearest. It replaced two fingers on the pad. Swipes across the pad, and holding the pad to make

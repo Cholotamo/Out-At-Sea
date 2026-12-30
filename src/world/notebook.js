@@ -10,6 +10,7 @@ import { THREE } from "../lib/three.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import { LINE, PAGE, PAGE_TURN } from "../config/book.js";
 import { NOTEBOOK as N } from "../config/drawers.js";
+import { firstPlace } from "../interaction/scribbleLines.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
@@ -114,10 +115,8 @@ export function buildNotebookModel(g) {
   }
   worldState.notebook = {
     prop: null, left: left, spine: spine, band: band, flat: flat, sheets: sheets,
-    // Ink (interaction/ink.js), changes to it, where the pen is on each pair of pages, what was scribbled there, and whether in draw mode.
-    // Both as { side: 0 left, 1 right, line, x: dots from the page's left }, a scribble with its width `w`.
     pages: new Array(PAGE.count).fill(null), inked: new Array(PAGE.count).fill(0),
-    places: Array.from({ length: PAGE.count / 2 }, function () { return { side: 0, line: 0, x: PAGE.margin }; }),
+    places: Array.from({ length: PAGE.count / 2 }, firstPlace),
     scribbles: Array.from({ length: PAGE.count / 2 }, function () { return []; }), drawing: false,
     spread: 0, reading: false, ready: 0, up: 0, lid: 0, turning: [], shift: { x: 0, y: 0 }
   };

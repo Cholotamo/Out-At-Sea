@@ -18,8 +18,8 @@ import { worldState } from "../state/world.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { dropPage, movePage, reading, shutBook, stopReading, takePage } from "../interaction/reading.js";
-import { canStroke, finishScribble, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, switchMode, writingHold } from "../interaction/writing.js";
-import { onPad } from "../render/writingPad.js";
+import { canStroke, movePen, strokeBegin, strokeEnd, strokeNone, strokeOn, switchMode, writingHold } from "../interaction/writing.js";
+import { overPad } from "../render/writingPad.js";
 import { setHeldDepthTarget } from "../interaction/throw.js";
 import { joyEnd } from "./joystick.js";
 import { requestLock } from "./mouse.js";
@@ -75,10 +75,6 @@ export function onBook(clientX, clientY) {
 }
 /** Beside its pages, or at the edge of the screen where they reach that far. */
 function beside(at) { return Math.abs(at.x) > Math.min(PAGE.w, sceneState.rt.width / 2 - PAGE_TURN.edge); }
-function padHas(x, y) {
-  var p = onPad(x, y);
-  return !!p && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1;
-}
 
 /** Each of these says whether the book took the event. */
 export function bookDown(e) {
@@ -102,7 +98,7 @@ export function bookDown(e) {
   } else if (e.button !== 0) return true;
   var at = onBook(e.clientX, e.clientY);
   if (!turn && !stroke && !slide) {
-    if (beside(at) && !padHas(e.clientX, e.clientY)) {
+    if (beside(at) && !overPad(e.clientX, e.clientY)) {
       turn = { id: e.pointerId, sheet: null, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
     } else if (canStroke(e.clientX, e.clientY, at)) {
       stroke = { id: e.pointerId };
@@ -125,7 +121,6 @@ export function bookMove(e) {
     turn.trail.push({ t: now, x: x });
     while (turn.trail.length > 2 && now - turn.trail[0].t > 90) turn.trail.shift();
     if (!turn.sheet && Math.abs(x - turn.start) >= PAGE_TURN.start) {
-      finishScribble();
       turn.sheet = takePage(x < turn.start ? 1 : -1, turn.start * PAGE_TURN.gain);
       if (!turn.sheet) { turn = null; return true; }   // none that way
     }

@@ -263,10 +263,7 @@ function buildPen() {
       pushHalf: { x: P.l / 2, y: P.r, z: P.r }
     }));
   worldState.pen = { prop: prop, up: 0, side: 1, point: new THREE.Vector3(),
-    // Writing: `tip` where its point is on the open book, null at rest in the cell; `trail` the lines on the writing pad;
-    // `scribble` its dots, on the open book, until it is done; `wish` how far along the line the pen would be, going up and down;
-    // `due` when the scribble is done; `rev` goes up with anything seen of it (interaction/writing.js).
-    rev: 1, tip: null, stroke: null, trail: [], scribble: [], wish: null, due: 0, spread: 0, drawn: 0, noise: 0 };
+    rev: 1, tip: null, stroke: null, trail: [], scribble: [], due: 0, spread: 0, drawn: 0, noise: 0 };
 }
 
 // A smooth cushion: thick in the middle, pinched to a seam, corners drawn out.
