@@ -64,7 +64,7 @@ import {
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
-import { deckHalfWidth, deckHalfWidthWorld, STERN_TOP, STERN_WALL } from "../world/hull.js";
+import { deckHalfWidth, STERN_TOP, STERN_WALL } from "../world/hull.js";
 import { allInteractables } from "../world/interactables.js";
 import { playerFeetWorld, playerFeetY } from "../player/silhouette.js";
 import { initFigure, knockFigure, resetFigure, stepFigure } from "./figure/index.js";
@@ -83,13 +83,13 @@ import {
   stepBoatBuoyancy,
   updateBoatRenderPose
 } from "./boatPhysics.js";
-import { waveHeight, waveVerticalVel } from "./waves.js";
 import { applyJointForces, jointAngle, jointOmega, slides } from "./jointForces.js";
 import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
-import { putOut, stepFire } from "./fire.js";
+import { stepFire } from "./fire.js";
+import { floatProp, lostAtSea, measure } from "./floating.js";
 import { stepPour } from "./pour.js";
 import { stepScoops } from "./scoop.js";
 import { lidWentOverboard } from "./kettleLid.js";
@@ -110,7 +110,6 @@ import {
 import {
   notifyJointSlam,
   notifyPropImpact,
-  notifyWaterSplash,
   resetPropImpactCooldown,
   setImpactSettleGrace
 } from "../audio/impacts.js";
@@ -475,6 +474,7 @@ function setupPhysics() {
       isHeld: false
     };
     snapshotProp(prop, true);
+    measure(prop);
   });
 
   // Constrained interactables: dynamic body jointed directly onto the moving
@@ -574,77 +574,12 @@ export function syncPropMeshes() {
 }
 
 
-function applyWaterForces(prop) {
-  prop.waterForceActive = false;
-  if (!prop.body || !prop.buoyancy || prop.pocketedSide ||
-      pocketHas(prop) || holdForProp(prop)) {
-    prop.inWater = false;
-    prop.overboardTimer = 0;
-    return;
-  }
-  var t = prop.body.translation();
-  var tLocal = boatWorldToLocalPoint(t);
-  var insideHullXZ = tLocal.z >= -10.5 && tLocal.z <= 11.1 &&
-    Math.abs(tLocal.x) <= deckHalfWidthWorld(tLocal.z) + 0.15;
-  // Below every floor aboard, it has drifted under the hull.
-  var overboard = !insideHullXZ || tLocal.y < 0.8;
-  if (!overboard) {
-    prop.inWater = false;
-    prop.overboardTimer = 0;
-    return;
-  }
-  if (!prop.bodyPushContact) resetForces(prop, true);
-  partsOf(prop).forEach(function (part) {
-    applyPartWaterForces(prop, part.body, prop.mass / partsOf(prop).length);
-  });
-  // Something in several parts does not vanish from a hand that has hold of another one.
-  if (heldAsWhole(prop)) prop.overboardTimer = 0;
-  else if (prop.inWater) prop.overboardTimer += PHYS_DT;
-  if (prop.inWater && prop === worldState.lantern.prop) putOut(worldState.lantern);
-}
 function resetForces(prop, wake) {
   partsOf(prop).forEach(function (part) {
     part.body.resetForces(wake);
     part.body.resetTorques(wake);
   });
 }
-function applyPartWaterForces(prop, body, m) {
-  var b = prop.buoyancy, t = body.translation();
-  var wasInWater = prop.inWater;
-  var waterY = waveHeight(t.x, t.z, boatState.waveTime);
-  var sub = waterY - (t.y - (b.draftOffset || 0));
-  if (sub > -0.05 || prop.inWater) {
-    prop.inWater = true;
-    if (!wasInWater) {
-      var tLocal = boatWorldToLocalPoint(t);
-      var wLv = body.linvel();
-      var entrySpeed = Math.abs(wLv.y) + 0.35 * Math.hypot(wLv.x, wLv.z);
-      notifyWaterSplash(prop, entrySpeed, tLocal.x, tLocal.z);
-    }
-    if (sub > 0) {
-      var lv = body.linvel();
-      var av = body.angvel();
-      var waterVy = waveVerticalVel(t.x, t.z, boatState.waveTime);
-      var fBuoy;
-      if (b.floats) {
-        fBuoy = Math.min(m * 9.81 * 2.5, m * 9.81 * (sub / (b.eqDraft || 0.15)));
-      } else {
-        fBuoy = m * 9.81 * (b.sinkBuoyancyFrac || 0.55);
-      }
-      var fx = -b.linDrag * m * lv.x;
-      var fy = fBuoy + b.linDrag * m * (waterVy - lv.y);
-      var fz = -b.linDrag * m * lv.z;
-      body.addForce({ x: fx, y: fy, z: fz }, true);
-      body.addTorque({
-        x: -b.angDrag * m * av.x,
-        y: -b.angDrag * m * av.y,
-        z: -b.angDrag * m * av.z
-      }, true);
-      prop.waterForceActive = true;
-    }
-  }
-}
-
 /** Back to where it starts, on the moving boat, with all the rest of it. */
 export function respawnProp(prop) {
   resetFigure(prop);
@@ -692,9 +627,8 @@ function respawnOne(prop) {
   prop.releaseGrace = false;
   prop.sleepTimer = 0;
   prop.impactKnockCooldown = 0;
-  prop.overboardTimer = 0;
+  prop.overboardTimer = prop.sunkTimer = 0;
   prop.inWater = false;
-  prop.waterForceActive = false;
   boatState.propPrevDeckVy.delete(prop);
   if (prop.audioMotion) {
     prop.audioMotion.contactActive = false;
@@ -958,7 +892,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
       // that lean honest.
       worldState.props.forEach(function (prop) {
         applyPropBodyPush(prop, subPlayerX, subPlayerZ);
-        applyWaterForces(prop);
+        floatProp(prop);
         if (pocketHas(prop) || !prop.body) {
           prop.hasPreVel = false;
           return;
@@ -1125,10 +1059,10 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
           item.body.resetTorques(false);
         }
       });
-      // Body-push and water forces are per-substep only: clear them so
+      // Body-push forces are per-substep only: clear them so
       // contact ending never leaves a ghost force on the prop.
       worldState.props.forEach(function (prop) {
-        if ((prop.bodyPushContact || prop.waterForceActive || magnetReach(prop) || seatMoved(prop)) && prop.body) {
+        if ((prop.bodyPushContact || magnetReach(prop) || seatMoved(prop)) && prop.body) {
           resetForces(prop, false);
         }
         if (prop.pocketRestoreGuardUntil) {
@@ -1195,7 +1129,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
     var body = prop.body, t = body.translation();
     if (!isFinite(t.x + t.y + t.z) || t.y < -15 ||
         Math.hypot(t.x, t.z) > 45 ||
-        (prop.inWater && prop.buoyancy && prop.overboardTimer >= prop.buoyancy.respawnDelay)) {
+        lostAtSea(prop)) {
       respawnProp(prop);   // lost overboard: back on moving deck
       return;
     }

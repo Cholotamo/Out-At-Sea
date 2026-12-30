@@ -124,7 +124,7 @@ async function run() {
       let afloat = 0, low = 9;
       step(200, () => { if (pillow.inWater) { afloat++; low = Math.min(low, pillow.body.translation().y); } });
       out.sea = { afloat, low, y: pillow.body.translation().y };
-      step(300);
+      step(900);
       const b = pillow.body.translation();
       out.back = { x: b.x - a1.x, y: b.y - a1.y, z: b.z - a1.z, bend: Math.max(...bends()) };
       return out;

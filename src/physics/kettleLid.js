@@ -51,8 +51,8 @@ function comesOff(kettle, up) {
   var spin = new THREE.Vector3().crossVectors(up, side).multiplyScalar(5).add(w);
   setMotion(lid, go, spin);
   snapshotProp(lid, true);
-  lid.sleepTimer = lid.overboardTimer = 0;
-  lid.inWater = lid.waterForceActive = false;
+  lid.sleepTimer = lid.overboardTimer = lid.sunkTimer = 0;
+  lid.inWater = false;
   worldState.props.push(lid);
 }
 

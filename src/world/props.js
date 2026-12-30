@@ -1,7 +1,7 @@
 /**
  * @module world/props
  * Dynamic physics props (bucket, crate, wrench, cabin chair, mug, can, pillow, lantern, notebook, pen, lighter, oil bottle, compass) with visual meshes, grab
- * metadata, collision footprints, calm-sea/rolling friction, buoyancy metadata,
+ * metadata, collision footprints, calm-sea/rolling friction, what they are made of,
  * and spawn poses. The kettle is `world/kettle.js`.
  */
 
@@ -19,6 +19,7 @@ import { dialTexture } from "../render/textures.js";
 import { buildStream } from "../render/oilStream.js";
 import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
+import { MATERIALS } from "../config/floating.js";
 import { MAGNETS } from "../config/magnets.js";
 import { sceneState } from "../state/scene.js";
 import { VESSELS } from "../config/vessels.js";
@@ -31,6 +32,7 @@ import { buildNotebookModel } from "./notebook.js";
 import { box, mergeGeos, part } from "./buildHelpers.js";
 
 export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
+  if (!MATERIALS[tuning.material]) throw new Error("Out-At-Sea: what is the " + name + " made of? Give it a `material` of src/config/floating.js: it decides whether it floats.");
   group.position.copy(spawn);
   group.rotation.y = spawnYaw;
   sceneState.scene.add(group);
@@ -106,10 +108,9 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     pushTier: tuning.pushTier || null,
     impactKnockCooldown: 0,
     bodyPushContact: false,
-    buoyancy: tuning.buoyancy || null,
-    overboardTimer: 0,
+    dryMass: mass,
+    overboardTimer: 0, sunkTimer: 0,
     inWater: false,
-    waterForceActive: false,
     prevPos: spawn.clone(), currPos: spawn.clone(),
     prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
     currQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
@@ -133,8 +134,7 @@ export function smallTinTuning(size, extra) {
     rollRadius: size.r,
     pushHalf: { x: size.r, y: size.h / 2, z: size.r },
     pushMu: 0.4, pushGain: 8, pushMaxForce: 25,
-    pushSpeedFactor: 0.88, pushHeight: 0.05,
-    buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 }
+    pushSpeedFactor: 0.88, pushHeight: 0.05
   }, extra);
 }
 function buildMug() {
@@ -166,6 +166,7 @@ function buildMug() {
   addVessel(registerProp("mug", g, new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z), MUG_SPAWN.yaw, M.mass,
     [enamelMat, rimMat, insideMat],
     smallTinTuning(M, {
+      material: "steel",
       // Held by the handle and kept level, whatever was tapped; pulled right in it is at the mouth.
       holdClass: "gripped-tool", gravityComp: 0.92,
       minDepth: 0.2, heldUp: { from: 0.37, slack: 0.02, below: 0.08, as: 0.6, mouth: { r: M.r, y: h } },
@@ -208,6 +209,7 @@ function buildCan() {
   registerProp("can", g, new THREE.Vector3(CAN_SPAWN.x, CAN_SPAWN.y, CAN_SPAWN.z), CAN_SPAWN.yaw, C.mass,
     [tinMat, labelMat, stripeMat],
     smallTinTuning(C, {
+      material: "food in a tin",
       gravityComp: 0.35, heldAngDamp: 5,   // so short a swing would jingle on for seconds
       colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
     })).restAngDamp = 0.3;   // settles after a good roll
@@ -236,7 +238,7 @@ function buildNotebook() {
     colliderFriction: 0.5, colliderRestitution: 0.05,
     pushHalf: { x: N.d / 2, y: N.h / 2, z: N.w / 2 },
     pushMu: 0.5, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.88, pushHeight: 0.02,
-    buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.01, eqDraft: 0.02, linDrag: 3.8, angDrag: 4.2 }
+    material: "paper"
   });
 }
 
@@ -257,6 +259,7 @@ function buildPen() {
   var prop = registerProp("pen", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
     at.y + DRAWER_FLOOR + P.r + 0.001, at.z + S.z), S.yaw, P.mass, [bodyMat, brassMat],
     smallTinTuning({ r: P.r, h: P.l }, {
+      material: "steel and resin",
       // Taken by the middle; its point ahead and down.
       holdClass: "gripped-tool", gravityComp: 1, startsIn: S.drawer, pitch: 1.7, loudness: 0.35,
       torqueMul: 0.006, heldAngDamp: 6, boundRadius: 0.07, rollRadius: 0,
@@ -320,7 +323,7 @@ function buildPillow() {
     colliderFriction: 0.7, colliderRestitution: 0,
     pushHalf: { x: P.length / 2 - 0.02, y: 0.055, z: P.width / 2 - 0.02 },
     pushMu: 0.7, pushGain: 8, pushMaxForce: 30, pushSpeedFactor: 0.8, pushHeight: 0.05,
-    buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.03, eqDraft: 0.07, linDrag: 4.0, angDrag: 0.05 }
+    material: "feathers"
   });
   pillow.restAngDamp = 1;
   attachSkin(pillow, skin);
@@ -355,6 +358,7 @@ function buildLighter() {
   var lighter = registerProp("lighter", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
     at.y + DRAWER_FLOOR + K.t / 2 + 0.001, at.z + S.z), S.yaw, K.mass, [steelMat, lidMat],
     smallTinTuning({ r: K.w / 2, h: K.h }, {
+      material: "steel",
       // Taken by the middle and kept upright, whatever was tapped.
       holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer, pitch: 1.12, loudness: 0.7,
       torqueMul: 0.01, heldAngDamp: 6, boundRadius: 0.05, rollRadius: 0,
@@ -404,6 +408,7 @@ function buildCompass() {
   var compass = registerProp("compass", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
     at.y + DRAWER_FLOOR + half + 0.001, at.z + S.z), S.yaw, C.mass, [brassMat, lidMat],
     smallTinTuning(C, {
+      material: "brass",
       // Taken by the middle and kept level, whatever was tapped, and up before the eyes close in.
       holdClass: "gripped-tool", gravityComp: 1, startsIn: S.drawer, pitch: 1.35, loudness: 0.7,
       minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.04, as: 0.6 },
@@ -442,6 +447,7 @@ function buildOilBottle() {
   var bottle = registerProp("oil bottle", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
     at.y + DRAWER_FLOOR + B.r + 0.001, at.z + S.z), 0, B.mass, [glassMat, labelMat, bandMat],
     smallTinTuning(B, {
+      material: "oil in glass",
       // Taken by the middle and kept upright, whatever was tapped.
       sound: "glass", holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer,
       torqueMul: 0.03, heldAngDamp: 6, colliderFriction: 0.35, colliderRestitution: 0.1,
@@ -520,7 +526,7 @@ function buildLantern() {
       colliderFriction: 0.5, colliderRestitution: 0.08, rollRadius: L.baseR,
       pushHalf: { x: L.baseR, y: 0.15, z: L.baseR },
       pushMu: 0.5, pushGain: 8, pushMaxForce: 35, pushSpeedFactor: 0.86, pushHeight: 0.06,
-      buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 0.4 }
+      material: "steel and glass"
     });
   lantern.restAngDamp = 0.5;
   worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true, oil: 1, litFor: 99, glow: 1 };
@@ -586,7 +592,7 @@ export function buildProps() {
         // Low shin contact: slides ahead instead of
         // tipping over its own base every shove.
         pushHeight: 0.16,
-        buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.5, angDrag: 4.0 } }), VESSELS.bucket);
+        material: "steel" }), VESSELS.bucket);
   })();
   (function buildCrate() {
     var g = new THREE.Group();
@@ -640,7 +646,7 @@ export function buildProps() {
         pushHalf: { x: 0.29, y: 0.29, z: 0.29 },
         pushMu: 0.825, pushGain: 7, pushMaxForce: 120,
         pushSpeedFactor: 0.72,
-        buoyancy: { floats: true, respawnDelay: 4.8, draftOffset: 0.05, eqDraft: 0.18, linDrag: 4.0, angDrag: 4.5 } });
+        material: "pine" });
     crate.restAngDamp = 0.1;
   })();
   (function buildWrench() {
@@ -825,7 +831,7 @@ export function buildProps() {
         pushHalf: { x: 0.265, y: 0.03, z: 0.09 },
         pushMu: 0.18, pushGain: 8, pushMaxForce: 35,
         pushSpeedFactor: 0.88, pushHeight: 0.05,
-        buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 } });
+        material: "steel" });
   })();
   (function buildChair() {
     // Dragged across the floor upright, lifted by raising the hand quickly or above eye level.
@@ -885,7 +891,7 @@ export function buildProps() {
         pushHalf: { x: C.width / 2, y: half, z: C.depth / 2 },
         pushMu: 0.35, pushGain: 8, pushMaxForce: 90,
         pushSpeedFactor: 0.7, pushHeight: 0.2,
-        buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.06, eqDraft: 0.24, linDrag: 3.8, angDrag: 4.2 } });
+        material: "oak" });
   })();
   buildMug();
   buildCan();

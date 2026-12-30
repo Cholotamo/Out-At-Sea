@@ -110,7 +110,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Walking, steps, head bob, footing on the tilt | `player/movement.js`, `config/boat.js` (`STRIDE_*`), `config/cabin.js` (`STAIR_*`), `config/sea.js` | player-figure |
 | Pushing things and doors with the body, knockback | `physics/bodyPush.js`, `player/movement.js`, `config/interaction.js` | |
 | The boat afloat, waves, mooring | `physics/boatPhysics.js`, `physics/waves.js`, `config/sea.js` | |
-| Things overboard and back | `physics/world.js`, `world/props.js` | |
+| Floating, sinking, things overboard and back | `config/floating.js`, `physics/floating.js`, `physics/world.js` | floating |
 | Touch gestures | `input/touchGestures.js`, `input/pointerEvents.js` | |
 | Joystick; touches whose lift was lost | `input/joystick.js`; `input/touchRecovery.js` | |
 | Start menu, Controls screen | `startFlow.js`, `index.html`, `styles.css` | player-figure |

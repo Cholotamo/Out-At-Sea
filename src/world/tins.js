@@ -32,6 +32,7 @@ function buildTin(T) {
   g.add(lid);
   var S = T.spawn;
   var prop = registerProp(T.name, g, new THREE.Vector3(S.x, S.y, S.z), S.yaw, T.mass, [paint, band], smallTinTuning(T, {
+    material: "powder in a tin",
     // Taken by the middle and kept upright, whatever was tapped.
     holdClass: "gripped-tool", gravityComp: 0.92, pocketable: false, startsClose: true, heldAngDamp: 6, torqueMul: 0.03,
     rollRadius: T.round ? T.r : 0,

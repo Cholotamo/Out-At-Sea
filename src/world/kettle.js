@@ -70,7 +70,7 @@ export function buildKettle() {
     ],
     colliderFriction: 0.7, colliderRestitution: 0.05, rollRadius: K.r,
     pushHalf: { x: K.r, y: half, z: K.r }, pushMu: 0.5, pushGain: 8, pushMaxForce: 40, pushSpeedFactor: 0.85, pushHeight: 0.06,
-    buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 1.5 }
+    material: "iron"
   });
   prop.restAngDamp = 0.3;
   prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
@@ -86,7 +86,7 @@ export function buildKettle() {
     ],
     colliderFriction: 0.4, colliderRestitution: 0.12, rollRadius: L.r,
     pushHalf: { x: L.r, y: L.h, z: L.r }, pushMu: 0.4, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.9, pushHeight: 0.03,
-    buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 }
+    material: "iron"
   });
   worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,

@@ -57,6 +57,8 @@ import { emptyNotebook, hasInk } from "./interaction/ink.js";
 import { handAim, handDrift, handPlace } from "./interaction/handPlace.js";
 import { updateHandDepth } from "./physics/handPhysics.js";
 import { respawnProp, stepPhysics, syncPropMeshes } from "./physics/world.js";
+import { hollowLitres, solidLitres } from "./physics/floating.js";
+import { MATERIALS } from "./config/floating.js";
 import {
   activeHeld,
   freeHandSide,
@@ -206,6 +208,7 @@ export function installTestHook() {
       colliders: worldState.colliders,
       sceneState: sceneState,
       respawnProp: respawnProp,
+      floating: { solidLitres: solidLitres, hollowLitres: hollowLitres, materials: MATERIALS },
       renderShadowMap: renderShadowMap,
       heldPoint: heldPoint, drawAsHeld: drawAsHeld,
       bodyView: bodyView,

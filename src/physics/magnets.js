@@ -136,7 +136,7 @@ function applyMagnet(m) {
     .addScaledVector(new THREE.Vector3(av.x, av.y, av.z), -pull.turn * 0.4)
     .clampLength(0, pull.turn).multiplyScalar(fade);
   // Forces persist in Rapier; the hand or a body push has already cleared them.
-  if (!held && !prop.bodyPushContact && !prop.waterForceActive) {
+  if (!held && !prop.bodyPushContact) {
     body.resetForces(true);
     body.resetTorques(true);
   }

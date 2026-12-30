@@ -70,8 +70,7 @@ export function buildFigure() {
       pushMaxForce: limb.torso ? FIGURE_TORSO_PUSH_FORCE : FIGURE_LIMB_SCOOT_FORCE,
       scootForce: FIGURE_LIMB_SCOOT_FORCE,
       payloadGain: 1,   // leans the boat as much as the player does
-      buoyancy: { floats: true, respawnDelay: limb.torso ? FIGURE_RESPAWN_DELAY : Infinity, draftOffset: 0.03,
-        eqDraft: 0.13, linDrag: 2.5, angDrag: 0.05 }
+      material: "body", lostAfter: limb.torso ? FIGURE_RESPAWN_DELAY : Infinity
     });
     [prop.spawnQuat, prop.prevQuat, prop.currQuat, g.quaternion].forEach(function (q) {
       q.copy(lie).multiply(stand);

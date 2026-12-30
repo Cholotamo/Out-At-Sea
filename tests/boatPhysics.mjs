@@ -6,7 +6,7 @@
  *  T4: Sea-legs footing deadzone, downhill drift, and uphill/downhill speed bias
  *  T5: Wet-deck prop response (tipped bucket rolls) & hinged cabin door latch/open-catch/free-swing
  *  T6: Held-item grip stability through waves & throws inheriting boat velocity
- *  T7: Overboard material split (crate/bucket float ~4.5-4.8s, wrench sinks ~2s)
+ *  T7: Overboard material split (crate/bucket float 15 s, wrench sinks ~2s)
  *  T8: prefers-reduced-motion calm sea & stationary boat
  *  T9: Unified boatRoot hierarchy and boat-local fore-hatch cutout occlusion
  */
@@ -296,7 +296,7 @@ async function run() {
       const throwNegVx = bucket.body.linvel().x;
       out.t6 = { stayedHeld, throwPosVx, throwNegVx, throwVelDiff: throwPosVx - throwNegVx };
 
-      // ---- T7: Overboard material split (crate/bucket float ~4.5-4.8s, wrench sinks ~2s) ----
+      // ---- T7: Overboard material split (crate/bucket float 15 s, wrench sinks ~2s) ----
       clearHolds();
       t.setSeaCalm(false);
       t.setBoatPose(null);
@@ -313,7 +313,7 @@ async function run() {
       dropOverboard(wrench, 12.0, 2.5);
       let crateMinRelWaveAt2s = null, bucketMinRelWaveAt2s = null, wrenchRelWaveAt1_5s = null;
       let crateRespawnT = null, bucketRespawnT = null, wrenchRespawnT = null;
-      stepFrames(7 * 60, (i) => {
+      stepFrames(17 * 60, (i) => {
         const sec = (i + 1) / 60;
         const cPos = crate.body.translation();
         const bPos = bucket.body.translation();
@@ -426,8 +426,8 @@ async function run() {
     assert.ok(results.t7.crateRelWaveAt2s > -0.35 && results.t7.crateRelWaveAt2s < 0.45, `T7: crate should float near waveHeight at 2s, got rel=${results.t7.crateRelWaveAt2s?.toFixed(3)}m`);
     assert.ok(results.t7.bucketRelWaveAt2s > -0.35 && results.t7.bucketRelWaveAt2s < 0.45, `T7: bucket should float near waveHeight at 2s, got rel=${results.t7.bucketRelWaveAt2s?.toFixed(3)}m`);
     assert.ok(results.t7.wrenchRelWaveAt1_5s < -0.5, `T7: wrench should sink below waves by 1.5s, got rel=${results.t7.wrenchRelWaveAt1_5s?.toFixed(3)}m`);
-    assert.ok(results.t7.crateRespawnT >= 4.0 && results.t7.crateRespawnT <= 6.2, `T7: crate respawn time ${results.t7.crateRespawnT}s outside [4.0, 6.2]`);
-    assert.ok(results.t7.bucketRespawnT >= 4.0 && results.t7.bucketRespawnT <= 6.0, `T7: bucket respawn time ${results.t7.bucketRespawnT}s outside [4.0, 6.0]`);
+    assert.ok(results.t7.crateRespawnT >= 14.5 && results.t7.crateRespawnT <= 16.5, `T7: crate respawn time ${results.t7.crateRespawnT}s outside [14.5, 16.5]`);
+    assert.ok(results.t7.bucketRespawnT >= 14.5 && results.t7.bucketRespawnT <= 16.5, `T7: bucket respawn time ${results.t7.bucketRespawnT}s outside [14.5, 16.5]`);
     assert.ok(results.t7.wrenchRespawnT >= 1.7 && results.t7.wrenchRespawnT <= 3.2, `T7: wrench respawn time ${results.t7.wrenchRespawnT}s outside [1.7, 3.2]`);
     console.log(`[PASS] T7 overboard buoyancy (crate=${results.t7.crateRespawnT?.toFixed(2)}s rel=${results.t7.crateRelWaveAt2s?.toFixed(2)}m, bucket=${results.t7.bucketRespawnT?.toFixed(2)}s rel=${results.t7.bucketRelWaveAt2s?.toFixed(2)}m, wrench=${results.t7.wrenchRespawnT?.toFixed(2)}s rel=${results.t7.wrenchRelWaveAt1_5s?.toFixed(2)}m)`);
 
