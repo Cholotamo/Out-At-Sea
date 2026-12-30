@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.42.0</div>
+      <div class="version" id="version">v0.42.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6706,10 +6706,10 @@ three/build/three.module.js:
   var VALVE_RATE_MAX = 1.2;
   var BURNER_GAIN = 0.8;
   var BURNER_RATE_LOW = 0.92;
-  var TAP_GAIN = 0.3;
-  var FILL_GAIN = 0.5;
+  var TAP_GAIN = 0.17;
+  var FILL_GAIN = 0.28;
   var FILL_RATE = [0.85, 1.35];
-  var KETTLE_POUR_GAIN = 0.4;
+  var KETTLE_POUR_GAIN = 0.14;
   var BOIL_GAIN = 0.5;
   var WHISTLE_GAIN = 0.34;
   var WHISTLE_RATE = 0.8;
@@ -23833,13 +23833,13 @@ three/build/three.module.js:
     drain.rotation.x = -Math.PI / 2;
   }
   function buildLever() {
-    var L = LEVER, g2 = new THREE.Group(), brass = std(11569733), knob = std(15327954);
+    var L = LEVER, g2 = new THREE.Group(), brass = std(11569733);
     part(g2, mergeGeos([
       [new THREE.CylinderGeometry(0.016, 0.016, 0.034, 8), new THREE.Matrix4().makeRotationX(Math.PI / 2)],
       at(new THREE.BoxGeometry(0.013, L.arm, 0.018), 0, L.arm / 2, 0)
     ]), brass, 0, 0, 0);
-    part(g2, flatGeo(new THREE.SphereGeometry(0.019, 8, 6)), knob, 0, L.arm, 0);
-    part(g2, new THREE.BoxGeometry(0.05, L.arm + 0.05, 0.055), knob, 0, L.arm / 2 + 0.01, 0).visible = false;
+    part(g2, flatGeo(new THREE.SphereGeometry(0.019, 8, 6)), brass, 0, L.arm, 0);
+    part(g2, new THREE.BoxGeometry(0.05, L.arm + 0.05, 0.055), brass, 0, L.arm / 2 + 0.01, 0).visible = false;
     return defineConstrained("tap lever", "lever", g2, {
       mass: L.mass,
       axis: new THREE.Vector3(0, 0, -1),
@@ -23866,7 +23866,7 @@ three/build/three.module.js:
         throwForce: 20,
         throwEdge: L.arm
       },
-      cueMats: [brass, knob],
+      cueMats: [brass],
       restAngDamp: 0,
       heldAngDamp: 0
     });

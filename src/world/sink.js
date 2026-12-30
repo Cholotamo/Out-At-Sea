@@ -42,12 +42,12 @@ function buildTap() {
 }
 
 function buildLever() {
-  var L = LEVER, g = new THREE.Group(), brass = std(0xb08a45), knob = std(0xe9e2d2);
+  var L = LEVER, g = new THREE.Group(), brass = std(0xb08a45);
   part(g, mergeGeos([[new THREE.CylinderGeometry(0.016, 0.016, 0.034, 8), new THREE.Matrix4().makeRotationX(Math.PI / 2)],
     at(new THREE.BoxGeometry(0.013, L.arm, 0.018), 0, L.arm / 2, 0)]), brass, 0, 0, 0);
-  part(g, flatGeo(new THREE.SphereGeometry(0.019, 8, 6)), knob, 0, L.arm, 0);
+  part(g, flatGeo(new THREE.SphereGeometry(0.019, 8, 6)), brass, 0, L.arm, 0);
   // Unseen, but a finger beside so thin a thing still means it.
-  part(g, new THREE.BoxGeometry(0.05, L.arm + 0.05, 0.055), knob, 0, L.arm / 2 + 0.01, 0).visible = false;
+  part(g, new THREE.BoxGeometry(0.05, L.arm + 0.05, 0.055), brass, 0, L.arm / 2 + 0.01, 0).visible = false;
   return defineConstrained("tap lever", "lever", g, {
     mass: L.mass,
     axis: new THREE.Vector3(0, 0, -1),        // over towards the cabin
@@ -62,7 +62,7 @@ function buildLever() {
     tuning: { handForceMul: 1, torqueMul: 0.2, gravityComp: 0, walkLoad: 0, takenInPlace: true,
       grabAt: new THREE.Vector3(0, L.arm, 0),
       releaseLinCap: 11.5, releaseAngCap: 12, throwForce: 20, throwEdge: L.arm },
-    cueMats: [brass, knob],
+    cueMats: [brass],
     restAngDamp: 0, heldAngDamp: 0
   });
 }

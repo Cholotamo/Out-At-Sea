@@ -336,10 +336,10 @@ export var VALVE_RATE_MAX = 1.2;
 export var BURNER_GAIN = 0.8;                // on high; low, by its brightness
 export var BURNER_RATE_LOW = 0.92;
 // Tap and kettle, all between -21 and -25 dB as cut.
-export var TAP_GAIN = 0.3;
-export var FILL_GAIN = 0.5;
+export var TAP_GAIN = 0.17;
+export var FILL_GAIN = 0.28;
 export var FILL_RATE = [0.85, 1.35];         // empty, full
-export var KETTLE_POUR_GAIN = 0.4;
+export var KETTLE_POUR_GAIN = 0.14;
 export var BOIL_GAIN = 0.5;
 export var WHISTLE_GAIN = 0.34;
 export var WHISTLE_RATE = 0.8;               // as it starts, and as it dies away

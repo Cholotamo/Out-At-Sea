@@ -40,7 +40,7 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 - A small metal sink in the new counter, draining overboard: it never fills. A kettle or mug stands in it under the tap. It sits in
   the middle of the counter, with free top on both sides: towards the stove, and forward for the mug and tins.
-- An on/off lever beside the tap, up for off and pulled forward for on. Like a switch it tips over to whichever end is nearer, and stays there.
+- An on/off lever beside the tap, up for off and pulled forward for on, all brass (a white knob was turned down). Like a switch it tips over to whichever end is nearer, and stays there.
   No foot pump, no hand pump (both turned down). The tank never runs dry.
 
 ## Kettle
