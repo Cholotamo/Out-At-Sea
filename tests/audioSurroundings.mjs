@@ -460,8 +460,8 @@ async function runAudioSuite(browser, url, { allowOrigin = null, disallowAllNetw
   await quiet(page);
 
   // --- Drag beds: steady level in 50 ms blocks all the way round the loop (no pulse, no gaps) ---
-  const beds = await page.evaluate(() => ['wood', 'metal', 'small'].map((name) => {
-    const buf = window.__littleTugTest.getAudioBuffer(`cont_drag_${name}_bed`);
+  const beds = await page.evaluate(() => ['drag_wood', 'drag_metal', 'drag_small', 'write'].map((name) => {
+    const buf = window.__littleTugTest.getAudioBuffer(name === 'write' ? 'cont_write' : `cont_${name}_bed`);
     if (!buf) return { name, missing: true };
     const d = buf.getChannelData(0);
     const n = Math.round(buf.sampleRate * 0.05);

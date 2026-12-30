@@ -4,8 +4,8 @@
  * book, and nothing else listens. One finger, or the mouse, swiped from beside the book
  * turns a page: left the next one, right the one before. Two fingers push it shut or pull it on into the pocket; the gesture
  * that opened it can do only the first, however far it goes on. So can the wheel.
- * With the pen in the other hand (interaction/writing.js) one finger scribbles in the writing pad, and two
- * dragged there move the pen; in draw mode it draws on the page. Two fingers tapped twice switch between them.
+ * With the pen in the other hand (interaction/writing.js) one finger scribbles in the writing pad, and
+ * swiped over the book it moves the pen; in draw mode it draws there. Two fingers tapped twice switch between them.
  */
 
 import { PINCH_K } from "../config/interaction.js";
@@ -25,9 +25,10 @@ import { joyEnd } from "./joystick.js";
 import { requestLock } from "./mouse.js";
 import { dropPairTapCandidate, newTwoTouch } from "./touchGestures.js";
 
-var pair = null;        // the two fingers: { a, b, opened, mode, from, near, t, pad: begun on the writing pad, along: which way it drags }
+var pair = null;        // the two fingers: { a, b, opened, mode, from, near, t }
 var turn = null;        // the finger that began beside the book: { id, sheet: null until it has a direction, start, trail: [{ t, x }] }
 var stroke = null;      // the pointer that draws
+var slide = null;       // the pointer that moves the pen: { id, x, y: where it last did, steps }
 var pairTapAt = 0;      // when two fingers last tapped
 var wheel = { last: 0, out: 0, stopped: false };
 var hadLock = false;
@@ -37,7 +38,7 @@ export function giveScreenToBook() {
   var two = inputState.twoTouch;
   pair = two ? { a: two.a, b: two.b, opened: true, mode: null } : null;
   if (pair && bothDown()) pair.near = apart(); else pair = null;
-  turn = stroke = null;
+  turn = stroke = slide = null;
   pairTapAt = 0;
   inputState.twoTouch = null;
   dropPairTapCandidate();
@@ -51,7 +52,7 @@ export function giveScreenToBook() {
   if (hadLock && document.exitPointerLock) document.exitPointerLock();
 }
 export function giveScreenBack() {
-  pair = turn = stroke = null;
+  pair = turn = stroke = slide = null;
   document.body.classList.remove("reading");
   if (hadLock) requestLock();
   hadLock = false;
@@ -89,25 +90,24 @@ export function bookDown(e) {
     var ids = Object.keys(inputState.touchPointers);
     if (ids.length > 1) {
       letGo(true);   // two fingers never turn a page, and never draw
-      stroke = null;
+      stroke = slide = null;
       strokeNone();
       if (ids.length === 2) {
         pair = { a: ids[0], b: ids[1], opened: false, mode: null, t: performance.now() };
         pair.near = pair.start = apart();
         pair.from = middle();
-        pair.pad = padHas(pair.from.x, pair.from.y);
       }
       return true;
     }
   } else if (e.button !== 0) return true;
   var at = onBook(e.clientX, e.clientY);
-  if (!turn && !stroke) {
+  if (!turn && !stroke && !slide) {
     if (beside(at) && !padHas(e.clientX, e.clientY)) {
       turn = { id: e.pointerId, sheet: null, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
     } else if (canStroke(e.clientX, e.clientY, at)) {
       stroke = { id: e.pointerId };
       strokeBegin(e.clientX, e.clientY, at);
-    }
+    } else if (writingHold()) slide = { id: e.pointerId, x: e.clientX, y: e.clientY, steps: 0 };
   }
   try { sceneState.stage.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
   return true;
@@ -130,7 +130,8 @@ export function bookMove(e) {
       if (!turn.sheet) { turn = null; return true; }   // none that way
     }
     if (turn.sheet) movePage(turn.sheet, x * PAGE_TURN.gain);
-  } else if (stroke && e.pointerId === stroke.id) {
+  } else if (slide && e.pointerId === slide.id) slidePen(e.clientX, e.clientY);
+  else if (stroke && e.pointerId === stroke.id) {
     var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (all.length ? all : [e]).forEach(function (c) { strokeOn(c.clientX, c.clientY, onBook(c.clientX, c.clientY)); });
   }
@@ -141,6 +142,7 @@ export function bookUp(e, cancelled) {
   delete inputState.touchPointers[e.pointerId];
   if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) endPair(cancelled);
   if (turn && e.pointerId === turn.id) letGo(cancelled);
+  if (slide && e.pointerId === slide.id) slide = null;
   if (stroke && e.pointerId === stroke.id) {
     stroke = null;
     if (cancelled) strokeNone(); else strokeEnd();
@@ -167,19 +169,22 @@ function movePair() {
     return;
   }
   var m = middle();
-  if (pair.mode === "drag") slidePen(m);
   if (pair.mode) return;
   var moved = Math.hypot(m.x - pair.from.x, m.y - pair.from.y), wider = now - pair.start;
-  if (moved > BOOK_PINCH.drag && moved > Math.abs(wider) * 0.7) { pair.mode = "drag"; pair.along = Math.abs(m.x - pair.from.x) > Math.abs(m.y - pair.from.y); }
+  if (moved > BOOK_PINCH.drag && moved > Math.abs(wider) * 0.7) pair.mode = "drag";
   else if (wider < -BOOK_PINCH.shut) shutBook();
   else if (wider > BOOK_PINCH.pocket) pullOn(wider);
 }
-/** Dragged on the writing pad: `pair.from` goes with it, a cell or a line at a time, one way only. */
-function slidePen(m) {
-  if (!pair.pad || !writingHold()) return;
-  var key = pair.along ? "x" : "y", px = pair.along ? WRITING.alongPx : WRITING.linePx, by = Math.trunc((m[key] - pair.from[key]) / px);
-  pair.from[key] += by * px;
-  if (by) movePen(pair.along ? by : 0, pair.along ? 0 : by);
+/** Swiped over the book: a short swipe is one step, a longer one goes on, and may change direction. */
+function slidePen(x, y) {
+  for (;;) {
+    var dx = x - slide.x, dy = y - slide.y, along = Math.abs(dx) > Math.abs(dy), by = along ? dx : dy;
+    var px = slide.steps === 0 ? WRITING.first : slide.steps === 1 ? WRITING.second : along ? WRITING.along : WRITING.line;
+    if (Math.abs(by) < px) return;
+    if (along) { slide.x += Math.sign(by) * px; slide.y = y; } else { slide.y += Math.sign(by) * px; slide.x = x; }
+    slide.steps++;
+    movePen(along ? Math.sign(by) : 0, along ? 0 : Math.sign(by));
+  }
 }
 function endPair(cancelled) {
   var now = performance.now(), tapped = !cancelled && !pair.opened && !pair.mode && now - pair.t < WRITING.tapMs;

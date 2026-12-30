@@ -9,7 +9,7 @@
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
  *   - `glass_rolling.mp3`         the oil bottle rolling, with soft tinks from `impacts.js`
  *   - `oil_pouring.mp3`           the oil bottle filling the lantern
- *   - `pen_writing.mp3`           the pen on the page
+ *   - `pen_writing.mp3`           the pen on the page: its strokes cut out and made a drag bed too
  *   - `door_hinge_creak.mp3`      cabin door & fore hatch hinges
  *
  * The dragging files are single scrapes, never looped directly: each material's
@@ -44,6 +44,8 @@ import {
   DRAG_GLASS_MUL,
   GLASS_ROLL_TICK_RAD,
   POUR_GAIN,
+  WRITE_BED_RMS,
+  WRITE_CUT,
   WRITE_GAIN,
   ROLL_GLASS_GAIN,
   ROLL_GLASS_RATE_MAX,
@@ -110,7 +112,7 @@ import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { notifyGlassRoll } from "./impacts.js";
-import { buildDragBed } from "./dragBed.js";
+import { buildDragBed, cutScrapes } from "./dragBed.js";
 import {
   bakeSeamlessLoopBuffer,
   computeBoatLocalPan,
@@ -171,7 +173,9 @@ var GROUPS = {
   },
   write: {
     keys: ["cont_write"],
-    urls: [penWritingUrl],
+    scrapeUrls: [penWritingUrl],
+    cut: WRITE_CUT,
+    bedRms: WRITE_BED_RMS,
     trims: [1.0]
   },
   hinge: {
@@ -299,7 +303,9 @@ function loadDragBed(ctx, grp) {
     // The raw scrapes are never played, so only the bed is kept.
     scrapeKeys.forEach(function (k) { delete audioState.buffers[k]; });
     if (!scrapes.every(Boolean)) return null;
-    var bed = buildDragBed(ctx, scrapes, grp.bedRms);
+    if (grp.cut) scrapes = cutScrapes(ctx, scrapes[0], grp.cut.floorDb, grp.cut.grain);
+    if (!scrapes.length) return null;
+    var bed = buildDragBed(ctx, scrapes, grp.bedRms, grp.cut && grp.cut.grain);
     if (bed) audioState.buffers[key] = bed;
     return bed;
   });

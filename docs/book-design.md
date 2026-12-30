@@ -1,7 +1,7 @@
 # Books: reading and writing
 
 Reading agreed and accepted 2026-12-28 (v0.33.0 to v0.34.1). Writing reworked round scribbles in place of recognised
-letters, agreed 2026-12-29 (v0.39.0).
+letters, agreed 2026-12-29 (v0.39.0), with fitted widths and swipes over the book 2026-12-30 (v0.40.0).
 
 The notebook opens before your eyes, its pages turn, and with the pen in the other hand your own scribbles go into it.
 
@@ -12,7 +12,9 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 - **One clear pinch** shuts it and lowers it, and the usual gestures are back.
 - It opens where it was left.
 - Out of the pocket it comes open too, as the compass does. (built so in v0.33.0)
-- Held lower it is carried like a tool, by its middle, its cover tipped towards you.
+- Held lower it is carried like a tool, its cover tipped towards you.
+- **The hand has it by the spine,** low down, open and shut (2026-12-30; it was the lower right corner). Shut, that is the far side for the right
+  hand: looking up with something in the other hand, that arm goes across the chest for a tenth of a second as the book comes up. Seen in the shadow only.
 - **The view zooms in** (asked for 2026-12-28, v0.36.0). The book is small: to fill the view it was held 16 cm from the
   eyes, which had the body hold it in its face. Now it is 35 cm off, and in the same third of a second as it opens the
   view narrows from 72 to 33 degrees. The page looks the same; the room round it looks about 2.4 times nearer. With a wall
@@ -21,7 +23,7 @@ The notebook opens before your eyes, its pages turn, and with the pen in the oth
 ## While reading
 
 - **The screen belongs to the book.** No walking, looking, grabbing or using. Two fingers never draw: pinched or
-  spread they are the push or pull, dragged on the writing pad they move the pen, whichever comes first, until lifted.
+  spread they are the push or pull.
 - **The world goes on.** You sway, slide and are shoved, and hear everything. The book is carried with the head, so the swell never
   spoils a scribble. A book knocked from the hand, or a chair tipping over, ends reading; what is written stays.
 - **The other hand keeps what it holds:** the lantern, to read by, or the pen. Take the pen before opening the book. If that is too
@@ -52,7 +54,8 @@ its capitals, backspace and keyboard typing (last in v0.38.15).
 
 - **Ink is only added.** No backspace and no eraser: crossing out is more strokes.
 - **Two modes,** switched by tapping twice with two fingers anywhere. The book remembers which, also while shut.
-- **The hand never leaves the pen,** whose tip copies the finger on the page, with a quiet scratching. No pen: no pad and no writing.
+- **The hand never leaves the pen,** whose tip copies the finger on the page, with a quiet scratching: one steady drag bed, in time with the finger. The recording
+  itself, of somebody writing, stuttered under a long line. No pen: no pad and no writing.
 - **Two fingers leave no ink:** a stroke that a second finger or a phone call cuts short in its first 0.15 s is none. Any other stays as far as it went.
 
 ### Write mode
@@ -64,13 +67,16 @@ its capitals, backspace and keyboard typing (last in v0.38.15).
 - **The pad shows only the scribble being made,** not what already stands in the cell. (offered, not wanted)
 - **The pen goes on by itself** to the next cell, 0.6 s after the last stroke. Lifting the finger cannot be the sign: many letters take
   more than one stroke. A tap is a dot.
-- **Cells are all the same size,** so that moving back lands right on what was written. 7 by 10 dots, 18 by 18 to a page
-  (`CELL` in `src/config/pen.js`), with one dot kept free between scribbles: as small as the letters were before v0.39.0. 10 by 14
-  was tried first and felt too large (2026-12-29).
-- **Moving the pen:** two fingers dragged on the pad, any way, further for more cells. Along, it goes on over the ends of lines and the fold.
-  That is also how a space is made.
+- **As wide as it is.** Done, a scribble closes up to the one before, a dot apart, and the pen goes on to just after it. It is not
+  stretched. Cells all of one width, 10 by 14 dots and then 7 by 10, were tried first: gaps round every thin letter.
+- **The cell is 8 by 11 dots,** 17 lines to a page (`CELL` in `src/config/pen.js`).
+- **On top of an old scribble nothing moves over:** the cell lies over its middle, and the pen then goes on to the next. So crossing out hits.
+- **Moving the pen:** one finger swiped over the book. A short swipe is one place, a longer one goes on, and may turn. Along, the places are
+  the scribbles, and blanks of 4 dots where there is none, which is how a space is made; on over the ends of lines and the fold. Up and
+  down it is a line, to whatever is nearest. It replaced two fingers on the pad. Swipes across the pad, and holding the pad to make
+  it a joystick, were thought of and dropped: this does both.
 - **The end:** the left page goes on to the right one. In the last cell of that the pen stays, and can still write there; pages are turned by hand.
-- **Each pair of pages keeps its own cell.** New ones begin at the top left.
+- **Each pair of pages keeps the pen's place.** New ones begin at the top left.
 
 ### Draw mode
 

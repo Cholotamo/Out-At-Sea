@@ -199,6 +199,8 @@ const KNOWN = [
   { what: /raising the crate overhead/, but: { arm: 1.2 }, why: 'one arm is stretched', is: (r) => r.arm > MOVING.arm },
   // Found by this test, v0.37.2; not decided yet.
   { what: /(wiping the .*|compass and mug both up close), looking up/, but: { across: -0.5, behind: 20 }, why: 'an arm goes across the chest, or behind', is: (r) => r.across < MOVING.across || r.behind > MOVING.behind },
+  // Since the book is held by its spine (v0.40.0): shut, that is its far side for the right hand. A tenth of a second, as it comes up.
+  { what: /^reading, the lantern beside it, looking up$/, but: { across: -0.4 }, why: 'the arm goes across the chest as the book comes up', is: (r) => r.across < MOVING.across },
   { what: /(take out|carry the lantern): holding, (middle|bottom) drawer, left hand/, but: { face: 9, trunk: 6 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
 ];
 const label = (j) => (j.n || `${j.a}: ${j.p}`) + (j.s < 0 ? ', left hand' : '');

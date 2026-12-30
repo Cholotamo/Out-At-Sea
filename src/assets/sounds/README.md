@@ -57,7 +57,7 @@ Cut (2026-12-28) from freesound.org 683400, `seagull1.mp3` by Joker313 (CC0), wi
 | `footsteps_wood_01..03.mp3` | Footsteps on wood | one-shot variants | the deck and cabin, which are both wooden planks. One per footfall while walking, louder with pace, heavier carrying weight. `0.14–0.22 s` of leading silence, skipped at load. |
 | `cloth_rustle_01.mp3` | Clothing movement | one-shot | when a tool goes into or comes out of a pocket (out pitched higher), and on sitting down and standing up; sitting down also plays the hull's deck knock, pitched up, for the chair's wood. Keep quiet. |
 | `page_turn_01..03.mp3` | A page of the notebook | one-shot variants, 0.6-0.75 s | `playerSounds.js`, `playBookSound()`: turned, falling back (softer), and slower as the book opens. Shut, it thumps like a dropped one (`notifyBookShut`). Cut from freesound.org 513779 (CC0), at 0.10, 4.50 and 8.35 s. |
-| `pen_writing.mp3` | The pen on the page | loop, 6 s | `continuous.js`, voice `write`: louder the faster the finger draws. Cut from freesound.org 337087 (CC0), from 0.6 s. |
+| `pen_writing.mp3` | The pen on the page | many short strokes, 6 s | `continuous.js`, voice `write`: its strokes are cut out and blended into a drag bed at load; louder the faster the finger draws. Cut from freesound.org 337087 (CC0), from 0.6 s. |
 
 ## props/
 

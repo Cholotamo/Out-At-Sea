@@ -20,7 +20,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Pull a small item to your hip and keep spreading: pocket it
 - Pull the compass right in: it comes up before your eyes and opens; keep spreading to pocket it
 - Pull the notebook right in: it opens before your eyes. Swipe with one finger from beside it to turn the page, left for the next one; pinch to shut it, or lift your fingers and spread again to pocket it. Until then nothing else listens
-- With the pen in the other hand, write in it: scribble in the pad in the corner of the screen, and it lands small on the page where the pen is, which then goes on. Drag two fingers on the pad to move the pen. Two fingers tapped twice: draw on the page itself, and again to go back
+- With the pen in the other hand, write in it: scribble in the pad in the corner of the screen, and it lands small on the page where the pen is, which then goes on. Swipe over the book to move the pen. Two fingers tapped twice: draw on the page itself, and again to go back
 - Pinch with that hand empty: pull it back out
 - Two-finger double-tap empty space: switch or select hand
 - Two-finger double-tap with a held item between the fingers: change its grab mode. Only the point midway between the fingers has to be on the item, so a small one need not be covered

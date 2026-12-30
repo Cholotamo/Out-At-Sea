@@ -220,7 +220,7 @@ function buildNotebook() {
     holdClass: "gripped-tool", minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.02, as: 0.6 },
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.6, servoKd: 0.06, servoCap: 3,
       headPitch: 0.6, pitchFollow: 0, outward: 0, roll: 0 },
-    handSpots: [new THREE.Vector3(-N.d * 0.3, 0, N.w * 0.4)],
+    handSpots: [new THREE.Vector3(-N.d * 0.3, 0, -N.w / 2)],   // low on its spine, open and shut
     gravityComp: 1, handForceMul: 1, torqueMul: 0.06, throwMul: 1.0,
     walkLoad: 0.01, heldAngDamp: 4,
     boundRadius: 0.14, releaseLinCap: 10, releaseAngCap: 12,
@@ -260,8 +260,9 @@ function buildPen() {
     }));
   worldState.pen = { prop: prop, up: 0, side: 1, point: new THREE.Vector3(),
     // Writing: `tip` where its point is on the open book, null at rest in the cell; `trail` the lines on the writing pad;
+    // `scribble` its dots, on the open book, until it is done; `wish` how far along the line the pen would be, going up and down;
     // `due` when the scribble is done; `rev` goes up with anything seen of it (interaction/writing.js).
-    rev: 1, tip: null, stroke: null, trail: [], due: 0, spread: 0, drawn: 0, noise: 0 };
+    rev: 1, tip: null, stroke: null, trail: [], scribble: [], wish: null, due: 0, spread: 0, drawn: 0, noise: 0 };
 }
 
 // A smooth cushion: thick in the middle, pinched to a seam, corners drawn out.

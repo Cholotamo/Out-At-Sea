@@ -114,9 +114,11 @@ export function buildNotebookModel(g) {
   }
   worldState.notebook = {
     prop: null, left: left, spine: spine, band: band, flat: flat, sheets: sheets,
-    // Ink (interaction/ink.js), changes to it, the pen's cell on each pair of pages, and whether in draw mode.
+    // Ink (interaction/ink.js), changes to it, where the pen is on each pair of pages, what was scribbled there, and whether in draw mode.
+    // Both as { side: 0 left, 1 right, line, x: dots from the page's left }, a scribble with its width `w`.
     pages: new Array(PAGE.count).fill(null), inked: new Array(PAGE.count).fill(0),
-    cells: new Array(PAGE.count / 2).fill(0), drawing: false,
+    places: Array.from({ length: PAGE.count / 2 }, function () { return { side: 0, line: 0, x: PAGE.margin }; }),
+    scribbles: Array.from({ length: PAGE.count / 2 }, function () { return []; }), drawing: false,
     spread: 0, reading: false, ready: 0, up: 0, lid: 0, turning: [], shift: { x: 0, y: 0 }
   };
   return [coverMat, pageMat, bandMat];

@@ -182,12 +182,16 @@ The fixed place on the screen where the finger scribbles in write mode. It is no
 _Avoid_: Box, writing zone, joystick
 
 **Cell**:
-The small spot on the page that the writing pad stands for, and where the pen is in write mode. All cells are the same size.
+The small spot on the page that the writing pad stands for, and where the pen is in write mode. It is the most room a scribble can take.
 _Avoid_: Box, text cursor, slot
 
 **Scribble**:
-What is put in one cell before the pen goes on, in as many strokes as wanted. It need not be a letter.
+What is put in one cell before the pen goes on, in as many strokes as wanted. It takes as much of the line as it is wide. It need not be a letter.
 _Avoid_: Letter, glyph, sign
+
+**Blank**:
+An empty place on a line, as wide as the space between two words, that the pen can be moved to.
+_Avoid_: Space, empty cell
 
 **Notebook**:
 The one book that can be written in. Any other book is printed and can only be read.

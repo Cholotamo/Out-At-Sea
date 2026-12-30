@@ -340,6 +340,8 @@ export var ROLL_GLASS_RATE_MIN = 0.85;
 export var ROLL_GLASS_RATE_MAX = 1.25;
 export var DRAG_GLASS_MUL = 0.5;
 export var POUR_GAIN = 0.075;                // barely there
+export var WRITE_CUT = { floorDb: -20, grain: 0.08 };   // its strokes are short, a tenth of a second or so
+export var WRITE_BED_RMS = 0.13;
 export var WRITE_GAIN = 0.05;                // the pen on the page, at its fastest
 export var BUCKET_ROLL_RADIUS = 0.242;
 

@@ -77,12 +77,35 @@ function levelledStroke(data, sampleRate) {
 }
 
 /**
+ * The strokes in one recording of many, the pauses between them cut out, as scrapes for `buildDragBed`.
+ * `floorDb`: below the loudest, what counts as a pause; `least`: shorter ones, in seconds, are left out.
+ */
+export function cutScrapes(ctx, recording, floorDb, least) {
+  var rate = recording.sampleRate, data = recording.getChannelData(0), block = Math.round(0.01 * rate), levels = [], cuts = [], from = -1;
+  for (var i = 0; (i + 1) * block <= data.length; i++) levels.push(rms(data, i * block, (i + 1) * block));
+  var floor = levels.reduce(function (a, b) { return Math.max(a, b); }, 0) * Math.pow(10, floorDb / 20);
+  for (var j = 0; j <= levels.length; j++) {
+    var on = j < levels.length && levels[j] >= floor;
+    if (on && from < 0) from = j;
+    if (on || from < 0) continue;
+    if ((j - from) * block >= least * rate) {
+      var part = ctx.createBuffer(1, (j - from) * block, rate);
+      part.getChannelData(0).set(data.subarray(from * block, j * block));
+      cuts.push(part);
+    }
+    from = -1;
+  }
+  return cuts;
+}
+
+/**
  * @param {BaseAudioContext} ctx
  * @param {AudioBuffer[]} scrapes decoded scrapes of one material (mono)
  * @param {number} targetRms overall level of the finished bed
+ * @param {number} [grainSec] shorter grains than usual, for short scrapes
  * @returns {AudioBuffer|null} seamless buffer for a looping source node
  */
-export function buildDragBed(ctx, scrapes, targetRms) {
+export function buildDragBed(ctx, scrapes, targetRms, grainSec) {
   var sampleRate = scrapes[0].sampleRate;
   var strokes = [];
   for (var i = 0; i < scrapes.length; i++) {
@@ -91,7 +114,7 @@ export function buildDragBed(ctx, scrapes, targetRms) {
   }
   if (!strokes.length) return null;
 
-  var hop = Math.round(DRAG_BED_GRAIN_SEC * sampleRate / DRAG_BED_OVERLAP);
+  var hop = Math.round((grainSec || DRAG_BED_GRAIN_SEC) * sampleRate / DRAG_BED_OVERLAP);
   var grainLen = hop * DRAG_BED_OVERLAP;
   var length = Math.round(DRAG_BED_SEC * sampleRate / hop) * hop;
   var random = seededRandom(DRAG_BED_SEED);

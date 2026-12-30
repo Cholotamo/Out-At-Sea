@@ -109,7 +109,7 @@ body.reading #stage { cursor: default; }
 #writingPad {
   position: fixed; z-index: 4; pointer-events: none;
   right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(20px + var(--bottom-pad));
-  height: min(175px, 44vh); aspect-ratio: 6 / 9;   /* as its cell: CELL in config/pen.js, less a dot */
+  height: min(175px, 44vh); aspect-ratio: 7 / 10;   /* as its cell: CELL in config/pen.js, less a dot */
   background: rgba(10, 14, 15, 0.34);
   border: 2px solid rgba(232, 228, 216, 0.5);
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
@@ -413,7 +413,7 @@ body.reading #stage { cursor: default; }
               <span class="touch-only">Swipe beside it to turn pages. Pinch to shut it, spread again to put it away.</span>
               <span class="desktop-only">Drag beside it to turn pages. Scroll out to shut it, in again to put it away.</span></li>
             <li>With the pen from the same drawer in your other hand, you write in it.
-              <span class="touch-only">Scribble in the box at the side: it lands on the page where the pen is, and the pen moves on. Drag two fingers in the box to move the pen. Double-tap with two fingers to draw on the page itself, and again to go back.</span>
+              <span class="touch-only">Scribble in the box at the side: it lands on the page where the pen is, and the pen moves on. Swipe over the book to move the pen. Double-tap with two fingers to draw on the page itself, and again to go back.</span>
               <span class="desktop-only">Scribble in the box at the side with the mouse: it lands on the page where the pen is, and the pen moves on. Space and the arrow keys move the pen. Tab lets you draw on the page itself, and back.</span></li>
             <li>At the rail, look down over it to lean out.</li>
           </ul>
@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.39.1</div>
+      <div class="version" id="version">v0.40.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6431,6 +6431,8 @@ three/build/three.module.js:
   var ROLL_GLASS_RATE_MAX = 1.25;
   var DRAG_GLASS_MUL = 0.5;
   var POUR_GAIN = 0.075;
+  var WRITE_CUT = { floorDb: -20, grain: 0.08 };
+  var WRITE_BED_RMS = 0.13;
   var WRITE_GAIN = 0.05;
   var BUCKET_ROLL_RADIUS = 0.242;
   var HINGE_MIN_OMEGA = 0.08;
@@ -9327,7 +9329,26 @@ three/build/three.module.js:
     }
     return stroke2;
   }
-  function buildDragBed(ctx, scrapes, targetRms) {
+  function cutScrapes(ctx, recording, floorDb, least) {
+    var rate = recording.sampleRate, data = recording.getChannelData(0), block = Math.round(0.01 * rate), levels = [], cuts = [], from = -1;
+    for (var i = 0; (i + 1) * block <= data.length; i++) levels.push(rms(data, i * block, (i + 1) * block));
+    var floor = levels.reduce(function(a, b) {
+      return Math.max(a, b);
+    }, 0) * Math.pow(10, floorDb / 20);
+    for (var j = 0; j <= levels.length; j++) {
+      var on = j < levels.length && levels[j] >= floor;
+      if (on && from < 0) from = j;
+      if (on || from < 0) continue;
+      if ((j - from) * block >= least * rate) {
+        var part2 = ctx.createBuffer(1, (j - from) * block, rate);
+        part2.getChannelData(0).set(data.subarray(from * block, j * block));
+        cuts.push(part2);
+      }
+      from = -1;
+    }
+    return cuts;
+  }
+  function buildDragBed(ctx, scrapes, targetRms, grainSec) {
     var sampleRate = scrapes[0].sampleRate;
     var strokes = [];
     for (var i = 0; i < scrapes.length; i++) {
@@ -9335,7 +9356,7 @@ three/build/three.module.js:
       if (stroke2) strokes.push(stroke2);
     }
     if (!strokes.length) return null;
-    var hop = Math.round(DRAG_BED_GRAIN_SEC * sampleRate / DRAG_BED_OVERLAP);
+    var hop = Math.round((grainSec || DRAG_BED_GRAIN_SEC) * sampleRate / DRAG_BED_OVERLAP);
     var grainLen = hop * DRAG_BED_OVERLAP;
     var length = Math.round(DRAG_BED_SEC * sampleRate / hop) * hop;
     var random = seededRandom(DRAG_BED_SEED);
@@ -9413,7 +9434,9 @@ three/build/three.module.js:
     },
     write: {
       keys: ["cont_write"],
-      urls: [penWritingUrl],
+      scrapeUrls: [penWritingUrl],
+      cut: WRITE_CUT,
+      bedRms: WRITE_BED_RMS,
       trims: [1]
     },
     hinge: {
@@ -9550,7 +9573,9 @@ three/build/three.module.js:
         delete audioState.buffers[k];
       });
       if (!scrapes.every(Boolean)) return null;
-      var bed = buildDragBed(ctx, scrapes, grp.bedRms);
+      if (grp.cut) scrapes = cutScrapes(ctx, scrapes[0], grp.cut.floorDb, grp.cut.grain);
+      if (!scrapes.length) return null;
+      var bed = buildDragBed(ctx, scrapes, grp.bedRms, grp.cut && grp.cut.grain);
       if (bed) audioState.buffers[key] = bed;
       return bed;
     });
@@ -13741,11 +13766,11 @@ three/build/three.module.js:
     return high < -0.1 && !low ? Infinity : high;
   }
   function clearSpot(at, hips) {
-    var low = belowDeck(hips), under = floorAt(hips.x, hips.y, hips.z, true);
+    var low = belowDeck(hips), under2 = floorAt(hips.x, hips.y, hips.z, true);
     function flat2(x2, z2) {
       for (var i2 = 0; i2 < 9; i2++) {
         var r = i2 ? 0.35 : 0, high = floorAt(x2 + r * Math.sin(i2 * Math.PI / 4), hips.y, z2 + r * Math.cos(i2 * Math.PI / 4), low);
-        if (Math.abs(high - under) > 0.12) return false;
+        if (Math.abs(high - under2) > 0.12) return false;
       }
       return true;
     }
@@ -13850,8 +13875,8 @@ three/build/three.module.js:
       return;
     }
     boatLocalToWorldPoint(w.to, _to$2).sub(p).setY(0);
-    var far = _to$2.length(), here = boatWorldToLocalPoint(_v$9.copy(p), _local);
-    if ((far < 0.3 || !figure.stuck && Math.hypot(here.x - w.from.x, here.z - w.from.z) > 0.4) && free(p) && !onTop(p)) {
+    var far = _to$2.length(), here2 = boatWorldToLocalPoint(_v$9.copy(p), _local);
+    if ((far < 0.3 || !figure.stuck && Math.hypot(here2.x - w.from.x, here2.z - w.from.z) > 0.4) && free(p) && !onTop(p)) {
       stop(figure);
       figure.rolled = true;
       figure.rounds = figure.tried.length = 0;
@@ -13880,7 +13905,7 @@ three/build/three.module.js:
     var body = bodyTurn(pelvis2, _hips);
     _spine$1.copy(UP$b).applyQuaternion(body);
     var side2 = _axis.set(1, 0, 0).applyQuaternion(body), right = side2.y - side2.dot(_to$2) > 0;
-    var over = right ? "right " : "left ", under = right ? "left " : "right ";
+    var over = right ? "right " : "left ", under2 = right ? "left " : "right ";
     var roll = _axis.copy(UP$b).cross(_to$2).dot(_spine$1), lean = back2 ? -0.4 * 0.7 : W2.twist * power;
     _twist.setFromAxisAngle(_spine$1, Math.sign(roll) * lean * Math.min(1, Math.abs(roll) * 2));
     turns.pelvis.copy(body);
@@ -13890,8 +13915,8 @@ three/build/three.module.js:
     pointLimb(turns, over + "thigh", over + "shin", _v$9, back2 ? -1.5 : -0.2, _hips);
     pointLimb(turns, over + "upper arm", over + "forearm", _v$9, 0.4, _hips);
     _v$9.copy(_spine$1).multiplyScalar(-1).addScaledVector(UP$b, 0.15);
-    pointLimb(turns, under + "thigh", under + "shin", _v$9, -0.4, _hips);
-    pointLimb(turns, under + "upper arm", under + "forearm", _v$9, 0.3, _hips);
+    pointLimb(turns, under2 + "thigh", under2 + "shin", _v$9, -0.4, _hips);
+    pointLimb(turns, under2 + "upper arm", under2 + "forearm", _v$9, 0.3, _hips);
     turns["right foot"].copy(turns["right shin"]);
     turns["left foot"].copy(turns["left shin"]);
     if (!on) return;
@@ -13911,8 +13936,8 @@ three/build/three.module.js:
   var _q$8 = new THREE.Quaternion(), _p$a = new THREE.Quaternion();
   var _v$8 = new THREE.Vector3(), _w$3 = new THREE.Vector3(), _at$1 = new THREE.Vector3(), _turn$5 = new THREE.Vector3();
   function onFloor(hips) {
-    var under = floorBelow(hips, 1);
-    return under < Infinity && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way) {
+    var under2 = floorBelow(hips, 1);
+    return under2 < Infinity && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way) {
       var there = floorBelow({ x: hips.x + way[0] * 0.35, y: hips.y, z: hips.z + way[1] * 0.35 }, 1);
       return there < Infinity || clearance(hips, { x: way[0], y: 0, z: way[1] }, 0.6) < Infinity;
     });
@@ -13984,9 +14009,9 @@ three/build/three.module.js:
       var still2 = Math.hypot(weight.vx, weight.vy, weight.vz) < R.stillSpeed;
       figure.lie = still2 && !figure.resting && !held ? figure.lie + PHYS_DT : 0;
       if (figure.lie < (figure.order ? R.waitOrdered : R.wait)) return false;
-      var here = boatWorldToLocalPoint(p, _at$1);
-      if (here.distanceTo(figure.gaveUp) > R.moved) startAfresh(figure);
-      figure.gaveUp.copy(here);
+      var here2 = boatWorldToLocalPoint(p, _at$1);
+      if (here2.distanceTo(figure.gaveUp) > R.moved) startAfresh(figure);
+      figure.gaveUp.copy(here2);
       var able = canRise(p);
       if ((!able || !figure.rolled && (figure.stuck || onTop(p))) && startWriggle(figure)) return true;
       if (!able || figure.failed >= R.tries) {
@@ -14303,10 +14328,10 @@ three/build/three.module.js:
     });
     var height = floorBelow(pelvis2.body.translation(), B.maxHeight + 0.2);
     if (figure.braced && feet.length) {
-      var under = Math.min.apply(null, feet.map(function(foot2) {
+      var under2 = Math.min.apply(null, feet.map(function(foot2) {
         return foot2.body.translation().y;
       }));
-      var tall = pelvis2.body.translation().y - under + 0.042;
+      var tall = pelvis2.body.translation().y - under2 + 0.042;
       if (tall > height + 0.1) height = tall;
     }
     if (!figure.braced) {
@@ -14366,9 +14391,9 @@ three/build/three.module.js:
     });
     _side.set(1, 0, 0).applyQuaternion(m.facing);
     var lean = step ? 0 : m.side * (1 - m.legs), sway = m.sway * sure;
-    var slide = step && step.catching ? 0 : mix2(S.slide, M.slide) * (1 - m.legs), drag = mix2(S.slideDrag, M.slideDrag);
-    var fx = (footX + _side.x * lean - weight.x) * slide - (weight.vx - figure.go.x - _side.x * sway) * drag;
-    var fz = (footZ + _side.z * lean - weight.z) * slide - (weight.vz - figure.go.z - _side.z * sway) * drag;
+    var slide2 = step && step.catching ? 0 : mix2(S.slide, M.slide) * (1 - m.legs), drag = mix2(S.slideDrag, M.slideDrag);
+    var fx = (footX + _side.x * lean - weight.x) * slide2 - (weight.vx - figure.go.x - _side.x * sway) * drag;
+    var fz = (footZ + _side.z * lean - weight.z) * slide2 - (weight.vz - figure.go.z - _side.z * sway) * drag;
     var k = Math.min(1, mix2(S.slideMax, M.slideMax) / (Math.hypot(fx, fz) || 1)) * on / 2;
     var up = sure * m.legs, lift2 = S.lift + (M.lift - S.lift) * up, liftMax = S.liftMax + (M.liftMax - S.liftMax) * up;
     var fy = Math.max(0, Math.min(liftMax, (figure.tall - height) * lift2 - weight.vy * S.liftDrag)) * on / 2;
@@ -14857,7 +14882,7 @@ three/build/three.module.js:
   var PEN_SPAWN = { drawer: "middle drawer", x: 0, z: -0.09, yaw: 1.8 };
   var PEN_POSE = {
     lean: { side: 0.52, up: -0.8, near: 0.32 },
-    rest: { x: 1, y: 6, over: 3 },
+    rest: { x: 1, y: 7, over: 3 },
     // lines from the corner of its cell, and above the paper
     aside: { x: 178, y: -45, over: 25 },
     // out of the way of a page that turns
@@ -14866,20 +14891,22 @@ three/build/three.module.js:
     upTime: 0.3
     // from the hand to the page, and back
   };
-  var CELL = { w: 7, h: 10 };
-  CELL.cols = Math.floor((PAGE.w - 2 * PAGE.margin) / CELL.w);
-  CELL.rows = Math.floor((PAGE.h - PAGE.margin - 14) / CELL.h);
+  var CELL = { w: 8, h: 11, blank: 4 };
+  CELL.lines = Math.floor((PAGE.h - PAGE.margin - 14) / CELL.h);
+  CELL.most = PAGE.w - PAGE.margin - (CELL.w - 1);
   var WRITING = {
     done: 600,
-    // ms without a stroke: on to the next cell
+    // ms without a stroke: the scribble is done
     sure: 150,
     // ms after which a stroke is no first of two fingers any more
     tap: 4,
     step: 1.5,
     // px: less is a dot; between two points taken
-    alongPx: 22,
-    linePx: 30,
-    // two fingers dragged that far move the pen by one cell, one line
+    // px a finger is dragged over the book to move the pen: the first step, the second, which a short swipe does not reach, and any after.
+    first: 14,
+    second: 46,
+    along: 22,
+    line: 30,
     tapMs: 300,
     tapsMs: 450,
     // two fingers tapped, and again: the other mode
@@ -15113,10 +15140,16 @@ three/build/three.module.js:
       band,
       flat: flat2,
       sheets,
-      // Ink (interaction/ink.js), changes to it, the pen's cell on each pair of pages, and whether in draw mode.
+      // Ink (interaction/ink.js), changes to it, where the pen is on each pair of pages, what was scribbled there, and whether in draw mode.
+      // Both as { side: 0 left, 1 right, line, x: dots from the page's left }, a scribble with its width `w`.
       pages: new Array(PAGE.count).fill(null),
       inked: new Array(PAGE.count).fill(0),
-      cells: new Array(PAGE.count / 2).fill(0),
+      places: Array.from({ length: PAGE.count / 2 }, function() {
+        return { side: 0, line: 0, x: PAGE.margin };
+      }),
+      scribbles: Array.from({ length: PAGE.count / 2 }, function() {
+        return [];
+      }),
       drawing: false,
       spread: 0,
       reading: false,
@@ -15163,34 +15196,91 @@ three/build/three.module.js:
       });
     });
   }
-  var PER_PAGE = CELL.cols * CELL.rows, LAST$1 = 2 * PER_PAGE - 1;
   var PAD = { x0: 0, y0: 0, x1: 1, y1: 1 }, PAPER = { x0: -148, y0: 0, x1: PAGE.w, y1: PAGE.h };
   function writingHold() {
     var pen = worldState.pen;
     return reading() && pen.prop.body && !pen.prop.pocketedSide ? holdForProp(pen.prop) : null;
   }
-  function cellNow() {
+  function here() {
     var book = worldState.notebook;
-    return book.cells[book.spread];
+    return book.places[book.spread];
   }
-  function cellPlace() {
-    var cell = cellNow(), n = cell % PER_PAGE;
-    return { x: (cell < PER_PAGE ? -148 : 0) + PAGE.margin + n % CELL.cols * CELL.w, y: PAGE.margin + Math.floor(n / CELL.cols) * CELL.h };
+  function scribblesOn(side2, line) {
+    var book = worldState.notebook;
+    return book.scribbles[book.spread].filter(function(s) {
+      return s.side === side2 && s.line === line;
+    }).sort(function(a, b) {
+      return a.x - b.x;
+    });
   }
-  function goTo(cell) {
-    var book = worldState.notebook, pen = worldState.pen;
-    book.cells[book.spread] = Math.max(0, Math.min(LAST$1, cell));
+  function under() {
+    var at = here();
+    return scribblesOn(at.side, at.line).filter(function(s) {
+      return s.x === at.x;
+    })[0];
+  }
+  function placesOn(side2, line) {
+    var x = PAGE.margin, all = [];
+    function blanksTo(end) {
+      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
+    }
+    scribblesOn(side2, line).forEach(function(s) {
+      blanksTo(s.x);
+      all.push(s.x);
+      x = Math.max(x, s.x + s.w + 1);
+    });
+    if (x <= CELL.most) {
+      all.push(x);
+      x += CELL.blank;
+    }
+    blanksTo(CELL.most + CELL.blank);
+    return all;
+  }
+  function endOf(side2, line) {
+    var last = scribblesOn(side2, line).pop();
+    return last ? Math.min(CELL.most, last.x + last.w + 1) : PAGE.margin;
+  }
+  function goTo(side2, line, x) {
+    var at = here(), pen = worldState.pen;
+    at.side = side2;
+    at.line = line;
+    at.x = x;
     pen.tip = null;
     pen.rev++;
   }
-  function movePen(along, lines) {
+  function stepAlong(by) {
+    var at = here(), all = placesOn(at.side, at.line), line = at.side * CELL.lines + at.line + by;
+    var next = by > 0 ? all.filter(function(x) {
+      return x > at.x;
+    })[0] : all.filter(function(x) {
+      return x < at.x;
+    }).pop();
+    if (next !== void 0) goTo(at.side, at.line, next);
+    else if (line >= 0 && line < 2 * CELL.lines) {
+      var side2 = line < CELL.lines ? 0 : 1;
+      line %= CELL.lines;
+      goTo(side2, line, by > 0 ? placesOn(side2, line)[0] : endOf(side2, line));
+    }
+  }
+  function cellPlace() {
+    var at = here(), on = under(), x = at.x + (on ? Math.floor((on.w - (CELL.w - 1)) / 2) : 0);
+    return { x: (at.side ? 0 : -148) + Math.max(PAGE.margin, Math.min(CELL.most, x)), y: PAGE.margin + at.line * CELL.h };
+  }
+  function movePen(along, down) {
+    var pen = worldState.pen;
     if (worldState.notebook.drawing) return;
     finishScribble();
-    if (along) goTo(cellNow() + along);
-    if (lines) {
-      var cell = cellNow(), n = cell % PER_PAGE, column = n % CELL.cols;
-      var line = Math.max(0, Math.min(CELL.rows - 1, (n - column) / CELL.cols + lines));
-      goTo(cell - n + line * CELL.cols + column);
+    if (along) {
+      stepAlong(along);
+      pen.wish = null;
+    }
+    if (down) {
+      var at = here(), line = at.line + down;
+      if (line < 0 || line >= CELL.lines) return;
+      if (pen.wish === null) pen.wish = at.x;
+      goTo(at.side, line, placesOn(at.side, line).reduce(function(best, x) {
+        return Math.abs(x - pen.wish) < Math.abs(best - pen.wish) ? x : best;
+      }));
     }
   }
   function switchMode() {
@@ -15207,16 +15297,20 @@ three/build/three.module.js:
     var c = cellPlace(), least = 1e-6;
     return [c.x + Math.min(1 - least, p[0]) * (CELL.w - 1), c.y + Math.min(1 - least, p[1]) * (CELL.h - 1)];
   }
+  function settle$1(x, y) {
+    if (worldState.notebook.drawing) putInk(x, y);
+    else worldState.pen.scribble.push([x, y]);
+  }
   function ink(x, y) {
     var pen = worldState.pen;
     if (pen.stroke && !pen.stroke.sure) pen.stroke.fresh.push([x, y]);
-    else putInk(x, y);
+    else settle$1(x, y);
   }
   function makeSure(stroke2) {
     if (stroke2.sure) return;
     stroke2.sure = true;
     stroke2.fresh.forEach(function(d) {
-      putInk(d[0], d[1]);
+      settle$1(d[0], d[1]);
     });
     stroke2.fresh = [];
     worldState.pen.rev++;
@@ -15272,7 +15366,7 @@ three/build/three.module.js:
     makeSure(s);
     if (!s.moved) {
       var q = onPaper(s.last);
-      putInk(Math.floor(q[0]), Math.floor(q[1]));
+      settle$1(Math.floor(q[0]), Math.floor(q[1]));
     }
     strokeOver(s);
   }
@@ -15295,12 +15389,27 @@ three/build/three.module.js:
     strokeOver(s);
   }
   function finishScribble() {
-    var pen = worldState.pen;
+    var pen = worldState.pen, book = worldState.notebook;
     if (pen.stroke) strokeNone();
     pen.due = 0;
     if (!pen.trail.length) return;
+    var dots = pen.scribble, at = here(), on = under();
     pen.trail = [];
-    goTo(cellNow() + 1);
+    pen.scribble = [];
+    pen.wish = null;
+    if (!dots.length) {
+      pen.rev++;
+      return;
+    }
+    var xs = dots.map(function(d) {
+      return d[0];
+    }), left = Math.min.apply(null, xs), start = (at.side ? 0 : -148) + at.x, by = on ? 0 : start - left;
+    dots.forEach(function(d) {
+      putInk(d[0] + by, d[1]);
+    });
+    if (!on) book.scribbles[book.spread].push({ side: at.side, line: at.line, x: at.x, w: Math.max.apply(null, xs) - left + 1 });
+    stepAlong(1);
+    pen.rev++;
   }
   var KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], " ": [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function writeKey(key) {
@@ -15313,7 +15422,7 @@ three/build/three.module.js:
     return {
       rev: pen.rev,
       cell: cellHere ? { x: at.x + off2, y: at.y } : null,
-      fresh: (pen.stroke ? pen.stroke.fresh : []).filter(function(d) {
+      fresh: pen.scribble.concat(pen.stroke ? pen.stroke.fresh : []).filter(function(d) {
         return (d[0] < 0 ? 0 : 1) === side2;
       }).map(function(d) {
         return [d[0] + off2, d[1]];
@@ -16591,6 +16700,7 @@ three/build/three.module.js:
   var pair = null;
   var turn$2 = null;
   var stroke = null;
+  var slide = null;
   var pairTapAt = 0;
   var wheel = { last: 0, out: 0, stopped: false };
   var hadLock = false;
@@ -16599,7 +16709,7 @@ three/build/three.module.js:
     pair = two ? { a: two.a, b: two.b, opened: true, mode: null } : null;
     if (pair && bothDown()) pair.near = apart();
     else pair = null;
-    turn$2 = stroke = null;
+    turn$2 = stroke = slide = null;
     pairTapAt = 0;
     inputState.twoTouch = null;
     dropPairTapCandidate();
@@ -16624,7 +16734,7 @@ three/build/three.module.js:
     if (hadLock && document.exitPointerLock) document.exitPointerLock();
   }
   function giveScreenBack() {
-    pair = turn$2 = stroke = null;
+    pair = turn$2 = stroke = slide = null;
     document.body.classList.remove("reading");
     if (hadLock) requestLock();
     hadLock = false;
@@ -16666,25 +16776,24 @@ three/build/three.module.js:
       var ids = Object.keys(inputState.touchPointers);
       if (ids.length > 1) {
         letGo(true);
-        stroke = null;
+        stroke = slide = null;
         strokeNone();
         if (ids.length === 2) {
           pair = { a: ids[0], b: ids[1], opened: false, mode: null, t: performance.now() };
           pair.near = pair.start = apart();
           pair.from = middle();
-          pair.pad = padHas(pair.from.x, pair.from.y);
         }
         return true;
       }
     } else if (e.button !== 0) return true;
     var at = onBook(e.clientX, e.clientY);
-    if (!turn$2 && !stroke) {
+    if (!turn$2 && !stroke && !slide) {
       if (beside(at) && !padHas(e.clientX, e.clientY)) {
         turn$2 = { id: e.pointerId, sheet: null, start: at.x, trail: [{ t: performance.now(), x: at.x }] };
       } else if (canStroke(e.clientX, e.clientY, at)) {
         stroke = { id: e.pointerId };
         strokeBegin(e.clientX, e.clientY, at);
-      }
+      } else if (writingHold()) slide = { id: e.pointerId, x: e.clientX, y: e.clientY, steps: 0 };
     }
     try {
       sceneState.stage.setPointerCapture(e.pointerId);
@@ -16714,7 +16823,8 @@ three/build/three.module.js:
         }
       }
       if (turn$2.sheet) movePage(turn$2.sheet, x * PAGE_TURN.gain);
-    } else if (stroke && e.pointerId === stroke.id) {
+    } else if (slide && e.pointerId === slide.id) slidePen(e.clientX, e.clientY);
+    else if (stroke && e.pointerId === stroke.id) {
       var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       (all.length ? all : [e]).forEach(function(c) {
         strokeOn(c.clientX, c.clientY, onBook(c.clientX, c.clientY));
@@ -16727,6 +16837,7 @@ three/build/three.module.js:
     delete inputState.touchPointers[e.pointerId];
     if (pair && (String(e.pointerId) === pair.a || String(e.pointerId) === pair.b)) endPair(cancelled);
     if (turn$2 && e.pointerId === turn$2.id) letGo(cancelled);
+    if (slide && e.pointerId === slide.id) slide = null;
     if (stroke && e.pointerId === stroke.id) {
       stroke = null;
       if (cancelled) strokeNone();
@@ -16755,20 +16866,27 @@ three/build/three.module.js:
       return;
     }
     var m = middle();
-    if (pair.mode === "drag") slidePen(m);
     if (pair.mode) return;
     var moved2 = Math.hypot(m.x - pair.from.x, m.y - pair.from.y), wider = now - pair.start;
-    if (moved2 > BOOK_PINCH.drag && moved2 > Math.abs(wider) * 0.7) {
-      pair.mode = "drag";
-      pair.along = Math.abs(m.x - pair.from.x) > Math.abs(m.y - pair.from.y);
-    } else if (wider < -36) shutBook();
+    if (moved2 > BOOK_PINCH.drag && moved2 > Math.abs(wider) * 0.7) pair.mode = "drag";
+    else if (wider < -36) shutBook();
     else if (wider > BOOK_PINCH.pocket) pullOn(wider);
   }
-  function slidePen(m) {
-    if (!pair.pad || !writingHold()) return;
-    var key = pair.along ? "x" : "y", px = pair.along ? WRITING.alongPx : WRITING.linePx, by = Math.trunc((m[key] - pair.from[key]) / px);
-    pair.from[key] += by * px;
-    if (by) movePen(pair.along ? by : 0, pair.along ? 0 : by);
+  function slidePen(x, y) {
+    for (; ; ) {
+      var dx = x - slide.x, dy = y - slide.y, along = Math.abs(dx) > Math.abs(dy), by = along ? dx : dy;
+      var px = slide.steps === 0 ? WRITING.first : slide.steps === 1 ? WRITING.second : along ? WRITING.along : WRITING.line;
+      if (Math.abs(by) < px) return;
+      if (along) {
+        slide.x += Math.sign(by) * px;
+        slide.y = y;
+      } else {
+        slide.y += Math.sign(by) * px;
+        slide.x = x;
+      }
+      slide.steps++;
+      movePen(along ? Math.sign(by) : 0, along ? 0 : Math.sign(by));
+    }
   }
   function endPair(cancelled) {
     var now = performance.now(), tapped = !cancelled && !pair.opened && !pair.mode && now - pair.t < WRITING.tapMs;
@@ -18631,10 +18749,10 @@ three/build/three.module.js:
     var r = Math.hypot(p.x, p.z), far = Math.hypot(g2.x, g2.z), angle = Math.atan2(p.z, p.x);
     var turn2 = Math.atan2(g2.z, g2.x) - angle;
     turn2 = Math.atan2(Math.sin(turn2), Math.cos(turn2));
-    var under = p.y < g2.y - POUR.under && r < far - POUR.under;
-    if (!under && Math.abs(turn2) < POUR.stride) return goal;
-    if (!under) angle += Math.max(-0.6, Math.min(POUR.stride, turn2));
-    return new THREE.Vector3(Math.cos(angle) * far, under ? p.y : g2.y, Math.sin(angle) * far).applyQuaternion(lampQuat).add(lamp2.body.translation());
+    var under2 = p.y < g2.y - POUR.under && r < far - POUR.under;
+    if (!under2 && Math.abs(turn2) < POUR.stride) return goal;
+    if (!under2) angle += Math.max(-0.6, Math.min(POUR.stride, turn2));
+    return new THREE.Vector3(Math.cos(angle) * far, under2 ? p.y : g2.y, Math.sin(angle) * far).applyQuaternion(lampQuat).add(lamp2.body.translation());
   }
   function stepPour() {
     var bottle = worldState.oilBottle, lantern = worldState.lantern;
@@ -19286,10 +19404,10 @@ three/build/three.module.js:
             var rvx = baseRvx;
             var rvy = baseRvy;
             var rvz = baseRvz;
-            var under = !otherMeta ? null : otherMeta.kind === "prop" ? otherMeta.prop : otherMeta.kind === "constrained" && slides(otherMeta.item) ? otherMeta.item : null;
-            if (under && under.body) {
-              var oPos = under.body.translation();
-              var oLv = under.body.linvel();
+            var under2 = !otherMeta ? null : otherMeta.kind === "prop" ? otherMeta.prop : otherMeta.kind === "constrained" && slides(otherMeta.item) ? otherMeta.item : null;
+            if (under2 && under2.body) {
+              var oPos = under2.body.translation();
+              var oLv = under2.body.linvel();
               var oBv = boatPointVelocityWorld(oPos);
               rvx -= oLv.x - oBv.x;
               rvy -= oLv.y - oBv.y;
@@ -23094,7 +23212,8 @@ three/build/three.module.js:
         outward: 0,
         roll: 0
       },
-      handSpots: [new THREE.Vector3(-0.2 * 0.3, 0, N.w * 0.4)],
+      handSpots: [new THREE.Vector3(-0.2 * 0.3, 0, -0.14 / 2)],
+      // low on its spine, open and shut
       gravityComp: 1,
       handForceMul: 1,
       torqueMul: 0.06,
@@ -23176,11 +23295,14 @@ three/build/three.module.js:
       side: 1,
       point: new THREE.Vector3(),
       // Writing: `tip` where its point is on the open book, null at rest in the cell; `trail` the lines on the writing pad;
+      // `scribble` its dots, on the open book, until it is done; `wish` how far along the line the pen would be, going up and down;
       // `due` when the scribble is done; `rev` goes up with anything seen of it (interaction/writing.js).
       rev: 1,
       tip: null,
       stroke: null,
       trail: [],
+      scribble: [],
+      wish: null,
       due: 0,
       spread: 0,
       drawn: 0,
@@ -24029,16 +24151,16 @@ three/build/three.module.js:
         return [new THREE.BoxGeometry(w, h, d), new THREE.Matrix4().makeTranslation(x, y - half, z)];
       }
       var legX = C.width / 2 - C.leg / 2, legZ = C.depth / 2 - C.leg / 2;
-      var under = C.seatY - C.seatThick;
+      var under2 = C.seatY - C.seatThick;
       var frame = [];
       [-1, 1].forEach(function(s) {
-        frame.push(at(C.leg, under + 0.01, C.leg, s * legX, under / 2 + 5e-3, legZ));
+        frame.push(at(C.leg, under2 + 0.01, C.leg, s * legX, under2 / 2 + 5e-3, legZ));
         frame.push(at(C.leg, C.height - 0.02, C.leg, s * legX, C.height / 2 - 0.01, -legZ));
         frame.push(at(0.026, 0.035, C.depth - 0.05, s * legX, 0.17, 0));
-        frame.push(at(0.024, 0.06, C.depth - 0.05, s * legX, under - 0.03, 0));
+        frame.push(at(0.024, 0.06, C.depth - 0.05, s * legX, under2 - 0.03, 0));
       });
-      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under - 0.03, legZ));
-      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under - 0.03, -legZ));
+      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under2 - 0.03, legZ));
+      frame.push(at(C.width - 0.05, 0.06, 0.024, 0, under2 - 0.03, -legZ));
       frame.push(at(C.width - 0.05, 0.035, 0.026, 0, 0.17, 0));
       part(g2, mergeGeos(frame), frameMat, 0, 0, 0);
       var planks = [
@@ -24066,8 +24188,8 @@ three/build/three.module.js:
       ];
       [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function(l) {
         colliders.push({
-          half: { x: C.leg / 2, y: under / 2, z: C.leg / 2 },
-          at: { x: l[0] * legX, y: under / 2 - half, z: l[1] * legZ },
+          half: { x: C.leg / 2, y: under2 / 2, z: C.leg / 2 },
+          at: { x: l[0] * legX, y: under2 / 2 - half, z: l[1] * legZ },
           massFrac: 0.1,
           foot: true
         });
@@ -24457,8 +24579,8 @@ three/build/three.module.js:
     var c = player.bobPhase / Math.PI - (foot2.side > 0 ? 1 : 0), stride = player.stride;
     c -= 2 * Math.floor(c / 2);
     var stand2 = PLAYER_FIGURE.standLong + (PLAYER_FIGURE.standShort - PLAYER_FIGURE.standLong) * clamp((1 - stride) / 0.5, 0, 1), land = f.back ? PLAYER_FIGURE.toesFirst : -0.28;
-    var under = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
-    var far = Math.hypot(foot2.at.x - under.x, foot2.at.z - under.z);
+    var under2 = { x: player.x + Math.sin(yaw) * PLAYER_FIGURE.behind, z: player.z + Math.cos(yaw) * PLAYER_FIGURE.behind };
+    var far = Math.hypot(foot2.at.x - under2.x, foot2.at.z - under2.z);
     var early = c > 0.6 && (far > PLAYER_FIGURE.reach * (0.3 + 0.7 * stride) || foot2.swing && foot2.swing.start !== null);
     if (c < stand2 && !early) {
       if (foot2.swing && foot2.swing.start !== null) {
@@ -24477,9 +24599,9 @@ three/build/three.module.js:
     }
     var s = foot2.swing, ahead = (2 - c + (f.back ? PLAYER_FIGURE.aheadBack : PLAYER_FIGURE.ahead)) * stride;
     _to$1.set(
-      under.x + f.dir.x * ahead + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.track,
+      under2.x + f.dir.x * ahead + Math.cos(yaw) * foot2.side * PLAYER_FIGURE.track,
       0,
-      under.z + f.dir.z * ahead - Math.sin(yaw) * foot2.side * PLAYER_FIGURE.track
+      under2.z + f.dir.z * ahead - Math.sin(yaw) * foot2.side * PLAYER_FIGURE.track
     );
     settle(_to$1, yaw);
     if (_to$1.y < s.from.y - 0.05) land = PLAYER_FIGURE.toesFirst;
@@ -24755,7 +24877,7 @@ three/build/three.module.js:
   function hair() {
     var rows = [], downs = [0, 0.14, 0.42, 0.74, 1, 1];
     downs.forEach(function(down, i) {
-      var row = [], under = i === downs.length - 1;
+      var row = [], under2 = i === downs.length - 1;
       for (var j = 0; j <= ROUND; j++) {
         var share = j % ROUND / ROUND, a = share * TAU, front2 = -Math.cos(a), at = edgeAt(share);
         var edge = at[0] + (j % 2 ? 6e-3 : -4e-3) * (front2 < 0.95 ? 1 : 0);
@@ -24765,7 +24887,7 @@ three/build/three.module.js:
         var off2 = at[1] * Math.sin(Math.min(1, down * 1.2) * Math.PI * 0.75);
         if (front2 > 0) y += (0.034 * Math.min(1, Math.abs(Math.sin(a)) * 2.6) - 0.014) * front2 * (i ? 1 - down : 0);
         if (!i) y -= 0.014;
-        if (under) {
+        if (under2) {
           out *= 0.8;
           y += 8e-3;
         }
