@@ -41,6 +41,7 @@ import { updatePen } from "./interaction/penOnPage.js";
 import { updateStoveFire } from "./render/stoveFire.js";
 import { updateOilStream } from "./render/oilStream.js";
 import { updateWater } from "./render/water.js";
+import { updateVessels } from "./render/vesselWater.js";
 import { updatePuddles } from "./world/puddles.js";
 import { poseCompass } from "./physics/compass.js";
 import { updateLighterFlame } from "./render/lighterFlame.js";
@@ -100,6 +101,7 @@ function animate() {
     updateStoveFire(dt);
     updateOilStream();
     updateWater(dt);
+    updateVessels();
     updatePuddles(dt);
     poseCompass();
     if (characterScreen()) {

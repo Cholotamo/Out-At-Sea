@@ -5,12 +5,13 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { LAYER_NO_SHADOW } from "../config/boat.js";
+import { VESSELS } from "../config/vessels.js";
 import { KETTLE, KETTLE_SPAWN, LID_PROP } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "../render/ps1Material.js";
 import { mergeGeos, part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
+import { addVessel } from "../physics/vessels.js";
 
 export function buildKettle() {
   var K = KETTLE, half = K.h / 2, segs = 12, S = K.spout, g = new THREE.Group();
@@ -52,10 +53,6 @@ export function buildKettle() {
   part(cap, mergeGeos([[new THREE.CylinderGeometry(0.0125, 0.0145, 0.013, 7), new THREE.Matrix4().compose(
     new THREE.Vector3(0.012, -0.006, 0), lean, new THREE.Vector3(1, 1, 1))]]), brass, 0, 0, 0);
   g.add(cap);
-  var level = part(g, flatGeo(new THREE.CircleGeometry(K.neck - 0.004, segs)), psxMaterial({ color: 0x54767c, emissive: 0x0c181a }), 0, 0, 0);
-  level.rotation.x = -Math.PI / 2;
-  level.layers.set(LAYER_NO_SHADOW);
-  level.visible = false;
 
   var spot = new THREE.Vector3(KETTLE_SPAWN.x, KETTLE_SPAWN.y, KETTLE_SPAWN.z);
   var prop = registerProp("kettle", g, spot, KETTLE_SPAWN.yaw, K.mass, [iron, wood, brass], {
@@ -91,7 +88,8 @@ export function buildKettle() {
     pushHalf: { x: L.r, y: L.h, z: L.r }, pushMu: 0.4, pushGain: 8, pushMaxForce: 25, pushSpeedFactor: 0.9, pushHeight: 0.03,
     buoyancy: { floats: false, respawnDelay: 2.0, sinkBuoyancyFrac: 0.35, linDrag: 3.8, angDrag: 5.0 }
   });
-  worldState.kettle = { prop: prop, lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() },
-    wasGoing: null, slop: 0, lidPart: lid, cap: cap, level: level, water: 0, heat: 0, onRing: false, boiling: false,
-    steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0, spilling: false, spillFor: 0, spillFall: 0, rim: new THREE.Vector3() };
+  worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
+    lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
+    onRing: false, onFire: false, boiling: false, steam: 0, whistle: 0, noise: 0, lid: 0, rattleIn: 0
+  });
 }

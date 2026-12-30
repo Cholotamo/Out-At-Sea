@@ -80,7 +80,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`notifyGlassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
 | `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |
 | `glass_rolling.mp3` | Oil bottle rolling | loop, 4 s | `continuous.js`. The low body (220 to 1500 Hz) of freesound.org 789462 (CC0), blended into a steady bed. |
-| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, the kettle spilling. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
+| `oil_pouring.mp3` | Oil bottle filling the lantern | loop, 12 s | `continuous.js`, very quiet; louder and at `1.2x`, water spilling from any vessel, lower from a wide one. From freesound.org 272216 (CC0): 0.8 s pieces of 0.8 to 7.4 s, evened out, overlapped in random order so no phrase repeats, low-passed at 3.5 kHz. Its ends blend over 0.6 s. |
 | `metal_rolling.mp3` | Bucket rolling on rim | loop, ~2.46 s | mean `-44.0 dB`. Tipped bucket rolling, and the can at `1.6x`; blends with `dragging_metal` when skidding. |
 
 ## galley/
@@ -91,7 +91,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `impacts.js` (`notifyBurnerCatch`). Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
 | `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. |
 | `tap_running_loop.mp3` | The tap running into the metal sink | loop, 4.6 s | `continuous.js`, voice `tap`; softer while a kettle takes the water. Cut from freesound.org 503566 (CC0), 2 to 6.6 s, evened out. |
-| `kettle_filling_loop.mp3` | The kettle filling | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |
+| `kettle_filling_loop.mp3` | The kettle, or any vessel, filling at the tap | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |
 | `kettle_boiling_loop.mp3` | Water about to boil, and boiling | loop, 12 s | `continuous.js`, voice `boil`. Cut from freesound.org 519123 (CC0), 8 to 20 s; nearly all of it lies at 270 Hz, so 900 Hz is raised for phone speakers. |
 | `kettle_whistle_loop.mp3` | The kettle's whistle | loop, 5.4 s | `continuous.js`, voice `whistle`: starts and dies away lower and softer. Heard through the shut cabin (`WHISTLE_THROUGH`). Cut from freesound.org 264475 (CC0), 54.3 to 59.7 s. |
 

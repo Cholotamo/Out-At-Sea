@@ -21,6 +21,8 @@ import { buildFlame } from "../render/lighterFlame.js";
 import { attachSkin } from "../physics/floppy.js";
 import { MAGNETS } from "../config/magnets.js";
 import { sceneState } from "../state/scene.js";
+import { VESSELS } from "../config/vessels.js";
+import { addVessel } from "../physics/vessels.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { DRAWER, DRAWER_NAMES, NOTEBOOK, NOTEBOOK_SPAWN, drawerAt } from "../config/drawers.js";
@@ -52,6 +54,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // wrench; a key or bottle later). Bucket, crate
     // and every constrained item stay unpocketable.
     pocketable: !!tuning.pocketable,
+    carryAt: null,   // where it is always taken while there is water in it (physics/vessels.js)
     pocketedSide: 0, pocketLocal: null,
     pocketQuat: null, pocketYaw: 0,
     pocketScale: 1, pocketRestoreGuardUntil: 0,
@@ -160,7 +163,7 @@ function buildMug() {
     [new THREE.TorusGeometry(0.03, 0.0075, 5, 8, Math.PI),
       new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-M.r + 0.003, 0, 0)]
   ]), rimMat, 0, 0, 0);
-  registerProp("mug", g, new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z), MUG_SPAWN.yaw, M.mass,
+  addVessel(registerProp("mug", g, new THREE.Vector3(MUG_SPAWN.x, MUG_SPAWN.y, MUG_SPAWN.z), MUG_SPAWN.yaw, M.mass,
     [enamelMat, rimMat, insideMat],
     smallTinTuning(M, {
       // Held by the handle and kept level, whatever was tapped.
@@ -175,7 +178,7 @@ function buildMug() {
         { cylinder: { r: M.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 0.92 },
         { half: { x: 0.018, y: 0.034, z: 0.008 }, at: { x: -M.r - 0.014, y: 0, z: 0 }, massFrac: 0.08 }
       ]
-    }));
+    })), VESSELS.mug);
 }
 function buildCan() {
   var C = CAN, h = C.h / 2, segs = 12;
@@ -560,7 +563,7 @@ export function buildProps() {
     // Carrying handle, standing up: grabbable like the rim.
     bpart(flatGeo(new THREE.TorusGeometry(0.235, 0.016, 6, 18, Math.PI)),
       bucketDarkMat, 0, 0.225, 0);
-    registerProp("bucket", g,
+    addVessel(registerProp("bucket", g,
       new THREE.Vector3(1.55, DECK_WORLD_Y + 0.225, 6.7), 0.4, 1.2,
       [bucketMat, bucketInnerMat, bucketDarkMat],
       { handForceMul: 1, torqueMul: 1, throwMul: 1.05,
@@ -582,7 +585,7 @@ export function buildProps() {
         // Low shin contact: slides ahead instead of
         // tipping over its own base every shove.
         pushHeight: 0.16,
-        buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.5, angDrag: 4.0 } });
+        buoyancy: { floats: true, respawnDelay: 4.5, draftOffset: 0.04, eqDraft: 0.14, linDrag: 3.5, angDrag: 4.0 } }), VESSELS.bucket);
   })();
   (function buildCrate() {
     var g = new THREE.Group();

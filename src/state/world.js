@@ -13,9 +13,10 @@
  * @property {Array<any>} magnets - Live special-interaction pairs (physics/magnets.js)
  * @property {any} lantern - { prop, glassMat, lit, oil (0..1), litFor (s), glow (brightness shown, 0..1) }
  * @property {any} stove - { group (fixed to the boat), wheel (the fixture), flames, smoke, fuel (0 off, 1 low, 2 high, by the wheel), lit, litFor (s), glow (brightness shown, 0..1) } (world/stove.js)
- * @property {any} tap - { lever (the fixture), on, runFor (s it has run), fall (m, from its mouth to what it hits), into (it fills the kettle) } (physics/water.js)
- * @property {any} kettle - { prop, water (0..1, full is about four mugs), heat (0 cold .. 1 boiling), onRing, boiling, steam and whistle (0..1, eased), noise (of the water, 0..1), lid (0..1), rattleIn (s), spilling, spillFor (s), spillFall (m), rim (from its middle to where it spills, world axes), lidOff (null until the first step puts it on), lidProp (the loose lid), lidBack (1..0 on its way back on), lidFrom (where from: at, turn), slop (0..1, water a knock still throws out), wasGoing (its speed last step), and its parts lidPart, cap, level } (physics/water.js, physics/kettleLid.js)
- * @property {Array<any>} puddles - { x, y, z (boat-local), wet (0..1 of a kettle), shown (likewise, eased), reach and shape (per spoke), mesh } (world/puddles.js)
+ * @property {any} tap - { lever (the fixture), on, runFor (s it has run), fall (m, from its mouth to what it hits), into (the vessel under it, or null) } (physics/water.js)
+ * @property {Array<any>} vessels - What holds water (physics/vessels.js), each { prop, shape (config/vessels.js), litres, heat (0 cold .. 1 boiling), shut (nothing gets in or out), brim (l, no longer fits), slop (l, a knock still throws out), knock (m/s, this step, 0 if slight), wasGoing (its velocity last step), spilling, spillFor (s), spillFall (m), spillTo (vessel or null), rim (from its middle to where it spills, world axes), dry (its mass empty), dryPart (that of its first collider), pockets (goes in one, empty) }
+ * @property {any} kettle - The vessel that also has { onRing, onFire, boiling, steam and whistle (0..1, eased), noise (of the water, 0..1), lid (0..1, lifted), rattleIn (s), lidOff (null until the first step puts it on), lidProp (the loose lid), lidBack (1..0 on its way back on), lidFrom (where from: at, turn), and its parts lidPart, cap } (physics/water.js, physics/kettleLid.js)
+ * @property {Array<any>} puddles - { x, y, z (boat-local), wet (l), shown (likewise, eased), reach and shape (per spoke), mesh } (world/puddles.js)
  * @property {any} oilBottle - { prop (with `tip`: { neck, amount 0..1 }), stream, filling (until full), drawn (0..1, eases off once full), tipping, pouring, pourFor (s) }
  * @property {any} lighter - { prop (with `tip`: { quat, amount 0..1 }), lidPart, flame, open, openFor (s), burning, leaning, at (what it was last drawn to: `PLACES`, physics/fire.js), touching (the fuse or ring), flip (which way round it leans in), heat (s of that), lid (0..1) }
  * @property {any} compass - { prop, lidPart, needle, open, lid (0..1), heading (of the dial's N, clockwise from north), points (where the needle points, likewise), speed (rad/s) }
@@ -39,6 +40,7 @@ export var worldState = {
   tap: null,
   kettle: null,
   puddles: [],
+  vessels: [],
   oilBottle: null,
   compass: null,
   notebook: null,

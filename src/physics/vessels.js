@@ -1,0 +1,146 @@
+/**
+ * @module physics/vessels
+ * What holds water: the kettle, the mug and the bucket, each an entry of `worldState.vessels`. Water leaves one over its rim, tilted
+ * or knocked, or brim-full, and falls straight down as a stream (`pourInto`): into the open vessel under it, or onto the boat as
+ * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat along, and weighs. No fluid is simulated: a vessel
+ * has an amount, and a stream is a line. Settings: `config/vessels.js`. Drawn by `render/vesselWater.js`.
+ */
+
+import { THREE } from "../lib/three.js";
+import { PHYS_DT } from "../config/interaction.js";
+import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
+import { COOL_S } from "../config/water.js";
+import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
+import { worldState } from "../state/world.js";
+import { holdForProp } from "../interaction/handHelpers.js";
+import { pocketHas } from "../interaction/pocket.js";
+import { spillOnto } from "../world/puddles.js";
+import { quatOf } from "./drawing.js";
+
+/** Make a prop a vessel of this shape. Returns it, to be added to. */
+export function addVessel(prop, shape) {
+  var v = { prop: prop, shape: shape, litres: 0, heat: 0, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
+    spilling: false, spillFor: 0, spillFall: 0, spillTo: null, rim: new THREE.Vector3(),
+    dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
+  worldState.vessels.push(v);
+  return v;
+}
+export function fullness(v) { return v.litres / v.shape.litres; }
+function upOf(v) { return new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body)); }
+/** How high the water stands in it, upright. */
+export function levelIn(v) { return v.shape.floor + (v.shape.full - v.shape.floor) * fullness(v); }
+
+/** It weighs what is in it, low down, and with water in it does not go in a pocket. */
+export function setLitres(v, litres) {
+  if (litres === v.litres) return;
+  var prop = v.prop;
+  v.dryPart = v.dryPart || prop.colliders[0].mass();
+  v.litres = litres;
+  prop.colliders[0].setMass(v.dryPart + litres);
+  prop.mass = v.dry + v.shape.shown * litres;   // the hand pulls by this: the rest hangs on it, and is felt
+  prop.pocketable = v.pockets && !litres;
+  prop.carryAt = litres && v.shape.handle || null;
+  if (!litres) v.heat = 0;
+}
+function takeIn(v, litres, heat) {
+  var all = v.litres + litres, room = v.shape.litres - v.litres;
+  if (all > 0) v.heat = (v.heat * v.litres + heat * litres) / all;
+  setLitres(v, v.litres + Math.min(room, litres));
+  v.brim += Math.max(0, litres - room);
+}
+
+var ray = null;
+function below(from, not, groups) {
+  ray = ray || new globalThis.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  ray.origin = { x: from.x, y: from.y, z: from.z };
+  var hit = physicsState.world.castRay(ray, STREAM_REACH, true, undefined, groups, undefined, not);
+  return hit ? hit.timeOfImpact : STREAM_REACH;
+}
+/** How far below `from` a stream comes to the mouth of `v`, 0 if it starts inside; Infinity if it misses. */
+function toMouth(v, from) {
+  var up = upOf(v), s = v.shape;
+  if (up.y < CATCH_UP || pocketHas(v.prop)) return Infinity;
+  var off = new THREE.Vector3().copy(from).sub(v.prop.body.translation()), high = off.dot(up);
+  if (high <= s.rim) {
+    var r = s.r0 + (s.r1 - s.r0) * (high - s.floor) / (s.rim - s.floor);
+    return high > s.floor - 0.01 && off.addScaledVector(up, -high).length() < r + 0.01 ? 0 : Infinity;
+  }
+  var fall = (high - s.rim) / up.y;
+  off.y -= fall;
+  return off.addScaledVector(up, -s.rim).length() < s.r1 ? fall : Infinity;
+}
+/** What a stream from here runs into: { vessel (null for none), fall (m) }. Loose things in the way only get wet. */
+export function streamFrom(from, source) {
+  var best = null, least = below(from, undefined, GROUPS_PROP_RIM) + 0.01;
+  worldState.vessels.forEach(function (v) {
+    var fall = v === source ? Infinity : toMouth(v, from);
+    if (fall < least) { best = v; least = fall; }
+  });
+  if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : undefined) };
+  return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
+}
+/** `litres` at this heat (0..1, as the kettle's) fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
+export function pourInto(from, litres, heat, source) {
+  var to = streamFrom(from, source);
+  if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
+  else spillOnto(from, litres);
+  return to;
+}
+
+/** Once per substep, before a lid may come off: has anything just been knocked? */
+export function noteKnocks() {
+  worldState.vessels.forEach(function (v) {
+    v.knock = 0;
+    if (holdForProp(v.prop) || pocketHas(v.prop)) { v.wasGoing = null; return; }
+    var going = new THREE.Vector3().copy(v.prop.body.linvel());
+    if (v.wasGoing) v.knock = going.distanceTo(v.wasGoing);
+    v.wasGoing = going;
+    if (v.knock < KNOCK.least) v.knock = 0;
+    else v.slop = Math.max(v.slop, v.litres * Math.min(KNOCK.most, KNOCK.slop * v.knock));
+  });
+}
+
+/** Over the lowest part of its rim: what it is too tilted to keep, what a knock threw up, and what no longer fits. */
+function spill(v) {
+  var up = upOf(v), s = v.shape, slant = Math.sqrt(Math.max(0, 1 - up.y * up.y));
+  var keeps = up.y <= 0.01 ? 0 : s.litres * Math.max(0, Math.min(1, (s.rim - s.r1 * slant / up.y - s.floor) / (s.full - s.floor)));
+  if (holdForProp(v.prop) && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
+  if (v.shut) { keeps = s.litres; v.slop = 0; }
+  v.slop = Math.min(v.slop, v.litres);
+  var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, s.flow * PHYS_DT);
+  var spilling = out > 1e-6 || v.brim > 1e-6;
+  v.spillFor = spilling ? v.spillFor + PHYS_DT : 0;
+  v.spilling = spilling;
+  if (!spilling) { v.slop = 0; return; }
+  v.slop = Math.max(0, v.slop - out);
+  if (v.litres - out < LEAST) out = v.litres;
+  var had = v.litres, heat = v.heat;
+  setLitres(v, had - out);
+  out = had - v.litres + v.brim;
+  v.brim = 0;
+  // Down the slope; standing straight, the way it always did before.
+  var way = new THREE.Vector3(0, -1, 0).addScaledVector(up, up.y);
+  if (slant < 0.03) way.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up);
+  if (way.lengthSq() < 1e-8) way.set(1, 0, 0).projectOnPlane(up);
+  v.rim.copy(way.setLength(slant < 0.6 ? s.lip : s.r1).addScaledVector(up, s.rim));
+  var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, heat, v);
+  v.spillFall = to.fall;
+  v.spillTo = to.vessel;
+}
+/** Once per substep, after the tap and the lid. */
+export function stepVessels() {
+  worldState.vessels.forEach(function (v) {
+    if (v.prop.inWater) empty(v);
+    if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
+    if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
+    spill(v);
+  });
+}
+function empty(v) {
+  setLitres(v, 0);
+  v.slop = v.brim = 0;
+}
+/** Back where it starts, it is empty. */
+export function emptyRespawned(prop) {
+  worldState.vessels.forEach(function (v) { if (v.prop === prop) { empty(v); v.wasGoing = null; } });
+}

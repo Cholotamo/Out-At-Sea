@@ -1,0 +1,80 @@
+/**
+ * Water between vessels (docs/galley-design.md): the kettle thrown into the bucket empties into it; the bucket tipped over the mug;
+ * a mug brim-full runs over; the tap into mug and bucket; no litre lost on the way; none spilled by walking or the swell, but by a
+ * fall; a full bucket still carried; a mug with water in it kept out of the pocket; against the built ./index.html?test=1.
+ */
+import assert from 'node:assert/strict';
+import { launchBrowser, openGame } from './kit.js';
+
+const browser = await launchBrowser();
+try {
+  const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, mode: 'touch' });
+  const r = await page.evaluate(() => {
+    const { t, step, stand, hand, drop, place, press, V } = window.game, out = {}, S = t.sceneState;
+    const K = t.kettle, by = (n) => t.vessels.find((v) => v.prop.name === n), M = by('mug'), B = by('bucket');
+    const world = (x, y, z) => S.boatRoot.localToWorld(new V(x, y, z)).toArray(), FLOOR = 1.33, at = (v) => S.boatRoot.worldToLocal(new V().copy(v.prop.body.translation()));
+    const up = (v) => new V(0, 1, 0).applyQuaternion(v.prop.group.quaternion).y;
+    const wet = () => t.puddles.reduce((a, p) => a + p.wet, 0), all = () => t.vessels.reduce((a, v) => a + v.litres + v.brim, wet());
+    const still = (v) => { v.prop.body.setLinvel({ x: 0, y: 0, z: 0 }, true); v.prop.body.setAngvel({ x: 0, y: 0, z: 0 }, true); };
+    const dry = () => { t.vessels.forEach((v) => { t.setLitres(v, 0); v.brim = v.slop = 0; }); t.puddles.forEach((p) => { p.wet = 0; }); };
+    const B_AT = [0, FLOOR + 0.226, 1.6];
+    step(60); stand(0.2, 3.4, 0, -0.5);
+
+    // 1. The kettle dropped in, from several ways round.
+    out.thrown = [0, 1, 2, 3].map((n) => {
+      dry(); t.respawnProp(K.prop); place(B.prop, ...world(...B_AT), { yaw: n }); step(30); t.setLitres(K, 1.6);
+      K.prop.body.setTranslation(new V(...world(0, FLOOR + 1, 1.6)), true); still(K);
+      const a = 0.5 + n * 0.35; K.prop.body.setRotation({ x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }, true);
+      const was = all(); step(240);
+      const k = at(K), b = at(B), v = K.prop.body.linvel();
+      return { bucket: B.litres, kettle: K.litres, wet: wet(), off: K.lidOff, lost: was - all(), up: up(B), inside: Math.hypot(k.x - b.x, k.z - b.z), speed: Math.hypot(v.x, v.y, v.z), mass: B.prop.body.mass() };
+    });
+    // Taken out again it has its lid, and is empty.
+    hand(K.prop, 0.6, 1); step(60); out.out = { off: K.lidOff, litres: K.litres }; drop();
+
+    // 2. The bucket tipped in the air over the mug, and then beside it.
+    const tip = (dx) => { dry(); t.respawnProp(K.prop); place(M.prop, ...world(0.2, FLOOR + 0.05, 1.6)); step(20); t.setLitres(B, 3); const was = all();
+      const p = new V(...world(0.2 + dx, FLOOR + 1, 1.6)); let mug = 0, spills = false;
+      for (let i = 0; i < 90; i++) { B.prop.body.setTranslation(p, true); still(B); B.prop.body.setRotation({ x: 0, y: 0, z: Math.sin(-0.85), w: Math.cos(-0.85) }, true); step(); mug = Math.max(mug, M.litres); spills = spills || M.spilling; }
+      return { mug, spills, wet: wet(), bucket: B.litres, lost: was - all() }; };
+    // Its stream leaves the lowest part of the rim.
+    out.over = tip(-0.18); out.beside = tip(0.7);
+
+    // 3. The tap: into the mug until it runs over, and into the bucket held up under it.
+    const TOP = 1.33 + 0.85, SINK = { x: -1.7425, z: -1 }, turn = (on) => { const l = t.tap.lever; for (let i = 0; i < 200 && t.tap.on !== on; i++) { l.body.setAngvel({ x: 0, y: 0, z: on ? -5 : 5 }, true); step(); } step(20); };
+    dry(); stand(-0.95, -0.95, 1.5, -0.4); place(B.prop, ...world(1, FLOOR + 0.226, 3)); place(M.prop, ...world(SINK.x, TOP - 0.1, SINK.z), { yaw: 1 }); step(60); turn(true); let n = 0;
+    while (!M.spilling && n < 400) { step(); n++; }
+    step(60); out.tap = { s: n / 60, litres: M.litres, into: t.tap.into === M, runs: M.spilling, wet: wet() }; turn(false);
+    out.pocketable = [M.prop.pocketable]; t.setLitres(M, 0); out.pocketable.push(M.prop.pocketable);
+
+    // 4. Carried about and rocked, full: nothing out. The full bucket hangs lower, and can be lifted.
+    dry(); drop(); const carry = (v, litres, name) => { drop(); dry(); stand(0.4, 10, 0, -0.2); t.setLitres(v, litres); hand(v.prop, 0.7, 1); step(90);
+      const h = t.holdForProp(v.prop), g = new V().copy(h.local).applyQuaternion(v.prop.group.quaternion).add(v.prop.group.position), sag = t.handPlace(h).y - g.y;
+      let least = 1; const see = () => { least = Math.min(least, up(v)); };
+      for (const k of ['w', 's', 'w', 's']) { press(k, 45, () => { t.player.yaw += 0.012; see(); }); step(60, see); }
+      return { name, sag, held: !!t.holdForProp(v.prop), left: v.litres, wet: wet(), least }; };
+    out.empty = carry(B, 0, 'empty'); out.carried = [carry(B, 8, 'bucket'), carry(M, 0.4, 'mug')]; drop();
+    dry(); place(B.prop, ...world(0.3, FLOOR + 0.226, 2.2)); place(M.prop, ...world(0.7, 2.1, 0.4)); step(60); t.setLitres(B, 8); t.setLitres(M, 0.4); t.setSeaCalm(false); step(1200); t.setSeaCalm(true); step(60);
+    out.swell = { bucket: B.litres, mug: M.litres, wet: wet() };
+    // Dropped from half a metre, some goes.
+    place(M.prop, ...world(0.3, FLOOR + 0.6, 1)); t.setLitres(M, 0.4); step(120); out.fell = { mug: M.litres, wet: wet() };
+    t.respawnProp(B.prop); out.back = B.litres;
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  // The lid hops off to either side, so a little may miss.
+  assert.ok(r.thrown.every((n) => n.off && Math.abs(n.lost) < 0.02 && n.bucket + n.kettle > 1.3 && n.wet < 0.3 && n.up > 0.98 && n.inside < 0.2 && n.speed < 0.05) && r.thrown.filter((n) => n.bucket > 1.4).length > 1, `the kettle in the bucket ${JSON.stringify(r.thrown)}`);
+  assert.ok(!r.out.off && r.out.litres < 1.6, `out again ${JSON.stringify(r.out)}`);
+  console.log('[PASS] A kettle thrown into the bucket empties into it');
+  assert.ok(r.over.mug > 0.39 && r.over.spills && r.over.wet > 1 && Math.abs(r.over.lost) < 0.05 && !r.beside.mug && r.beside.wet > 2.5 && Math.abs(r.beside.lost) < 0.05, `the bucket over the mug ${JSON.stringify([r.over, r.beside])}`);
+  console.log('[PASS] The bucket tipped over the mug fills it, the rest runs over; beside it, a puddle; none lost');
+  assert.ok(r.tap.into && r.tap.runs && Math.abs(r.tap.s - 1.7) < 0.6 && r.tap.litres > 0.39 && !r.tap.wet && !r.pocketable[0] && r.pocketable[1], `the tap ${JSON.stringify([r.tap, r.pocketable])}`);
+  console.log('[PASS] The tap fills the mug, the rest drains; with water in it, not for the pocket');
+  assert.ok(r.carried.every((c) => c.held && !c.wet) && r.carried[0].left === 8 && r.carried[1].left === 0.4 && r.carried[0].sag > r.empty.sag + 0.04 && r.carried[0].sag < 0.3, `carried ${JSON.stringify([r.empty, r.carried])}`);
+  assert.ok(r.swell.bucket === 8 && r.swell.mug === 0.4 && !r.swell.wet && r.fell.mug < 0.35 && r.fell.wet > 0.04 && r.back === 0, `the swell, and a fall ${JSON.stringify([r.swell, r.fell, r.back])}`);
+  console.log('[PASS] Carrying and the swell spill nothing, a fall does; a full bucket hangs heavy');
+  assert.deepEqual(errors, []);
+  console.log('\nALL VESSEL CHECKS PASSED!');
+} finally {
+  await browser.close();
+}

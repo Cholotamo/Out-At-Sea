@@ -46,25 +46,34 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 ## Kettle
 
 - Black iron, held by its top handle, upright, in one hand. Not pocketable. Starts empty on the stove, beside the ring.
-- It fills only standing upright with the stream over the hole under its lid; anything else there just gets wet. A mug does not fill at
-  the tap yet: with version 3.
 - The lid lifts by itself under the tap. Holds about four mugs, fills in about 8 s, and is clearly heavier full.
 - Boils in about 60 s full and 20 s with one mug, on high: a faint hiss, wisps, then strong steam and a rattling lid. Hot for a few minutes off the
   fire. Never boils dry. The flames spread out round its foot, or they would be hidden under it.
 - **The lid comes off** (2026-12-30) when the kettle, out of the hand, is knocked or tilted past about 60 degrees: a loose thing, to be picked up
   like any other, not pocketable. In the hand it stays on. Picking up the kettle brings the lid back onto it by itself, from anywhere.
-- **It spills over the open rim**, never out of the spout: what it is too tilted to keep, and on a knock a part of what is in it. Water running out of
-  the spout whenever it lay on its side was turned down; the spout pours only into the mug, with version 3.
-- **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains. Tea and coffee stains: later.
+- **It spills over the open rim**, never out of the spout. Water running out of the spout whenever it lay on its side was turned down.
 - **It whistles:** rising over a few seconds once it boils, for as long as it is left, dying away off the fire. Heard on deck, muffled. Without its lid it
   only steams. The cap on its spout flips open to pour (version 3).
+
+## Water between vessels
+
+Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to another, plain water only so far. No fluid is simulated.
+
+- **One rule, no pairs:** what leaves a vessel falls straight down, into the open vessel under it or onto the boat. So a kettle thrown into the bucket
+  empties into it, a tipped bucket fills the mug, and the tap fills whatever stands under it, with no code for any of these.
+- **What leaves it:** what it is too tilted to keep, a part of it on a knock, and what no longer fits. None is lost on the way, and it takes its heat along.
+  Walking and the swell spill nothing: held, a vessel must lean right over first.
+- **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains, in the sea it is gone. Stains: [later.md](later.md).
+- **The bucket** holds five kettles, less than its size would, so that one kettle covers its bottom. Full it hangs lower and swings less. With water in
+  it, it is always taken by its handle: hung from its rim it would tip out.
+- With water in it, the mug does not go in the pocket. Overboard, all of them come back empty.
+- Turned down: drawing the kettle to the bucket, and pouring from the spout by turning the kettle by hand.
 
 ## Coffee and tea
 
 - Straight in the mug. The coffee tin or the tea tin tips in one scoop, the kettle's spout is drawn to the mug and fills it, in either order. It darkens over a few seconds:
   coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
-- Turned over, thrown or knocked down, a filled mug empties with a small splash. Walking and the swell never spill it. No stains yet ([later.md](later.md)).
-- Pulled right in, a filled mug comes to the mouth and tilts for a sip; held there, more, about five in all. Pushed away, it stops. Filled it does not go in the pocket.
+- Pulled right in, a filled mug comes to the mouth and tilts for a sip; held there, more, about five in all. Pushed away, it stops.
 - The mug starts on the counter, the two tins by the wall there until there are cupboards. The lighter stays in the top drawer.
 
 ## Sounds

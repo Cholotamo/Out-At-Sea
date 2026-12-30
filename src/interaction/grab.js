@@ -287,8 +287,8 @@ export function grabProp(pick, mode, preferredSide) {
   var invQ = quat.clone().invert();
   var local = pick.point.clone()
     .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-  if (prop.tuning.grabAt) {
-    local.copy(prop.tuning.grabAt);   // the lantern: by the handle, wherever it was tapped
+  if (prop.tuning.grabAt || prop.carryAt) {
+    local.copy(prop.tuning.grabAt || prop.carryAt);   // the lantern, or a bucket with water in it: by the handle, wherever it was tapped
   } else if (prop.tuning.rim) {
     // A wheel: by its rim, whichever part of it was tapped.
     var fromHub = Math.hypot(local.y, local.z);

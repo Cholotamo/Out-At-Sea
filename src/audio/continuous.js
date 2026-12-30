@@ -55,6 +55,7 @@ import {
   FILL_GAIN,
   FILL_RATE,
   KETTLE_POUR_GAIN,
+  SPILL_RATE,
   TAP_GAIN,
   WHISTLE_GAIN,
   WHISTLE_RATE,
@@ -134,6 +135,7 @@ import { isInsideCabin } from "../config/cabin.js";
 import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { fullness } from "../physics/vessels.js";
 import { notifyGlassRoll } from "./impacts.js";
 import { buildDragBed, cutScrapes } from "./dragBed.js";
 import {
@@ -505,16 +507,20 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
   return v.active;
 }
 
-/** The tap, and the kettle filling, boiling, whistling and spilling. */
+/** The tap, and the kettle filling, boiling, whistling, and what spills from any vessel. */
 function updateWaterSounds(dt, activeLabels) {
   var tap = worldState.tap, kettle = worldState.kettle, lever = tap.lever.joint.anchor, am = kettle.prop.audioMotion || { localX: kettle.prop.spawn.x, localZ: kettle.prop.spawn.z };
   function drive(voice, group, gain, rate, spatial) { if (driveVoice(voice, group, gain, rate, spatial, dt)) activeLabels.push(voice); }
   var there = computeContinuousSpatial(lever.x, lever.z, false, lever.y);
   drive("tap", "tap", tap.on ? TAP_GAIN * (tap.into ? 0.35 : 1) : 0, 1, there);
   // The fuller, the higher.
-  drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], kettle.water), there);
+  drive("fill", "fill", tap.into ? FILL_GAIN : 0, lerp(FILL_RATE[0], FILL_RATE[1], tap.into ? fullness(tap.into) : 0), there);
+  // One voice for all that spills: the widest stream.
+  var from = worldState.vessels.reduce(function (a, v) { return v.spilling && (!a || v.shape.flow > a.shape.flow) ? v : a; }, null);
+  var to = from && from.spillTo, fm = from && from.prop.audioMotion;
+  drive("spill", "pour", from ? KETTLE_POUR_GAIN : 0, from ? SPILL_RATE - 0.12 * from.shape.flow + (to ? 0.3 * fullness(to) : 0) : SPILL_RATE,
+    fm ? computeContinuousSpatial(fm.localX, fm.localZ, false, fm.localY) : there);
   var at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
-  drive("kettlePour", "pour", kettle.spilling ? KETTLE_POUR_GAIN : 0, 1.2, at);
   drive("boil", "boil", BOIL_GAIN * kettle.noise, 0.92 + 0.12 * kettle.noise, at);
   // So shrill a thing is heard through a shut door, where a hum would be lost.
   if (at.crossDoor) at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);

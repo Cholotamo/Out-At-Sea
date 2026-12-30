@@ -6,6 +6,7 @@
  * single parts of one here. `updatePlayer` and `updateHandDepth` are left for the parked `tests/figure.mjs`.
  */
 
+import { setLitres } from "./physics/vessels.js";
 import { atRail } from "./player/figure/rail.js";
 import { poseArm } from "./player/figure/arm.js";
 import { newHands } from "./player/figure/hands.js";
@@ -196,7 +197,7 @@ export function installTestHook() {
       magnets: worldState.magnets,
       lantern: worldState.lantern,
       lighter: worldState.lighter,
-      stove: worldState.stove, tap: worldState.tap, kettle: worldState.kettle, puddles: worldState.puddles,
+      stove: worldState.stove, tap: worldState.tap, kettle: worldState.kettle, puddles: worldState.puddles, vessels: worldState.vessels, setLitres: setLitres,
       oilBottle: worldState.oilBottle,
       compass: worldState.compass,
       notebook: worldState.notebook, pen: worldState.pen, emptyNotebook: emptyNotebook, hasInk: hasInk,

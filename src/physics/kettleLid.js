@@ -35,14 +35,13 @@ function putOn(kettle, flies) {
   kettle.lidPart.visible = true;
 }
 
-function comesOff(kettle, up, water) {
+function comesOff(kettle, up) {
   var lid = kettle.lidProp, body = kettle.prop.body, turn = quatOf(body), v = body.linvel(), w = body.angvel();
   // From under the handle, to the side that is not against the deck.
   var side = new THREE.Vector3(0, 0, 1).applyQuaternion(turn);
   if (Math.abs(side.y) > 0.1 ? side.y < 0 : Math.random() < 0.5) side.negate();
   var arm = side.clone().multiplyScalar(KETTLE.neck + 0.014).addScaledVector(up, KETTLE.h / 2 + 0.008);
   kettle.lidOff = true;
-  kettle.slop = water;
   kettle.lidBack = 0;
   kettle.lidPart.visible = false;
   lid.group.visible = true;
@@ -57,24 +56,16 @@ function comesOff(kettle, up, water) {
   worldState.props.push(lid);
 }
 
-/** Once per substep. */
+/** Once per substep, after `noteKnocks()`. */
 export function stepLid(kettle, hold, up) {
   if (kettle.lidOff === null) putOn(kettle, false);
   if (kettle.lidBack > 0) {
     kettle.lidBack = Math.max(0, kettle.lidBack - PHYS_DT / LID_OFF.back);
     if (!kettle.lidBack) { var at = boatWorldToLocalPoint(kettle.prop.body.translation()); notifyLidRattle(at.x, at.z, at.y); }
   }
-  if (hold) {
-    if (kettle.lidOff) putOn(kettle, true);
-    kettle.wasGoing = null;
-    return;
-  }
-  var v = new THREE.Vector3().copy(kettle.prop.body.linvel()), knock = kettle.wasGoing ? v.distanceTo(kettle.wasGoing) : 0;
-  kettle.wasGoing = v;
-  if (knock < LID_OFF.knock) knock = 0;
-  var thrown = kettle.water * Math.min(LID_OFF.most, LID_OFF.slop * knock);
-  if (kettle.lidOff) { if (knock) kettle.slop = Math.max(kettle.slop, thrown); }
-  else if (knock || up.y < LID_OFF.tilt) comesOff(kettle, up, thrown);
+  if (hold && kettle.lidOff) putOn(kettle, true);
+  if (!hold && !kettle.lidOff && (kettle.knock || up.y < LID_OFF.tilt)) comesOff(kettle, up);
+  kettle.shut = !kettle.lidOff && kettle.lid < 0.5;
 }
 
 /** The kettle or its lid goes back to where it starts: the two together. True if that is all there is to do for `prop`. */
@@ -82,6 +73,5 @@ export function lidWentOverboard(prop) {
   var kettle = worldState.kettle;
   if (!kettle || prop !== kettle.prop && prop !== kettle.lidProp) return false;
   if (kettle.lidOff !== false) putOn(kettle, false);
-  kettle.wasGoing = null;
   return prop === kettle.lidProp;
 }

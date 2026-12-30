@@ -22,6 +22,16 @@ _Avoid_: Bridge, upper cabin
 The short flight of steps between the cabin door and the cabin floor.
 _Avoid_: Stairs, ladder, ramp
 
+### Water
+
+**Vessel**:
+A loose thing that holds water: the kettle, the mug and the bucket. Water passes from one to another only by falling into it.
+_Avoid_: Container, tank (that is the lantern's)
+
+**Puddle**:
+Water lying on the boat where it was spilled, until it dries.
+_Avoid_: Stain (what coffee will leave)
+
 ### The sea
 
 **Swell**:

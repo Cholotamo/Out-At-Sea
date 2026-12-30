@@ -25,7 +25,7 @@ function surface(from, down, reach) {
 function reaches(p) {
   var P = PUDDLE, down = new THREE.Vector3(0, -1, 0).applyQuaternion(boatState.quat), up = 0.04, out = [];
   for (var i = 0; i < P.spokes; i++) {
-    var a = i / P.spokes * Math.PI * 2, r = 0, far = P.r * (1 + P.ragged);
+    var a = i / P.spokes * Math.PI * 2, r = 0, far = P.far;
     for (; r < far; r += P.step) {
       var hit = surface(boatLocalToWorldPoint({ x: p.x + Math.cos(a) * (r + P.step), y: p.y + up, z: p.z + Math.sin(a) * (r + P.step) }), down, up + 0.02);
       if (!hit || Math.abs(hit.timeOfImpact - up) > 0.006) break;
@@ -57,14 +57,17 @@ function buildMesh() {
   return mesh;
 }
 
-/** `amount` (0..1 of a kettle) falls from a point in the world. */
-export function spillOnto(from, amount) {
+/** How wide so much water lies. */
+function width(litres) { return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres); }
+
+/** `litres` fall from a point in the world. */
+export function spillOnto(from, litres) {
   var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P = PUDDLE, all = worldState.puddles;
   if (!hit || hit.normal.y < 0.9) return;
   var at = boatWorldToLocalPoint({ x: from.x, y: from.y - hit.timeOfImpact, z: from.z });
   if (at.x > SINK.x0 && at.x < SINK.x1 && at.z > SINK.z0 && at.z < SINK.z1 && at.y < COUNTER_TOP_Y + 0.01) return;
   var p = all.find(function (q) {
-    return q.wet > 0 && Math.abs(q.y - at.y) < 0.02 && Math.hypot(q.x - at.x, q.z - at.z) < Math.max(P.join, P.r * Math.sqrt(q.wet));
+    return q.wet > 0 && Math.abs(q.y - at.y) < 0.02 && Math.hypot(q.x - at.x, q.z - at.z) < Math.max(P.join, Math.min(P.far, width(q.wet)));
   });
   if (!p) {
     p = all.find(function (q) { return q.wet <= 0; });
@@ -78,16 +81,16 @@ export function spillOnto(from, amount) {
       return 1 + P.ragged * (0.55 * Math.sin(2 * a + turn) + 0.3 * Math.sin(3 * a + 2 * turn) + 0.15 * Math.sin(7 * a + turn));
     });
   }
-  p.wet = Math.min(1, p.wet + amount);
+  p.wet += litres;
 }
 
 /** Once per frame: spreading, and drying. */
 export function updatePuddles(dt) {
   var P = PUDDLE;
   worldState.puddles.forEach(function (p) {
-    p.wet = Math.max(0, p.wet - dt / P.dry);
+    p.wet = Math.max(0, p.wet - dt / P.dry * Math.max(P.litres, p.wet));
     p.shown += (p.wet - p.shown) * (1 - Math.exp(-dt / P.spread));
-    var r = P.r * Math.sqrt(p.shown);
+    var r = width(p.shown);
     p.mesh.visible = p.wet > 0 && r > 0.012;
     if (!p.mesh.visible) return;
     var pos = p.mesh.geometry.attributes.position, n = P.spokes, y = p.y + P.lift;
