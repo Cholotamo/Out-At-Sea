@@ -57,7 +57,7 @@ below) is settled in detail, the rest only in outline. The room: [cabin-design.m
 
 ## Water between vessels
 
-Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to another, plain water only so far. No fluid is simulated.
+Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to another, with whatever colours it. No fluid is simulated.
 
 - **One rule, no pairs:** what leaves a vessel falls straight down, into the open vessel under it or onto the boat. So a kettle thrown into the bucket
   empties into it, a tipped bucket fills the mug, and the tap fills whatever stands under it, with no code for any of these.
@@ -68,7 +68,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 - **Out of the kettle's hole** the water runs down its side and falls where that curves in under it. Falling from its widest edge, it hung in the air beside the kettle.
 - **Puddles:** the water stays where it lands, stops at edges and walls, and dries in some minutes. In the sink it drains, in the sea it is gone. Stains: [later.md](later.md).
 - **Puddles that meet** (agreed 2026-12-30) look like one: no darker middle, no seam. Colours run smoothly into each other and even out in about 10 s. Water thins
-  a coloured one, and what is spilled into a puddle mixes by amount, so a few drops barely tint it. Vessels are to mix the same way with coffee and tea.
+  a coloured one, and what is spilled into a puddle mixes by amount, so a few drops barely tint it. Vessels mix the same way.
 - **To come with stains:** water dries to nothing, coffee and tea leave a faint stain with a darker rim, and water on it wets it again and lightens it. Few at
   once, the oldest fading. Turned down as costing much for little: flowing liquid, and painting on the floor's texture.
 - **The bucket** holds five kettles, less than its size would, so that one kettle covers its bottom. Full it hangs lower and swings less. With water in
@@ -85,6 +85,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 
 - Straight in the mug. The coffee tin or the tea tin tips in one scoop, the kettle's spout is drawn to the mug and fills it, in either order. It darkens over a few seconds:
   coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
+- **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.
 - Pulled right in, a filled mug comes to the mouth and tilts for a sip; held there, more, about five in all. Pushed away, it stops.
 - The mug starts on the counter, the two tins by the wall there until there are cupboards. The lighter stays in the top drawer.
 

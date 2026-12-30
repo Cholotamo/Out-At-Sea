@@ -2,14 +2,14 @@
  * @module physics/vessels
  * What holds water: the kettle, the mug and the bucket, each an entry of `worldState.vessels`. Water leaves one over its rim, tilted
  * or knocked, or brim-full, and falls straight down as a stream (`pourInto`): into the open vessel under it, or onto the boat as
- * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat along, and weighs. No fluid is simulated: a vessel
+ * a puddle (`world/puddles.js`). None is lost on the way; it carries its heat, its colour and any powder along, and weighs. Powder in hot water makes coffee or tea of it. No fluid is simulated: a vessel
  * has an amount, and a stream is a line. Settings: `config/vessels.js`. Drawn by `render/vesselWater.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING } from "../config/vessels.js";
-import { COOL_S } from "../config/water.js";
+import { CATCH_UP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH, SWING, VESSELS } from "../config/vessels.js";
+import { BREW, COOL_S, LIQUIDS } from "../config/water.js";
 import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
@@ -18,10 +18,13 @@ import { pocketHas } from "../interaction/pocket.js";
 import { spillOnto } from "../world/puddles.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { quatOf } from "./drawing.js";
+import { colour, mixInto } from "./liquids.js";
+
+var KINDS = ["coffee", "tea"];
 
 /** Make a prop a vessel of this shape. Returns it, to be added to. */
 export function addVessel(prop, shape) {
-  var v = { prop: prop, shape: shape, litres: 0, heat: 0, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
+  var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: { coffee: 0, tea: 0 }, shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
     spilling: false, spillFall: 0, spillTo: null, runs: [], rim: new THREE.Vector3(),
     slosh: { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 },
     fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
@@ -44,11 +47,19 @@ export function setLitres(v, litres) {
   prop.mass = v.dry + v.shape.shown * litres;   // the hand pulls by this: the rest hangs on it, and is felt
   prop.pocketable = v.pockets && !litres;
   prop.carryAt = litres && v.shape.handle || null;
-  if (!litres) v.heat = 0;
+  if (!litres) v.heat = v.strength = 0;
 }
-function takeIn(v, litres, heat) {
+/** What `litres` of its water are: { heat, color, strength, powder (scoops still floating in it) }. The powder goes out of it here, the water does not. */
+export function drawOff(v, litres) {
+  var share = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder = {};
+  KINDS.forEach(function (k) { powder[k] = v.powder[k] * share; v.powder[k] -= powder[k]; });
+  return { heat: v.heat, color: v.color, strength: v.strength, powder: powder };
+}
+function takeIn(v, litres, liquid) {
   var all = v.litres + litres, room = v.shape.litres - v.litres;
-  if (all > 0) v.heat = (v.heat * v.litres + heat * litres) / all;
+  if (all > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all;
+  mixInto(v, v.litres, litres, liquid);
+  if (liquid.powder) KINDS.forEach(function (k) { v.powder[k] += liquid.powder[k]; });
   setLitres(v, v.litres + Math.min(room, litres));
   v.brim += Math.max(0, litres - room);
 }
@@ -83,12 +94,12 @@ export function streamFrom(from, source) {
   if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : undefined) };
   return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
 }
-/** `litres` at this heat (0..1, as the kettle's) fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
-export function pourInto(from, litres, heat, source) {
+/** `litres` of what `drawOff()` gives fall from a point in the world. Returns what they ran into, as `streamFrom()`. */
+export function pourInto(from, litres, liquid, source) {
   var to = streamFrom(from, source);
-  if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
+  if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
   else {
-    spillOnto(from, litres);
+    spillOnto(from, litres, liquid);
     if (source && !to.vessel && to.fall < STREAM_REACH) {
       source.fell += litres;
       source.fellBy = to.fall;
@@ -124,7 +135,7 @@ function spill(v) {
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
   if (v.litres - out < LEAST) out = v.litres;
-  var had = v.litres, heat = v.heat;
+  var had = v.litres, liquid = drawOff(v, out);
   setLitres(v, had - out);
   out = had - v.litres + v.brim;
   v.brim = 0;
@@ -153,7 +164,7 @@ function spill(v) {
     v.runs = o.slice(0, i + 1);
   }
   v.rim.copy(way.multiplyScalar(r).addScaledVector(up, y));
-  var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, heat, v);
+  var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, liquid, v);
   v.spillFall = to.fall;
   v.spillTo = to.vessel;
 }
@@ -184,6 +195,17 @@ function swing(v) {
   if (before > 0) s.out = true;
   else if (s.out) { s.out = false; s.swung = Math.max(s.swung, s.fastest); s.fastest = 0; }
 }
+/** Powder in hot water becomes coffee or tea; in cold it stays as it is, and tipped out dry it is gone. */
+function brew(v) {
+  KINDS.forEach(function (k) {
+    if (!v.powder[k]) return;
+    if (!v.litres) { if (upOf(v).y < 0.2) v.powder[k] = 0; return; }
+    if (v.heat < BREW.heat) return;
+    var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
+    v.powder[k] -= goes;
+    colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
+  });
+}
 /** Once per substep, after the tap and the lid. */
 export function stepVessels() {
   worldState.vessels.forEach(function (v) {
@@ -191,12 +213,13 @@ export function stepVessels() {
     if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
     if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
     if (v.shape.sloshes) swing(v);
+    brew(v);
     spill(v);
   });
 }
 function empty(v) {
   setLitres(v, 0);
-  v.slop = v.brim = 0;
+  v.slop = v.brim = v.powder.coffee = v.powder.tea = 0;
 }
 /** Back where it starts, it is empty. */
 export function emptyRespawned(prop) {

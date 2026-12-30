@@ -18,7 +18,7 @@ import { handPlace } from "../interaction/handPlace.js";
 import { pocketHas } from "../interaction/pocket.js";
 import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
 import { HAND_SPRING } from "./handPhysics.js";
-import { fullness, pourInto, setLitres, streamFrom } from "./vessels.js";
+import { drawOff, fullness, pourInto, setLitres, streamFrom } from "./vessels.js";
 
 var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
 
@@ -93,10 +93,11 @@ export function stepKettlePour() {
   pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
   if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
   if (!pour.on) return pull;
-  var out = Math.min(P.flow * PHYS_DT, kettle.litres), heat = kettle.heat;
+  var out = Math.min(P.flow * PHYS_DT, kettle.litres), liquid;
   if (kettle.litres - out < LEAST) out = kettle.litres;
+  liquid = drawOff(kettle, out);
   setLitres(kettle, kettle.litres - out);
-  var into = pourInto(mouth, out, heat, kettle);
+  var into = pourInto(mouth, out, liquid, kettle);
   pour.fall = into.fall;
   pour.to = into.vessel;
   return pull;

@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.47.3</div>
+      <div class="version" id="version">v0.48.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9467,7 +9467,13 @@ three/build/three.module.js:
     color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]],
     strength: 1.35
   };
-  var LIQUIDS = { water: { color: [0, 0, 0], strength: 0 } };
+  var LIQUIDS = {
+    water: { color: [0, 0, 0], strength: 0 },
+    coffee: { color: [0.12, 0.055, 0.022], strength: 1.1 },
+    tea: { color: [0.6, 0.25, 0.04], strength: 1.2 }
+  };
+  var BREW = { heat: STEAM_FROM, s: 2.5 };
+  var MUG_STEAM = { puffs: 6, life: 2.2, rise: 0.13, drift: 0.015, from: 0.012, to: 0.04, sway: 0.02, jet: 0, color: STEAM.color, strength: 0.75 };
   var PUDDLE = {
     most: 8,
     litres: 1.6,
@@ -9482,6 +9488,7 @@ three/build/three.module.js:
     dry: 300,
     even: 10,
     strong: 0.93,
+    glow: 0.35,
     wet: [0.035, 0.085, 0.1, 0.5],
     glint: [0.32, 0.4, 0.41, 0.6]
   };
@@ -17129,14 +17136,16 @@ three/build/three.module.js:
     pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
     if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
     if (!pour.on) return pull;
-    var out = Math.min(P.flow * PHYS_DT, kettle.litres), heat = kettle.heat;
+    var out = Math.min(P.flow * PHYS_DT, kettle.litres), liquid;
     if (kettle.litres - out < LEAST) out = kettle.litres;
+    liquid = drawOff(kettle, out);
     setLitres(kettle, kettle.litres - out);
-    var into = pourInto(mouth2, out, heat, kettle);
+    var into = pourInto(mouth2, out, liquid, kettle);
     pour.fall = into.fall;
     pour.to = into.vessel;
     return pull;
   }
+  var COLD = { heat: 0, color: LIQUIDS.water.color, strength: 0, powder: null };
   function ease(now, goal, up2, down) {
     return now + (goal - now) * (1 - Math.exp(-PHYS_DT / (goal > now ? up2 : down)));
   }
@@ -17152,7 +17161,7 @@ three/build/three.module.js:
     tap.into = null;
     if (!on2) return;
     var mouth2 = boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 5e-3, z: TAP.z });
-    var to = pourInto(mouth2, TAP.flow * PHYS_DT, 0, null);
+    var to = pourInto(mouth2, TAP.flow * PHYS_DT, COLD, null);
     tap.fall = to.fall;
     tap.into = to.vessel;
   }
@@ -20200,6 +20209,26 @@ three/build/three.module.js:
       now
     );
   }
+  function colour(p, litres, amount, color) {
+    var had = litres * p.strength;
+    if (amount <= 0 || litres <= 0) return;
+    p.color = p.color.map(function(c, i) {
+      return (c * had + color[i] * amount) / (had + amount);
+    });
+    p.strength = (had + amount) / litres;
+  }
+  function mixInto(p, had, litres, liquid) {
+    if (had + litres <= 0) return;
+    p.strength *= had / (had + litres);
+    colour(p, had + litres, litres * liquid.strength, liquid.color);
+  }
+  function depthOf(strength) {
+    return 1 - Math.exp(-1.7 * strength);
+  }
+  function tint(out, water, p) {
+    var by = depthOf(p.strength);
+    return out.setRGB(water[0] + (p.color[0] - water[0]) * by, water[1] + (p.color[1] - water[1]) * by, water[2] + (p.color[2] - water[2]) * by);
+  }
   function surface(from, down, reach2) {
     var ray2 = new globalThis.RAPIER.Ray({ x: from.x, y: from.y, z: from.z }, { x: down.x, y: down.y, z: down.z });
     return physicsState.world.castRayAndGetNormal(ray2, reach2, true, void 0, GROUPS_PROP_RIM);
@@ -20288,14 +20317,6 @@ three/build/three.module.js:
   function fallTime(fall) {
     return (Math.sqrt(STREAM.leaves * STREAM.leaves + 2 * 9.81 * Math.max(0.01, fall)) - STREAM.leaves) / 9.81;
   }
-  function mixInto(p, litres, liquid) {
-    var had = p.wet * p.strength, comes = litres * liquid.strength;
-    if (had + comes > 0) p.color = p.color.map(function(c, i) {
-      return (c * had + liquid.color[i] * comes) / (had + comes);
-    });
-    p.wet += litres;
-    p.strength = (had + comes) / p.wet;
-  }
   function spillOnto(from, litres, liquid) {
     var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P2 = PUDDLE, all = worldState.puddles;
     if (!hit || hit.normal.y < 0.9) return;
@@ -20325,7 +20346,8 @@ three/build/three.module.js:
         return 1 + P2.ragged * (0.55 * Math.sin(2 * a + turn2) + 0.3 * Math.sin(3 * a + 2 * turn2) + 0.15 * Math.sin(7 * a + turn2));
       });
     }
-    mixInto(p, litres, liquid || LIQUIDS.water);
+    mixInto(p, p.wet, litres, liquid || LIQUIDS.water);
+    p.wet += litres;
   }
   function towards(p, q) {
     var i = Math.round(Math.atan2(q.z - p.z, q.x - p.x) / (Math.PI * 2) * PUDDLE.spokes + PUDDLE.spokes) % PUDDLE.spokes;
@@ -20371,9 +20393,11 @@ three/build/three.module.js:
         var u = p.mesh.material.userData.blend;
         u.uCount.value = group.length;
         group.forEach(function(q, k) {
-          var s = q.strength;
+          var by = depthOf(q.strength), w = P2.wet, c = q.color.map(function(light) {
+            return light * P2.glow;
+          });
           u.uWhere.value[k].set(q.x, q.z, width(q.shown));
-          u.uLook.value[k].set(P2.wet[0] + (q.color[0] - P2.wet[0]) * s, P2.wet[1] + (q.color[1] - P2.wet[1]) * s, P2.wet[2] + (q.color[2] - P2.wet[2]) * s, P2.wet[3] + (P2.strong - P2.wet[3]) * s);
+          u.uLook.value[k].set(w[0] + (c[0] - w[0]) * by, w[1] + (c[1] - w[1]) * by, w[2] + (c[2] - w[2]) * by, w[3] + (P2.strong - w[3]) * by);
         });
       });
     }
@@ -20415,12 +20439,16 @@ three/build/three.module.js:
     });
     blend(dt);
   }
+  var KINDS = ["coffee", "tea"];
   function addVessel(prop, shape) {
     var v = {
       prop,
       shape,
       litres: 0,
       heat: 0,
+      color: [0, 0, 0],
+      strength: 0,
+      powder: { coffee: 0, tea: 0 },
       shut: false,
       brim: 0,
       slop: 0,
@@ -20462,11 +20490,23 @@ three/build/three.module.js:
     prop.mass = v.dry + v.shape.shown * litres;
     prop.pocketable = v.pockets && !litres;
     prop.carryAt = litres && v.shape.handle || null;
-    if (!litres) v.heat = 0;
+    if (!litres) v.heat = v.strength = 0;
   }
-  function takeIn(v, litres, heat) {
+  function drawOff(v, litres) {
+    var share = v.litres > 0 ? Math.min(1, litres / v.litres) : 0, powder = {};
+    KINDS.forEach(function(k) {
+      powder[k] = v.powder[k] * share;
+      v.powder[k] -= powder[k];
+    });
+    return { heat: v.heat, color: v.color, strength: v.strength, powder };
+  }
+  function takeIn(v, litres, liquid) {
     var all = v.litres + litres, room = v.shape.litres - v.litres;
-    if (all > 0) v.heat = (v.heat * v.litres + heat * litres) / all;
+    if (all > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all;
+    mixInto(v, v.litres, litres, liquid);
+    if (liquid.powder) KINDS.forEach(function(k) {
+      v.powder[k] += liquid.powder[k];
+    });
     setLitres(v, v.litres + Math.min(room, litres));
     v.brim += Math.max(0, litres - room);
   }
@@ -20501,11 +20541,11 @@ three/build/three.module.js:
     if (!best || best.shut) return { vessel: best, fall: below(from, source ? source.prop.body : void 0) };
     return { vessel: best, fall: least + (best.shape.rim - levelIn(best)) * (least > 0 ? 1 : 0.3) };
   }
-  function pourInto(from, litres, heat, source) {
+  function pourInto(from, litres, liquid, source) {
     var to = streamFrom(from, source);
-    if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, heat);
+    if (to.vessel && !to.vessel.shut) takeIn(to.vessel, litres, liquid);
     else {
-      spillOnto(from, litres);
+      spillOnto(from, litres, liquid);
       if (source && !to.vessel && to.fall < STREAM_REACH) {
         source.fell += litres;
         source.fellBy = to.fall;
@@ -20549,7 +20589,7 @@ three/build/three.module.js:
     }
     v.slop = Math.max(0, v.slop - out);
     if (v.litres - out < LEAST) out = v.litres;
-    var had = v.litres, heat = v.heat;
+    var had = v.litres, liquid = drawOff(v, out);
     setLitres(v, had - out);
     out = had - v.litres + v.brim;
     v.brim = 0;
@@ -20579,7 +20619,7 @@ three/build/three.module.js:
       v.runs = o.slice(0, i + 1);
     }
     v.rim.copy(way.multiplyScalar(r).addScaledVector(up2, y));
-    var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, heat, v);
+    var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, liquid, v);
     v.spillFall = to.fall;
     v.spillTo = to.vessel;
   }
@@ -20616,18 +20656,32 @@ three/build/three.module.js:
       s.fastest = 0;
     }
   }
+  function brew(v) {
+    KINDS.forEach(function(k) {
+      if (!v.powder[k]) return;
+      if (!v.litres) {
+        if (upOf(v).y < 0.2) v.powder[k] = 0;
+        return;
+      }
+      if (v.heat < BREW.heat) return;
+      var goes = v.powder[k] < 0.02 ? v.powder[k] : v.powder[k] * (1 - Math.exp(-PHYS_DT / BREW.s));
+      v.powder[k] -= goes;
+      colour(v, v.litres, goes * LIQUIDS[k].strength * VESSELS.mug.litres, LIQUIDS[k].color);
+    });
+  }
   function stepVessels() {
     worldState.vessels.forEach(function(v) {
       if (v.prop.inWater) empty(v);
       if (!v.onFire) v.heat *= Math.exp(-PHYS_DT / COOL_S);
       if (v.shape.steady && holdForProp(v.prop)) v.prop.body.setAngularDamping(v.prop.heldAngDamp + v.shape.steady * fullness(v));
       if (v.shape.sloshes) swing$1(v);
+      brew(v);
       spill(v);
     });
   }
   function empty(v) {
     setLitres(v, 0);
-    v.slop = v.brim = 0;
+    v.slop = v.brim = v.powder.coffee = v.powder.tea = 0;
   }
   function emptyRespawned(prop) {
     worldState.vessels.forEach(function(v) {
@@ -24302,7 +24356,7 @@ three/build/three.module.js:
     function n(v) {
       return v.toFixed(3);
     }
-    function rgb(c) {
+    function rgb2(c) {
       return "vec3(" + c.map(n).join(", ") + ")";
     }
     for (var i = 0; i < K.puffs; i++) {
@@ -24341,7 +24395,7 @@ three/build/three.module.js:
         "void main() {",
         "  float v = " + n(K.strength) + " * (1.0 - length(vAt)) * (1.0 - vAge) * min(1.0, vAge * 8.0) * uAmount;",
         "  if (v * 0.9 <= bayer4(gl_FragCoord.xy) + 0.03) discard;",
-        "  gl_FragColor = vec4(mix(" + rgb(K.color[0]) + ", " + rgb(K.color[1]) + ", vAge), 1.0);",
+        "  gl_FragColor = vec4(mix(" + rgb2(K.color[0]) + ", " + rgb2(K.color[1]) + ", vAge), 1.0);",
         "}"
       ].join("\n")
     }));
@@ -28623,6 +28677,10 @@ three/build/three.module.js:
     group.position.lerp(_to.applyQuaternion(onto.quaternion).add(onto.position), by);
     group.quaternion.slerp(_turn, by);
   }
+  function rgb(hex) {
+    return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
+  }
+  var STREAM_LOOK = [rgb(11850454), rgb(2769480)], SURFACE_LOOK = [rgb(5535356), rgb(792602)];
   var SPOKES = 14, SIDES = 6, drawn = /* @__PURE__ */ new Map(), up = new THREE.Vector3();
   function unseen(m) {
     m.layers.set(LAYER_NO_SHADOW);
@@ -28647,10 +28705,18 @@ three/build/three.module.js:
     geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(normals.length), 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
     geo.setIndex(index);
-    var stream = { r, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
+    var stream = { r, water, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
     stream.thread.frustumCulled = false;
     sceneState.scene.add(stream.thread, stream.drops);
     return stream;
+  }
+  function dye(material, of, v) {
+    var u = material.uniforms;
+    tint(u.uColor.value, of[0], v);
+    u.uEmissive.value.setRGB(of[1][0], of[1][1], of[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
+  }
+  function dyeStream(stream, v) {
+    if (v.litres > 0) dye(stream.water, STREAM_LOOK, v);
   }
   function showStream(stream, on2, mouth2, fall, splash2) {
     var now = runtimeState.elapsed, left = stream.left, last = left[left.length - 1];
@@ -28723,6 +28789,7 @@ three/build/three.module.js:
     up.set(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());
     mesh.visible = v.litres > 0 && up.y > 0.35;
     if (!mesh.visible) return;
+    dye(mesh.material, SURFACE_LOOK, v);
     var s = v.shape, level = levelIn(v), widens = (s.r1 - s.r0) / (s.rim - s.floor);
     var pos = mesh.geometry.attributes.position, normal = mesh.geometry.attributes.normal;
     pos.setXYZ(0, 0, level, 0);
@@ -28746,6 +28813,7 @@ three/build/three.module.js:
   function showRun(v, mesh) {
     mesh.visible = v.spilling && v.runs.length > 0;
     if (!mesh.visible) return;
+    if (v.litres > 0) dye(mesh.material, STREAM_LOOK, v);
     var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
     var line = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
     for (var k = 0; k <= STREAM.rings; k++) {
@@ -28768,6 +28836,7 @@ three/build/three.module.js:
       if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
       showSurface(v, d.surface);
       if (d.run) showRun(v, d.run);
+      dyeStream(d.stream, v);
       showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
     });
   }
@@ -28781,9 +28850,19 @@ three/build/three.module.js:
     lid.position.y += 0.25 * Math.sin(Math.PI * k) * k;
     lid.quaternion.copy(back2).multiply(kettle.lidFrom.turn).slerp(was, 1 - k);
   }
+  function showMugSteam(steam, dt) {
+    var mug = worldState.vessels.find(function(v) {
+      return v.prop.name === "mug";
+    }), g2 = mug.prop.group, u = steam.material.uniforms;
+    steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g2.visible;
+    if (!steam.visible) return;
+    u.uAmount.value = 0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM);
+    u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 1);
+    steam.position.set(0, levelIn(mug), 0).applyQuaternion(g2.quaternion).add(g2.position);
+  }
   function updateWater(dt) {
-    parts = parts || { tap: buildStream(75e-4), spout: buildStream(6e-3), steam: unseen(buildPuffs(STEAM)) };
-    if (!parts.steam.parent) sceneState.scene.add(parts.steam);
+    parts = parts || { tap: buildStream(75e-4), spout: buildStream(6e-3), steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
+    if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
     var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still2 = runtimeState.reducedMotion;
     showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 5e-3, z: TAP.z }), tap.fall, !tap.into || tap.into.shut);
     var tip = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(group.quaternion).add(group.position);
@@ -28792,8 +28871,10 @@ three/build/three.module.js:
     kettle.lidPart.rotation.set(-1.75 * kettle.lid - LID.rattle * shake, 0, 0);
     placeLid(kettle, group);
     var pour = kettle.pour;
+    dyeStream(parts.spout, kettle);
     showStream(parts.spout, pour.on && seen, tip, pour.fall, !pour.to);
     kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
+    showMugSteam(parts.mugSteam, dt);
     var steam = parts.steam, u = steam.material.uniforms;
     u.uAmount.value = kettle.steam;
     steam.visible = kettle.steam > 0.03 && seen;

@@ -17,6 +17,7 @@ import { GROUPS_PROP_RIM, physicsState } from "../state/physics.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
+import { depthOf, mixInto } from "../physics/liquids.js";
 
 /** The boat's own surface under a point of the world along `down`: how far, and is it level. */
 function surface(from, down, reach) {
@@ -100,14 +101,6 @@ function width(litres) { return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres); }
 
 /** How long water takes to fall so far, s. */
 export function fallTime(fall) { return (Math.sqrt(STREAM.leaves * STREAM.leaves + 2 * 9.81 * Math.max(0.01, fall)) - STREAM.leaves) / 9.81; }
-/** Let `litres` of a liquid, { color, strength }, into a puddle: strength by amount, colour by how much of what colours it there is. */
-function mixInto(p, litres, liquid) {
-  var had = p.wet * p.strength, comes = litres * liquid.strength;
-  if (had + comes > 0) p.color = p.color.map(function (c, i) { return (c * had + liquid.color[i] * comes) / (had + comes); });
-  p.wet += litres;
-  p.strength = (had + comes) / p.wet;
-}
-
 /** `litres` of a liquid, water unless told, fall from a point in the world. A new puddle shows once the first of it is down. */
 export function spillOnto(from, litres, liquid) {
   var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P = PUDDLE, all = worldState.puddles;
@@ -129,7 +122,8 @@ export function spillOnto(from, litres, liquid) {
       return 1 + P.ragged * (0.55 * Math.sin(2 * a + turn) + 0.3 * Math.sin(3 * a + 2 * turn) + 0.15 * Math.sin(7 * a + turn));
     });
   }
-  mixInto(p, litres, liquid || LIQUIDS.water);
+  mixInto(p, p.wet, litres, liquid || LIQUIDS.water);
+  p.wet += litres;
 }
 
 /** How far it reaches towards a point beside it. */
@@ -167,9 +161,9 @@ function blend(dt) {
       var u = p.mesh.material.userData.blend;
       u.uCount.value = group.length;
       group.forEach(function (q, k) {
-        var s = q.strength;
+        var by = depthOf(q.strength), w = P.wet, c = q.color.map(function (light) { return light * P.glow; });
         u.uWhere.value[k].set(q.x, q.z, width(q.shown));
-        u.uLook.value[k].set(P.wet[0] + (q.color[0] - P.wet[0]) * s, P.wet[1] + (q.color[1] - P.wet[1]) * s, P.wet[2] + (q.color[2] - P.wet[2]) * s, P.wet[3] + (P.strong - P.wet[3]) * s);
+        u.uLook.value[k].set(w[0] + (c[0] - w[0]) * by, w[1] + (c[1] - w[1]) * by, w[2] + (c[2] - w[2]) * by, w[3] + (P.strong - w[3]) * by);
       });
     });
   }

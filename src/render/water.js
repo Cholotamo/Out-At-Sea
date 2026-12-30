@@ -1,17 +1,18 @@
 /**
  * @module render/water
- * What is seen of the tap and the kettle: the tap's stream, the kettle's lid and cap, and its steam (`render/puffs.js`). What they do is
+ * What is seen of the tap and the kettle: the tap's stream, the kettle's lid and cap, its steam (`render/puffs.js`), and a hot mug's. What they do is
  * `physics/water.js`; the water in the kettle is drawn like any vessel's (`render/vesselWater.js`).
  */
 
 import { THREE } from "../lib/three.js";
-import { KETTLE, LID, STEAM, TAP } from "../config/water.js";
+import { KETTLE, LID, MUG_STEAM, STEAM, STEAM_FROM, TAP } from "../config/water.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { boatLocalToWorldPoint } from "../physics/boatPhysics.js";
+import { levelIn } from "../physics/vessels.js";
 import { buildPuffs } from "./puffs.js";
-import { buildStream, showStream, unseen } from "./vesselWater.js";
+import { buildStream, dyeStream, showStream, unseen } from "./vesselWater.js";
 
 var parts = null;
 
@@ -26,10 +27,20 @@ function placeLid(kettle, group) {
   lid.quaternion.copy(back).multiply(kettle.lidFrom.turn).slerp(was, 1 - k);
 }
 
+/** So long as it steams, it is hot enough for coffee and tea. */
+function showMugSteam(steam, dt) {
+  var mug = worldState.vessels.find(function (v) { return v.prop.name === "mug"; }), g = mug.prop.group, u = steam.material.uniforms;
+  steam.visible = mug.litres > 0 && mug.heat > STEAM_FROM && g.visible;
+  if (!steam.visible) return;
+  u.uAmount.value = 0.55 + 0.45 * (mug.heat - STEAM_FROM) / (1 - STEAM_FROM);
+  u.uTime.value += dt * (runtimeState.reducedMotion ? 0.4 : 1);
+  steam.position.set(0, levelIn(mug), 0).applyQuaternion(g.quaternion).add(g.position);
+}
+
 /** After the boat and the kettle have been placed for this frame. */
 export function updateWater(dt) {
-  parts = parts || { tap: buildStream(0.0075), spout: buildStream(0.006), steam: unseen(buildPuffs(STEAM)) };
-  if (!parts.steam.parent) sceneState.scene.add(parts.steam);
+  parts = parts || { tap: buildStream(0.0075), spout: buildStream(0.006), steam: unseen(buildPuffs(STEAM)), mugSteam: unseen(buildPuffs(MUG_STEAM)) };
+  if (!parts.steam.parent) sceneState.scene.add(parts.steam, parts.mugSteam);
   var tap = worldState.tap, kettle = worldState.kettle, group = kettle.prop.group, still = runtimeState.reducedMotion;
   showStream(parts.tap, tap.on, boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z }), tap.fall, !tap.into || tap.into.shut);
   var tip = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(group.quaternion).add(group.position);
@@ -40,9 +51,11 @@ export function updateWater(dt) {
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
   placeLid(kettle, group);
   var pour = kettle.pour;
+  dyeStream(parts.spout, kettle);
   showStream(parts.spout, pour.on && seen, tip, pour.fall, !pour.to);
   kettle.cap.rotation.z = pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
 
+  showMugSteam(parts.mugSteam, dt);
   var steam = parts.steam, u = steam.material.uniforms;
   u.uAmount.value = kettle.steam;
   steam.visible = kettle.steam > 0.03 && seen;

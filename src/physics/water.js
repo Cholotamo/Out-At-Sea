@@ -14,6 +14,7 @@ import {
   KETTLE_LEAST,
   LEVER,
   LID,
+  LIQUIDS,
   ON_RING,
   RING_DRAW,
   RING_HIGH,
@@ -37,6 +38,9 @@ import { stepKettlePour } from "./kettlePour.js";
 import { stepLid } from "./kettleLid.js";
 import { fullness, noteKnocks, pourInto, stepVessels } from "./vessels.js";
 
+/** What the tap gives. */
+var COLD = { heat: 0, color: LIQUIDS.water.color, strength: 0, powder: null };
+
 function ease(now, goal, up, down) { return now + (goal - now) * (1 - Math.exp(-PHYS_DT / (goal > now ? up : down))); }
 function toward(now, goal, up, down) {
   return goal > now ? Math.min(goal, now + PHYS_DT / up) : Math.max(goal, now - PHYS_DT / down);
@@ -51,7 +55,7 @@ function stepTap(tap) {
   tap.into = null;
   if (!on) return;
   var mouth = boatLocalToWorldPoint({ x: TAP.mouth.x, y: TAP.mouth.y - 0.005, z: TAP.z });
-  var to = pourInto(mouth, TAP.flow * PHYS_DT, 0, null);
+  var to = pourInto(mouth, TAP.flow * PHYS_DT, COLD, null);
   tap.fall = to.fall;
   tap.into = to.vessel;
 }

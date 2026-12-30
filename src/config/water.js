@@ -68,8 +68,16 @@ export var STEAM = { puffs: 12, life: 1.5, rise: 0.34, drift: 0.02, from: 0.013,
   color: [[0.93, 0.94, 0.92], [0.78, 0.81, 0.8]], strength: 1.35 };
 
 /* ================= Puddles ================= */
-/** What may be spilled: `color`, light it adds, and `strength` 0..1, how far it hides what it lies on beyond what water does. */
-export var LIQUIDS = { water: { color: [0, 0, 0], strength: 0 } };
-/** `r`: of a whole kettle, `litres`, m, and never beyond `far`; `spokes` round its edge, `ragged` by so much; `join`: water landing this near adds to it; `dry` s for a whole kettle, or more; `even` s for two that touch to become one colour; `strong`: share hidden at full strength. */
-export var PUDDLE = { most: 8, litres: 1.6, r: 0.42, far: 0.8, spokes: 24, ragged: 0.22, join: 0.2, step: 0.03, lift: 0.003, spread: 0.5, dry: 300, even: 10, strong: 0.93,
+/** `color`: how it looks in a mug; `strength`: how much of it a scoop is (`physics/liquids.js`). */
+export var LIQUIDS = {
+  water: { color: [0, 0, 0], strength: 0 },
+  coffee: { color: [0.12, 0.055, 0.022], strength: 1.1 },
+  tea: { color: [0.6, 0.25, 0.04], strength: 1.2 }
+};
+/** Powder goes into water at least so hot, 1 being boiling, where it begins to steam too; `s`: until about a third is left. */
+export var BREW = { heat: STEAM_FROM, s: 2.5 };
+/** Of a hot mug. */
+export var MUG_STEAM = { puffs: 6, life: 2.2, rise: 0.13, drift: 0.015, from: 0.012, to: 0.04, sway: 0.02, jet: 0, color: STEAM.color, strength: 0.75 };
+/** `r`: of a whole kettle, `litres`, m, and never beyond `far`; `spokes` round its edge, `ragged` by so much; `join`: water landing this near adds to it; `dry` s for a whole kettle, or more; `even` s for two that touch to become one colour; `strong`: share hidden by a deep colour, which adds `glow` of its own as light. */
+export var PUDDLE = { most: 8, litres: 1.6, r: 0.42, far: 0.8, spokes: 24, ragged: 0.22, join: 0.2, step: 0.03, lift: 0.003, spread: 0.5, dry: 300, even: 10, strong: 0.93, glow: 0.35,
   wet: [0.035, 0.085, 0.1, 0.5], glint: [0.32, 0.4, 0.41, 0.6] };   // light it adds, and share of what is under it that it hides

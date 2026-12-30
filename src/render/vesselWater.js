@@ -10,11 +10,14 @@ import { STREAM } from "../config/vessels.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
+import { depthOf, tint } from "../physics/liquids.js";
 import { levelIn } from "../physics/vessels.js";
 import { fallTime } from "../world/puddles.js";
 import { mergeGeos } from "../world/buildHelpers.js";
 import { psxMaterial } from "./ps1Material.js";
 
+function rgb(hex) { return [(hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; }
+var STREAM_LOOK = [rgb(0xb4d2d6), rgb(0x2a4248)], SURFACE_LOOK = [rgb(0x54767c), rgb(0x0c181a)];
 var SPOKES = 14, SIDES = 6, drawn = new Map(), up = new THREE.Vector3();
 export function unseen(m) { m.layers.set(LAYER_NO_SHADOW); m.raycast = function () {}; m.visible = false; return m; }
 
@@ -35,11 +38,18 @@ export function buildStream(r) {
   geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(normals.length), 3));
   geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geo.setIndex(index);
-  var stream = { r: r, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
+  var stream = { r: r, water: water, left: [], floor: 0, splash: false, thread: unseen(new THREE.Mesh(geo, water)), drops: unseen(new THREE.Mesh(mergeGeos(drops), water)) };
   stream.thread.frustumCulled = false;
   sceneState.scene.add(stream.thread, stream.drops);
   return stream;
 }
+/** Gives a material the colour of what is in a vessel; `of`: that of plain water, [its own, what it shines with]. */
+function dye(material, of, v) {
+  var u = material.uniforms;
+  tint(u.uColor.value, of[0], v);
+  u.uEmissive.value.setRGB(of[1][0], of[1][1], of[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
+}
+export function dyeStream(stream, v) { if (v.litres > 0) dye(stream.water, STREAM_LOOK, v); }   // empty, the last of it is still falling
 /** Water that has left falls on its own: each ring is what left the mouth so long ago, from where the mouth was then. So a stream
     has a front and an end that both come down, however short it runs. `left`: the last second or so of the mouth, newest last. */
 export function showStream(stream, on, mouth, fall, splash) {
@@ -106,6 +116,7 @@ function showSurface(v, mesh) {
   up.set(0, 1, 0).applyQuaternion(v.prop.group.quaternion.clone().invert());   // the world's up, as the vessel has it
   mesh.visible = v.litres > 0 && up.y > 0.35;
   if (!mesh.visible) return;
+  dye(mesh.material, SURFACE_LOOK, v);
   var s = v.shape, level = levelIn(v), widens = (s.r1 - s.r0) / (s.rim - s.floor);
   var pos = mesh.geometry.attributes.position, normal = mesh.geometry.attributes.normal;
   pos.setXYZ(0, 0, level, 0);
@@ -131,6 +142,7 @@ function buildRun(group, r) {
 function showRun(v, mesh) {
   mesh.visible = v.spilling && v.runs.length > 0;
   if (!mesh.visible) return;
+  if (v.litres > 0) dye(mesh.material, STREAM_LOOK, v);
   // In the vessel's own space, y is its up.
   var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
   var line = [[v.shape.r1 - 0.012, v.shape.rim - 0.004]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
@@ -154,6 +166,7 @@ export function updateVessels() {
     if (!d) drawn.set(v, d = { surface: buildSurface(v.prop.group), stream: buildStream(v.shape.stream), run: v.shape.outline && buildRun(v.prop.group, v.shape.stream) });
     showSurface(v, d.surface);
     if (d.run) showRun(v, d.run);
+    dyeStream(d.stream, v);
     showStream(d.stream, v.spilling && v.prop.group.visible, v.rim.clone().add(v.prop.group.position), v.spillFall, !v.spillTo);
   });
 }
