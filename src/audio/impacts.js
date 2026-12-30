@@ -109,24 +109,8 @@ import {
   IMPACT_WRENCH_GAIN,
   IMPACT_WRENCH_TRIMS,
   SLAM_COOLDOWN_MS,
-  SLAM_DOOR_CLOSE_MAX_OMEGA,
-  SLAM_DOOR_CLOSE_MIN_OMEGA,
   SLAM_DOOR_GAIN,
-  SLAM_DRAWER_GAIN_MUL,
-  SLAM_DRAWER_MAX_SPEED,
-  SLAM_DRAWER_MIN_SPEED,
-  SLAM_DRAWER_OPEN_GAIN_MUL,
-  SLAM_DRAWER_OPEN_RATE,
-  SLAM_DRAWER_RATE,
-  SLAM_HATCH_CLOSE_MAX_OMEGA,
-  SLAM_HATCH_CLOSE_MIN_OMEGA,
-  SLAM_HATCH_CREAK_MIN_STRENGTH,
   SLAM_HATCH_GAIN,
-  SLAM_HATCH_RATE,
-  SLAM_OPEN_GAIN_MUL,
-  SLAM_OPEN_MAX_OMEGA,
-  SLAM_OPEN_MIN_OMEGA,
-  SLAM_OPEN_RATE_MUL,
   SPLASH_BIG_GAIN,
   SPLASH_BIG_TRIMS,
   SPLASH_COOLDOWN_MS,
@@ -618,46 +602,22 @@ export function notifyJointSlam(item, stopKind, omegaAbs, localX, localZ, opts) 
     if (now < until) return false;
   }
 
-  var isDoor = item.name === "cabin door";
-  var isHatch = item.name === "fore hatch";
-  var isDrawer = item.preset === "drawer";
-  var isOpen = stopKind === "open";
-  var minW = isDrawer ? SLAM_DRAWER_MIN_SPEED : isOpen
-    ? SLAM_OPEN_MIN_OMEGA
-    : (isHatch ? SLAM_HATCH_CLOSE_MIN_OMEGA : SLAM_DOOR_CLOSE_MIN_OMEGA);
-  var maxW = isDrawer ? SLAM_DRAWER_MAX_SPEED : isOpen
-    ? SLAM_OPEN_MAX_OMEGA
-    : (isHatch ? SLAM_HATCH_CLOSE_MAX_OMEGA : SLAM_DOOR_CLOSE_MAX_OMEGA);
+  var slam = item.fixture.slam, isOpen = stopKind === "open", end = isOpen ? slam.open : slam;
+  if (!force && !(omegaAbs >= end.from)) return false;
 
-  if (!force && !(omegaAbs >= minW)) return false;
-
-  var strength = clamp01((omegaAbs - minW) / Math.max(0.05, maxW - minW));
+  var strength = clamp01((omegaAbs - end.from) / Math.max(0.05, end.to - end.from));
   var spatial = computeImpactSpatial(localX || 0, localZ || 0, {
     alwaysOutside: false,
-    isDoorThreshold: isDoor
+    isDoorThreshold: item.doorway
   });
-  var grpName = isHatch ? "hatchSlam" : "doorSlam";
-  var rate = (isHatch ? SLAM_HATCH_RATE : 1.0) * (isOpen ? SLAM_OPEN_RATE_MUL : 1.0);
-  var layerMul = isOpen ? SLAM_OPEN_GAIN_MUL : 1.0;
-
-  if (isDrawer) {
-    grpName = "crate";
-    rate = isOpen ? SLAM_DRAWER_OPEN_RATE : SLAM_DRAWER_RATE;
-    layerMul = isOpen ? SLAM_DRAWER_OPEN_GAIN_MUL : SLAM_DRAWER_GAIN_MUL;
-  }
-
-  var played = playImpactGroup(grpName, strength, spatial, {
-    rate: rate,
-    layerMul: layerMul,
-    label: (isDrawer ? "drawer" : isHatch ? "hatch" : "door") + (isOpen ? "Open" : "Slam")
-  });
+  var played = playImpactGroup(slam.clip, strength, spatial, { rate: end.rate, layerMul: end.mul, label: slam.label + (isOpen ? "Open" : "Slam") });
 
   if (played) {
     imp.jointCooldownUntil.set(item, now + SLAM_COOLDOWN_MS);
     if (!isOpen) {
       imp.lastCloseSlam[item.name] = { clock: audioState.player.clock, omega: omegaAbs };
     }
-    if (isHatch && !isOpen && strength >= SLAM_HATCH_CREAK_MIN_STRENGTH) {
+    if (!isOpen && strength >= slam.creaks) {
       triggerBoatCreak("impact", {
         gain: 0.32 + 0.30 * strength,
         pan: spatial.pan * 0.7

@@ -31,18 +31,10 @@ import {
   FOOTSTEP_RMS,
   FOOTSTEP_SLOW_MUL,
   LATCH_COOLDOWN_SEC,
-  LATCH_HARD_DOOR_OMEGA,
-  LATCH_HARD_HATCH_OMEGA,
-  LATCH_DRAWER_RATE,
-  LATCH_DRAWER_SEATED_M,
-  LATCH_DRAWER_UNSEATED_M,
-  LATCH_HATCH_RATE,
   LATCH_REGIONS,
   LATCH_RMS,
-  LATCH_SEATED_RAD,
   LATCH_SEAT_SEC,
   LATCH_SLAM_MASK_SEC,
-  LATCH_UNSEATED_RAD,
   RUSTLE_IN_RATE,
   RUSTLE_OUT_RATE,
   RUSTLE_RMS,
@@ -224,11 +216,10 @@ function updateLatches(ready) {
     var item = items[i];
     var jm = item.audioMotion;
     if (!item.latch || !jm || jm.theta == null) continue;
-    var wasShut = ps.latched[item.name], drawer = item.preset === "drawer";
+    var wasShut = ps.latched[item.name], latch = item.fixture.latch;
     // Seats when it reaches the stop, lets go on a grab or once pushed clear.
     var isShut = item.latchEngaged &&
-      jm.theta < (drawer ? (wasShut ? LATCH_DRAWER_UNSEATED_M : LATCH_DRAWER_SEATED_M)
-        : wasShut ? LATCH_UNSEATED_RAD : LATCH_SEATED_RAD);
+      jm.theta < (wasShut ? latch.unseated : latch.seated);
     if (wasShut == null || !ready) {
       ps.latched[item.name] = isShut;
       continue;
@@ -245,16 +236,13 @@ function updateLatches(ready) {
     ps.latched[item.name] = isShut;
     ps.latchChangedAt[item.name] = null;
 
-    var isDoor = item.name === "cabin door";
     var slam = audioState.impacts.lastCloseSlam[item.name];
-    var hardOmega = isDoor ? LATCH_HARD_DOOR_OMEGA : LATCH_HARD_HATCH_OMEGA;
-    // A drawer's knock is short and light: the click is heard with it.
-    if (isShut && !drawer && slam && slam.omega >= hardOmega &&
+    if (isShut && slam && slam.omega >= latch.hides &&
         ps.clock - slam.clock < LATCH_SLAM_MASK_SEC) continue;
-    var spatial = computeImpactSpatial(jm.localX, jm.localZ, { isDoorThreshold: isDoor });
+    var spatial = computeImpactSpatial(jm.localX, jm.localZ, { isDoorThreshold: item.doorway });
     var kind = isShut ? "latch" : "unlatch";
     if (playClip("door_latch", kind, LATCH_RMS * spatial.distMul * spatial.muffleGain, {
-      rate: isDoor ? 1 : drawer ? LATCH_DRAWER_RATE : LATCH_HATCH_RATE,
+      rate: latch.rate,
       pan: spatial.pan,
       lowpassHz: spatial.cutoffHz
     })) {

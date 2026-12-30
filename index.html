@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.2</div>
+      <div class="version" id="version">v0.54.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9061,37 +9061,20 @@ three/build/three.module.js:
       var until = imp.jointCooldownUntil.get(item) || 0;
       if (now < until) return false;
     }
-    var isDoor = item.name === "cabin door";
-    var isHatch = item.name === "fore hatch";
-    var isDrawer = item.preset === "drawer";
-    var isOpen = stopKind === "open";
-    var minW = isDrawer ? SLAM_DRAWER_MIN_SPEED : isOpen ? SLAM_OPEN_MIN_OMEGA : isHatch ? SLAM_HATCH_CLOSE_MIN_OMEGA : SLAM_DOOR_CLOSE_MIN_OMEGA;
-    var maxW = isDrawer ? SLAM_DRAWER_MAX_SPEED : isOpen ? SLAM_OPEN_MAX_OMEGA : isHatch ? SLAM_HATCH_CLOSE_MAX_OMEGA : SLAM_DOOR_CLOSE_MAX_OMEGA;
-    if (!force2 && !(omegaAbs >= minW)) return false;
-    var strength = clamp01((omegaAbs - minW) / Math.max(0.05, maxW - minW));
+    var slam = item.fixture.slam, isOpen = stopKind === "open", end = isOpen ? slam.open : slam;
+    if (!force2 && !(omegaAbs >= end.from)) return false;
+    var strength = clamp01((omegaAbs - end.from) / Math.max(0.05, end.to - end.from));
     var spatial = computeImpactSpatial(localX || 0, localZ || 0, {
       alwaysOutside: false,
-      isDoorThreshold: isDoor
+      isDoorThreshold: item.doorway
     });
-    var grpName = isHatch ? "hatchSlam" : "doorSlam";
-    var rate = (isHatch ? SLAM_HATCH_RATE : 1) * (isOpen ? SLAM_OPEN_RATE_MUL : 1);
-    var layerMul = isOpen ? SLAM_OPEN_GAIN_MUL : 1;
-    if (isDrawer) {
-      grpName = "crate";
-      rate = isOpen ? SLAM_DRAWER_OPEN_RATE : SLAM_DRAWER_RATE;
-      layerMul = isOpen ? SLAM_DRAWER_OPEN_GAIN_MUL : SLAM_DRAWER_GAIN_MUL;
-    }
-    var played = playImpactGroup(grpName, strength, spatial, {
-      rate,
-      layerMul,
-      label: (isDrawer ? "drawer" : isHatch ? "hatch" : "door") + (isOpen ? "Open" : "Slam")
-    });
+    var played = playImpactGroup(slam.clip, strength, spatial, { rate: end.rate, layerMul: end.mul, label: slam.label + (isOpen ? "Open" : "Slam") });
     if (played) {
       imp.jointCooldownUntil.set(item, now + SLAM_COOLDOWN_MS);
       if (!isOpen) {
         imp.lastCloseSlam[item.name] = { clock: audioState.player.clock, omega: omegaAbs };
       }
-      if (isHatch && !isOpen && strength >= SLAM_HATCH_CREAK_MIN_STRENGTH) {
+      if (!isOpen && strength >= slam.creaks) {
         triggerBoatCreak("impact", {
           gain: 0.32 + 0.3 * strength,
           pan: spatial.pan * 0.7
@@ -9335,7 +9318,7 @@ three/build/three.module.js:
     if (audioState.cabinDoorRef) return audioState.cabinDoorRef;
     var list = worldState.constrainedInteractables;
     for (var i = 0; i < list.length; i++) {
-      if (list[i].name === "cabin door") {
+      if (list[i].doorway) {
         audioState.cabinDoorRef = list[i];
         return audioState.cabinDoorRef;
       }
@@ -10278,13 +10261,13 @@ three/build/three.module.js:
       smoothParam(audioState.buses.worldContinuousBus.gain, busGain, ctx.currentTime);
     }
     var activeLabels = [];
-    function drive(voice, clip, sound, spatial, label, more) {
-      if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, more)) activeLabels.push(label);
+    function drive(voice, clip, sound, spatial, label, highpass) {
+      if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, highpass)) activeLabels.push(label);
     }
     worldState.props.forEach(function(prop) {
       var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound], spatial = placeOf$1(prop);
-      var moves = am && am.contactActive && !prop.pocketedSide && !prop.inWater;
-      var slideSpeed = moves ? am.slideSpeed : 0, rollSpeed = moves ? am.rollSpeed : 0;
+      var moves2 = am && am.contactActive && !prop.pocketedSide && !prop.inWater;
+      var slideSpeed = moves2 ? am.slideSpeed : 0, rollSpeed = moves2 ? am.rollSpeed : 0;
       var brushSpeed = 0;
       if (am && am.onBedding) {
         brushSpeed = Math.max(slideSpeed, rollSpeed * (prop.tuning.rollRadius || 0));
@@ -10306,51 +10289,10 @@ three/build/three.module.js:
     for (var j = 0; j < items.length; j++) {
       var item = items[j];
       var jm = item.audioMotion;
-      var omegaAbs = jm ? jm.omegaAbs : 0;
-      var jx = jm ? jm.localX : item.joint.anchor.x;
-      var jz = jm ? jm.localZ : item.joint.anchor.z;
-      if (item.preset === "drawer") {
-        var dt01 = clamp01((omegaAbs - DRAG_DRAWER_MIN_SPEED) / (DRAG_DRAWER_MAX_SPEED - DRAG_DRAWER_MIN_SPEED));
-        var dg = omegaAbs >= DRAG_DRAWER_MIN_SPEED ? DRAG_WOOD_GAIN * DRAG_DRAWER_MUL * (0.16 + 0.84 * Math.pow(dt01, 0.78)) : 0;
-        var dr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, dt01) * DRAG_DRAWER_RATE_MUL;
-        if (driveVoice(
-          "drag:" + item.name,
-          "dragWood",
-          dg,
-          dr,
-          computeContinuousSpatial(jx, jz, false, item.joint.anchor.y),
-          dt,
-          DRAG_DRAWER_HIGHPASS_HZ
-        )) activeLabels.push("drawer");
-        continue;
-      }
-      if (item.preset === "lever") continue;
-      if (item.preset === "valve") {
-        var vt = clamp01((omegaAbs - VALVE_MIN_OMEGA) / (VALVE_MAX_OMEGA - VALVE_MIN_OMEGA));
-        var vg = omegaAbs >= VALVE_MIN_OMEGA ? VALVE_GAIN * (0.25 + 0.75 * Math.pow(vt, 0.7)) : 0;
-        if (driveVoice(
-          "valve:" + item.name,
-          "valve",
-          vg,
-          lerp(VALVE_RATE_MIN, VALVE_RATE_MAX, vt),
-          computeContinuousSpatial(jx, jz, false, item.joint.anchor.y),
-          dt
-        )) activeLabels.push("valve");
-        continue;
-      }
-      var isDoor = item.name === "cabin door";
-      var isHatch = item.name === "fore hatch";
-      var maxW = isHatch ? HINGE_HATCH_MAX_OMEGA : HINGE_DOOR_MAX_OMEGA;
-      var baseGain = isHatch ? HINGE_HATCH_GAIN : HINGE_DOOR_GAIN;
-      var rMin = isHatch ? HINGE_HATCH_RATE_MIN : HINGE_DOOR_RATE_MIN;
-      var rMax = isHatch ? HINGE_HATCH_RATE_MAX : HINGE_DOOR_RATE_MAX;
-      var ht = clamp01((omegaAbs - HINGE_MIN_OMEGA) / Math.max(0.01, maxW - HINGE_MIN_OMEGA));
-      var hg = omegaAbs >= HINGE_MIN_OMEGA ? baseGain * (0.18 + 0.82 * Math.pow(ht, 0.72)) : 0;
-      var hr = lerp(rMin, rMax, ht);
-      var hSpatial = computeContinuousSpatial(jx, jz, isDoor);
-      if (driveVoice("hinge:" + item.name, "hinge", hg, hr, hSpatial, dt)) {
-        activeLabels.push(isHatch ? "hatch" : "door");
-      }
+      var moves = item.fixture.moves;
+      if (!moves) continue;
+      var there = computeContinuousSpatial(jm ? jm.localX : item.joint.anchor.x, jm ? jm.localZ : item.joint.anchor.z, item.doorway, item.joint.anchor.y);
+      drive(moves.voice + ":" + item.name, moves.clip, swell(jm ? jm.omegaAbs : 0, moves), there, moves.label, moves.highpass);
     }
     drive("pour", "pour", { gain: worldState.oilBottle.pouring ? POUR_GAIN : 0, rate: 1 }, placeOf$1(worldState.oilBottle.prop), "pour");
     var writing = worldState.pen.noise;
@@ -10522,8 +10464,8 @@ three/build/three.module.js:
       var item = items[i];
       var jm = item.audioMotion;
       if (!item.latch || !jm || jm.theta == null) continue;
-      var wasShut = ps.latched[item.name], drawer = item.preset === "drawer";
-      var isShut = item.latchEngaged && jm.theta < (drawer ? wasShut ? LATCH_DRAWER_UNSEATED_M : LATCH_DRAWER_SEATED_M : wasShut ? LATCH_UNSEATED_RAD : LATCH_SEATED_RAD);
+      var wasShut = ps.latched[item.name], latch = item.fixture.latch;
+      var isShut = item.latchEngaged && jm.theta < (wasShut ? latch.unseated : latch.seated);
       if (wasShut == null || !ready) {
         ps.latched[item.name] = isShut;
         continue;
@@ -10537,14 +10479,12 @@ three/build/three.module.js:
       if (ps.clock < (ps.latchUntil[item.name] || 0)) continue;
       ps.latched[item.name] = isShut;
       ps.latchChangedAt[item.name] = null;
-      var isDoor = item.name === "cabin door";
       var slam = audioState.impacts.lastCloseSlam[item.name];
-      var hardOmega = isDoor ? LATCH_HARD_DOOR_OMEGA : LATCH_HARD_HATCH_OMEGA;
-      if (isShut && !drawer && slam && slam.omega >= hardOmega && ps.clock - slam.clock < LATCH_SLAM_MASK_SEC) continue;
-      var spatial = computeImpactSpatial(jm.localX, jm.localZ, { isDoorThreshold: isDoor });
+      if (isShut && slam && slam.omega >= latch.hides && ps.clock - slam.clock < LATCH_SLAM_MASK_SEC) continue;
+      var spatial = computeImpactSpatial(jm.localX, jm.localZ, { isDoorThreshold: item.doorway });
       var kind = isShut ? "latch" : "unlatch";
       if (playClip("door_latch", kind, LATCH_RMS * spatial.distMul * spatial.muffleGain, {
-        rate: isDoor ? 1 : drawer ? LATCH_DRAWER_RATE : LATCH_HATCH_RATE,
+        rate: latch.rate,
         pan: spatial.pan,
         lowpassHz: spatial.cutoffHz
       })) {
@@ -11742,6 +11682,109 @@ three/build/three.module.js:
   function getRapier() {
     return globalThis.RAPIER;
   }
+  var FIXTURES = {
+    door: {
+      joint: "revolute",
+      surface: "wood",
+      moves: {
+        voice: "hinge",
+        label: "door",
+        clip: "hinge",
+        from: HINGE_MIN_OMEGA,
+        to: HINGE_DOOR_MAX_OMEGA,
+        gain: HINGE_DOOR_GAIN,
+        least: 0.18,
+        bend: 0.72,
+        rate: [HINGE_DOOR_RATE_MIN, HINGE_DOOR_RATE_MAX]
+      },
+      slam: {
+        clip: "doorSlam",
+        label: "door",
+        from: SLAM_DOOR_CLOSE_MIN_OMEGA,
+        to: SLAM_DOOR_CLOSE_MAX_OMEGA,
+        near: 0.045,
+        rate: 1,
+        mul: 1,
+        open: { from: SLAM_OPEN_MIN_OMEGA, to: SLAM_OPEN_MAX_OMEGA, near: 0.05, rate: SLAM_OPEN_RATE_MUL, mul: SLAM_OPEN_GAIN_MUL }
+      },
+      latch: { seated: LATCH_SEATED_RAD, unseated: LATCH_UNSEATED_RAD, rate: 1, hides: LATCH_HARD_DOOR_OMEGA }
+    },
+    hatch: {
+      joint: "revolute",
+      surface: "metal",
+      moves: {
+        voice: "hinge",
+        label: "hatch",
+        clip: "hinge",
+        from: HINGE_MIN_OMEGA,
+        to: HINGE_HATCH_MAX_OMEGA,
+        gain: HINGE_HATCH_GAIN,
+        least: 0.18,
+        bend: 0.72,
+        rate: [HINGE_HATCH_RATE_MIN, HINGE_HATCH_RATE_MAX]
+      },
+      slam: {
+        clip: "hatchSlam",
+        label: "hatch",
+        from: SLAM_HATCH_CLOSE_MIN_OMEGA,
+        to: SLAM_HATCH_CLOSE_MAX_OMEGA,
+        near: 0.045,
+        rate: SLAM_HATCH_RATE,
+        mul: 1,
+        creaks: SLAM_HATCH_CREAK_MIN_STRENGTH,
+        open: { from: SLAM_OPEN_MIN_OMEGA, to: SLAM_OPEN_MAX_OMEGA, near: 0.05, rate: SLAM_HATCH_RATE * SLAM_OPEN_RATE_MUL, mul: SLAM_OPEN_GAIN_MUL }
+      },
+      latch: { seated: LATCH_SEATED_RAD, unseated: LATCH_UNSEATED_RAD, rate: LATCH_HATCH_RATE, hides: LATCH_HARD_HATCH_OMEGA }
+    },
+    // Its knock is short and light: the click is heard with it.
+    drawer: {
+      joint: "prismatic",
+      surface: "wood",
+      clears: "untilHeld",
+      moves: {
+        voice: "drag",
+        label: "drawer",
+        clip: "dragWood",
+        from: DRAG_DRAWER_MIN_SPEED,
+        to: DRAG_DRAWER_MAX_SPEED,
+        gain: DRAG_WOOD_GAIN * DRAG_DRAWER_MUL,
+        least: 0.16,
+        bend: 0.78,
+        rate: [DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX],
+        rateMul: DRAG_DRAWER_RATE_MUL,
+        highpass: DRAG_DRAWER_HIGHPASS_HZ
+      },
+      slam: {
+        clip: "crate",
+        label: "drawer",
+        from: SLAM_DRAWER_MIN_SPEED,
+        to: SLAM_DRAWER_MAX_SPEED,
+        near: 0.01,
+        rate: SLAM_DRAWER_RATE,
+        mul: SLAM_DRAWER_GAIN_MUL,
+        open: { from: SLAM_DRAWER_MIN_SPEED, to: SLAM_DRAWER_MAX_SPEED, near: 0.01, rate: SLAM_DRAWER_OPEN_RATE, mul: SLAM_DRAWER_OPEN_GAIN_MUL }
+      },
+      latch: { seated: LATCH_DRAWER_SEATED_M, unseated: LATCH_DRAWER_UNSEATED_M, rate: LATCH_DRAWER_RATE }
+    },
+    wheel: {
+      joint: "revolute",
+      surface: "metal",
+      clears: "always",
+      moves: {
+        voice: "valve",
+        label: "valve",
+        clip: "valve",
+        from: VALVE_MIN_OMEGA,
+        to: VALVE_MAX_OMEGA,
+        gain: VALVE_GAIN,
+        least: 0.25,
+        bend: 0.7,
+        rate: [VALVE_RATE_MIN, VALVE_RATE_MAX]
+      }
+    },
+    // Clicks at either end (`physics/water.js`).
+    lever: { joint: "revolute", surface: "metal", clears: "always" }
+  };
   var LINING_THICK = 0.036;
   var WAINSCOT_TOP_Y = CABIN_FLOOR_Y + 1;
   function wbox(w, h, d, mat, x, y, z) {
@@ -12653,19 +12696,14 @@ three/build/three.module.js:
     });
     tyre(0, 0.95, 7.42, 0);
   }
-  var INTERACTABLE_PRESETS = {
-    hatch: { jointType: "revolute" },
-    door: { jointType: "revolute" },
-    drawer: { jointType: "prismatic" },
-    valve: { jointType: "revolute" },
-    lever: { jointType: "revolute" }
-  };
-  function defineConstrained(name, presetName, group, cfg) {
-    var preset = INTERACTABLE_PRESETS[presetName];
+  function defineConstrained(name, kind, group, cfg) {
+    var fixture = FIXTURES[kind];
     var item = {
       kind: "constrained",
       name,
-      preset: presetName,
+      fixture,
+      doorway: !!cfg.doorway,
+      pane: cfg.pane || null,
       group,
       mass: cfg.mass,
       cueMats: cfg.cueMats,
@@ -12678,7 +12716,7 @@ three/build/three.module.js:
       throwBlocked: false,
       // the last throw was held by a loose object
       joint: {
-        type: preset.jointType,
+        type: fixture.joint,
         axis: cfg.axis,
         anchor: cfg.anchor,
         limits: cfg.limits,
@@ -13014,6 +13052,8 @@ three/build/three.module.js:
         dcyl(0.028, 0.24, doorBrassMat, 0, y, 0.055, 8);
       });
       defineConstrained("cabin door", "door", door, {
+        doorway: true,
+        pane: DOOR_PANE,
         mass: 14,
         axis: new THREE.Vector3(0, -1, 0),
         anchor: new THREE.Vector3(-1.37, 2.64, 3.94),
@@ -17588,7 +17628,7 @@ three/build/three.module.js:
     };
   }
   function itemFirst(pick, ndcX, ndcY, mode) {
-    if (!pick || pick.prop.preset !== "drawer" || !freeHandSide(handState.activeHand)) return pick;
+    if (!pick || pick.prop.kind !== "constrained" || !slides(pick.prop) || !freeHandSide(handState.activeHand)) return pick;
     var drawer = pick.prop.group, reach2 = ITEM_FIRST[mode], best = null;
     drawer.updateMatrixWorld();
     var onFront = drawer.worldToLocal(_spot.copy(pick.point)).x < DRAWER.front / 2 + 1e-3;
@@ -19873,7 +19913,7 @@ three/build/three.module.js:
   var _amUpLocal = new THREE.Vector3();
   var _amLocalPt = new THREE.Vector3();
   function restCollisionGroups(prop) {
-    return prop.preset === "valve" || prop.preset === "lever" ? GROUPS_DRAWER : prop.kind === "constrained" ? GROUPS_CONSTRAINED : GROUPS_PROP;
+    return prop.kind !== "constrained" ? GROUPS_PROP : prop.fixture.clears === "always" ? GROUPS_DRAWER : GROUPS_CONSTRAINED;
   }
   function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction, material) {
     var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(friction != null ? friction : STRUCTURE_FRICTION).setRestitution(0.05).setCollisionGroups(GROUPS_WORLD);
@@ -20202,14 +20242,14 @@ three/build/three.module.js:
       var spec = item.colliderSpec;
       (item.colliderSpecs || [{ half: { x: spec.hx, y: spec.hy, z: spec.hz }, at: spec.offset, massFrac: 1 }]).forEach(function(s) {
         var itemCol = physicsState.world.createCollider(
-          globalThis.RAPIER.ColliderDesc.cuboid(s.half.x, s.half.y, s.half.z).setTranslation(s.at.x, s.at.y, s.at.z).setMass(item.mass * s.massFrac).setFriction(0.8).setRestitution(0.05).setCollisionGroups(slides(item) ? GROUPS_DRAWER : restCollisionGroups(item)),
+          globalThis.RAPIER.ColliderDesc.cuboid(s.half.x, s.half.y, s.half.z).setTranslation(s.at.x, s.at.y, s.at.z).setMass(item.mass * s.massFrac).setFriction(0.8).setRestitution(0.05).setCollisionGroups(item.fixture.clears ? GROUPS_DRAWER : GROUPS_CONSTRAINED),
           body
         );
         item.colliders.push(itemCol);
         physicsState.colliderMeta.set(itemCol.handle, {
           kind: "constrained",
           item,
-          material: item.name === "fore hatch" || restCollisionGroups(item) === GROUPS_DRAWER ? "metal" : "wood"
+          material: item.fixture.surface
         });
       });
       var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
@@ -20347,10 +20387,11 @@ three/build/three.module.js:
   function hitWindow(prop, pos, other, dir) {
     if (!other || !dir) return false;
     if (other.kind === "constrained") {
-      if (other.item.name !== "cabin door") return false;
+      var pane = other.item.pane;
+      if (!pane) return false;
       var hinge = other.item.body.translation();
       var p = new THREE.Vector3(pos.x - hinge.x, pos.y - hinge.y, pos.z - hinge.z).applyQuaternion(quatOf(other.item.body).invert());
-      return Math.hypot(p.x - DOOR_PANE.x, p.y - DOOR_PANE.y) < DOOR_PANE.r;
+      return Math.hypot(p.x - pane.x, p.y - pane.y) < pane.r;
     }
     var at2 = boatWorldToLocalPoint(pos), n = new THREE.Vector3(dir.x, dir.y, dir.z).applyQuaternion(activeBoatQuat().clone().invert());
     if (Math.abs(at2.y - PORTHOLE_Y) > PORTHOLE_R) return false;
@@ -20683,16 +20724,15 @@ three/build/three.module.js:
           }
         }
         worldState.constrainedInteractables.forEach(function(item) {
-          if (!item.body || item.joint.turns || item.joint.snap) return;
+          var slam = item.fixture.slam;
+          if (!item.body || !slam) return;
           var theta = jointAngle(item);
           var omega = jointOmega(item);
           var preOmega = item.prevJointOmega || 0;
-          var drawer = slides(item);
-          var minClose = drawer ? SLAM_DRAWER_MIN_SPEED : item.name === "fore hatch" ? SLAM_HATCH_CLOSE_MIN_OMEGA : SLAM_DOOR_CLOSE_MIN_OMEGA;
-          if (theta <= (drawer ? 0.01 : 0.045) && preOmega < -minClose && omega > preOmega * 0.45) {
+          if (theta <= slam.near && preOmega < -slam.from && omega > preOmega * 0.45) {
             var closeLocal = boatWorldToLocalPoint(item.body.translation());
             notifyJointSlam(item, "close", Math.abs(preOmega), closeLocal.x, closeLocal.z);
-          } else if (theta >= item.joint.limits[1] - (drawer ? 0.01 : 0.05) && preOmega > (drawer ? SLAM_DRAWER_MIN_SPEED : SLAM_OPEN_MIN_OMEGA) && omega < preOmega * 0.45) {
+          } else if (theta >= item.joint.limits[1] - slam.open.near && preOmega > slam.open.from && omega < preOmega * 0.45) {
             var openLocal = boatWorldToLocalPoint(item.body.translation());
             notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
           }
@@ -25022,7 +25062,7 @@ three/build/three.module.js:
         massFrac: 0.25
       });
     });
-    stove.wheel = defineConstrained("stove wheel", "valve", g2, {
+    stove.wheel = defineConstrained("stove wheel", "wheel", g2, {
       mass: W2.mass,
       // Turned anticlockwise, as you face it, it opens.
       axis: new THREE.Vector3(1, 0, 0),

@@ -564,7 +564,7 @@ function nearestSeen(prop, ndcX, ndcY) {
  * thing in it nearest the tap, if a finger could have meant it; else the pick itself. Its front, and
  * a drawer that is held already, stay the drawer's unless the tap all but touches the thing. */
 export function itemFirst(pick, ndcX, ndcY, mode) {
-  if (!pick || pick.prop.preset !== "drawer" || !freeHandSide(handState.activeHand)) return pick;
+  if (!pick || pick.prop.kind !== "constrained" || !slides(pick.prop) || !freeHandSide(handState.activeHand)) return pick;
   var drawer = pick.prop.group, reach = ITEM_FIRST[mode], best = null;
   drawer.updateMatrixWorld();
   var onFront = drawer.worldToLocal(_spot.copy(pick.point)).x < DRAWER.front / 2 + 0.001;

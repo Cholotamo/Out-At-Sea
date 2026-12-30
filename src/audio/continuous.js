@@ -63,11 +63,6 @@ import {
   WHISTLE_GAIN,
   WHISTLE_RATE,
   WHISTLE_THROUGH,
-  VALVE_GAIN,
-  VALVE_MAX_OMEGA,
-  VALVE_MIN_OMEGA,
-  VALVE_RATE_MAX,
-  VALVE_RATE_MIN,
   POUR_GAIN,
   WRITE_BED_RMS,
   WRITE_CUT,
@@ -84,29 +79,12 @@ import {
   CONT_MAX_PAN,
   CONT_RATE_TAU,
   CONT_STOP_HOLD_SEC,
-  DRAG_DRAWER_HIGHPASS_HZ,
-  DRAG_DRAWER_MAX_SPEED,
-  DRAG_DRAWER_MIN_SPEED,
-  DRAG_DRAWER_MUL,
-  DRAG_DRAWER_RATE_MUL,
   DRAG_FABRIC_BED_RMS,
   DRAG_METAL_BED_RMS,
   DRAG_RELEASE_TAU,
   DRAG_SMALL_BED_RMS,
   DRAG_STOP_HOLD_SEC,
   DRAG_WOOD_BED_RMS,
-  DRAG_WOOD_GAIN,
-  DRAG_WOOD_RATE_MAX,
-  DRAG_WOOD_RATE_MIN,
-  HINGE_DOOR_GAIN,
-  HINGE_DOOR_MAX_OMEGA,
-  HINGE_DOOR_RATE_MAX,
-  HINGE_DOOR_RATE_MIN,
-  HINGE_HATCH_GAIN,
-  HINGE_HATCH_MAX_OMEGA,
-  HINGE_HATCH_RATE_MAX,
-  HINGE_HATCH_RATE_MIN,
-  HINGE_MIN_OMEGA,
   audioTuning
 } from "../config/audio.js";
 import { isInsideCabin } from "../config/cabin.js";
@@ -511,8 +489,8 @@ export function updateContinuous(dt) {
 
   var activeLabels = [];
 
-  function drive(voice, clip, sound, spatial, label, more) {
-    if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, more)) activeLabels.push(label);
+  function drive(voice, clip, sound, spatial, label, highpass) {
+    if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, highpass)) activeLabels.push(label);
   }
 
   // 1. Loose things: dragged, rolling, or over bedding, by their rows in config/propSounds.js.
@@ -541,44 +519,15 @@ export function updateContinuous(dt) {
     }
   });
 
-  // 2. Constrained fixtures: drawers sliding, cabin door & fore hatch hinge creaks.
+  // 2. What moves on a joint, by its row in config/fixtures.js.
   var items = worldState.constrainedInteractables;
   for (var j = 0; j < items.length; j++) {
     var item = items[j];
     var jm = item.audioMotion;
-    var omegaAbs = jm ? jm.omegaAbs : 0;
-    var jx = jm ? jm.localX : item.joint.anchor.x;
-    var jz = jm ? jm.localZ : item.joint.anchor.z;
-    if (item.preset === "drawer") {
-      var dt01 = clamp01((omegaAbs - DRAG_DRAWER_MIN_SPEED) / (DRAG_DRAWER_MAX_SPEED - DRAG_DRAWER_MIN_SPEED));
-      var dg = omegaAbs >= DRAG_DRAWER_MIN_SPEED ? DRAG_WOOD_GAIN * DRAG_DRAWER_MUL * (0.16 + 0.84 * Math.pow(dt01, 0.78)) : 0;
-      var dr = lerp(DRAG_WOOD_RATE_MIN, DRAG_WOOD_RATE_MAX, dt01) * DRAG_DRAWER_RATE_MUL;
-      if (driveVoice("drag:" + item.name, "dragWood", dg, dr, computeContinuousSpatial(jx, jz, false, item.joint.anchor.y),
-        dt, DRAG_DRAWER_HIGHPASS_HZ)) activeLabels.push("drawer");
-      continue;
-    }
-    if (item.preset === "lever") continue;   // a click at either end: `impacts.js`
-    if (item.preset === "valve") {
-      var vt = clamp01((omegaAbs - VALVE_MIN_OMEGA) / (VALVE_MAX_OMEGA - VALVE_MIN_OMEGA));
-      var vg = omegaAbs >= VALVE_MIN_OMEGA ? VALVE_GAIN * (0.25 + 0.75 * Math.pow(vt, 0.7)) : 0;
-      if (driveVoice("valve:" + item.name, "valve", vg, lerp(VALVE_RATE_MIN, VALVE_RATE_MAX, vt),
-        computeContinuousSpatial(jx, jz, false, item.joint.anchor.y), dt)) activeLabels.push("valve");
-      continue;
-    }
-    var isDoor = item.name === "cabin door";
-    var isHatch = item.name === "fore hatch";
-    var maxW = isHatch ? HINGE_HATCH_MAX_OMEGA : HINGE_DOOR_MAX_OMEGA;
-    var baseGain = isHatch ? HINGE_HATCH_GAIN : HINGE_DOOR_GAIN;
-    var rMin = isHatch ? HINGE_HATCH_RATE_MIN : HINGE_DOOR_RATE_MIN;
-    var rMax = isHatch ? HINGE_HATCH_RATE_MAX : HINGE_DOOR_RATE_MAX;
-
-    var ht = clamp01((omegaAbs - HINGE_MIN_OMEGA) / Math.max(0.01, maxW - HINGE_MIN_OMEGA));
-    var hg = omegaAbs >= HINGE_MIN_OMEGA ? baseGain * (0.18 + 0.82 * Math.pow(ht, 0.72)) : 0;
-    var hr = lerp(rMin, rMax, ht);
-    var hSpatial = computeContinuousSpatial(jx, jz, isDoor);
-    if (driveVoice("hinge:" + item.name, "hinge", hg, hr, hSpatial, dt)) {
-      activeLabels.push(isHatch ? "hatch" : "door");
-    }
+    var moves = item.fixture.moves;
+    if (!moves) continue;
+    var there = computeContinuousSpatial(jm ? jm.localX : item.joint.anchor.x, jm ? jm.localZ : item.joint.anchor.z, item.doorway, item.joint.anchor.y);
+    drive(moves.voice + ":" + item.name, moves.clip, swell(jm ? jm.omegaAbs : 0, moves), there, moves.label, moves.highpass);
   }
 
   // 3. What pours and writes, and the stove's fire.

@@ -74,7 +74,7 @@ function getCabinDoor() {
   if (audioState.cabinDoorRef) return audioState.cabinDoorRef;
   var list = worldState.constrainedInteractables;
   for (var i = 0; i < list.length; i++) {
-    if (list[i].name === "cabin door") {
+    if (list[i].doorway) {
       audioState.cabinDoorRef = list[i];
       return audioState.cabinDoorRef;
     }

@@ -2,10 +2,12 @@
  * @module world/interactables
  * Constrained jointed interactables (fore hatch lid, aft cabin door; the drawers
  * are in world/drawers.js, the wheel in world/stove.js, the lever in world/sink.js),
- * registry preset helper, foredeck fairleads, hawsepipe, and anchor chain.
+ * defineConstrained(), foredeck fairleads, hawsepipe, and anchor chain.
  */
 
 import { THREE } from "../lib/three.js";
+import { DOOR_PANE } from "../config/cabin.js";
+import { FIXTURES } from "../config/fixtures.js";
 import { BOAT_SCALE, DECK_WORLD_Y, DECK_Y } from "../config/boat.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
@@ -14,23 +16,18 @@ import { addCollider, addWorldCollider, box, boxGeo, cyl, holedSlab, localBox, p
 import { buildPortholeFittings } from "./cabin.js";
 import { bollard, ropeCoil } from "./superstructure.js";
 
-export var INTERACTABLE_PRESETS = {
-  hatch:  { jointType: "revolute" },
-  door:   { jointType: "revolute" },
-  drawer: { jointType: "prismatic" },
-  valve:  { jointType: "revolute" },
-  lever:  { jointType: "revolute" }
-};
-export function defineConstrained(name, presetName, group, cfg) {
-  var preset = INTERACTABLE_PRESETS[presetName];
+/** `kind`: a row of config/fixtures.js. `cfg.doorway`: the way in and out of the cabin; `cfg.pane`: its window { x, y, r }, from the hinge. */
+export function defineConstrained(name, kind, group, cfg) {
+  var fixture = FIXTURES[kind];
   var item = {
-    kind: "constrained", name: name, preset: presetName,
+    kind: "constrained", name: name, fixture: fixture,
+    doorway: !!cfg.doorway, pane: cfg.pane || null,
     group: group, mass: cfg.mass, cueMats: cfg.cueMats,
     body: null, anchorBody: null, jointHandle: null,
     colliders: [],
     throwPush: null,          // a throw under way (physics/jointThrow.js)
     throwBlocked: false,      // the last throw was held by a loose object
-    joint: { type: preset.jointType, axis: cfg.axis,
+    joint: { type: fixture.joint, axis: cfg.axis,
              anchor: cfg.anchor, limits: cfg.limits,
              snap: cfg.snap || 0,          // tips over to its nearer end, N·m
              turns: cfg.turns || null },   // goes round further than half a turn (physics/jointForces.js)
@@ -362,6 +359,7 @@ export function buildInteractables() {
       dcyl(0.028, 0.24, doorBrassMat, 0, y, 0.055, 8);
     });
     defineConstrained("cabin door", "door", door, {
+      doorway: true, pane: DOOR_PANE,
       mass: 14,
       axis: new THREE.Vector3(0, -1, 0),
       anchor: new THREE.Vector3(-1.37, 2.64, 3.94),

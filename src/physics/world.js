@@ -21,7 +21,6 @@ import {
   CABIN_X,
   CABIN_Z_AFT,
   CABIN_Z_FORE,
-  DOOR_PANE,
   DOORWAY_TOP_Y,
   PORTHOLE_R,
   PORTHOLE_Y,
@@ -104,11 +103,7 @@ import { applyGripServo, applyHandForce, applyJointServo, updateCarryYawState } 
 import {
   BUCKET_TIP_UP_HIGH,
   BUCKET_TIP_UP_LOW,
-  IMPACT_SETTLE_GRACE_MS,
-  SLAM_DOOR_CLOSE_MIN_OMEGA,
-  SLAM_DRAWER_MIN_SPEED,
-  SLAM_HATCH_CLOSE_MIN_OMEGA,
-  SLAM_OPEN_MIN_OMEGA
+  IMPACT_SETTLE_GRACE_MS
 } from "../config/audio.js";
 import {
   notifyJointSlam,
@@ -124,8 +119,7 @@ var _amUpLocal = new THREE.Vector3();
 var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
-  return prop.preset === "valve" || prop.preset === "lever" ? GROUPS_DRAWER : prop.kind === "constrained" ?
-    GROUPS_CONSTRAINED : GROUPS_PROP;
+  return prop.kind !== "constrained" ? GROUPS_PROP : prop.fixture.clears === "always" ? GROUPS_DRAWER : GROUPS_CONSTRAINED;
 }
 
 
@@ -508,12 +502,12 @@ function setupPhysics() {
             .setTranslation(s.at.x, s.at.y, s.at.z)
             .setMass(item.mass * s.massFrac)
             .setFriction(0.8).setRestitution(0.05)
-            .setCollisionGroups(slides(item) ? GROUPS_DRAWER : restCollisionGroups(item)), body);
+            .setCollisionGroups(item.fixture.clears ? GROUPS_DRAWER : GROUPS_CONSTRAINED), body);
         item.colliders.push(itemCol);
         physicsState.colliderMeta.set(itemCol.handle, {
           kind: "constrained",
           item: item,
-          material: item.name === "fore hatch" || restCollisionGroups(item) === GROUPS_DRAWER ? "metal" : "wood"
+          material: item.fixture.surface
         });
       });
     var anchorObj = { x: anchor.x, y: anchor.y, z: anchor.z };
@@ -652,11 +646,12 @@ function smoothDown(hi, lo, val) {
 function hitWindow(prop, pos, other, dir) {
   if (!other || !dir) return false;
   if (other.kind === "constrained") {
-    if (other.item.name !== "cabin door") return false;
+    var pane = other.item.pane;
+    if (!pane) return false;
     var hinge = other.item.body.translation();
     var p = new THREE.Vector3(pos.x - hinge.x, pos.y - hinge.y, pos.z - hinge.z)
       .applyQuaternion(quatOf(other.item.body).invert());
-    return Math.hypot(p.x - DOOR_PANE.x, p.y - DOOR_PANE.y) < DOOR_PANE.r;
+    return Math.hypot(p.x - pane.x, p.y - pane.y) < pane.r;
   }
   var at = boatWorldToLocalPoint(pos), n = new THREE.Vector3(dir.x, dir.y, dir.z)
     .applyQuaternion(activeBoatQuat().clone().invert());
@@ -1028,19 +1023,15 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       }
       worldState.constrainedInteractables.forEach(function (item) {
-        if (!item.body || item.joint.turns || item.joint.snap) return;   // a wheel or a lever does not slam
+        var slam = item.fixture.slam;
+        if (!item.body || !slam) return;
         var theta = jointAngle(item);
         var omega = jointOmega(item);
         var preOmega = item.prevJointOmega || 0;
-        var drawer = slides(item);
-        var minClose = drawer ? SLAM_DRAWER_MIN_SPEED : item.name === "fore hatch"
-          ? SLAM_HATCH_CLOSE_MIN_OMEGA
-          : SLAM_DOOR_CLOSE_MIN_OMEGA;
-        if (theta <= (drawer ? 0.01 : 0.045) && preOmega < -minClose && omega > preOmega * 0.45) {
+        if (theta <= slam.near && preOmega < -slam.from && omega > preOmega * 0.45) {
           var closeLocal = boatWorldToLocalPoint(item.body.translation());
           notifyJointSlam(item, "close", Math.abs(preOmega), closeLocal.x, closeLocal.z);
-        } else if (theta >= item.joint.limits[1] - (drawer ? 0.01 : 0.05) &&
-                   preOmega > (drawer ? SLAM_DRAWER_MIN_SPEED : SLAM_OPEN_MIN_OMEGA) && omega < preOmega * 0.45) {
+        } else if (theta >= item.joint.limits[1] - slam.open.near && preOmega > slam.open.from && omega < preOmega * 0.45) {
           var openLocal = boatWorldToLocalPoint(item.body.translation());
           notifyJointSlam(item, "open", Math.abs(preOmega), openLocal.x, openLocal.z);
         }

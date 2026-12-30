@@ -93,7 +93,7 @@ function buildWheel(stove) {
     bars.push({ half: { x: W.rim, y: d[0] ? 0.012 : W.r * 0.7, z: d[0] ? W.r * 0.7 : 0.012 },
       at: { x: 0, y: d[0] * W.r * 0.9, z: d[1] * W.r * 0.9 }, massFrac: 0.25 });
   });
-  stove.wheel = defineConstrained("stove wheel", "valve", g, {
+  stove.wheel = defineConstrained("stove wheel", "wheel", g, {
     mass: W.mass,
     // Turned anticlockwise, as you face it, it opens.
     axis: new THREE.Vector3(1, 0, 0),

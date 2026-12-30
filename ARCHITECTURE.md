@@ -83,6 +83,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Loose things: every prop and its tuning | `world/props.js`, `physics/world.js` (bodies, respawn) | cabin-design |
 | Pillow (floppy) | `physics/floppy.js` | cabin-design |
 | Drawers | `config/drawers.js`, `world/drawers.js`, `physics/drawers.js`, `physics/jointForces.js` | drawers-design |
+| Adding a door, hatch, drawer, wheel or lever | `config/fixtures.js`, `defineConstrained()` in `world/interactables.js` | |
 | Use: a tap on what is held | `interaction/use.js`, `input/touchGestures.js`, `input/keyboard.js` | drawers-design |
 | Lantern: held, hung, its oil and flame | `config/lantern.js`, `world/props.js`, `physics/fire.js`, `physics/magnets.js` | drawers-design |
 | Lamplight, dotted shadow edges, shadow quality | `render/lampLight.js`, `config/lantern.js` | drawers-design |

@@ -4,7 +4,7 @@
  * player's way while open, carrying what starts inside it, and letting what is
  * in it come to rest once shut. How it slides is in `physics/jointForces.js`.
  *
- * A drawer is a constrained thing with `preset: "drawer"`; `slides(it)` tells it from a hinged one, and its angle and
+ * A drawer is a constrained thing on a slide (`config/fixtures.js`); `slides(it)` tells it from a hinged one, and its angle and
  * speed are then metres and m/s. `colliderSpecs` are the boxes of it. Friction holds it in the swell. It meets loose
  * things only, never the case. A prop with `tuning.startsIn` is put back in that drawer.
  */
