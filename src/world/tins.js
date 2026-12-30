@@ -40,6 +40,6 @@ function buildTin(T) {
   }));
   prop.restAngDamp = 0.3;
   prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
-  worldState.tins.push({ prop: prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0 });
+  worldState.tins.push({ prop: prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 }, heard: 0, landsIn: null });
 }
 export function buildTins() { TINS.forEach(buildTin); }

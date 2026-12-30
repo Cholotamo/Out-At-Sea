@@ -352,6 +352,8 @@ export var SLOSH = { least: 0.07, most: 0.6, rate: [1.1, 0.85], share: 0.35, gap
     lower (`rate`) and longer (`length`, s of the clip); nothing below `least`; `gapS`: between two of one spill. */
 export var SPILL_SPLASH_GAIN = 0.42;
 export var SPILL_SPLASH = { least: 0.015, litres: 1.6, rate: [1.6, 0.82], length: [0.26, 0.9], fadeOut: 0.12, gapS: [0.3, 0.5] };
+/** A scoop of coffee or tea landing, in a dry mug or a wet one. */
+export var POWDER_GAIN = 0.3;
 export var TAP_CLICK = { rate: 0.82, mul: 0.35 };
 export var LID_RATTLE = { rate: 1.3, mul: 0.1 };
 

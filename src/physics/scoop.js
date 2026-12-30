@@ -13,6 +13,7 @@ import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { pocketHas } from "../interaction/pocket.js";
+import { boatWorldToLocalPoint } from "./boatPhysics.js";
 import { drawAt, drawTo, handOff, quatOf } from "./drawing.js";
 import { addPowder, streamFrom } from "./vessels.js";
 
@@ -64,6 +65,7 @@ function step(tin, mug) {
   tin.falling = tin.falling - part < 1e-6 ? 0 : tin.falling - part;
   tin.into = under.vessel;
   tin.fall = under.fall;
+  tin.fellAt = boatWorldToLocalPoint({ x: tin.mouth.x, y: tin.mouth.y - under.fall, z: tin.mouth.z });
   addPowder(under.vessel, tin.spec.powder, part / P.s);
   if (!tin.falling) tin.given = true;
 }

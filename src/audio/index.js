@@ -209,7 +209,8 @@ export function getAudioSnapshot() {
         splashBig: imp.counts.splashBig,
         splashSmall: imp.counts.splashSmall,
         slosh: imp.counts.slosh,
-        spill: imp.counts.spill
+        spill: imp.counts.spill,
+        powder: imp.counts.powder
       }
     },
     continuous: {

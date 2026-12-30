@@ -1,7 +1,7 @@
 # The galley
 
 The stove, water, and what is cooked. Agreed 2026-12-30. **Built: the stove** (from v0.41.0), **sink, tap and
-kettle** (from v0.42.0), **coffee, tea and drinking** (from v0.48.0; no sound yet for the powder).
+kettle** (from v0.42.0), **coffee, tea and drinking** (from v0.48.0).
 The rest is agreed only in outline. The room: [cabin-design.md](cabin-design.md). Tools drawn to things: [special-interactions.md](special-interactions.md).
 
 ## What it is for
@@ -97,6 +97,8 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 - The mug starts on the counter, the two tins by the wall there until there are cupboards. The lighter stays in the top drawer.
 
 ## Sounds
+
+A scoop of powder is heard as it lands: seven clips the user picked, the same for a dry mug and a wet one (turned down: clips of their own for a wet one).
 
 Those in the game are in the sounds README, all CC0 from freesound.org. The tap and the kettle filling were found by an agent
 that cannot hear them: the user may want others.

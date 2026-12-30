@@ -1,6 +1,6 @@
 /**
  * @module audio/splashes
- * Water that slaps about in the bucket, and water that lands where it is spilled. Both follow the water itself (`slosh`, `fell`
+ * Water that slaps about in the bucket, water that lands where it is spilled, and a scoop of powder landing. The water's follow the water itself (`slosh`, `fell`
  * of a vessel, `physics/vessels.js`): a slap each time it swings from one side to the other hard enough, louder the harder and
  * the fuller; a splash as what was spilled comes down, and again while more follows, louder, lower and longer
  * the more it is. The steady running of a
@@ -11,7 +11,7 @@ import { SLOSH, SPILL_SPLASH } from "../config/audio.js";
 import { fullness } from "../physics/vessels.js";
 import { worldState } from "../state/world.js";
 import { fallTime } from "../world/puddles.js";
-import { notifySlosh, notifySpillSplash } from "./impacts.js";
+import { notifyPowder, notifySlosh, notifySpillSplash } from "./impacts.js";
 
 function slosh(v, dt) {
   var s = v.slosh, am = v.prop.audioMotion;
@@ -41,7 +41,19 @@ function splash(v, dt) {
   notifySpillSplash(much, { rate: by(S.rate), length: by(S.length), fadeOut: S.fadeOut }, v.fellAt.x, v.fellAt.z, v.fellAt.y);
 }
 
+/** Once a scoop, as the first of it lands; the same clips for a dry mug, a wet one, and beside it. */
+function powder(tin, dt) {
+  if (tin.falling > tin.heard) tin.landsIn = fallTime(tin.fall);
+  tin.heard = tin.falling;
+  if (tin.landsIn == null) return;
+  tin.landsIn -= dt;
+  if (tin.landsIn > 0) return;
+  tin.landsIn = null;
+  notifyPowder(tin.fellAt.x, tin.fellAt.z, tin.fellAt.y);
+}
+
 export function updateSplashes(dt) {
+  worldState.tins.forEach(function (tin) { powder(tin, dt); });
   worldState.vessels.forEach(function (v) {
     if (v.shape.sloshes) slosh(v, dt);
     splash(v, dt);

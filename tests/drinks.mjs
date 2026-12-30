@@ -3,6 +3,7 @@
  * are stronger than one; it mixes by amount in any vessel and in a puddle, and none of the colour is lost on the way. The tins: one
  * scoop each time either is held to the mug, on the counter or in the other hand, dry or with water in it, and it is not knocked over.
  * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
+ * The sound: one for each scoop, once it is falling, the same dry or wet; none while the tin only waits there.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -102,6 +103,24 @@ try {
     assert.ok(o.left === 0 && o.emptied < 900 && near(o.drunk, 0.4, 1e-6) && o.finished === 1 && o.wet === 0 && o.held, `all of it drunk ${JSON.stringify(o)}`);
   }
   console.log('[PASS] Pulled right in, looking up drinks it, in either hand; none is spilled');
+
+  // 6. The powder is heard, on a page with sound.
+  const loud = await openGame(browser, { audio: true, errors });
+  const heard = await loud.page.evaluate(() => {
+    const { t, step, stand, take, lookAt, drop } = window.game, M = t.vessels.find((v) => v.prop.name === 'mug'), n = () => t.getAudioState().impacts.counts.powder;
+    return t.tins.flatMap((tin) => [0, 0.35].map((litres) => {
+      drop(); [M.prop, ...t.tins.map((q) => q.prop)].forEach((p) => t.respawnProp(p)); step(40); t.setLitres(M, litres); stand(-1.1, -1.42);
+      take(tin.prop, tin.prop.body.translation(), 1); t.setHeldDepthTarget(0.55); step(40);
+      const o = { tin: tin.spec.name, litres, before: n(), began: -1, at: -1 };
+      for (let i = 0; i < 200; i++) {
+        const p = M.prop.body.translation(), at = { x: p.x, y: p.y + 0.1, z: p.z }; lookAt(at); const e = t.eyePos(); t.setHeldDepthTarget(Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z)); step(1);
+        if (o.began < 0 && tin.falling) o.began = i; if (o.at < 0 && n() > o.before) o.at = i;
+      }
+      return { ...o, times: n() - o.before };
+    }));
+  });
+  assert.ok(heard.every((o) => o.times === 1 && o.began >= 0 && o.at > o.began && o.at - o.began < 15), `each scoop heard once ${JSON.stringify(heard)}`);
+  console.log('[PASS] Each scoop is heard once as it lands, in a dry mug and a wet one');
   assert.deepEqual(errors, []);
   console.log('ALL DRINK CHECKS PASSED!');
 } finally { await browser.close(); }

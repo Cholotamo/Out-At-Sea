@@ -167,7 +167,8 @@ export var audioState = {
       splashBig: 0,
       splashSmall: 0,
       slosh: 0,
-      spill: 0
+      spill: 0,
+      powder: 0
     }
   },
   continuous: {

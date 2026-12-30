@@ -50,6 +50,13 @@ import spill04Url from "../assets/sounds/water/spill_splash_04.mp3";
 import spill05Url from "../assets/sounds/water/spill_splash_05.mp3";
 import spill06Url from "../assets/sounds/water/spill_splash_06.mp3";
 import spill07Url from "../assets/sounds/water/spill_splash_07.mp3";
+import powder01Url from "../assets/sounds/galley/powder_01.mp3";
+import powder02Url from "../assets/sounds/galley/powder_02.mp3";
+import powder03Url from "../assets/sounds/galley/powder_03.mp3";
+import powder04Url from "../assets/sounds/galley/powder_04.mp3";
+import powder05Url from "../assets/sounds/galley/powder_05.mp3";
+import powder06Url from "../assets/sounds/galley/powder_06.mp3";
+import powder07Url from "../assets/sounds/galley/powder_07.mp3";
 
 import {
   IMPACT_CRATE_GAIN,
@@ -133,6 +140,7 @@ import {
   SPLASH_SMALL_GAIN,
   SLOSH_GAIN,
   SPILL_SPLASH_GAIN,
+  POWDER_GAIN,
   SPLASH_SPEED_MAX,
   SPLASH_SPEED_MIN,
   audioTuning
@@ -255,6 +263,13 @@ var GROUPS = {
     trims: [1, 1, 1, 1, 1, 1, 1],
     gain: SPILL_SPLASH_GAIN,
     counter: "spill"
+  },
+  powder: {
+    keys: ["imp_powder_1", "imp_powder_2", "imp_powder_3", "imp_powder_4", "imp_powder_5", "imp_powder_6", "imp_powder_7"],
+    urls: [powder01Url, powder02Url, powder03Url, powder04Url, powder05Url, powder06Url, powder07Url],
+    trims: [1, 1, 1, 1, 1, 1, 1],
+    gain: POWDER_GAIN,
+    counter: "powder"
   }
 };
 
@@ -650,6 +665,12 @@ export function notifySpillSplash(strength, sound, localX, localZ, localY) {
   if (!audioState.started || !audioState.impactBuffersReady) return false;
   return playImpactGroup("spill", strength, computeImpactSpatial(localX, localZ, { localY: localY }),
     { rate: sound.rate, duration: sound.length, fadeOut: sound.fadeOut, label: "spill" });
+}
+
+/** A scoop of coffee or tea landing (`splashes.js`). */
+export function notifyPowder(localX, localZ, localY) {
+  if (!audioState.started || !audioState.impactBuffersReady) return false;
+  return playImpactGroup("powder", 1, computeImpactSpatial(localX, localZ, { localY: localY }), { label: "powder" });
 }
 
 /** The kettle's lid, jumping as it boils. */
