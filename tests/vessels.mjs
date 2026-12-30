@@ -134,9 +134,22 @@ try {
   });
   assert.ok(side.every((s) => s.on && Math.abs(s.from[0] - 0.064) < 0.001 && s.gap < 0.01), `down the kettle's side ${JSON.stringify(side)}`);
   console.log('[PASS] Spilled from its hole, the water runs down the kettle');
+  // Overfilled standing straight: the same, and not down through its shoulder or its spout.
+  const over = await page.evaluate(() => {
+    const { t, step, drop, V } = window.game, K = t.kettle, B = K.prop.body, root = t.sceneState.boatRoot, Q = root.quaternion.constructor; drop();
+    return [0, 1.6, 3.1, 4.4].map((yaw) => {
+      const set = () => { B.setTranslation(root.localToWorld(new V(0.2, 2.35, 1.9)), true); B.setLinvel({ x: 0, y: 0, z: 0 }, true); B.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        B.setRotation(new Q().setFromAxisAngle(new V(0, 1, 0), yaw), true); };
+      K.lidOff = true; for (let i = 0; i < 20; i++) { t.setLitres(K, 1.6); K.brim = 0.003; set(); step(1); }
+      const at = K.rim.clone().applyQuaternion(new Q().copy(B.rotation()).invert());
+      return { on: K.spilling, out: Math.hypot(at.x, at.z), beside: at.x < 0 || Math.abs(at.z) > 0.034, runs: K.runs.length };
+    });
+  });
+  assert.ok(over.every((s) => s.on && s.out > 0.095 && s.beside && s.runs === 5), `overfilled ${JSON.stringify(over)}`);
   // 7. Puddles that meet: no darker middle, and colour spreads to both without being lost.
   const met = await page.evaluate(() => {
     const { t, step, stand, drop, V } = window.game, S = t.sceneState, R = S.renderer, at = (x, z) => S.boatRoot.localToWorld(new V(x, 1.9, z));
+    window.game.place(t.kettle.prop, ...S.boatRoot.localToWorld(new V(-1.2, 1.6, 3)).toArray());   // out of the picture
     drop(); t.vessels.forEach((v) => t.setLitres(v, 0)); t.puddles.forEach((p) => { p.wet = 0; }); stand(0.2, 3.1, 0, -0.75); step(2);
     const pour = (x, liquid) => t.spillOnto(at(x, 1.9), 0.8, liquid);
     pour(0); pour(0.45); step(150);

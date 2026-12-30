@@ -119,7 +119,7 @@ function spill(v) {
   if (v.shut) { keeps = s.litres; v.slop = 0; }
   v.slop = Math.min(v.slop, v.litres);
   var least = Math.min(keeps, v.litres - v.slop), out = Math.min(v.litres - least, s.flow * PHYS_DT);
-  var spilling = out > 1e-6 || v.brim > 1e-6;
+  var spilling = out > 1e-6 || v.brim > 1e-6, ran = v.spilling;
   v.spilling = spilling;
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
@@ -133,13 +133,21 @@ function spill(v) {
   if (slant < 0.03) way.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up);
   if (way.lengthSq() < 1e-8) way.set(1, 0, 0).projectOnPlane(up);
   way.normalize();
+  if (s.outline) {
+    // Not down its spout but beside it; standing straight, down its front.
+    var turn = new THREE.Quaternion().copy(v.prop.body.rotation());
+    if (slant < 0.03 && !ran) way.set(0, 0, 1);
+    else way.applyQuaternion(turn.clone().invert());
+    if (way.x > 0 && Math.abs(way.z) < 0.4) way.set(0.917, 0, way.z < 0 ? -0.4 : 0.4);
+    way.applyQuaternion(turn);
+  }
   v.runs = [];
   var r = slant < 0.6 ? s.lip : s.r1, y = s.rim;
   if (s.outline) {
-    // Down its outside for as long as that leads further out.
+    // Down its outside to where that is furthest out: from there on it curves in under itself.
     var o = s.outline, i = 0;
     function reach(p) { return p[0] * up.y + p[1] * slant; }
-    while (i < o.length - 1 && reach(o[i + 1]) > reach(o[i])) i++;
+    o.forEach(function (p, k) { if (reach(p) > reach(o[i])) i = k; });
     r = o[i][0] + 0.003;
     y = o[i][1];
     v.runs = o.slice(0, i + 1);
