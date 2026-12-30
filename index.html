@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.9</div>
+      <div class="version" id="version">v0.54.10</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6243,7 +6243,7 @@ three/build/three.module.js:
     buoyancyPoints: [],
     propPrevDeckVy: /* @__PURE__ */ new WeakMap()
   };
-  var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], respawn: [] };
+  var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], swung: [], spilled: [], scoop: [], respawn: [] };
   function listen(what, then) {
     listeners[what].push(then);
   }
@@ -15243,7 +15243,7 @@ three/build/three.module.js:
       parts2.forEach(function(part2) {
         share2 += floatBody(prop, part2.body, water, litres) / parts2.length;
       });
-      if (inside2 && share2 && !was) inside2.vessel.slosh.swung = Math.max(inside2.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
+      if (inside2 && share2 && !was) tell("swung", { vessel: inside2.vessel, hard: Math.min(DIP.heard, hard * DIP.plop) });
       if (share2) dowse(prop, water);
     }
     if (!sea) {
@@ -15684,7 +15684,7 @@ three/build/three.module.js:
     blend(dt);
   }
   function stillWater() {
-    return { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 };
+    return { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, out: false, step: 0 };
   }
   function swing$1(v) {
     var s = v.slosh, now = new THREE.Vector3().copy(v.prop.body.linvel()), up = upOf(v);
@@ -15715,7 +15715,7 @@ three/build/three.module.js:
     if (before > 0) s.out = true;
     else if (s.out) {
       s.out = false;
-      s.swung = Math.max(s.swung, s.fastest);
+      tell("swung", { vessel: v, hard: s.fastest });
       s.fastest = 0;
     }
   }
@@ -15749,11 +15749,6 @@ three/build/three.module.js:
       runs: [],
       rim: new THREE.Vector3(),
       slosh: stillWater(),
-      fell: 0,
-      fellBy: 0,
-      fellAt: { x: 0, y: 0, z: 0 },
-      falling: false,
-      splashIn: 0,
       onRing: false,
       onFire: false,
       boiling: false,
@@ -15819,9 +15814,7 @@ three/build/three.module.js:
     else {
       spillOnto(from, litres, liquid);
       if (source && !to.vessel && to.fall < STREAM_REACH) {
-        source.fell += litres;
-        source.fellBy = to.fall;
-        source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
+        tell("spilled", { vessel: source, litres, fall: to.fall, at: boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z }) });
       }
     }
     return to;
@@ -15868,7 +15861,7 @@ three/build/three.module.js:
       var there = fromAxis(w, upW, rim), under2 = levelIn(w) - there.high;
       if (under2 <= 0 || there.high < o.floor || there.aside > o.r1) return;
       v.dipped = true;
-      if (!was) w.slosh.swung = Math.max(w.slosh.swung, DIP.heard);
+      if (!was) tell("swung", { vessel: w, hard: DIP.heard });
       swaps = Math.min(swaps, w.litres);
       if (swaps > 0) {
         var out = takeOut(v, swaps), back2 = takeOut(w, swaps);
@@ -15943,8 +15936,8 @@ three/build/three.module.js:
     v.spill.to = to.vessel;
     if (to.mouth) v.spill.on = false;
   }
-  function addPowder(v, kind, scoops) {
-    if (v && !v.shut) v.powder[kind] += scoops;
+  function addPowder(v, kind, scoops2) {
+    if (v && !v.shut) v.powder[kind] += scoops2;
   }
   function brew(v) {
     if (!v.litres && !v.shut && scoopsIn(v) && upOf(v).y < 0.2) {
@@ -16020,7 +16013,10 @@ three/build/three.module.js:
     tip.amount = easeTo(tip.amount, pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0, P$1.tipS);
     if (!hold) tip.amount = 0;
     tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
-    if (!tin.falling && tin.tipping && tin.lean > P$1.pours) tin.falling = P$1.s;
+    if (!tin.falling && tin.tipping && tin.lean > P$1.pours) {
+      tin.falling = P$1.s;
+      tell("scoop", { tin });
+    }
     if (!tin.falling) return;
     var part2 = Math.min(PHYS_DT, tin.falling), under2 = streamFrom(tin.mouth, null);
     tin.falling = tin.falling - part2 < 1e-6 ? 0 : tin.falling - part2;
@@ -21132,10 +21128,10 @@ three/build/three.module.js:
     sceneState.scene.add(stream.thread, stream.drops);
     return stream;
   }
-  function dye(material, of, v) {
+  function dye(material, of2, v) {
     var u = material.uniforms;
-    tint(u.uColor.value, of[0], v);
-    u.uEmissive.value.setRGB(of[1][0], of[1][1], of[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
+    tint(u.uColor.value, of2[0], v);
+    u.uEmissive.value.setRGB(of2[1][0], of2[1][1], of2[1][2]).multiplyScalar(1 - 0.8 * depthOf(v.strength));
   }
   function dyeRunning(material, v) {
     if (v.litres > 0) dye(material, STREAM_LOOK, v);
@@ -27500,10 +27496,28 @@ three/build/three.module.js:
   listen("sound", function(e) {
     playSound(e.name, e);
   });
-  function slosh(v, dt) {
-    var s = v.slosh, am = v.prop.audioMotion;
+  var swings = /* @__PURE__ */ new Map(), spills = /* @__PURE__ */ new Map(), scoops = /* @__PURE__ */ new Map();
+  function of(all, key, fresh2) {
+    if (!all.has(key)) all.set(key, fresh2);
+    return all.get(key);
+  }
+  listen("swung", function(e) {
+    if (!e.vessel.shape.sloshes) return;
+    var s = of(swings, e.vessel, { swung: 0, quiet: 0 });
+    s.swung = Math.max(s.swung, e.hard);
+  });
+  listen("spilled", function(e) {
+    var s = of(spills, e.vessel, { litres: 0, fall: 0, at: null, falling: false, wait: 0 });
+    s.litres += e.litres;
+    s.fall = e.fall;
+    s.at = e.at;
+  });
+  listen("scoop", function(e) {
+    of(scoops, e.tin, { begun: false, wait: null }).begun = true;
+  });
+  function slosh(s, v, dt) {
+    var am = v.prop.audioMotion, swung = s.swung;
     s.quiet = Math.max(0, s.quiet - dt);
-    var swung = s.swung;
     s.swung = 0;
     if (swung < SLOSH.least || s.quiet > 0 || !am) return;
     var full = fullness(v), hard = Math.min(1, (swung - SLOSH.least) / (SLOSH.most - SLOSH.least));
@@ -27514,45 +27528,45 @@ three/build/three.module.js:
       at: { x: am.localX, y: am.localY, z: am.localZ }
     })) s.quiet = SLOSH.gapS;
   }
-  function splash(v, dt) {
+  function splash(s, dt) {
     var S2 = SPILL_SPLASH;
-    if (!v.fell) {
-      v.splashIn = Math.max(0, v.splashIn - dt);
+    if (!s.litres) {
+      s.wait = Math.max(0, s.wait - dt);
       return;
     }
-    if (!v.falling) {
-      v.falling = true;
-      v.splashIn = Math.max(v.splashIn, fallTime(v.fellBy));
+    if (!s.falling) {
+      s.falling = true;
+      s.wait = Math.max(s.wait, fallTime(s.fall));
     }
-    v.splashIn -= dt;
-    if (v.splashIn > 0) return;
-    var litres = v.fell;
-    v.fell = 0;
-    v.falling = false;
+    s.wait -= dt;
+    if (s.wait > 0) return;
+    var litres = s.litres;
+    s.litres = 0;
+    s.falling = false;
     if (litres < S2.least) return;
-    v.splashIn = S2.gapS[0] + Math.random() * (S2.gapS[1] - S2.gapS[0]);
+    s.wait = S2.gapS[0] + Math.random() * (S2.gapS[1] - S2.gapS[0]);
     var much = Math.min(1, Math.sqrt(litres / S2.litres));
     function by(range) {
       return range[0] + (range[1] - range[0]) * much;
     }
-    playSound("spill", { strength: much, rate: by(S2.rate), length: by(S2.length), fadeOut: S2.fadeOut, at: v.fellAt });
+    playSound("spill", { strength: much, rate: by(S2.rate), length: by(S2.length), fadeOut: S2.fadeOut, at: s.at });
   }
-  function powder(tin, dt) {
-    if (tin.falling > tin.heard) tin.landsIn = fallTime(tin.fall);
-    tin.heard = tin.falling;
-    if (tin.landsIn == null) return;
-    tin.landsIn -= dt;
-    if (tin.landsIn > 0) return;
-    tin.landsIn = null;
+  function powder(s, tin, dt) {
+    if (s.begun) s.wait = fallTime(tin.fall);
+    s.begun = false;
+    if (s.wait == null) return;
+    s.wait -= dt;
+    if (s.wait > 0) return;
+    s.wait = null;
     playSound("powder", { at: tin.fellAt });
   }
   function updateSplashes(dt) {
     worldState.tins.forEach(function(tin) {
-      powder(tin, dt);
+      if (scoops.has(tin)) powder(scoops.get(tin), tin, dt);
     });
     worldState.vessels.forEach(function(v) {
-      if (v.shape.sloshes) slosh(v, dt);
-      splash(v, dt);
+      if (swings.has(v)) slosh(swings.get(v), v, dt);
+      if (spills.has(v)) splash(spills.get(v), dt);
     });
   }
   const cry01Url = "data:audio/mpeg;base64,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";
@@ -29343,7 +29357,7 @@ three/build/three.module.js:
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.45, servoKd: 0.045, servoCap: 1.4, level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
       colliders: [Object.assign(T.round ? { cylinder: { r: T.r, hy: half } } : { half: { x: T.r, y: half, z: T.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
     }));
-    worldState.tins.push({ prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 }, heard: 0, landsIn: null });
+    worldState.tins.push({ prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 } });
   }
   function buildTins() {
     TINS.forEach(buildTin);

@@ -76,6 +76,8 @@ function auditDocs() {
   for (const f of files.filter((f) => f.startsWith('src/audio/'))) {
     const m = read(f).match(/\.name\s*[!=]==?\s*["'][^"']+["']/);
     if (m) wrong.push(`${f} asks for a thing by name (${m[0]}): give it a field (src/config/propSounds.js, fixtures.js)`);
+    const w = read(f).match(/\b(?:worldState|handState|player|vessel|tin|item|prop|hold)(?:\.\w+|\[[^\]]*\])+\s*(?:=(?!=)|[-+*]=|\+\+|--).*/);
+    if (w) wrong.push(`${f} changes what is not audio's (${w[0].slice(0, 60)}): keep it in audio, told by an event (src/state/events.js)`);
   }
   for (const [f, most] of [['AGENTS.md', 9000], ['ARCHITECTURE.md', 14000]]) {
     const size = Buffer.byteLength(read(f));

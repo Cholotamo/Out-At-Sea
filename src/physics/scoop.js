@@ -6,6 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { easeTo } from "../lib/maths.js";
 import { besideVessel, fromAbove, leantOver } from "./overVessel.js";
 import { rimOf, upOf } from "./hollow.js";
@@ -61,7 +62,7 @@ function step(tin, mug) {
 
   tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
   // Once it has begun, the whole scoop falls.
-  if (!tin.falling && tin.tipping && tin.lean > P.pours) tin.falling = P.s;
+  if (!tin.falling && tin.tipping && tin.lean > P.pours) { tin.falling = P.s; tell("scoop", { tin: tin }); }
   if (!tin.falling) return;
   var part = Math.min(PHYS_DT, tin.falling), under = streamFrom(tin.mouth, null);
   tin.falling = tin.falling - part < 1e-6 ? 0 : tin.falling - part;

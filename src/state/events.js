@@ -13,10 +13,13 @@
  * - `splash`: a loose thing fell in the sea: { prop, speed, at }.
  * - `sound`: something small that is only heard: { name: a row of config/oneShots.js, at, strength, prop }.
  * - `page`: a page of the notebook: { how: "open", "turn" or "drop" }.
+ * - `swung`: the water in a vessel swung back, or something went into it: { vessel, hard: how far it swung, 1 is 45 degrees }.
+ * - `spilled`: some of it fell on the boat, this step: { vessel, litres, fall (m), at }.
+ * - `scoop`: a tin begins to pour one: { tin }; where it lands is in the tin, for as long as it falls.
  * - `respawn`: { prop } is about to be put back where it starts. Whoever keeps something about it forgets it.
  */
 
-var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], respawn: [] };
+var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], swung: [], spilled: [], scoop: [], respawn: [] };
 
 export function listen(what, then) { listeners[what].push(then); }
 

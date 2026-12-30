@@ -35,9 +35,9 @@ grep -A6 '@module' src/physics/*.js
 
 ## How systems talk
 
-- What is so for a while is a field in `state/`; whoever minds looks at it (audio watches holds, latches, spills and flames this way).
+- What is so for a while is a field in `state/`; whoever minds looks at it (audio watches holds, latches, streams and flames this way).
 - What just happened is told with `tell()` and heard with `listen()`, at once and in order; the list is the header of `state/events.js`.
-- `physics/`, `interaction/` and `player/` never import `audio/`, and `audio/` never asks a thing for its name; `test:parity` checks both.
+- `physics/`, `interaction/` and `player/` never import `audio/`, and `audio/` never asks a thing for its name nor changes anything but its own; `test:parity` checks all three.
 - What a thing is, sounds like and does with others is data it brings along: its tuning (`registerProp()`: `sound`, `material`, `use`, `douse`, `pocketsFrom`, `comesBack`), its row in `config/fixtures.js`.
 
 ## Boot order (`src/main.js`)

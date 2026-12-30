@@ -165,7 +165,7 @@ export function floatProp(prop) {
   if (water) {
     var going = prop.body.linvel(), hard = Math.hypot(going.x - water.going.x, going.y - water.going.y, going.z - water.going.z);
     parts.forEach(function (part) { share += floatBody(prop, part.body, water, litres) / parts.length; });
-    if (inside && share && !was) inside.vessel.slosh.swung = Math.max(inside.vessel.slosh.swung, Math.min(DIP.heard, hard * DIP.plop));
+    if (inside && share && !was) tell("swung", { vessel: inside.vessel, hard: Math.min(DIP.heard, hard * DIP.plop) });
     if (share) dowse(prop, water);
   }
   if (!sea) { leaveSea(prop); return; }

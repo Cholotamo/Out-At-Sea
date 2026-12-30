@@ -5,6 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { tell } from "../state/events.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SWING } from "../config/vessels.js";
 import { holdForProp } from "../interaction/handHelpers.js";
@@ -12,9 +13,9 @@ import { pocketHas } from "../interaction/pocket.js";
 import { player } from "../state/player.js";
 import { upOf } from "./hollow.js";
 
-/** `at`: how far it leans from the vessel's own up, in the world. `swung`: how hard the last swing was, as it turned back. */
+/** `at`: how far it leans from the vessel's own up, in the world. `fastest`: of this swing; told as it turns back. */
 export function stillWater() {
-  return { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, swung: 0, quiet: 0, out: false, step: 0 };
+  return { at: new THREE.Vector3(), going: new THREE.Vector3(), was: null, fastest: 0, out: false, step: 0 };
 }
 
 /** Once per substep. */
@@ -41,5 +42,5 @@ export function swing(v) {
   s.at.addScaledVector(s.going, PHYS_DT);
   s.fastest = Math.max(s.fastest, s.going.length() / SWING.w);
   if (before > 0) s.out = true;
-  else if (s.out) { s.out = false; s.swung = Math.max(s.swung, s.fastest); s.fastest = 0; }
+  else if (s.out) { s.out = false; tell("swung", { vessel: v, hard: s.fastest }); s.fastest = 0; }
 }

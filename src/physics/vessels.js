@@ -8,7 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { listen } from "../state/events.js";
+import { listen, tell } from "../state/events.js";
 import { POWDERS } from "../config/tins.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
@@ -35,7 +35,6 @@ export function addVessel(prop, shape) {
   var v = { prop: prop, shape: shape, litres: 0, heat: 0, color: [0, 0, 0], strength: 0, powder: noPowder(), shut: false, brim: 0, slop: 0, knock: 0, wasGoing: null,
     spilling: false, spill: null, sips: false, dipped: false, under: 0, runs: [], rim: new THREE.Vector3(),
     slosh: stillWater(),
-    fell: 0, fellBy: 0, fellAt: { x: 0, y: 0, z: 0 }, falling: false, splashIn: 0,
     onRing: false, onFire: false, boiling: false, steam: 0, noise: 0, whistle: 0, rattleIn: 0,
     dry: prop.mass, dryPart: 0, pockets: prop.pocketable };
   v.spill = addStream({ prop: prop, of: v, r: shape.stream, flow: shape.flow, heard: shape.flow, at: function () { return v.rim.clone().add(prop.group.position); } });
@@ -88,9 +87,7 @@ export function pourInto(from, litres, liquid, source) {
   else {
     spillOnto(from, litres, liquid);
     if (source && !to.vessel && to.fall < STREAM_REACH) {
-      source.fell += litres;
-      source.fellBy = to.fall;
-      source.fellAt = boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z });
+      tell("spilled", { vessel: source, litres: litres, fall: to.fall, at: boatWorldToLocalPoint({ x: from.x, y: from.y - to.fall, z: from.z }) });
     }
   }
   return to;
@@ -140,7 +137,7 @@ function dip(v) {
     var there = fromAxis(w, upW, rim), under = levelIn(w) - there.high;
     if (under <= 0 || there.high < o.floor || there.aside > o.r1) return;
     v.dipped = true;
-    if (!was) w.slosh.swung = Math.max(w.slosh.swung, DIP.heard);
+    if (!was) tell("swung", { vessel: w, hard: DIP.heard });
     swaps = Math.min(swaps, w.litres);
     if (swaps > 0) {
       var out = takeOut(v, swaps), back = takeOut(w, swaps);
