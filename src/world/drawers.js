@@ -81,3 +81,9 @@ export function buildDrawers() {
     });
   });
 }
+
+/** Where something lies in its drawer to begin with. `S`: { drawer (its name), x, z from the middle of its floor }; `up`: from the floor to its middle. */
+export function lyingIn(S, up) {
+  var at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
+  return new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x, at.y + DRAWER_FLOOR + up + 0.001, at.z + S.z);
+}

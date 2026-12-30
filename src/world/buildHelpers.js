@@ -102,6 +102,10 @@ export function mergeGeos(list) {
   geo.computeVertexNormals();
   return geo;
 }
+/** Turned on a lathe: `points` are [radius, height] from one end to the other. */
+export function lathe(points, segs) {
+  return new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs);
+}
 export function part(parent, geo, mat, x, y, z) {
   var m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);

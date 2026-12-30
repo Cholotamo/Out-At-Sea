@@ -32,15 +32,13 @@ function buildTin(T) {
   g.add(lid);
   var S = T.spawn;
   var prop = registerProp(T.name, g, new THREE.Vector3(S.x, S.y, S.z), S.yaw, T.mass, [paint, band], smallTinTuning(T, {
-    material: "powder in a tin",
+    material: "powder in a tin", restAngDamp: 0.3, tip: { quat: new THREE.Quaternion(), amount: 0 },
     // Taken by the middle and kept upright, whatever was tapped.
     holdClass: "gripped-tool", gravityComp: 0.92, pocketable: false, startsClose: true, heldAngDamp: 6, torqueMul: 0.03,
     rollRadius: T.round ? T.r : 0,
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.45, servoKd: 0.045, servoCap: 1.4, level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
     colliders: [Object.assign(T.round ? { cylinder: { r: T.r, hy: half } } : { half: { x: T.r, y: half, z: T.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
   }));
-  prop.restAngDamp = 0.3;
-  prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
   worldState.tins.push({ prop: prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 }, heard: 0, landsIn: null });
 }
 export function buildTins() { TINS.forEach(buildTin); }

@@ -10,7 +10,7 @@ import { VESSELS } from "../config/vessels.js";
 import { KETTLE, KETTLE_SPAWN, LID_PROP } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial } from "../render/ps1Material.js";
-import { mergeGeos, part } from "./buildHelpers.js";
+import { lathe, mergeGeos, part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
 import { addVessel } from "../physics/vessels.js";
 
@@ -18,9 +18,7 @@ export function buildKettle() {
   var K = KETTLE, half = K.h / 2, segs = 12, S = K.spout, g = new THREE.Group();
   var iron = psxMaterial({ color: 0x495057 });
   var wood = psxMaterial({ color: 0x8a5a30 }), brass = psxMaterial({ color: 0xb08a45 });
-  function turned(points) {
-    return new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs);
-  }
+  function turned(points) { return lathe(points, segs); }
   // The spout, from inside the body up to its mouth.
   var from = new THREE.Vector3(0.066, -0.022, 0), to = new THREE.Vector3(S.x, S.y, 0), out = to.clone().sub(from);
   var long = out.length(), lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize());
@@ -61,6 +59,7 @@ export function buildKettle() {
     holdClass: "gripped-tool", grabAt: new THREE.Vector3(0, top, 0), handSpots: [new THREE.Vector3(0, top, 0)],
     grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 2, servoKd: 0.16, servoCap: 3,
       level: true, headPitch: 0, pitchFollow: 0, outward: -0.7, roll: 0 },
+    restAngDamp: 0.3, tip: { quat: new THREE.Quaternion(), amount: 0 },
     handForceMul: 1, torqueMul: 0.12, throwMul: 0.95, minDepth: 0.5, gravityComp: 0, walkLoad: 0.03, heldAngDamp: 4,
     boundRadius: 0.2, releaseLinCap: 9, releaseAngCap: 10,
     colliders: [
@@ -73,8 +72,6 @@ export function buildKettle() {
     pushHalf: { x: K.r, y: half, z: K.r }, pushMu: 0.5, pushGain: 8, pushMaxForce: 40, pushSpeedFactor: 0.85, pushHeight: 0.06,
     material: "iron"
   });
-  prop.restAngDamp = 0.3;
-  prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
 
   var L = LID_PROP, off = new THREE.Group(), looseIron = psxMaterial({ color: 0x495057 }), looseBrass = psxMaterial({ color: 0xb08a45 });
   lidShape(off, looseIron, looseBrass, 0);

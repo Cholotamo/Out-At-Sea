@@ -135,7 +135,7 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
 
 ## The coffee and tea tins and the mug
 
-- Held tools: `src/physics/scoop.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
+- Held tools: `src/physics/scoop.js`; the geometry it shares with the kettle is `src/physics/overVessel.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
 - Whatever vessel is under the tin's edge as the scoop falls gets the powder; if the mug has gone, it is lost.
 
 ## The lantern and its roof hook

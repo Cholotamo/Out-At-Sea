@@ -6,11 +6,11 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { besideVessel, fromAbove, leantOver, rimOf } from "./overVessel.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { SCOOP } from "../config/tins.js";
-import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
@@ -23,21 +23,14 @@ var P = SCOOP;
 
 /** Its edge over the middle of the mug: where the tin's middle goes, and how it is turned once it has tipped so far. */
 function pose(tin, mug, hold) {
-  var at = mug.prop.body.translation(), from = tin.prop.body.translation();
   // From the side it is on, or that of the hand; settled before it starts to turn.
-  if (!tin.beside || !tin.side) {
-    var hand = P.handSide * hold.handSide;
-    tin.side = new THREE.Vector3(from.x - at.x + Math.cos(player.yaw) * hand, 0, from.z - at.z - Math.sin(player.yaw) * hand).normalize();
-  }
-  var side = tin.side, lean = tin.lean * P.lean;
-  var x = side.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
-  var quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-  var rim = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at);
+  if (!tin.beside || !tin.side) tin.side = besideVessel(mug, tin.prop, hold, P.handSide);
+  var side = tin.side, quat = leantOver(side, tin.lean * P.lean), rim = rimOf(mug);
   function middle(q, up) { return rim.clone().sub(new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(q)).setY(rim.y + up); }
   var edge = new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quat);
-  var goal = middle(quat, P.over + P.lift * (1 - tin.lean) - edge.y), off = Math.hypot(from.x - goal.x, from.z - goal.z);
+  var goal = middle(quat, P.over + P.lift * (1 - tin.lean) - edge.y);
   var rest = rim.clone().addScaledVector(side, tin.spec.r).setY(rim.y + P.over + P.lift - tin.spec.h / 2);
-  return { middle: goal, via: goal.clone().setY(goal.y + Math.min(P.clear, off)), rest: rest, quat: quat };
+  return { middle: goal, via: fromAbove(goal, tin.prop, P.clear), rest: rest, quat: quat };
 }
 
 function step(tin, mug) {

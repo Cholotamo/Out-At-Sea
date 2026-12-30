@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.5</div>
+      <div class="version" id="version">v0.54.6</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6343,6 +6343,11 @@ three/build/three.module.js:
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
     return geo;
+  }
+  function lathe(points, segs) {
+    return new THREE.LatheGeometry(points.map(function(p) {
+      return new THREE.Vector2(p[0], p[1]);
+    }), segs);
   }
   function part(parent, geo, mat, x, y, z) {
     var m = new THREE.Mesh(geo, mat);
@@ -15488,6 +15493,21 @@ three/build/three.module.js:
     lantern.oil = Math.min(1, lantern.oil + PHYS_DT / FILL_S);
     if (lantern.oil >= 1) bottle.filling = bottle.pouring = false;
   }
+  function besideVessel(v, prop, hold, handSide) {
+    var at2 = v.prop.body.translation(), from = prop.body.translation(), hand = handSide * hold.handSide;
+    return new THREE.Vector3(from.x - at2.x + Math.cos(player.yaw) * hand, 0, from.z - at2.z - Math.sin(player.yaw) * hand).normalize();
+  }
+  function leantOver(side2, lean) {
+    var x = side2.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side2.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+  }
+  function rimOf(v) {
+    return new THREE.Vector3(0, v.shape.rim, 0).applyQuaternion(quatOf(v.prop.body)).add(v.prop.body.translation());
+  }
+  function fromAbove(goal, prop, clear) {
+    var from = prop.body.translation();
+    return goal.clone().setY(goal.y + Math.min(clear, Math.hypot(from.x - goal.x, from.z - goal.z)));
+  }
   var TINS = [
     {
       name: "coffee tin",
@@ -16097,22 +16117,15 @@ three/build/three.module.js:
   });
   var P$1 = SCOOP;
   function pose$1(tin, mug, hold) {
-    var at2 = mug.prop.body.translation(), from = tin.prop.body.translation();
-    if (!tin.beside || !tin.side) {
-      var hand = P$1.handSide * hold.handSide;
-      tin.side = new THREE.Vector3(from.x - at2.x + Math.cos(player.yaw) * hand, 0, from.z - at2.z - Math.sin(player.yaw) * hand).normalize();
-    }
-    var side2 = tin.side, lean = tin.lean * P$1.lean;
-    var x = side2.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side2.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
-    var quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-    var rim = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at2);
+    if (!tin.beside || !tin.side) tin.side = besideVessel(mug, tin.prop, hold, P$1.handSide);
+    var side2 = tin.side, quat = leantOver(side2, tin.lean * P$1.lean), rim = rimOf(mug);
     function middle2(q, up2) {
       return rim.clone().sub(new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(q)).setY(rim.y + up2);
     }
     var edge = new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quat);
-    var goal = middle2(quat, P$1.over + P$1.lift * (1 - tin.lean) - edge.y), off2 = Math.hypot(from.x - goal.x, from.z - goal.z);
+    var goal = middle2(quat, P$1.over + P$1.lift * (1 - tin.lean) - edge.y);
     var rest = rim.clone().addScaledVector(side2, tin.spec.r).setY(rim.y + P$1.over + P$1.lift - tin.spec.h / 2);
-    return { middle: goal, via: goal.clone().setY(goal.y + Math.min(P$1.clear, off2)), rest, quat };
+    return { middle: goal, via: fromAbove(goal, tin.prop, P$1.clear), rest, quat };
   }
   function step(tin, mug) {
     var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off2 = Infinity;
@@ -16154,25 +16167,17 @@ three/build/three.module.js:
   var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
   function pose(kettle, mug, hold) {
     var at2 = mug.prop.body.translation(), from = kettle.prop.body.translation();
-    if (kettle.prop.tip.amount < 0.03) {
-      var hand = P.handSide * hold.handSide;
-      side.set(from.x - at2.x + Math.cos(player.yaw) * hand, 0, from.z - at2.z - Math.sin(player.yaw) * hand).normalize();
-    }
-    function turned2(lean2) {
-      var x = side.clone().multiplyScalar(-Math.cos(lean2)).setY(-Math.sin(lean2)), y = side.clone().multiplyScalar(-Math.sin(lean2)).setY(Math.cos(lean2));
-      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-    }
-    var lean = kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))), quat = turned2(lean);
+    if (kettle.prop.tip.amount < 0.03) side = besideVessel(mug, kettle.prop, hold, P.handSide);
+    var quat = leantOver(side, kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))));
     var spout = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(quat);
-    var over = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at2);
+    var over = rimOf(mug);
     over.y += P.over + P.lift * (1 - kettle.pour.lean);
-    var middle2 = over.sub(spout), off2 = Math.hypot(from.x - middle2.x, from.z - middle2.z);
-    var via = middle2.clone().setY(middle2.y + Math.min(P.clear, off2)), low = middle2.y - from.y > P.low;
+    var middle2 = over.sub(spout), via = fromAbove(middle2, kettle.prop, P.clear), low = middle2.y - from.y > P.low;
     if (low && kettle.pour.lean < 0.1) {
       via.copy(at2).addScaledVector(side, P.out);
       via.y = Math.hypot(from.x - at2.x, from.z - at2.z) > P.out - 0.03 ? middle2.y + P.clear : from.y;
     }
-    var rest = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at2).addScaledVector(side, KETTLE.spout.x);
+    var rest = rimOf(mug).addScaledVector(side, KETTLE.spout.x);
     rest.y += P.over + P.lift - KETTLE.spout.y;
     rest.add(hold.local).sub(hold.local.clone().applyQuaternion(quatOf(kettle.prop.body)));
     return { middle: middle2, via, rest, low, quat };
@@ -17015,59 +17020,30 @@ three/build/three.module.js:
       var body = prop.body;
       var combineRule = prop.frictionCombineRule && globalThis.RAPIER.CoefficientCombineRule && globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null ? globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
       var propMatKind = PROP_SOUNDS[prop.tuning.sound].surface;
-      var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
-      if (prop.name === "bucket") {
-        var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
-        var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215).setTranslation(0, -0.2, 0).setMass(0.35).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
-        if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
-        var bFloorCol = physicsState.world.createCollider(bFloorDesc, body);
-        prop.colliders.push(bFloorCol);
-        physicsState.colliderMeta.set(bFloorCol.handle, { kind: "prop", prop, material: propMatKind });
-        var segs = 6, wallHalfT = 0.023, wallHalfW = 0.112, wallHalfH = 0.218;
-        var wallTilt = Math.atan2(0.058, 0.436);
-        var wallMidR = 0.178;
-        var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
-        for (var i = 0; i < segs; i++) {
-          var ang = i / segs * Math.PI * 2;
-          qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang).multiply(qTilt);
-          var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW).setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR).setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w }).setMass(0.85 / segs).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
-          if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
-          var bWallCol = physicsState.world.createCollider(bWallDesc, body);
-          prop.colliders.push(bWallCol);
-          physicsState.colliderMeta.set(bWallCol.handle, { kind: "prop", prop, material: propMatKind });
-        }
-        var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27).setTranslation(0, 0.213, 0).setMass(0).setFriction(bFric).setRestitution(0.15).setCollisionGroups(GROUPS_PROP_RIM).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
-        if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
-        prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
+      function finish(desc, groups) {
+        desc.setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(groups).setActiveEvents(globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(4);
+        if (combineRule != null) desc.setFrictionCombineRule(combineRule);
+        return desc;
+      }
+      prop.colliderSpecs.forEach(function(spec) {
+        var desc = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) : spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) : globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
+        finish(desc.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)), GROUPS_PROP);
+        if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
+        if (spec.rotY) desc.setRotation({ x: 0, y: Math.sin(spec.rotY / 2), z: 0, w: Math.cos(spec.rotY / 2) });
+        var part2 = spec.piece != null ? prop.pieces[spec.piece] : prop;
+        var col = physicsState.world.createCollider(desc, part2.body);
+        prop.colliders.push(col);
+        physicsState.colliderMeta.set(col.handle, { kind: "prop", prop, part: part2, material: propMatKind });
+      });
+      if (prop.pieces) hingePieces(prop);
+      var disc = prop.tuning.rimDisc;
+      if (disc) {
+        prop.rimCollider = physicsState.world.createCollider(
+          finish(globalThis.RAPIER.ColliderDesc.cylinder(disc.hy, disc.r).setTranslation(0, disc.y, 0).setMass(0), GROUPS_PROP_RIM),
+          body
+        );
         physicsState.colliderMeta.set(prop.rimCollider.handle, { kind: "prop", prop, material: propMatKind });
         prop.rimEnabled = true;
-      } else if (prop.colliderSpecs) {
-        prop.colliderSpecs.forEach(function(spec) {
-          var shape = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) : spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) : globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
-          var desc = shape.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
-          if (combineRule != null) desc.setFrictionCombineRule(combineRule);
-          if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
-          if (spec.rotY) {
-            desc.setRotation({
-              x: 0,
-              y: Math.sin(spec.rotY / 2),
-              z: 0,
-              w: Math.cos(spec.rotY / 2)
-            });
-          }
-          var part2 = spec.piece != null ? prop.pieces[spec.piece] : prop;
-          var specCol = physicsState.world.createCollider(desc, part2.body);
-          prop.colliders.push(specCol);
-          physicsState.colliderMeta.set(specCol.handle, { kind: "prop", prop, part: part2, material: propMatKind });
-        });
-        if (prop.pieces) hingePieces(prop);
-      } else {
-        var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
-        var boxDesc = globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setMass(prop.mass).setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8).setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05).setCollisionGroups(GROUPS_PROP).setActiveEvents(contactEventsFlag).setContactForceEventThreshold(4);
-        if (combineRule != null) boxDesc.setFrictionCombineRule(combineRule);
-        var boxCol = physicsState.world.createCollider(boxDesc, body);
-        prop.colliders.push(boxCol);
-        physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop, material: propMatKind });
       }
       if (!prop.tuning.noDragSound) prop.audioMotion = {
         contactActive: false,
@@ -21711,6 +21687,10 @@ three/build/three.module.js:
       });
     });
   }
+  function lyingIn(S2, up2) {
+    var at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
+    return new THREE.Vector3(at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x, at2.y + DRAWER_FLOOR + up2 + 1e-3, at2.z + S2.z);
+  }
   function unseen(m) {
     m.layers.set(LAYER_NO_SHADOW);
     m.raycast = function() {
@@ -22138,6 +22118,8 @@ three/build/three.module.js:
       // wrench; a key or bottle later). Bucket, crate
       // and every constrained item stay unpocketable.
       pocketable: !!tuning.pocketable,
+      tip: tuning.tip || null,
+      // a tool that turns itself to its work: { quat or neck, which way, amount 0..1 } (physics/handPhysics.js)
       carryAt: null,
       // where it is always taken while there is water in it (physics/vessels.js)
       pocketedSide: 0,
@@ -22158,7 +22140,7 @@ three/build/three.module.js:
       // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}} or {capsule: {r, hy}}
       // in place of half); null keeps the
       // single cuboid from colliderHalf.
-      colliderSpecs: tuning.colliders || null,
+      colliderSpecs: tuning.colliders || [{ half: tuning.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
       // A bit more angular damping while held than the old
       // flat 0.9 (slice 3 partial pose stabilisation),
       // per-object: the bucket settles quicker in hand
@@ -22186,7 +22168,6 @@ three/build/three.module.js:
       // release collision grace.
       tuning,
       boundRadius: tuning.boundRadius || 0.45,
-      colliderHalf: tuning.colliderHalf || null,
       colliderFriction: tuning.colliderFriction,
       frictionCombineRule: tuning.frictionCombineRule || null,
       colliderRestitution: tuning.colliderRestitution,
@@ -22215,10 +22196,11 @@ three/build/three.module.js:
       currQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
       sleepTimer: 0,
       restLinDamp: 0.02,
-      restAngDamp: 0.08,
+      restAngDamp: tuning.restAngDamp != null ? tuning.restAngDamp : 0.08,
       noPlayerUntil: 0,
       releaseGrace: false
     };
+    if (tuning.lies) group.quaternion.copy(prop.spawnQuat.multiply(tuning.lies));
     group.traverse(function(o) {
       o.userData.prop = prop;
     });
@@ -22358,18 +22340,16 @@ three/build/three.module.js:
         gravityComp: 0.35,
         heldAngDamp: 5,
         // so short a swing would jingle on for seconds
+        restAngDamp: 0.3,
+        // settles after a good roll
         colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
       })
-    ).restAngDamp = 0.3;
+    );
   }
   function buildNotebook() {
     var N = NOTEBOOK, g2 = new THREE.Group(), mats = buildNotebookModel(g2);
-    var S2 = NOTEBOOK_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
-    worldState.notebook.prop = registerProp("notebook", g2, new THREE.Vector3(
-      at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x,
-      at2.y + DRAWER_FLOOR + N.h / 2 + 1e-3,
-      at2.z + S2.z
-    ), S2.yaw, N.mass, mats, {
+    var S2 = NOTEBOOK_SPAWN;
+    worldState.notebook.prop = registerProp("notebook", g2, lyingIn(S2, N.h / 2), S2.yaw, N.mass, mats, {
       sound: "book",
       pocketable: true,
       pocketsFrom: reading,
@@ -22434,15 +22414,11 @@ three/build/three.module.js:
       [new THREE.BoxGeometry(P2.l * 0.27, 12e-4, 3e-3), new THREE.Matrix4().makeTranslation(-0.145 * 0.32, P2.r, 0)]
     ]), brassMat, 0, 0, 0);
     part(g2, new THREE.BoxGeometry(P2.l + 0.01, P2.touch, P2.touch), bodyMat, 0, 0, 0).visible = false;
-    var S2 = PEN_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
+    var S2 = PEN_SPAWN;
     var prop = registerProp(
       "pen",
       g2,
-      new THREE.Vector3(
-        at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x,
-        at2.y + DRAWER_FLOOR + P2.r + 1e-3,
-        at2.z + S2.z
-      ),
+      lyingIn(S2, P2.r),
       S2.yaw,
       P2.mass,
       [bodyMat, brassMat],
@@ -22539,6 +22515,7 @@ three/build/three.module.js:
       gravityComp: 0.45,
       walkLoad: 0.01,
       heldAngDamp: 5,
+      restAngDamp: 1,
       boundRadius: 0.38,
       releaseLinCap: 9,
       releaseAngCap: 9,
@@ -22560,7 +22537,6 @@ three/build/three.module.js:
       pushHeight: 0.05,
       material: "feathers"
     });
-    pillow.restAngDamp = 1;
     attachSkin(pillow, skin2);
   }
   function buildLighter() {
@@ -22585,15 +22561,11 @@ three/build/three.module.js:
       return psxMaterial({ color: 0, emissive: color, side: THREE.DoubleSide });
     });
     g2.add(flame);
-    var S2 = LIGHTER_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
+    var S2 = LIGHTER_SPAWN;
     var lighter2 = registerProp(
       "lighter",
       g2,
-      new THREE.Vector3(
-        at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x,
-        at2.y + DRAWER_FLOOR + K.t / 2 + 1e-3,
-        at2.z + S2.z
-      ),
+      lyingIn(S2, K.t / 2),
       S2.yaw,
       K.mass,
       [steelMat, lidMat],
@@ -22605,6 +22577,8 @@ three/build/three.module.js:
         startsIn: S2.drawer,
         pitch: 1.12,
         loudness: 0.7,
+        lies: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2),
+        tip: { quat: new THREE.Quaternion(), amount: 0 },
         torqueMul: 0.01,
         heldAngDamp: 6,
         boundRadius: 0.05,
@@ -22625,9 +22599,6 @@ three/build/three.module.js:
         colliders: [{ half: { x: K.t / 2, y: K.h / 2, z: K.w / 2 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
       })
     );
-    lighter2.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
-    lighter2.group.quaternion.copy(lighter2.spawnQuat);
-    lighter2.tip = { quat: new THREE.Quaternion(), amount: 0 };
     worldState.lighter = {
       prop: lighter2,
       lidPart: lid,
@@ -22649,9 +22620,7 @@ three/build/three.module.js:
     var dialMat = psxMaterial({ map: dialTexture(), emissive: 2762784 });
     var g2 = new THREE.Group(), lid = new THREE.Group(), needle = new THREE.Group();
     function turned2(points) {
-      return flatGeo(new THREE.LatheGeometry(points.map(function(p) {
-        return new THREE.Vector2(p[0], p[1]);
-      }), segs));
+      return flatGeo(lathe(points, segs));
     }
     part(g2, turned2([
       [0, -half],
@@ -22677,15 +22646,11 @@ three/build/three.module.js:
     lid.userData.moves = true;
     part(lid, turned2([[0, 4e-4], [C.r - 2e-3, 4e-4], [C.r, 6e-4], [C.r, 2e-3], [C.r - 6e-3, C.lid], [0, C.lid]]), lidMat, -C.r, 0, 0);
     g2.add(lid);
-    var S2 = COMPASS_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
+    var S2 = COMPASS_SPAWN;
     var compass = registerProp(
       "compass",
       g2,
-      new THREE.Vector3(
-        at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x,
-        at2.y + DRAWER_FLOOR + half + 1e-3,
-        at2.z + S2.z
-      ),
+      lyingIn(S2, half),
       S2.yaw,
       C.mass,
       [brassMat, lidMat],
@@ -22739,9 +22704,7 @@ three/build/three.module.js:
     var darkMat = psxMaterial({ color: 1839624 });
     var g2 = new THREE.Group();
     function turned2(points) {
-      return flatGeo(new THREE.LatheGeometry(points.map(function(p) {
-        return new THREE.Vector2(p[0], p[1]);
-      }), segs));
+      return flatGeo(lathe(points, segs));
     }
     part(g2, turned2([
       [0, -half],
@@ -22763,15 +22726,11 @@ three/build/three.module.js:
     part(g2, band(B.r + 16e-4, 0.012, -half + 0.052), bandMat, 0, 0, 0);
     var stream = buildStream(psxMaterial({ color: OIL_COLOR, emissive: 6964240 }));
     g2.add(stream);
-    var S2 = BOTTLE_SPAWN, at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer)), neckHy = (half - shoulder) / 2;
+    var S2 = BOTTLE_SPAWN, neckHy = (half - shoulder) / 2;
     var bottle = registerProp(
       "oil bottle",
       g2,
-      new THREE.Vector3(
-        at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x,
-        at2.y + DRAWER_FLOOR + B.r + 1e-3,
-        at2.z + S2.z
-      ),
+      lyingIn(S2, B.r),
       0,
       B.mass,
       [glassMat, labelMat, bandMat],
@@ -22782,6 +22741,9 @@ three/build/three.module.js:
         holdClass: "gripped-tool",
         gravityComp: 0.92,
         startsIn: S2.drawer,
+        restAngDamp: 0.3,
+        lies: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
+        tip: { neck: new THREE.Vector3(0, 1, 0), amount: 0 },
         torqueMul: 0.03,
         heldAngDamp: 6,
         colliderFriction: 0.35,
@@ -22805,10 +22767,6 @@ three/build/three.module.js:
         ]
       })
     );
-    bottle.restAngDamp = 0.3;
-    bottle.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-    bottle.group.quaternion.copy(bottle.spawnQuat);
-    bottle.tip = { neck: new THREE.Vector3(0, 1, 0), amount: 0 };
     worldState.oilBottle = { prop: bottle, stream, filling: false, drawn: 0, tipping: false, pouring: false, pourFor: 0 };
   }
   function buildLantern() {
@@ -22897,6 +22855,7 @@ three/build/three.module.js:
         gravityComp: 0,
         walkLoad: 0.018,
         heldAngDamp: 6,
+        restAngDamp: 0.5,
         boundRadius: 0.22,
         releaseLinCap: 9.5,
         releaseAngCap: 10,
@@ -22921,7 +22880,6 @@ three/build/three.module.js:
         material: "steel and glass"
       }
     );
-    lantern.restAngDamp = 0.5;
     worldState.lantern = { prop: lantern, glassMat, lit: true, oil: 1, litFor: 99, glow: 1 };
     var bend2 = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
       [new THREE.CylinderGeometry(0.03, 0.03, 0.012, 8), new THREE.Matrix4().makeTranslation(0, CABIN_CEILING_Y - H2.y - 6e-3, 0)],
@@ -22937,6 +22895,20 @@ three/build/three.module.js:
     hook.rotation.y = yaw + Math.PI / 2;
     hook.userData.intangible = true;
     hook.layers.set(LAYER_NO_SHADOW);
+  }
+  function bucketColliders(mass) {
+    var segs = 6, tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.atan2(0.058, 0.436));
+    var list = [{ cylinder: { r: 0.215, hy: 0.025 }, at: { x: 0, y: -0.2, z: 0 }, massFrac: 0.35 / mass }];
+    for (var i = 0; i < segs; i++) {
+      var a = i / segs * Math.PI * 2;
+      list.push({
+        half: { x: 0.023, y: 0.218, z: 0.112 },
+        at: { x: Math.cos(a) * 0.178, y: 0, z: Math.sin(a) * 0.178 },
+        rot: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a).multiply(tilt),
+        massFrac: 0.85 / segs / mass
+      });
+    }
+    return list;
   }
   function buildProps() {
     (function buildBucket() {
@@ -23023,6 +22995,9 @@ three/build/three.module.js:
           // boat rocks instead of skating. Push tuning was
           // deliberately left alone, so shoving is heavier.
           colliderFriction: 0.35,
+          colliderRestitution: 0.15,
+          colliders: bucketColliders(1.2),
+          rimDisc: { r: 0.27, hy: 0.012, y: 0.213 },
           pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
           pushMu: 0.19,
           pushGain: 8,
@@ -23059,7 +23034,7 @@ three/build/three.module.js:
           cpart(0.07, 0.075, 0.575, battenMat, x, y, 0);
         });
       });
-      var crate = registerProp(
+      registerProp(
         "crate",
         g2,
         new THREE.Vector3(-1.35, DECK_WORLD_Y + 0.275, 7.35),
@@ -23085,6 +23060,7 @@ three/build/three.module.js:
           gravityComp: 0.55,
           walkLoad: 0.034,
           heldAngDamp: 1.05,
+          restAngDamp: 0.1,
           boundRadius: 0.5,
           releaseLinCap: 8.5,
           releaseAngCap: 9,
@@ -23104,7 +23080,6 @@ three/build/three.module.js:
           material: "pine"
         }
       );
-      crate.restAngDamp = 0.1;
     })();
     (function buildWrench() {
       var g2 = new THREE.Group();
@@ -23447,9 +23422,7 @@ three/build/three.module.js:
     var iron = psxMaterial({ color: 4804695 });
     var wood = psxMaterial({ color: 9067056 }), brass = psxMaterial({ color: 11569733 });
     function turned2(points) {
-      return new THREE.LatheGeometry(points.map(function(p) {
-        return new THREE.Vector2(p[0], p[1]);
-      }), segs);
+      return lathe(points, segs);
     }
     var from = new THREE.Vector3(0.066, -0.022, 0), to = new THREE.Vector3(S2.x, S2.y, 0), out = to.clone().sub(from);
     var long = out.length(), lean = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.clone().normalize());
@@ -23517,6 +23490,8 @@ three/build/three.module.js:
         outward: -0.7,
         roll: 0
       },
+      restAngDamp: 0.3,
+      tip: { quat: new THREE.Quaternion(), amount: 0 },
       handForceMul: 1,
       torqueMul: 0.12,
       throwMul: 0.95,
@@ -23548,8 +23523,6 @@ three/build/three.module.js:
       pushHeight: 0.06,
       material: "iron"
     });
-    prop.restAngDamp = 0.3;
-    prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
     var L = LID_PROP, off2 = new THREE.Group(), looseIron = psxMaterial({ color: 4804695 }), looseBrass = psxMaterial({ color: 11569733 });
     lidShape(off2, looseIron, looseBrass, 0);
     var loose = registerProp("kettle lid", off2, spot.clone().add(new THREE.Vector3(0, half + 0.01, 0)), KETTLE_SPAWN.yaw, L.mass, [looseIron, looseBrass], {
@@ -29288,6 +29261,8 @@ three/build/three.module.js:
     var S2 = T.spawn;
     var prop = registerProp(T.name, g2, new THREE.Vector3(S2.x, S2.y, S2.z), S2.yaw, T.mass, [paint, band], smallTinTuning(T, {
       material: "powder in a tin",
+      restAngDamp: 0.3,
+      tip: { quat: new THREE.Quaternion(), amount: 0 },
       // Taken by the middle and kept upright, whatever was tapped.
       holdClass: "gripped-tool",
       gravityComp: 0.92,
@@ -29299,8 +29274,6 @@ three/build/three.module.js:
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.45, servoKd: 0.045, servoCap: 1.4, level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
       colliders: [Object.assign(T.round ? { cylinder: { r: T.r, hy: half } } : { half: { x: T.r, y: half, z: T.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
     }));
-    prop.restAngDamp = 0.3;
-    prop.tip = { quat: new THREE.Quaternion(), amount: 0 };
     worldState.tins.push({ prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 }, heard: 0, landsIn: null });
   }
   function buildTins() {

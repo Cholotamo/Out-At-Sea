@@ -7,13 +7,13 @@
  */
 
 import { THREE } from "../lib/three.js";
+import { besideVessel, fromAbove, leantOver, rimOf } from "./overVessel.js";
 import { fullness } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { KETTLE_POUR, LEAST } from "../config/vessels.js";
 import { KETTLE } from "../config/water.js";
-import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { holdForProp } from "../interaction/handHelpers.js";
 import { heldUpBy } from "../interaction/heldUp.js";
@@ -27,27 +27,19 @@ var P = KETTLE_POUR, side = new THREE.Vector3(1, 0, 0);
 function pose(kettle, mug, hold) {
   var at = mug.prop.body.translation(), from = kettle.prop.body.translation();
   // From the side it is on, or that of the hand; settled before it starts to turn.
-  if (kettle.prop.tip.amount < 0.03) {
-    var hand = P.handSide * hold.handSide;
-    side.set(from.x - at.x + Math.cos(player.yaw) * hand, 0, from.z - at.z - Math.sin(player.yaw) * hand).normalize();
-  }
-  function turned(lean) {
-    var x = side.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
-    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-  }
-  var lean = kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))), quat = turned(lean);
+  if (kettle.prop.tip.amount < 0.03) side = besideVessel(mug, kettle.prop, hold, P.handSide);
+  var quat = leantOver(side, kettle.pour.lean * (P.lean[0] + (P.lean[1] - P.lean[0]) * (1 - fullness(kettle))));
   var spout = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(quat);
-  var over = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at);
+  var over = rimOf(mug);
   over.y += P.over + P.lift * (1 - kettle.pour.lean);
-  var middle = over.sub(spout), off = Math.hypot(from.x - middle.x, from.z - middle.z);
-  var via = middle.clone().setY(middle.y + Math.min(P.clear, off)), low = middle.y - from.y > P.low;
+  var middle = over.sub(spout), via = fromAbove(middle, kettle.prop, P.clear), low = middle.y - from.y > P.low;
   // From below, as beside a mug in the other hand: out from under it first, then up.
   if (low && kettle.pour.lean < 0.1) {
     via.copy(at).addScaledVector(side, P.out);
     via.y = Math.hypot(from.x - at.x, from.z - at.z) > P.out - 0.03 ? middle.y + P.clear : from.y;
   }
   // Where it would hang upright: by this the hand is near or not, however far it has tipped by itself.
-  var rest = new THREE.Vector3(0, mug.shape.rim, 0).applyQuaternion(quatOf(mug.prop.body)).add(at).addScaledVector(side, KETTLE.spout.x);
+  var rest = rimOf(mug).addScaledVector(side, KETTLE.spout.x);
   rest.y += P.over + P.lift - KETTLE.spout.y;
   rest.add(hold.local).sub(hold.local.clone().applyQuaternion(quatOf(kettle.prop.body)));
   return { middle: middle, via: via, rest: rest, low: low, quat: quat };

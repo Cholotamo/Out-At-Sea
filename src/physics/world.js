@@ -340,115 +340,38 @@ function setupPhysics() {
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] != null) ?
       globalThis.RAPIER.CoefficientCombineRule[prop.frictionCombineRule] : null;
     var propMatKind = PROP_SOUNDS[prop.tuning.sound].surface;
-    var contactEventsFlag = globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS;
-    if (prop.name === "bucket") {
-      // Hollow tapered hexagon compound that rolls. Two smooth
-      // analytic discs set the rolling contact line: the
-      // floor disc (r 0.215, the base) and a thin rim disc
-      // (r 0.27, the mouth). Laid on its side, only those
-      // two circular edges touch the deck, so it rolls in
-      // a cone arc around its base like a real bucket
-      // instead of resting on a flat face. Six thicker
-      // hexagon wall segments (4.6 cm) tilt with the taper
-      // and sit ~1-1.6 cm inside that line (corners
-      // included), watertight at inner corners and thick
-      // enough to resist wrench tunneling during discrete
-      // swinging; the rim disc is disabled while held.
-      var bFric = prop.colliderFriction != null ? prop.colliderFriction : 0.55;
-      var bFloorDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.025, 0.215)
-        .setTranslation(0, -0.20, 0).setMass(0.35)
-        .setFriction(bFric).setRestitution(0.15)
-        .setCollisionGroups(GROUPS_PROP)
-        .setActiveEvents(contactEventsFlag)
+    function finish(desc, groups) {
+      desc.setFriction(prop.colliderFriction != null ? prop.colliderFriction : 0.8)
+        .setRestitution(prop.colliderRestitution != null ? prop.colliderRestitution : 0.05)
+        .setCollisionGroups(groups)
+        .setActiveEvents(globalThis.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(4.0);
-      if (combineRule != null) bFloorDesc.setFrictionCombineRule(combineRule);
-      var bFloorCol = physicsState.world.createCollider(bFloorDesc, body);
-      prop.colliders.push(bFloorCol);
-      physicsState.colliderMeta.set(bFloorCol.handle, { kind: "prop", prop: prop, material: propMatKind });
-      var segs = 6, wallHalfT = 0.023, wallHalfW = 0.112, wallHalfH = 0.218;
-      var wallTilt = Math.atan2(0.058, 0.436);
-      var wallMidR = 0.178;
-      var qYaw = new THREE.Quaternion(), qTilt = new THREE.Quaternion()
-        .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -wallTilt);
-      for (var i = 0; i < segs; i++) {
-        var ang = i / segs * Math.PI * 2;
-        qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang).multiply(qTilt);
-        var bWallDesc = globalThis.RAPIER.ColliderDesc.cuboid(wallHalfT, wallHalfH, wallHalfW)
-          .setTranslation(Math.cos(ang) * wallMidR, 0, Math.sin(ang) * wallMidR)
-          .setRotation({ x: qYaw.x, y: qYaw.y, z: qYaw.z, w: qYaw.w })
-          .setMass(0.85 / segs)
-          .setFriction(bFric).setRestitution(0.15)
-          .setCollisionGroups(GROUPS_PROP)
-          .setActiveEvents(contactEventsFlag)
-          .setContactForceEventThreshold(4.0);
-        if (combineRule != null) bWallDesc.setFrictionCombineRule(combineRule);
-        var bWallCol = physicsState.world.createCollider(bWallDesc, body);
-        prop.colliders.push(bWallCol);
-        physicsState.colliderMeta.set(bWallCol.handle, { kind: "prop", prop: prop, material: propMatKind });
-      }
-      // Rim disc: world-only filter (GROUPS_PROP_RIM) so
-      // the mouth stays open to props, hands and player.
-      // Kept off prop.colliders so held/rest group swaps
-      // never widen its filter. Disabled while held; zero
-      // mass keeps COM/inertia unchanged on toggle.
-      var bRimDesc = globalThis.RAPIER.ColliderDesc.cylinder(0.012, 0.27)
-        .setTranslation(0, 0.213, 0).setMass(0)
-        .setFriction(bFric).setRestitution(0.15)
-        .setCollisionGroups(GROUPS_PROP_RIM)
-        .setActiveEvents(contactEventsFlag)
-        .setContactForceEventThreshold(4.0);
-      if (combineRule != null) bRimDesc.setFrictionCombineRule(combineRule);
-      prop.rimCollider = physicsState.world.createCollider(bRimDesc, body);
+      if (combineRule != null) desc.setFrictionCombineRule(combineRule);
+      return desc;
+    }
+    // Mass split by massFrac, so the centre of mass sits where the shape says.
+    prop.colliderSpecs.forEach(function (spec) {
+      var desc = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) :
+        spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) :
+        globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
+      finish(desc.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)), GROUPS_PROP);
+      if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
+      if (spec.rotY) desc.setRotation({ x: 0, y: Math.sin(spec.rotY / 2), z: 0, w: Math.cos(spec.rotY / 2) });
+      var part = spec.piece != null ? prop.pieces[spec.piece] : prop;
+      var col = physicsState.world.createCollider(desc, part.body);
+      prop.colliders.push(col);
+      physicsState.colliderMeta.set(col.handle, { kind: "prop", prop: prop, part: part, material: propMatKind });
+    });
+    if (prop.pieces) hingePieces(prop);
+    // Meets only the boat, so that the mouth stays open to props, hands and player. Kept off
+    // prop.colliders, so that held/rest group swaps never widen its filter. Off while held; without
+    // mass, so that this changes nothing in how it hangs.
+    var disc = prop.tuning.rimDisc;
+    if (disc) {
+      prop.rimCollider = physicsState.world.createCollider(
+        finish(globalThis.RAPIER.ColliderDesc.cylinder(disc.hy, disc.r).setTranslation(0, disc.y, 0).setMass(0), GROUPS_PROP_RIM), body);
       physicsState.colliderMeta.set(prop.rimCollider.handle, { kind: "prop", prop: prop, material: propMatKind });
       prop.rimEnabled = true;
-    } else if (prop.colliderSpecs) {
-      // Compound shapes from the prop's tuning spec
-      // (the wrench: handle, jaw prongs, ring
-      // segments; the chair: seat, back and legs), mass split by massFrac so the
-      // centre of mass sits where the shape says.
-      prop.colliderSpecs.forEach(function (spec) {
-        var shape = spec.cylinder ?
-          globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) :
-          spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) :
-          globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
-        var desc = shape
-          .setTranslation(spec.at.x, spec.at.y, spec.at.z)
-          .setMass(prop.mass * (spec.massFrac || 0))
-          .setFriction(prop.colliderFriction != null ?
-            prop.colliderFriction : 0.8)
-          .setRestitution(prop.colliderRestitution != null ?
-            prop.colliderRestitution : 0.05)
-          .setCollisionGroups(GROUPS_PROP)
-          .setActiveEvents(contactEventsFlag)
-          .setContactForceEventThreshold(4.0);
-        if (combineRule != null) desc.setFrictionCombineRule(combineRule);
-        if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
-        if (spec.rotY) {
-          desc.setRotation({ x: 0,
-            y: Math.sin(spec.rotY / 2), z: 0,
-            w: Math.cos(spec.rotY / 2) });
-        }
-        var part = spec.piece != null ? prop.pieces[spec.piece] : prop;
-        var specCol = physicsState.world.createCollider(desc, part.body);
-        prop.colliders.push(specCol);
-        physicsState.colliderMeta.set(specCol.handle, { kind: "prop", prop: prop, part: part, material: propMatKind });
-      });
-      if (prop.pieces) hingePieces(prop);
-    } else {
-      var half = prop.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 };
-      var boxDesc = globalThis.RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
-        .setMass(prop.mass)
-        .setFriction(prop.colliderFriction != null ?
-          prop.colliderFriction : 0.8)
-        .setRestitution(prop.colliderRestitution != null ?
-          prop.colliderRestitution : 0.05)
-        .setCollisionGroups(GROUPS_PROP)
-        .setActiveEvents(contactEventsFlag)
-        .setContactForceEventThreshold(4.0);
-      if (combineRule != null) boxDesc.setFrictionCombineRule(combineRule);
-      var boxCol = physicsState.world.createCollider(boxDesc, body);
-      prop.colliders.push(boxCol);
-      physicsState.colliderMeta.set(boxCol.handle, { kind: "prop", prop: prop, material: propMatKind });
     }
     if (!prop.tuning.noDragSound) prop.audioMotion = {
       contactActive: false,

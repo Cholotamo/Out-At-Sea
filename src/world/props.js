@@ -30,10 +30,10 @@ import { VESSELS } from "../config/vessels.js";
 import { addVessel } from "../physics/vessels.js";
 import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
-import { DRAWER, DRAWER_NAMES, NOTEBOOK, NOTEBOOK_SPAWN, drawerAt } from "../config/drawers.js";
-import { DRAWER_FLOOR } from "./drawers.js";
+import { NOTEBOOK, NOTEBOOK_SPAWN } from "../config/drawers.js";
+import { lyingIn } from "./drawers.js";
 import { buildNotebookModel } from "./notebook.js";
-import { box, mergeGeos, part } from "./buildHelpers.js";
+import { box, lathe, mergeGeos, part } from "./buildHelpers.js";
 
 export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning) {
   if (!MATERIALS[tuning.material]) throw new Error("Out-At-Sea: what is the " + name + " made of? Give it a `material` of src/config/floating.js: it decides whether it floats.");
@@ -61,6 +61,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // wrench; a key or bottle later). Bucket, crate
     // and every constrained item stay unpocketable.
     pocketable: !!tuning.pocketable,
+    tip: tuning.tip || null,   // a tool that turns itself to its work: { quat or neck, which way, amount 0..1 } (physics/handPhysics.js)
     carryAt: null,   // where it is always taken while there is water in it (physics/vessels.js)
     pocketedSide: 0, pocketLocal: null,
     pocketQuat: null, pocketYaw: 0,
@@ -77,7 +78,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // ({half, at, rotY, massFrac}, or {cylinder: {r, hy}} or {capsule: {r, hy}}
     // in place of half); null keeps the
     // single cuboid from colliderHalf.
-    colliderSpecs: tuning.colliders || null,
+    colliderSpecs: tuning.colliders || [{ half: tuning.colliderHalf || { x: 0.275, y: 0.275, z: 0.275 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
     // A bit more angular damping while held than the old
     // flat 0.9 (slice 3 partial pose stabilisation),
     // per-object: the bucket settles quicker in hand
@@ -95,7 +96,6 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     // release collision grace.
     tuning: tuning,
     boundRadius: tuning.boundRadius || 0.45,
-    colliderHalf: tuning.colliderHalf || null,
     colliderFriction: tuning.colliderFriction,
     frictionCombineRule: tuning.frictionCombineRule || null,
     colliderRestitution: tuning.colliderRestitution,
@@ -119,9 +119,10 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     prevPos: spawn.clone(), currPos: spawn.clone(),
     prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
     currQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
-    sleepTimer: 0, restLinDamp: 0.02, restAngDamp: 0.08,
+    sleepTimer: 0, restLinDamp: 0.02, restAngDamp: tuning.restAngDamp != null ? tuning.restAngDamp : 0.08,
     noPlayerUntil: 0, releaseGrace: false
   };
+  if (tuning.lies) group.quaternion.copy(prop.spawnQuat.multiply(tuning.lies));   // how it starts, if not upright
   group.traverse(function (o) { o.userData.prop = prop; });
   worldState.props.push(prop);
   return prop;
@@ -216,16 +217,16 @@ function buildCan() {
     smallTinTuning(C, {
       material: "food in a tin",
       gravityComp: 0.35, heldAngDamp: 5,   // so short a swing would jingle on for seconds
+      restAngDamp: 0.3,                    // settles after a good roll
       colliders: [{ cylinder: { r: C.r, hy: h }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
-    })).restAngDamp = 0.3;   // settles after a good roll
+    }));
 }
 
 // A pocket book. Pulled right in it is held up, and opens to be read: interaction/reading.js.
 function buildNotebook() {
   var N = NOTEBOOK, g = new THREE.Group(), mats = buildNotebookModel(g);
-  var S = NOTEBOOK_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
-  worldState.notebook.prop = registerProp("notebook", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + N.h / 2 + 0.001, at.z + S.z), S.yaw, N.mass, mats, {
+  var S = NOTEBOOK_SPAWN;
+  worldState.notebook.prop = registerProp("notebook", g, lyingIn(S, N.h / 2), S.yaw, N.mass, mats, {
     sound: "book", pocketable: true, pocketsFrom: reading, startsIn: S.drawer,   // it opens first: the pull stops there
     // Taken by the middle, like the compass, with its cover tipped towards you.
     holdClass: "gripped-tool", minDepth: 0.2, heldUp: { from: 0.45, slack: 0.02, below: 0.02, as: 0.6 },
@@ -260,9 +261,8 @@ function buildPen() {
     [new THREE.BoxGeometry(P.l * 0.27, 0.0012, 0.003), new THREE.Matrix4().makeTranslation(-P.l * 0.32, P.r, 0)]]), brassMat, 0, 0, 0);
   // As thin as it is no finger would hit it: this is never seen, but can be tapped (rays do not ask what is visible).
   part(g, new THREE.BoxGeometry(P.l + 0.01, P.touch, P.touch), bodyMat, 0, 0, 0).visible = false;
-  var S = PEN_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
-  var prop = registerProp("pen", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + P.r + 0.001, at.z + S.z), S.yaw, P.mass, [bodyMat, brassMat],
+  var S = PEN_SPAWN;
+  var prop = registerProp("pen", g, lyingIn(S, P.r), S.yaw, P.mass, [bodyMat, brassMat],
     smallTinTuning({ r: P.r, h: P.l }, {
       material: "steel and resin",
       // Taken by the middle; its point ahead and down.
@@ -320,7 +320,7 @@ function buildPillow() {
   var pillow = registerProp("pillow", g, new THREE.Vector3(S.x, S.y, S.z), 0, P.mass, [clothMat], {
     sound: "bedding",
     handForceMul: 0.9, torqueMul: 0.05, throwMul: 0.85, hurts: 0.15,
-    gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5,
+    gravityComp: 0.45, walkLoad: 0.01, heldAngDamp: 5, restAngDamp: 1,
     boundRadius: 0.38, releaseLinCap: 9, releaseAngCap: 9,
     floppy: { at: [-P.piece, 0, P.piece], stiffness: P.stiffness, damping: P.damping,
       maxBend: P.maxBend, blend: 0.06 },
@@ -330,7 +330,6 @@ function buildPillow() {
     pushMu: 0.7, pushGain: 8, pushMaxForce: 30, pushSpeedFactor: 0.8, pushHeight: 0.05,
     material: "feathers"
   });
-  pillow.restAngDamp = 1;
   attachSkin(pillow, skin);
 }
 
@@ -359,21 +358,18 @@ function buildLighter() {
     return psxMaterial({ color: 0x000000, emissive: color, side: THREE.DoubleSide });
   });
   g.add(flame);
-  var S = LIGHTER_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
-  var lighter = registerProp("lighter", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + K.t / 2 + 0.001, at.z + S.z), S.yaw, K.mass, [steelMat, lidMat],
+  var S = LIGHTER_SPAWN;
+  var lighter = registerProp("lighter", g, lyingIn(S, K.t / 2), S.yaw, K.mass, [steelMat, lidMat],
     smallTinTuning({ r: K.w / 2, h: K.h }, {
       material: "steel",
       // Taken by the middle and kept upright, whatever was tapped.
       holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer, pitch: 1.12, loudness: 0.7,
+      lies: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2), tip: { quat: new THREE.Quaternion(), amount: 0 },
       torqueMul: 0.01, heldAngDamp: 6, boundRadius: 0.05, rollRadius: 0,
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.06, servoKd: 0.006, servoCap: 0.4,
         level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
       colliders: [{ half: { x: K.t / 2, y: K.h / 2, z: K.w / 2 }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }]
     }));
-  lighter.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
-  lighter.group.quaternion.copy(lighter.spawnQuat);
-  lighter.tip = { quat: new THREE.Quaternion(), amount: 0 };
   worldState.lighter = { prop: lighter, lidPart: lid, flame: flame,
     open: false, openFor: 0, burning: false, leaning: false, touching: false, flip: false, heat: 0, lid: 0 };
 }
@@ -385,9 +381,7 @@ function buildCompass() {
   var lidMat = psxMaterial({ color: 0xd6ab55 });
   var dialMat = psxMaterial({ map: dialTexture(), emissive: 0x2a2820 });
   var g = new THREE.Group(), lid = new THREE.Group(), needle = new THREE.Group();
-  function turned(points) {
-    return flatGeo(new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs));
-  }
+  function turned(points) { return flatGeo(lathe(points, segs)); }
   // A shallow dish with a rim standing round the dial.
   part(g, turned([[0, -half], [C.r - 0.003, -half], [C.r, -half + 0.003], [C.r, rim],
     [C.r - 0.004, rim], [C.r - 0.004, rim - 0.005]]), brassMat, 0, 0, 0);
@@ -409,9 +403,8 @@ function buildCompass() {
   lid.userData.moves = true;
   part(lid, turned([[0, 0.0004], [C.r - 0.002, 0.0004], [C.r, 0.0006], [C.r, 0.002], [C.r - 0.006, C.lid], [0, C.lid]]), lidMat, -C.r, 0, 0);
   g.add(lid);
-  var S = COMPASS_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer));
-  var compass = registerProp("compass", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + half + 0.001, at.z + S.z), S.yaw, C.mass, [brassMat, lidMat],
+  var S = COMPASS_SPAWN;
+  var compass = registerProp("compass", g, lyingIn(S, half), S.yaw, C.mass, [brassMat, lidMat],
     smallTinTuning(C, {
       material: "brass",
       // Taken by the middle and kept level, whatever was tapped, and up before the eyes close in.
@@ -435,9 +428,7 @@ function buildOilBottle() {
   var bandMat = psxMaterial({ color: 0x9c3a28 });
   var darkMat = psxMaterial({ color: 0x1c1208 });
   var g = new THREE.Group();
-  function turned(points) {
-    return flatGeo(new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), segs));
-  }
+  function turned(points) { return flatGeo(lathe(points, segs)); }
   part(g, turned([[0, -half], [B.r - 0.004, -half], [B.r, -half + 0.005], [B.r, shoulder],
     [B.r * 0.72, shoulder + 0.014], [B.neckR, neck], [B.neckR, half - 0.012],
     [B.neckR + 0.004, half - 0.011], [B.neckR + 0.004, half], [B.neckR - 0.002, half]]), glassMat, 0, 0, 0);
@@ -448,13 +439,13 @@ function buildOilBottle() {
   part(g, band(B.r + 0.0016, 0.012, -half + 0.052), bandMat, 0, 0, 0);
   var stream = buildStream(psxMaterial({ color: OIL_COLOR, emissive: 0x6a4410 }));
   g.add(stream);
-  var S = BOTTLE_SPAWN, at = drawerAt(DRAWER_NAMES.indexOf(S.drawer)), neckHy = (half - shoulder) / 2;
-  var bottle = registerProp("oil bottle", g, new THREE.Vector3(at.x + DRAWER.front / 2 + DRAWER.depth / 2 + S.x,
-    at.y + DRAWER_FLOOR + B.r + 0.001, at.z + S.z), 0, B.mass, [glassMat, labelMat, bandMat],
+  var S = BOTTLE_SPAWN, neckHy = (half - shoulder) / 2;
+  var bottle = registerProp("oil bottle", g, lyingIn(S, B.r), 0, B.mass, [glassMat, labelMat, bandMat],
     smallTinTuning(B, {
       material: "oil in glass",
       // Taken by the middle and kept upright, whatever was tapped.
-      sound: "glass", holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer,
+      sound: "glass", holdClass: "gripped-tool", gravityComp: 0.92, startsIn: S.drawer, restAngDamp: 0.3,
+      lies: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), tip: { neck: new THREE.Vector3(0, 1, 0), amount: 0 },
       torqueMul: 0.03, heldAngDamp: 6, colliderFriction: 0.35, colliderRestitution: 0.1,
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.3, servoKd: 0.03, servoCap: 1.2,
         level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
@@ -463,10 +454,6 @@ function buildOilBottle() {
         { cylinder: { r: B.neckR + 0.004, hy: neckHy }, at: { x: 0, y: half - neckHy, z: 0 }, massFrac: 0.1 }
       ]
     }));
-  bottle.restAngDamp = 0.3;
-  bottle.spawnQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-  bottle.group.quaternion.copy(bottle.spawnQuat);
-  bottle.tip = { neck: new THREE.Vector3(0, 1, 0), amount: 0 };
   worldState.oilBottle = { prop: bottle, stream: stream, filling: false, drawn: 0, tipping: false, pouring: false, pourFor: 0 };
 }
 
@@ -522,7 +509,7 @@ function buildLantern() {
       grabAt: new THREE.Vector3(0, L.handleTop, 0),
       // Swings below the hand, turned rather than tipped by the wrist.
       handForceMul: 1, torqueMul: 0.07, throwMul: 0.95, minDepth: 0.5,
-      gravityComp: 0, walkLoad: 0.018, heldAngDamp: 6,
+      gravityComp: 0, walkLoad: 0.018, heldAngDamp: 6, restAngDamp: 0.5,
       boundRadius: 0.22, releaseLinCap: 9.5, releaseAngCap: 10,
       colliders: [
         { cylinder: { r: L.baseR, hy: baseHy }, at: { x: 0, y: L.bottom + baseHy, z: 0 }, massFrac: 0.6 },
@@ -535,7 +522,6 @@ function buildLantern() {
       pushMu: 0.5, pushGain: 8, pushMaxForce: 35, pushSpeedFactor: 0.86, pushHeight: 0.06,
       material: "steel and glass"
     });
-  lantern.restAngDamp = 0.5;
   worldState.lantern = { prop: lantern, glassMat: glassMat, lit: true, oil: 1, litFor: 99, glow: 1 };
   // The hook: a plate on the ceiling, a rod, and a bend for the handle to sit in.
   var bend = 0.02, hook = part(sceneState.boatWorldParts, mergeGeos([
@@ -548,6 +534,22 @@ function buildLantern() {
   hook.rotation.y = yaw + Math.PI / 2;
   hook.userData.intangible = true;
   hook.layers.set(LAYER_NO_SHADOW);   // like the cage: no wire shadows across the room
+}
+
+/** Hollow, and it rolls. Two smooth discs set the line it rolls on: the floor disc (r 0.215, the base), first, as the weight
+    of what is in it hangs there, and the thin `rimDisc` (r 0.27, the mouth). Laid on its side, only those two edges touch
+    the deck, so it rolls in an arc round its base like a real bucket instead of resting on a flat face. Six thick
+    walls tilt with the taper, ~1-1.6 cm inside that line, tight at the inner corners and thick enough that
+    a wrench swung about in it does not come through. `mass`: of all of it, kg. */
+function bucketColliders(mass) {
+  var segs = 6, tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.atan2(0.058, 0.436));
+  var list = [{ cylinder: { r: 0.215, hy: 0.025 }, at: { x: 0, y: -0.20, z: 0 }, massFrac: 0.35 / mass }];
+  for (var i = 0; i < segs; i++) {
+    var a = i / segs * Math.PI * 2;
+    list.push({ half: { x: 0.023, y: 0.218, z: 0.112 }, at: { x: Math.cos(a) * 0.178, y: 0, z: Math.sin(a) * 0.178 },
+      rot: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a).multiply(tilt), massFrac: 0.85 / segs / mass });
+  }
+  return list;
 }
 
 export function buildProps() {
@@ -592,7 +594,8 @@ export function buildProps() {
         // tipped bucket rolls on its rim/base discs as the
         // boat rocks instead of skating. Push tuning was
         // deliberately left alone, so shoving is heavier.
-        colliderFriction: 0.35,
+        colliderFriction: 0.35, colliderRestitution: 0.15,
+        colliders: bucketColliders(1.2), rimDisc: { r: 0.27, hy: 0.012, y: 0.213 },
         pushHalf: { x: 0.26, y: 0.225, z: 0.26 },
         pushMu: 0.19, pushGain: 8, pushMaxForce: 55,
         pushSpeedFactor: 0.85,
@@ -625,7 +628,7 @@ export function buildProps() {
         cpart(0.07, 0.075, 0.575, battenMat, x, y, 0);
       });
     });
-    var crate = registerProp("crate", g,
+    registerProp("crate", g,
       new THREE.Vector3(-1.35, DECK_WORLD_Y + 0.275, 7.35), 0.35, 4.0,
       [crateMat, battenMat],
       { // Two-handed: both hands take it (primary at
@@ -640,7 +643,7 @@ export function buildProps() {
         pairGrip: { mirror: "point" },
         handForceMul: 0.92, torqueMul: 0.9, throwMul: 1.08,
         minDepth: 0.50,
-        gravityComp: 0.55, walkLoad: 0.034, heldAngDamp: 1.05,
+        gravityComp: 0.55, walkLoad: 0.034, heldAngDamp: 1.05, restAngDamp: 0.1,
         boundRadius: 0.5, releaseLinCap: 8.5, releaseAngCap: 9,
         // Body push: a heavy shove — sustained speed well
         // under walking pace, force capped so a crate
@@ -654,7 +657,6 @@ export function buildProps() {
         pushMu: 0.825, pushGain: 7, pushMaxForce: 120,
         pushSpeedFactor: 0.72,
         material: "pine" });
-    crate.restAngDamp = 0.1;
   })();
   (function buildWrench() {
     // Combination wrench, lying flat across the aft rope
