@@ -34,8 +34,8 @@ try {
     // Taken out again it has its lid, and is empty.
     hand(K.prop, 0.6, 1); step(60); out.out = { off: K.lidOff, litres: K.litres }; drop();
 
-    // 2. The bucket tipped in the air over the mug, and then beside it.
-    const tip = (dx) => { dry(); t.respawnProp(K.prop); place(M.prop, ...world(0.2, FLOOR + 0.05, 1.6)); step(20); t.setLitres(B, 3); const was = all();
+    // 2. The bucket tipped in the air over the mug, and then beside it. It stands aside first, or it would shove the mug away.
+    const tip = (dx) => { dry(); t.respawnProp(K.prop); place(B.prop, ...world(-0.6, FLOOR + 0.226, 1.8)); place(M.prop, ...world(0.2, FLOOR + 0.05, 1.6)); step(20); t.setLitres(B, 3); const was = all();
       const p = new V(...world(0.2 + dx, FLOOR + 1, 1.6)); let mug = 0, spills = false;
       for (let i = 0; i < 90; i++) { B.prop.body.setTranslation(p, true); still(B); B.prop.body.setRotation({ x: 0, y: 0, z: Math.sin(-0.85), w: Math.cos(-0.85) }, true); step(); mug = Math.max(mug, M.litres); spills = spills || M.spilling; }
       return { mug, spills, wet: wet(), bucket: B.litres, lost: was - all() }; };
