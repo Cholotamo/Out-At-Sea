@@ -98,7 +98,7 @@ function installPostures() {
     },
   };
   /** Everything aboard that can be carried about, as the game lists it, so that a new thing is tried without a word here. Of the rope an end and the middle. */
-  const things = t.props.filter((p) => p.kind === 'free' && p.name !== 'chair' && (!/^rope/.test(p.name) || /^rope (1|10)$/.test(p.name))).map((p) => p.name);
+  const things = t.props.filter((p) => p.kind === 'free' && p.name !== 'chair' && (!/^rope/.test(p.name) || /^rope (1|5)$/.test(p.name))).map((p) => p.name);
   /** In that hand, `depth` in front; the crate in both, and the pillow by the piece nearest the middle. */
   function take(name, s = side, depth = 0.6) {
     const p = k.prop(name), e = t.eyePos().clone(), at = e.clone().addScaledVector(t.lookDir(), depth);

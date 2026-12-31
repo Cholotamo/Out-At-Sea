@@ -1,6 +1,6 @@
 /**
  * @module physics/rope
- * The rope as it moves: its segments (`world/rope.js`) jointed end to end, springing back from a sharp fold and rubbing at their joints.
+ * The rope as it moves: its segments (`world/rope.js`) jointed end to end, springing back when all but folded shut and rubbing at their joints.
  * All else, the hand, a throw, floating, sinking, letting go, is as for any loose thing. Settings: `config/rope.js`.
  */
 
@@ -11,8 +11,8 @@ import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 
 var MIDDLE = { x: 0, y: 0, z: 0 };
-var fold = new THREE.Vector3(), axes = [], before = [], after = [], share = [];
-for (var n = 0; n < ROPE.segments; n++) [axes, before, after].forEach(function (row) { row.push(new THREE.Vector3()); });
+var fold = new THREE.Vector3(), axes = [], after = [], share = [];
+for (var n = 0; n < ROPE.segments; n++) [axes, after].forEach(function (row) { row.push(new THREE.Vector3()); });
 
 /** Once, as its bodies have just been made and lie as they start. */
 export function initRope() {
@@ -46,23 +46,25 @@ function unfold(segs) {
 }
 
 /**
- * Neighbours take on each other's turning. Solved for the whole row at once, by what it will be after the step and not what it was
- * before, so that no amount of it can shake (Thomas's way through a matrix with three diagonals).
+ * Neighbours take on each other's turning, by no more than `ROPE.rub.most`: dry, as in a real rope, not as if in syrup, so that its weight
+ * folds it freely as it falls, and yet it does not whirl or sway for long. Solved for the whole row at once, by what it will be after the
+ * step and not what it was before, so that no amount of it can shake (Thomas's way through a matrix with three diagonals).
  */
 function rub(segs) {
-  var n = segs.length, k = ROPE.rub;
+  var n = segs.length, k = ROPE.rub.by, most = ROPE.rub.most * PHYS_DT;
   if (segs[0].body.isSleeping()) return;
   for (var i = 0; i < n; i++) {
     var w = segs[i].body.angvel(), into = 1 + (i ? k : 0) + (i < n - 1 ? k : 0) - (i ? k * share[i - 1] : 0);
     share[i] = k / into;
-    before[i].set(w.x, w.y, w.z);
-    after[i].copy(before[i]);
+    after[i].set(w.x, w.y, w.z);
     if (i) after[i].addScaledVector(after[i - 1], k);
     after[i].divideScalar(into);
   }
-  for (i = n - 1; i >= 0; i--) {
-    if (i < n - 1) after[i].addScaledVector(after[i + 1], share[i]);
-    segs[i].body.applyTorqueImpulse(fold.subVectors(after[i], before[i]).multiplyScalar(ROPE.turn), false);
+  for (i = n - 2; i >= 0; i--) after[i].addScaledVector(after[i + 1], share[i]);
+  for (i = 1; i < n; i++) {
+    fold.subVectors(after[i], after[i - 1]).multiplyScalar(k * ROPE.turn).clampLength(0, most);
+    segs[i - 1].body.applyTorqueImpulse(fold, false);
+    segs[i].body.applyTorqueImpulse(fold.negate(), false);
   }
 }
 
