@@ -59,7 +59,7 @@ Coffee and tea, all found on v0.50.2 (2026-12-30) and tested by `npm run test:dr
 | S28 Kettle or tin in the other hand, the mug at the mouth | Drawn to it, 27 cm from the eyes | Fixed, v0.50.3: the mug is left alone there |
 | S29 Letting go of a tin as it tips | Its lid snaps shut in a frame | Fixed, v0.50.3 |
 | S30 Dry powder: into the pocket, or tipped over the bucket | Gone | Fixed, v0.50.3: not pocketed; falls where it falls |
-| S31 The tap overfills a mug with powder afloat | The powder never runs over | Fixed, v0.50.3 |
+| S31 The tap overfills a mug or kettle with powder in it | From v0.50.3 it ran over too, and a kettle left under the tap lost it all unseen | The powder stays, v0.55.1 |
 | S32 Head right back, then a quick look down | 8 to 34 ml past the mouth | Fixed, v0.51.0: the mug waits for the lips |
 | S33 Turning fast while drinking | About 25 ml on the floor | Fixed, v0.51.0 |
 | S34 Cold coffee, or powder on cold water | Cannot be warmed | Fixed, v0.51.0: on the stove's ring |

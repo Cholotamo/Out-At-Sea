@@ -99,7 +99,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   the mug since it was picked up, and after its scoop, so that it passes by and comes away easily. While it tips it holds on.
   The mug at the mouth is left alone, by the kettle too. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
   there, and refusing a second scoop.
-- **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.
+- **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, and stays when a tap left on runs over; also poured back into the kettle and boiled there.
 - **A mug warms on the stove's ring** like the kettle, about 20 s from cold: gone cold it steams again, and powder afloat dissolves. It never whistles.
 - **Drinking** (from v0.50.0) is no animation of its own. Pulled right in, the mug comes to the mouth and stays level there, handle to the hand's side, so that you see into it.
   Looking up leans it, and what runs over its lip is drunk: a little up is a sip, further up more, all the way back empties it. Looking level again stops it.

@@ -168,7 +168,8 @@ function spill(v) {
   if (!spilling) { v.slop = 0; return; }
   v.slop = Math.max(0, v.slop - out);
   out = orAll(v, out);
-  var had = v.litres, liquid = drawOff(v, (out + v.brim) * had / (had + v.brim));
+  // Tipped out, its powder goes along; what only runs over leaves it behind, or a tap left on would wash it all away unseen.
+  var had = v.litres, liquid = drawOff(v, out * had / (had + v.brim));
   setLitres(v, had - out);
   out = had - v.litres + v.brim;
   v.brim = 0;

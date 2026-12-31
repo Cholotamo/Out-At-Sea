@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.0</div>
+      <div class="version" id="version">v0.55.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -17124,7 +17124,7 @@ three/build/three.module.js:
     }
     v.slop = Math.max(0, v.slop - out);
     out = orAll(v, out);
-    var had = v.litres, liquid = drawOff(v, (out + v.brim) * had / (had + v.brim));
+    var had = v.litres, liquid = drawOff(v, out * had / (had + v.brim));
     setLitres(v, had - out);
     out = had - v.litres + v.brim;
     v.brim = 0;
