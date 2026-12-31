@@ -89,7 +89,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | --- | --- | --- | --- |
 | `valve_wheel_loop.mp3` | The stove's red wheel turning | loop, 5.6 s | `continuous.js`: louder and a little higher the faster it turns. Cut from freesound.org 559470 (CC0), 3.2 to 8.8 s, past its one knock. |
 | `burner_catch.mp3` | The stove's burner catching | one-shot, 1 s | **Whoomp**, `burner` in `config/oneShots.js`. Cut from freesound.org 687010 (CC0), from 0.3 s, without the click before it. |
-| `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. |
+| `burner_loop.mp3` | The stove's fire | loop, 12 s | Quiet rumble, `continuous.js`: softer and lower on low. Cut from freesound.org 611001 (CC0), 2 to 14 s; most of it lies at 100 to 300 Hz, so 450 Hz is raised for phone speakers. Nothing above 800 Hz, so it has its own `wall`. |
 | `tap_running_loop.mp3` | The tap running into the metal sink | loop, 4.6 s | `continuous.js`, voice `tap`; softer while a kettle takes the water. Cut from freesound.org 503566 (CC0), 2 to 6.6 s, evened out. |
 | `kettle_filling_loop.mp3` | The kettle, or any vessel, filling at the tap | loop, 3.4 s | `continuous.js`, voice `fill`: higher the fuller it is. Cut from freesound.org 503559 (CC0), 1.6 to 5 s. |
 | `kettle_boiling_loop.mp3` | Water about to boil, and boiling | loop, 12 s | `continuous.js`, voice `boil`. Cut from freesound.org 519123 (CC0), 8 to 20 s; nearly all of it lies at 270 Hz, so 900 Hz is raised for phone speakers. |

@@ -335,6 +335,9 @@ export var VALVE_RATE_MIN = 0.85;
 export var VALVE_RATE_MAX = 1.2;
 export var BURNER_GAIN = 0.8;                // on high; low, by its brightness
 export var BURNER_RATE_LOW = 0.92;
+/** How the fire goes through the cabin's wall, with the door open and shut. It has nothing above 800 Hz, so what dulls other sounds
+    leaves it as it is. `hz`: what is left of it, `mul`: how loud, `fade`: from the stove, m, over which it dies away out on deck. */
+export var BURNER_WALL = { hz: [700, 300], mul: [0.5, 0.26], fade: [3, 7] };
 // Tap and kettle, all between -21 and -25 dB as cut.
 export var TAP_GAIN = 0.15;
 export var FILL_GAIN = 0.5;

@@ -25,7 +25,7 @@
 
 import { FABRIC, PROP_SOUNDS } from "../config/propSounds.js";
 import { fullness } from "../physics/liquids.js";
-import { clamp01, lerp, logLerp } from "../lib/maths.js";
+import { clamp01, lerp, logLerp, smooth } from "../lib/maths.js";
 import dragWood01Url from "../assets/sounds/props/dragging_wood_01.mp3";
 import dragWood02Url from "../assets/sounds/props/dragging_wood_02.mp3";
 import dragWood03Url from "../assets/sounds/props/dragging_wood_03.mp3";
@@ -54,6 +54,7 @@ import {
   BUCKET_ROLL_RADIUS,
   BURNER_GAIN,
   BURNER_RATE_LOW,
+  BURNER_WALL,
   BOIL_GAIN,
   FILL_GAIN,
   FILL_RATE,
@@ -101,6 +102,10 @@ import {
   pickVariant,
   smoothParam
 } from "./engine.js";
+
+/** How a loop goes through the cabin's wall, [door open, door shut], unless its row says otherwise. Shut, `hz` is
+    `audioTuning.cabinShutCutoffHz`, as for all else. */
+var WALL = { hz: [CONT_CROSS_DOOR_OPEN_HZ], mul: [CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL] };
 
 var GROUPS = {
   dragWood: {
@@ -173,6 +178,7 @@ var GROUPS = {
     keys: ["cont_burner"],
     urls: [burnerUrl],
     xfade: 1,
+    wall: BURNER_WALL,
     trims: [1.0]
   },
   tap: { keys: ["cont_tap"], urls: [tapUrl], xfade: 0.6, trims: [1.0] },
@@ -181,7 +187,8 @@ var GROUPS = {
   whistle: { keys: ["cont_whistle"], urls: [whistleUrl], xfade: 0.8, trims: [1.0] }
 };
 
-function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
+/** `wall`: as `WALL`, of a loop that brings its own. */
+function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY, wall) {
   var dist = Math.hypot(localX - player.x, localZ - player.z);
   var distT = clamp01((dist - CONT_DIST_NEAR_M) /
     Math.max(0.01, CONT_DIST_FAR_M - CONT_DIST_NEAR_M));
@@ -191,15 +198,13 @@ function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
   var playerIn = audioState.metrics.insideFactor > 0.5;
   var sourceIn = isInsideCabin(localX, localZ, localY);
   var crossDoor = !isDoorThreshold && (playerIn !== sourceIn);
-  var cutoffHz = 18000;
-  var muffleGain = 1.0;
-
-  if (crossDoor) {
-    var shutFactor = 1 - audioState.metrics.doorOpen;
-    var shutHz = Math.min(audioTuning.cabinShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
-    cutoffHz = logLerp(CONT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
-    muffleGain = lerp(CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL, shutFactor);
-  }
+  // How much of the wall is between: it comes on across the threshold, not at once.
+  var inside = audioState.metrics.insideFactor, between = isDoorThreshold ? 0 : sourceIn ? 1 - inside : inside;
+  var shutFactor = 1 - audioState.metrics.doorOpen, through = wall || WALL;
+  var shutHz = Math.min(audioTuning.cabinShutCutoffHz, through.hz[1] || through.hz[0]);
+  var cutoffHz = logLerp(18000, logLerp(through.hz[0], shutHz, shutFactor), between);
+  var muffleGain = lerp(1, lerp(through.mul[0], through.mul[1], shutFactor), between);
+  if (through.fade) muffleGain *= 1 - between * smooth((dist - through.fade[0]) / (through.fade[1] - through.fade[0]));
 
   return {
     pan: pan,
@@ -380,7 +385,7 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
               filter = ctx.createBiquadFilter();
               filter.type = "lowpass";
               filter.Q.value = 0.707;
-              filter.frequency.value = spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18000;
+              filter.frequency.value = Math.max(80, spatial.cutoffHz);
               tail.connect(filter);
               tail = filter;
             }
@@ -434,7 +439,7 @@ function driveVoice(voiceId, groupName, targetGain, targetRate, spatial, dt, hig
       smoothParam(v.gain.gain, finalGain, now, CONT_GAIN_TAU);
       smoothParam(v.src.playbackRate, Math.max(0.25, targetRate), now, CONT_RATE_TAU);
       if (v.filter) {
-        smoothParam(v.filter.frequency, spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18000, now, CONT_GAIN_TAU);
+        smoothParam(v.filter.frequency, Math.max(80, spatial.cutoffHz), now, CONT_GAIN_TAU);
       }
       if (v.panner) {
         smoothParam(v.panner.pan, Math.max(-1, Math.min(1, spatial.pan)), now, CONT_GAIN_TAU);
@@ -475,7 +480,7 @@ function updateWaterSounds(dt, activeLabels) {
   var am = hot.prop.audioMotion || { localX: hot.prop.spawn.x, localZ: hot.prop.spawn.z }, at = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
   drive("boil", "boil", BOIL_GAIN * hot.noise, 0.92 + 0.12 * hot.noise, at);
   // So shrill a thing is heard through a shut door, where a hum would be lost.
-  if (at.crossDoor) at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);
+  at.cutoffHz = Math.max(at.cutoffHz, WHISTLE_THROUGH);
   drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(hot.whistle, 1.4), lerp(WHISTLE_RATE, 1, hot.whistle), at);
 }
 
@@ -536,7 +541,7 @@ export function updateContinuous(dt) {
   drive("write", "write", { gain: writing > 0.05 ? WRITE_GAIN * (0.35 + 0.65 * writing) : 0, rate: 0.9 + 0.25 * writing }, placeOf(worldState.pen.prop), "write");
   var stove = worldState.stove, hub = stove.wheel.joint.anchor;
   if (driveVoice("burner", "burner", BURNER_GAIN * stove.glow, stove.glow < 1 ? BURNER_RATE_LOW : 1,
-    computeContinuousSpatial(hub.x, hub.z, false, hub.y), dt)) activeLabels.push("burner");
+    computeContinuousSpatial(hub.x, hub.z, false, hub.y, GROUPS.burner.wall), dt)) activeLabels.push("burner");
   updateWaterSounds(dt, activeLabels);
 
   audioState.continuous.activeCount = activeLabels.length;

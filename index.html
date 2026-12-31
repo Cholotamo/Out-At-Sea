@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.13</div>
+      <div class="version" id="version">v0.54.14</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -8855,6 +8855,7 @@ three/build/three.module.js:
   var VALVE_RATE_MAX = 1.2;
   var BURNER_GAIN = 0.8;
   var BURNER_RATE_LOW = 0.92;
+  var BURNER_WALL = { hz: [700, 300], mul: [0.5, 0.26], fade: [3, 7] };
   var TAP_GAIN = 0.15;
   var FILL_GAIN = 0.5;
   var FILL_RATE = [0.85, 1.35];
@@ -27627,6 +27628,7 @@ three/build/three.module.js:
     for (var s = 0; s < length; s++) out[s] *= scale;
     return bed;
   }
+  var WALL = { hz: [CONT_CROSS_DOOR_OPEN_HZ], mul: [CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL] };
   var GROUPS = {
     dragWood: {
       keys: ["cont_drag_wood_bed"],
@@ -27699,6 +27701,7 @@ three/build/three.module.js:
       keys: ["cont_burner"],
       urls: [burnerUrl],
       xfade: 1,
+      wall: BURNER_WALL,
       trims: [1]
     },
     tap: { keys: ["cont_tap"], urls: [tapUrl], xfade: 0.6, trims: [1] },
@@ -27706,7 +27709,7 @@ three/build/three.module.js:
     boil: { keys: ["cont_boil"], urls: [boilUrl], xfade: 1, trims: [1] },
     whistle: { keys: ["cont_whistle"], urls: [whistleUrl], xfade: 0.8, trims: [1] }
   };
-  function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY) {
+  function computeContinuousSpatial(localX, localZ, isDoorThreshold, localY, wall2) {
     var dist = Math.hypot(localX - player.x, localZ - player.z);
     var distT = clamp01((dist - CONT_DIST_NEAR_M) / Math.max(0.01, CONT_DIST_FAR_M - CONT_DIST_NEAR_M));
     var distMul = lerp(1, CONT_DIST_FAR_MUL, distT);
@@ -27714,14 +27717,12 @@ three/build/three.module.js:
     var playerIn = audioState.metrics.insideFactor > 0.5;
     var sourceIn = isInsideCabin(localX, localZ, localY);
     var crossDoor = !isDoorThreshold && playerIn !== sourceIn;
-    var cutoffHz = 18e3;
-    var muffleGain = 1;
-    if (crossDoor) {
-      var shutFactor = 1 - audioState.metrics.doorOpen;
-      var shutHz = Math.min(audioTuning.cabinShutCutoffHz, CONT_CROSS_DOOR_OPEN_HZ);
-      cutoffHz = logLerp(CONT_CROSS_DOOR_OPEN_HZ, shutHz, shutFactor);
-      muffleGain = lerp(CONT_CROSS_DOOR_OPEN_MUL, CONT_CROSS_DOOR_SHUT_MUL, shutFactor);
-    }
+    var inside2 = audioState.metrics.insideFactor, between2 = isDoorThreshold ? 0 : sourceIn ? 1 - inside2 : inside2;
+    var shutFactor = 1 - audioState.metrics.doorOpen, through = wall2 || WALL;
+    var shutHz = Math.min(audioTuning.cabinShutCutoffHz, through.hz[1] || through.hz[0]);
+    var cutoffHz = logLerp(18e3, logLerp(through.hz[0], shutHz, shutFactor), between2);
+    var muffleGain = lerp(1, lerp(through.mul[0], through.mul[1], shutFactor), between2);
+    if (through.fade) muffleGain *= 1 - between2 * smooth((dist - through.fade[0]) / (through.fade[1] - through.fade[0]));
     return {
       pan,
       distMul,
@@ -27915,7 +27916,7 @@ three/build/three.module.js:
                 filter = ctx.createBiquadFilter();
                 filter.type = "lowpass";
                 filter.Q.value = 0.707;
-                filter.frequency.value = spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18e3;
+                filter.frequency.value = Math.max(80, spatial.cutoffHz);
                 tail.connect(filter);
                 tail = filter;
               }
@@ -27962,7 +27963,7 @@ three/build/three.module.js:
         smoothParam(v.gain.gain, finalGain, now, CONT_GAIN_TAU);
         smoothParam(v.src.playbackRate, Math.max(0.25, targetRate), now, CONT_RATE_TAU);
         if (v.filter) {
-          smoothParam(v.filter.frequency, spatial.crossDoor ? Math.max(80, spatial.cutoffHz) : 18e3, now, CONT_GAIN_TAU);
+          smoothParam(v.filter.frequency, Math.max(80, spatial.cutoffHz), now, CONT_GAIN_TAU);
         }
         if (v.panner) {
           smoothParam(v.panner.pan, Math.max(-1, Math.min(1, spatial.pan)), now, CONT_GAIN_TAU);
@@ -28006,7 +28007,7 @@ three/build/three.module.js:
     }, null);
     var am = hot.prop.audioMotion || { localX: hot.prop.spawn.x, localZ: hot.prop.spawn.z }, at2 = computeContinuousSpatial(am.localX, am.localZ, false, am.localY);
     drive("boil", "boil", BOIL_GAIN * hot.noise, 0.92 + 0.12 * hot.noise, at2);
-    if (at2.crossDoor) at2.cutoffHz = Math.max(at2.cutoffHz, WHISTLE_THROUGH);
+    at2.cutoffHz = Math.max(at2.cutoffHz, WHISTLE_THROUGH);
     drive("whistle", "whistle", WHISTLE_GAIN * Math.pow(hot.whistle, 1.4), lerp(WHISTLE_RATE, 1, hot.whistle), at2);
   }
   function updateContinuous(dt) {
@@ -28059,7 +28060,7 @@ three/build/three.module.js:
       "burner",
       BURNER_GAIN * stove.glow,
       stove.glow < 1 ? BURNER_RATE_LOW : 1,
-      computeContinuousSpatial(hub.x, hub.z, false, hub.y),
+      computeContinuousSpatial(hub.x, hub.z, false, hub.y, GROUPS.burner.wall),
       dt
     )) activeLabels.push("burner");
     updateWaterSounds(dt, activeLabels);

@@ -33,6 +33,8 @@ The rest is agreed only in outline. The room: [cabin-design.md](cabin-design.md)
   Fuel left on without a flame does nothing.
 - **Fire:** looks like the lighter's flame: flat shapes, dotted halo, dotted bands of warm tint close by. No shadows. A little smoke from the funnel.
   It never hurts you, and only food burns.
+- **Heard through the wall:** on deck with the door shut only a dull hum close to the cabin, a few steps off nothing (2026-12-31). With the door open more of it,
+  still duller than inside. The recording is all low rumble, so the filter that dulls other sounds did nothing to it: it brings its own wall (`BURNER_WALL`, `config/audio.js`).
 - One fire, so one pot, pan or kettle cooks at a time. The rest of the top is plain iron to put things down on.
 - A slight magnet centres the kettle on the ring, only while it is in the hand, sideways only. It is on the fire or it is not.
 

@@ -1,7 +1,7 @@
 /**
  * The galley's stove (docs/galley-design.md): bolted down, not to be taken hold of, and what stands on it stays there in a swell; its wheel turned by a hand going round, with real fingers too, stopping at both
  * ends, kept where it is left; fire only by lighter at the ring and only with fuel, low and high in steps, out with the
- * wheel; the lantern still lit as before; its sounds, smoke and glow; against the built ./index.html?test=1.
+ * wheel; the lantern still lit as before; its sounds, smoke and glow; the fire dulled by the cabin's wall; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -11,7 +11,7 @@ try {
   const { page, errors } = await openGame(browser, { viewport: { width: 900, height: 415 }, audio: true, mode: 'touch' });
 
   const r = await page.evaluate(async () => {
-    const { t, step, stand, take, hand, drop, pickAt, place, prop, lookAt, V } = window.game, out = {};
+    const { t, step, stand, press, take, hand, drop, pickAt, place, prop, lookAt, V } = window.game, out = {};
     const s = t.stove, w = s.wheel, lt = t.lighter, S = t.sceneState;
     const onStove = (x, y, z) => s.group.localToWorld(new V(x, y, z));
     const ring = () => onStove(0.04, 0.2, -0.11), at = () => t.jointAngle(w), counts = () => t.getAudioState().impacts.counts;
@@ -84,6 +84,21 @@ try {
     const crate = prop('bucket'); turnTo(5); place(crate, ...onStove(0, 0.44, -0.06).toArray()); step(90);
     out.blocked = { ...light(1, 0.1), on: crate.body.translation().y - onStove(0, 0, 0).y };
     t.respawnProp(crate); step(30); out.freed = light(1, 0.1).lit; turnTo(0); drop();
+
+    // Through the cabin's wall: dull and faint beside it, gone further off, and no jump on the way out.
+    const door = t.constrained.find((c) => c.doorway), angle = (a) => {
+      door.body.setRotation({ x: 0, y: -Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true); still(door.body);
+      door.latchEngaged = a < door.latch.autoAngle; door.openDetent = a > door.joint.limits[1] - 0.16;
+    };
+    const still = (b) => { b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); };
+    const fire = (x, z) => { stand(x, z); const v = t.getAudioState().continuous.voices.burner; return { gain: v.currentGain, hz: v.cutoffHz }; };
+    turnTo(5); s.lit = true; step(30);
+    const heard = (a) => { angle(a); step(5); return { by: fire(-0.7, 0.2), beside: fire(2.6, 0.2), aft: fire(0, 6), far: fire(0, 8), open: t.getAudioState().metrics.doorOpen }; };
+    out.wall = { shut: heard(0), open: heard(1.84), step: 0 };
+{ // Walked out, frame by frame.
+      stand(-0.93, 3, Math.PI); let was = null; const now = () => t.getAudioState().continuous.voices.burner.currentGain;
+      press('w', 150, () => { const n = now(); if (was !== null) out.wall.step = Math.max(out.wall.step, Math.abs(n - was)); was = n; }); out.wall.out = t.player.z; }
+    angle(0); turnTo(0);
     return out;
   });
   console.log(JSON.stringify(r));
@@ -103,6 +118,12 @@ try {
   assert.ok(!r.off.lit && !r.off.touch && !r.waiting.lit && r.both, `not from a way off; opened under a waiting flame it catches ${JSON.stringify([r.off, r.waiting, r.both])}`);
   assert.ok(!r.blocked.lit && r.freed, `what stands on the ring is in the way ${JSON.stringify([r.blocked, r.freed])}`);
   console.log('[PASS] Lit by the lighter at the ring, only with fuel; low, high and out by the wheel');
+  { const { shut, open, step } = r.wall;
+    assert.ok(open.open === 1 && !shut.open && [shut, open].every((w) => w.by.gain > 0.75 && w.by.hz > 17000 && w.far.gain < 0.004), `clear inside, gone further off ${JSON.stringify(r.wall)}`);
+    assert.ok(shut.beside.hz <= 320 && shut.beside.gain > 0.03 && shut.beside.gain < shut.by.gain / 4 && shut.aft.gain < shut.beside.gain / 3, `dull and faint through the wall ${JSON.stringify(shut)}`);
+    assert.ok(open.beside.hz > shut.beside.hz * 2 && open.beside.hz < 1000 && open.beside.gain > shut.beside.gain * 1.5 && open.beside.gain < open.by.gain / 2, `less so with the door open ${JSON.stringify(open)}`);
+    assert.ok(r.wall.out > 4.3 && step < 0.08, `no jump in the doorway (${step}, to ${r.wall.out})`); }
+  console.log('[PASS] On deck the fire is dull and faint, more so with the door shut, and gone a few steps off');
   assert.deepEqual(errors, []);
   console.log('\nALL STOVE CHECKS PASSED!');
 } finally {
