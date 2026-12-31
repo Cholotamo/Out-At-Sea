@@ -1,8 +1,9 @@
 /**
  * @module render/ropeSkin
  * Lays the rope's one skin (`world/rope.js`) over its segments, every frame, where they are drawn. A ring of corners stands a little to
- * either side of where two segments meet, so that the skin turns there in two steps, square to both of its neighbours alike. Each ring keeps the way it was turned the frame before, and only eases towards its
- * neighbour's: worked out anew from one end, the far one would leap round whenever the rope changes shape, and its light flicker.
+ * either side of where two segments meet, so that the skin turns there in two steps, square to both of its neighbours alike. Each ring
+ * keeps the way it was turned the frame before, and only eases towards its neighbour's: worked out anew from one end, the far one would
+ * leap round whenever the rope changes shape, and its light flicker.
  */
 
 import { THREE } from "../lib/three.js";
@@ -43,9 +44,10 @@ export function updateRopeSkin() {
   square(side.set(1, 0, 0).applyQuaternion(segs[0].group.quaternion), along);
   for (i = 0; i <= n; i++) {
     if (i < n) next.subVectors(points[i + 1], points[i]).normalize(); else next.copy(along);
-    // Half way round the bend for this ring, the other half for the way on.
-    v.addVectors(along, next);
-    var level = v.lengthSq() > 1e-4 ? v.normalize() : v.copy(along);
+    // Half way round the bend for this ring, the other half for the way on. The row over a joint counts for as much as it is long: folded
+    // back on itself the rope leaves it next to nothing, which points anywhere, and the ring would leap round with it.
+    var before = i ? weight(i - 1) : 0, after = i < n ? weight(i) : 0;
+    var level = v.copy(along).multiplyScalar(before).addScaledVector(next, after).normalize();
     square(side.applyQuaternion(turn.setFromUnitVectors(along, level)), level);   // as its neighbour has it
     var own = sides[i];
     if (!own.lengthSq() || !square(own, level)) own.copy(side);
@@ -68,6 +70,9 @@ export function updateRopeSkin() {
   }
   fill(rope.skin.geometry, n, k);
 }
+
+/** Of row `i`: 1 for a segment, and for a joint 1 when straight and 0 when folded shut. */
+function weight(i) { return i % 2 ? points[i].distanceTo(points[i + 1]) / (2 * ROPE.round) : 1; }
 
 /** Makes `v` square to `axis`, 1 long; false if it lay along it. */
 function square(v, axis) {

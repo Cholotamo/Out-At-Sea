@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.3); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.4); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -9,7 +9,8 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 
 - **One, about 6 m long and 5.5 cm thick,** where the old scenery coil was on the aft deck; that one goes, and the wrench lies on the deck beside
   it. The rail is 2.7 m above the water amidships, 3.1 m at the bow and stern.
-- **Low poly and in segments, like the pillow:** one skin with six flat sides over some 30 segments, bending visibly about every 20 cm.
+- **Low poly and in segments, like the pillow:** one skin with six flat sides over 20 segments, bending visibly every 30 cm. It had 30 of 20 cm: a third fewer
+  took about a third off what the rope costs and moves alike (v0.55.4). With 15 of 40 cm the coil lies boxy and the piece in the hand looks like a stick.
 - **Always a real rope,** whether it hangs, lies or trails. A hand takes the segment nearest the tap, anywhere along it, and each hand can hold one.
 - **It touches the deck, the rail, doors and loose things,** and rubs over the rail, which helps to hold a load. It is light, so mostly it gives way itself.
   It passes through the player, itself, and the object it is tied to near the knot, or that would shake. Wrapped round something it may
@@ -24,7 +25,8 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 - **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.2 kg to pieces.
 - **Thicker, heavier and looser than at first** (the user, on trying v0.55.0): 5.5 cm for 3.8, 6 kg for 3.6, and freer to bend.
-- **Its skin turns no faster than the rope itself.** Worked out anew every frame from one end, it leapt round by up to 170 degrees in a frame, seen as flicker.
+- **Its skin turns no faster than the rope itself.** Worked out anew every frame from one end, it leapt round by up to 170 degrees in a frame, seen as flicker. Nor may it leap where
+  the rope folds back on itself (v0.55.4).
   Nor does a carried rope pulse as something to take, though the other hand can take it.
 - **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95 (at 0.12 kg a segment).
 - **A segment is as hard to spin about its length as to tip over,** and three times harder to turn at all than it should be. With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
@@ -36,7 +38,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
   player pointed, and every turn jolted the rope: up to 780 m/s² where the pillow has 150. Now about 100.
 - **How the hand works for other things is not to be changed for the rope** (the user).
 - **Its skin turns at a joint in two steps,** 6 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
-- **It springs back a little from any bend over 30 degrees,** or it lies in hairpins like a folding rule.
+- **It springs back a little from any bend over 43 degrees at a joint,** or it lies in hairpins like a folding rule.
 - **Cost:** 0.45 ms a frame beside 1.25 for all the rest without drawing, on the machine it was built on (2026-12-31). Not measured on the phone.
 
 ## The coil
