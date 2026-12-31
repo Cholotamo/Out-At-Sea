@@ -287,6 +287,40 @@ _Avoid_: Snap, socket, lock
 Said of the chair when its top rail is held under the door handle, so the door cannot open.
 _Avoid_: Locked, latched, barricaded
 
+### Rope
+
+**Rope**:
+A length of line, the same thing whether it hangs, lies loose or is rolled up in a coil.
+_Avoid_: Lead, cable, string
+
+**Rope segment**:
+One of the short pieces a rope bends between. A hand holds a rope by one of them, whichever is nearest; none of them can be told apart by eye.
+_Avoid_: Link, node, handle
+
+**Rope end**:
+Either of a rope's two last segments, the only ones that can be tied. The two are alike.
+_Avoid_: Tip, head, tail
+
+**Coil**:
+A rope rolled up on itself. Only a rope with neither end tied can be rolled up.
+_Avoid_: Bundle, spool
+
+**Knot**:
+What joins a rope end to a tying place, seen as a loop of rope round it. It holds with nobody holding anything.
+_Avoid_: Attachment, link, magnet (that only draws the end there)
+
+**Tying place**:
+The part of an object or of the boat that a rope end can be tied to, such as the bucket's handle or a bollard.
+_Avoid_: Anchor, socket, attachment point
+
+**Tie, untie**:
+Making a knot, and undoing it on purpose.
+_Avoid_: Attach, detach, connect
+
+**Haul**:
+Pulling a rope in hand over hand.
+_Avoid_: Reel, winch, hoist
+
 ### Light
 
 **Sun patch**:
