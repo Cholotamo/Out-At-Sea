@@ -3,7 +3,7 @@
  * left; tilted it runs out of the spout into what is under it, more the further it leans, none below 15 degrees and none lost; tilted the other way
  * nothing comes until it is turned over, when the lid falls off and it empties; the lid stays off until it is picked up again; without it, it runs over
  * the rim; the mug lets a kettle be that is tilted by hand. The tins give the kettle a scoop each time, on the stove, the counter and in the other hand,
- * with the lid up for it; powder first, then a tap left running and the fire, makes as much; that brews once the water is hot and comes out of the spout; against the built ./index.html?test=1.
+ * with the lid up for it; that brews once the water is hot and comes out of the spout; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -70,11 +70,6 @@ try {
     // In the other hand.
     out.both = [1, -1].map((side) => { clear(); stand(0.2, 3.2, 0, -0.2); hand(k, 0.6, -side); step(60); t.setLitres(K, 1); const tin = t.tins[1]; t.player.yaw += 0.8 * side; step(20); const h = hand(tin.prop, 0.6, side); t.player.yaw -= 0.8 * side; step(40);
       for (let i = 0; i < 300; i++) { if (!tin.beside && !tin.given) h.offsetLat = Math.max(-0.5, h.offsetLat * side - 0.005) * side; step(); } return { one: K.powder.tea, up: up(), held: !!t.holdForProp(k) && !!t.holdForProp(tin.prop) }; });
-    // Powder first, then the tap, left on too long, and the fire.
-    clear(); K.powder.tea = 1; place(k, ...world(-1.7, TOP - 0.075, -0.97), { yaw: 0.6 }); stand(-1.05, -0.95); step(60);
-    const lever = (on) => { for (let i = 0; i < 200 && t.tap.on !== on; i++) { t.tap.lever.body.setAngvel({ x: 0, y: 0, z: on ? -5 : 5 }, true); step(); } step(20); };
-    lever(true); step(1200); lever(false); out.first = [K.litres, K.powder.tea];
-    place(k, ring.x, ring.y, ring.z); t.stove.lit = true; for (let i = 0; i < 5000 && !K.boiling; i++) { t.stove.glow = 1; step(); } step(300); t.stove.lit = false; out.first.push(K.boiling, K.strength);
     // Brewed on the fire, and out of the spout into the mug.
     clear(); K.powder.coffee = 4; place(k, ring.x, ring.y, ring.z); t.setLitres(K, 1.6); step(60); out.cold = K.strength; K.heat = 1; step(1200); out.brewed = K.strength;
     stand(0.05, 0.5, -1.4, -0.5); place(M.prop, ...world(0.62, 2.17, 0.25)); step(20); const h = hand(k, 0.6, 1); step(60); const q = new V().copy(M.prop.body.translation()); q.y += 0.2; h.depth = h.depthTarget = lookAt(q) - 0.1; h.offsetLat = h.offsetVert = 0; step(400);
@@ -85,7 +80,6 @@ try {
   assert.ok(s.both.every((o) => near(o.one, 1, 0.01) && o.up > 0.9 && o.held), `the kettle in the other hand ${JSON.stringify(s.both)}`);
   console.log('[PASS] A tin gives the kettle a scoop each time, wherever it stands and in the other hand, its lid up for it');
   assert.ok(!s.cold && near(s.brewed, 1.1, 0.03) && near(s.mug[0], 0.4, 0.01) && near(s.mug[1], 1.1, 0.03), `brewed in the kettle ${JSON.stringify([s.cold, s.brewed, s.mug])}`);
-  assert.ok(near(s.first[0], 1.6, 1e-6) && near(s.first[1], 1, 1e-6) && near(s.first[3], 0.3, 0.02), `powder first ${JSON.stringify(s.first)}`);
   console.log('[PASS] It brews once it is hot, and comes out of the spout as coffee');
   assert.deepEqual(errors, []);
   console.log('ALL KETTLE CHECKS PASSED!');

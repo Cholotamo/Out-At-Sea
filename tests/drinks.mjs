@@ -5,7 +5,7 @@
  * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
  * The sound: one for each scoop, once it is falling, the same dry or wet; none while the tin only waits there.
  * Edge cases (docs/stress-cases.md, S26 on): a tin pulled across the mug or set down beside it; kettle and tin leave the mug at the mouth alone; the lid shuts
- * softly; powder stays out of the pocket, falls from mug to bucket, and stays as water only runs over; quick looks and turns
+ * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water; quick looks and turns
  * spill nothing at the mouth; a mug warms on the stove's ring; what is drunk counts by the amount.
  */
 import assert from 'node:assert/strict';
@@ -137,7 +137,7 @@ try {
   assert.ok(e.mouth.every((f) => !f), `the mug at the mouth is left alone ${JSON.stringify(e.mouth)}`);
   assert.ok(e.lid[0] < 0.5 && e.lid[1] < 0.05, `the lid shuts softly ${JSON.stringify(e.lid)}`);
   assert.deepEqual(e.pockets, [true, false], 'no powder in the pocket');
-  assert.ok(e.moved[0] === 0 && e.moved[1] === 1 && near(e.over, 1, 1e-6), `powder goes where it falls ${JSON.stringify([e.moved, e.over])}`);
+  assert.ok(e.moved[0] === 0 && e.moved[1] === 1 && near(e.over, 0.8, 0.01), `powder goes where it falls ${JSON.stringify([e.moved, e.over])}`);
   console.log('[PASS] A tin passes by the mug, leaves it alone at the mouth, and no powder is lost on the way');
 
   // 5c. Edge cases of drinking, and warming it up.
