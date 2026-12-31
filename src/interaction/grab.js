@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
+import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdHere, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
 import { quatOf } from "../lib/pose.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import {
@@ -24,14 +24,14 @@ import { sceneState } from "../state/scene.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { handState } from "../state/hands.js";
-import { GROUPS_PROP_HELD, physicsState } from "../state/physics.js";
+import { physicsState } from "../state/physics.js";
 import { inputState } from "../state/input.js";
 import { allInteractables } from "../world/interactables.js";
 import { awayTurn } from "../player/drawerPeek.js";
 import { eyePos, eyesMark } from "../player/eyes.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { sittingOn } from "../player/sit.js";
-import { restCollisionGroups } from "../physics/world.js";
+import { heldCollisionGroups, restCollisionGroups } from "../physics/world.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { DRAWER, DRAWER_DEPTH } from "../config/drawers.js";
 import { jointAngle, openBand, slides } from "../physics/jointForces.js";
@@ -189,6 +189,7 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     // A pair never drifts (handDrift), so its blend
     // is inert while paired.
     handSide: side, handBlend: 0,
+    apart: 0,   // m to its own side, beside the other hand on the same rope (`handsApart`)
     pairPartner: null, pairPrimary: true,
     pairCentreLocal: null,
     modeCueWakeUntil: 0,
@@ -259,7 +260,7 @@ export function grabProp(pick, mode, preferredSide) {
   // and the boat, so a crate on the hatch lid genuinely
   // holds it shut against both hands.
   if (prop.kind !== "constrained") {
-    prop.colliders.forEach(function (c) { c.setCollisionGroups(GROUPS_PROP_HELD); });
+    prop.colliders.forEach(function (c) { c.setCollisionGroups(heldCollisionGroups(prop)); });
     if (prop.rimCollider) {
       prop.rimCollider.setEnabled(false);
       prop.rimEnabled = false;
@@ -448,7 +449,7 @@ export function releaseGrab(throwing, hold, releasePair) {
     // it out of the capsule. It still meets the boat
     // and other props throughout.
     prop.colliders.forEach(function (c) {
-      c.setCollisionGroups(GROUPS_PROP_HELD);
+      c.setCollisionGroups(heldCollisionGroups(prop));
     });
     if (prop.rimCollider) {
       prop.rimCollider.setEnabled(true);
@@ -494,7 +495,7 @@ export function oblongPick(ndcX, ndcY, excludeHeld) {
       // already in a hand is never its target, so
       // tapping empty space beside a held bucket
       // reaches past it instead of re-gripping it.
-      if (excludeHeld && holdForProp(pick.prop)) continue;
+      if (excludeHeld && holdHere(pick.prop)) continue;
       // A two-handed crate/hatch is never an
       // oblong target while a hand is busy:
       // reaching past it for something else is
@@ -582,7 +583,7 @@ export function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
   // re-grip. (Double-tapping it releases it instead —
   // that path reads the tap itself, in handleDoubleTap.)
   pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
-  if (pick && holdForProp(pick.prop)) pick = null;
+  if (pick && holdHere(pick.prop)) pick = null;
   if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
   if (!pick) return false;
   // Hand choice: with both hands free the tap side

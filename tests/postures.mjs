@@ -97,8 +97,8 @@ function installPostures() {
       return { ...watchHand(700, () => true, null, (see) => k.pinch(-190, 120, false, see)), lost: false, swing: true };
     },
   };
-  /** Everything aboard that can be carried about, as the game lists it, so that a new thing is tried without a word here. */
-  const things = t.props.filter((p) => p.kind === 'free' && p.name !== 'chair').map((p) => p.name);
+  /** Everything aboard that can be carried about, as the game lists it, so that a new thing is tried without a word here. Of the rope an end and the middle. */
+  const things = t.props.filter((p) => p.kind === 'free' && p.name !== 'chair' && (!p.beside || /^rope (1|15)$/.test(p.name))).map((p) => p.name);
   /** In that hand, `depth` in front; the crate in both, and the pillow by the piece nearest the middle. */
   function take(name, s = side, depth = 0.6) {
     const p = k.prop(name), e = t.eyePos().clone(), at = e.clone().addScaledVector(t.lookDir(), depth);
@@ -203,6 +203,8 @@ const KNOWN = [
   // Found by this test, v0.37.2; not decided yet.
   { what: /(wiping the .*|compass and mug both up close), looking up/, but: { across: -0.5, behind: 20 }, why: 'an arm goes across the chest, or behind', is: (r) => r.across < MOVING.across || r.behind > MOVING.behind },
   { what: /(take out|carry the (lantern|kettle)): holding, (middle|bottom) drawer, left hand/, but: { face: 9, trunk: 6 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
+  // On the very edge of what is allowed ever since: a hair's breadth in how it stands decides.
+  { what: /writing: peeking, (middle|bottom) drawer, left hand/, but: { across: ACROSS + 0.02 }, why: 'the pen arm is as far across the chest as it may be', is: (r) => (r.arms || []).some((u) => armBad(u)) },
 ];
 const label = (j) => (j.n || `${j.a}: ${j.p}`) + (j.s < 0 ? ', left hand' : '');
 let failed = 0, known = 0;

@@ -16,6 +16,7 @@ export var MATERIALS = {
   feathers: 0.1,
   pine: 0.5,
   oak: 0.7,
+  hemp: 1.25,                 // wet: it sinks, but slowly
   paper: 0.8,
   "powder in a tin": 0.6,     // shut tight, with the air between the grains
   "food in a tin": 1.15,

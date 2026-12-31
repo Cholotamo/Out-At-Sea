@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { activeHeld, anyHeld, freeHandSide, holdForProp, holdList } from "./holds.js";
+import { activeHeld, anyHeld, freeHandSide, holdForProp, holdHere, holdList, sameThing } from "./holds.js";
 import { CLUTCH_MODES, FLOOR_REACH, GRAB_REACH } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -174,7 +174,7 @@ export function updateGrabCue() {
   // take the thing; both hands full, nothing pulses.
   if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
     centrePick = itemFirst(pickProp(0, 0), 0, 0, runtimeState.lastInputTouch ? "touch" : "desktop");
-    if (centrePick && !holdForProp(centrePick.prop) &&
+    if (centrePick && !holdHere(centrePick.prop) &&
         !(centrePick.prop.twoHanded && anyHeld())) {
       cueProp = centrePick.prop;
     }
@@ -193,7 +193,7 @@ export function updateGrabCue() {
       var eye = eyePos(), dir = lookDir(), best = Infinity;
       var feetW = playerFeetWorld();
       allInteractables().forEach(function (prop) {
-        if (holdForProp(prop) || prop.pocketedSide) return;
+        if (holdHere(prop) || prop.pocketedSide) return;
         // No pulse for the crate/hatch while a hand
         // is busy: the tap cannot take it.
         if (prop.twoHanded && anyHeld()) return;
@@ -226,9 +226,12 @@ export function updateGrabCue() {
       });
       return;
     }
-    var propHold = holdForProp(prop);
+    var propHold = holdForProp(prop), oneSkin = prop.tuning && prop.tuning.oneSkin;
     if (propHold) e = modeCueAlpha(propHold, cueNow);
-    if (cueProp === prop) {
+    // The rope is seen as one, whichever of its segments it is.
+    if (oneSkin && prop !== prop.whole[0]) return;
+    if (oneSkin) holdList().forEach(function (h) { if (sameThing(h.prop, prop)) e = Math.max(e, modeCueAlpha(h, cueNow)); });
+    if (cueProp && (cueProp === prop || oneSkin && sameThing(cueProp, prop))) {
       e = Math.max(e, 0.45 + 0.15 * Math.sin(runtimeState.elapsed * 5));
     }
     prop.cueMats.forEach(function (mat) {

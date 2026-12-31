@@ -5,7 +5,7 @@
  * two-finger parallel-drag clutch with mid-touch breakout.
  */
 
-import { activeHeld, holdForProp, pocketAnimatingHold } from "../interaction/holds.js";
+import { activeHeld, holdHere, pocketAnimatingHold } from "../interaction/holds.js";
 import { PINCH_K } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -234,15 +234,18 @@ export function initPointerEvents() {
       inputState.clickAt = performance.now();
       var centrePick = pickProp(0, 0);
       var centreHold = centrePick ?
-        holdForProp(centrePick.prop) : null;
+        holdHere(centrePick.prop) : null;
       if (centreHold && centreHold.mode === "desktop") {
         releaseGrab(false, centreHold, true);
         inputState.grabPointerIds[e.pointerId] = true;
         inputState.clickAt = 0;
       } else if (!centreHold &&
           tryGrabAt(0, 0, "desktop", false)) {
-        inputState.desktopGrabPointer = e.pointerId;
-        inputState.desktopGrabHold = activeHeld();
+        // Rope stays in the hand without the button, or there would never be a second hand for it: another press lets go.
+        if (!activeHeld().prop.tuning.staysInHand) {
+          inputState.desktopGrabPointer = e.pointerId;
+          inputState.desktopGrabHold = activeHeld();
+        }
         inputState.grabPointerIds[e.pointerId] = true;
       }
     }

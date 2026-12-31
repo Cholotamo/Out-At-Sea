@@ -141,6 +141,8 @@ export function installKit() {
     if (typeof p === 'string') p = prop(p);
     const e = t.eyePos(), at = e.clone().addScaledVector(t.lookDir(), depth);
     if (p.kind === 'free') place(p, at.x, at.y, at.z, P.yaw);
+    // All of a rope comes along, folded up on the spot; one segment put there alone would be torn away again.
+    if (p.beside) p.whole.forEach((s, i) => { place(s, at.x, at.y, at.z, P.yaw); if ((i - p.whole.indexOf(p)) % 2) s.body.setRotation({ x: Math.sin(P.yaw / 2), y: 0, z: Math.cos(P.yaw / 2), w: 0 }, true); });
     p.group.position.copy(at); if (p.kind === 'free') p.group.quaternion.setFromAxisAngle(new V(0, 1, 0), P.yaw);
     const h = t.grabProp({ prop: p, point: at.clone(), dist: depth }, 'touch', side);
     run(400); return h;

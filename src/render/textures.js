@@ -128,6 +128,15 @@ export function initTexturesAndMaterials() {
       g.fillStyle = grad; g.fillRect(0, 0, w, h);
     });
   });
+  // Three strands laid round each other: slanting stripes that meet at every edge.
+  sceneState.textures.ropeTex = canvasTexture(32, 32, function (g, w, h) {
+    for (var x = 0; x < w; x++) for (var y = 0; y < h; y++) {
+      var at = (x + y) % 16;
+      g.fillStyle = at < 2 ? "#8b7a56" : at < 5 || at > 13 ? "#b5a680" : at > 7 && at < 11 ? "#e6dcbc" : "#cfc29c";
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+  sceneState.textures.ropeTex.wrapS = sceneState.textures.ropeTex.wrapT = THREE.RepeatWrapping;
   sceneState.textures.strawTex = canvasTexture(96, 96, function (g, w, h) {
     g.fillStyle = "#c9b183"; g.fillRect(0, 0, w, h);
     for (var i = 0; i < 130; i++) {

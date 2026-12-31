@@ -194,5 +194,5 @@ export function leaveSea(prop) {
 export function lostAtSea(prop) {
   if (!prop.inWater) return false;
   if (prop.overboardTimer >= (prop.tuning.lostAfter || LOST.afloat)) return true;
-  return !prop.whole && prop.sunkTimer >= LOST.sunk;
+  return (prop.whole || [prop]).every(function (part) { return part.sunkTimer >= LOST.sunk; });
 }

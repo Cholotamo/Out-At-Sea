@@ -562,7 +562,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
   var force = !!opts.force;
 
   if (!force) {
-    var until = imp.splashCooldownUntil.get(prop) || 0;
+    var until = imp.splashCooldownUntil.get(cooldownKey(prop)) || 0;
     if (now < until) return false;
   }
 
@@ -578,7 +578,7 @@ export function notifyWaterSplash(prop, entrySpeed, localX, localZ, opts) {
   var played = playImpactGroup(splash.clip, strength, spatial, { rate: splash.rate, layerMul: splash.mul, label: splash.label });
 
   if (played) {
-    imp.splashCooldownUntil.set(prop, now + SPLASH_COOLDOWN_MS);
+    imp.splashCooldownUntil.set(cooldownKey(prop), now + SPLASH_COOLDOWN_MS);
   }
   return played;
 }

@@ -88,6 +88,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
     spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
     whole: null,    // if it is one of several props jointed together: all of them
+    beside: null,   // for a segment of the rope: those next to it
     figure: null,   // for a limb: the figure (physics/figure/)
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     rimEnabled: true, ccdEnabled: false,
@@ -662,9 +663,7 @@ export function buildProps() {
         material: "pine" });
   })();
   (function buildWrench() {
-    // Combination wrench, lying flat across the aft rope
-    // coil (world -2.25, 6.525; coil top ~2.22) inside
-    // the 1.4m grab reach. One extruded flat profile —
+    // Combination wrench, lying flat on the aft deck beside the rope. One extruded flat profile —
     // open jaw at +X with its mouth angled 15 degrees
     // like a real wrench, tapered handle, ring (box)
     // end at -X with a 12-point hole — so the silhouette
@@ -777,7 +776,7 @@ export function buildProps() {
     [1, -1].forEach(function (s) {
       // Panel stands 1.5mm proud; the handle collider
       // is thickened to match, so nothing sinks into
-      // the coil when it rests flat.
+      // the deck when it rests flat.
       wpart(flatGeo(new THREE.BoxGeometry(0.19, 0.005, 0.038)),
         panelMat, -0.015, s * 0.020, 0);
       [-0.095, 0.065].forEach(function (gx) {
@@ -793,7 +792,7 @@ export function buildProps() {
       lip.scale.set(1, 1, 0.55);
     });
     registerProp("wrench", g,
-      new THREE.Vector3(-2.22, 2.247, 6.54), 0.7, 0.45,
+      new THREE.Vector3(-1.4, DECK_WORLD_Y + 0.027, 6.5), 0.7, 0.45,
       [steelMat, steelSideMat, polishedMat, panelMat, grooveMat],
       { sound: "wrench", handForceMul: 1, torqueMul: 1.05, throwMul: 1.08,
         hurts: 2.2,   // hard and narrow (config/figure.js FIGURE_PAIN)
@@ -824,7 +823,7 @@ export function buildProps() {
         // box matching the ring envelope/mass). Flat
         // bottoms (handle at y -0.023 for the grip
         // panel, the rest -0.021), so it rests flat
-        // and stable on coil or deck.
+        // and stable on the deck.
         colliders: [
           { half: { x: 0.145, y: 0.023, z: 0.031 },
             at: { x: -0.01, y: 0, z: 0 }, massFrac: 0.38 },

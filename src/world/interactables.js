@@ -14,7 +14,7 @@ import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { addCollider, addWorldCollider, box, boxGeo, cyl, holedSlab, localBox, part, tubeBetween } from "./buildHelpers.js";
 import { buildPortholeFittings } from "./cabin.js";
-import { bollard, ropeCoil } from "./superstructure.js";
+import { bollard } from "./superstructure.js";
 
 /** `kind`: a row of config/fixtures.js. `cfg.doorway`: the way in and out of the cabin; `cfg.pane`: its window { x, y, r }, from the hinge. */
 export function defineConstrained(name, kind, group, cfg) {
@@ -468,6 +468,5 @@ export function buildInteractables() {
   }
   bollard(-1.15, -5.95); bollard(1.15, -5.95);
   bollard(-1.55, 5.6); bollard(1.55, 5.6);
-  ropeCoil(-1.5, 4.35, 0.38);
 
 }

@@ -255,11 +255,11 @@ async function runScenarioSuite(browser, url, { allowOrigin = null, disallowAllN
     // --- Scenario 2: one-handed grab, physics step, release (wrench) ---
     const wrench = findProp('wrench');
     const wrenchPos = wrench.body.translation();
-    t.player.x = -1.75; t.player.z = 7.1; t.player.yaw = 0.68; t.player.pitch = -0.6;
+    t.player.x = -1.4; t.player.z = 7.1; t.player.yaw = 0; t.player.pitch = -1.15;
     step();
     t.setActiveHand(1);
     const hitPt = t.eyePos().clone().set(wrenchPos.x, wrenchPos.y, wrenchPos.z);
-    const g1 = t.grabProp({ prop: wrench, point: hitPt, dist: 0.9 }, 'hold', 1);
+    const g1 = t.grabProp({ prop: wrench, point: hitPt, dist: hitPt.distanceTo(t.eyePos()) }, 'hold', 1);
     const wrenchHoldState = {
       ok: !!g1,
       activeHand: t.getActiveHand(),

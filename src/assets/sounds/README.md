@@ -67,10 +67,10 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 
 | File | Event | Type | Notes |
 | --- | --- | --- | --- |
-| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | scaled by impact strength; softened on rope coil; metal accent on hard metal hits. Pitched up for a drawer slamming (`1.4x`) and meeting its open stop (`1.7x`, soft), and under the notebook's thump (`2x`, soft). |
+| `crate_impact_01..03.mp3` | Wooden crate hitting deck | one-shot variants | scaled by impact strength; metal accent on hard metal hits. Pitched up for a drawer slamming (`1.4x`) and meeting its open stop (`1.7x`, soft), and under the notebook's thump (`2x`, soft). |
 | `metal_clank_big_01..03.mp3` | Big metal impact (bucket) | one-shot variants | medium/hard bucket impacts; paired with wrench/crate on prop hits. |
 | `metal_clank_small_01..03.mp3` | Small metal impact | one-shot variants | light bucket taps, wrench on metal, the mug and can (lighter, `1.2x`), the kettle, its lid (rattling as it boils, put back, or dropped) and the tap's lever (`impacts.js`), the lantern (`1.02x`) and its hook (`_01` trimmed `0.35x` to match `_02`/`_03`). |
-| `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | wood/deck drops (softened on rope coil). |
+| `wrench_drop_01..03.mp3` | Wrench dropped | one-shot variants | wood/deck drops. |
 | `dragging_metal_01..03.mp3` | Metal prop scraping deck | scrapes, ~1.5-1.9 s | bucket slide/skid; blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_wood_01..03.mp3` | Wooden prop scraping deck | scrapes, ~0.9-1.1 s | crate drag, and drawers sliding (`1.25x`, lows cut); blended into one steady drag bed at load; gain (and slightly rate) follow tangent speed. |
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | wrench, tins and the notebook on all surfaces; blended into a drag bed like the others. |

@@ -87,4 +87,3 @@ export var FOOTING_DRIFT_MAX = 0.14;   // m/s
 /* ================= Calm-sea deck friction tuning ================= */
 export var DECK_FRICTION = 0.24;       // combined w/ bucket (0.35) ~0.295, crate (0.825 Max) = 0.825
 export var STRUCTURE_FRICTION = 0.55;
-export var ROPE_COIL_FRICTION = 0.75;

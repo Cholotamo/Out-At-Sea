@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **designed, nothing built.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.0); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -17,6 +17,17 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 - **A door does not shut on it:** it stays ajar until the rope is cleared. So do the fore hatch and the drawers.
 - **It sinks slowly,** like natural fibre, so slack hangs down beside the bucket. Getting wet changes nothing.
 - Not pocketed, coiled or not.
+- **With both hands on it each keeps 13 cm to its own side.** Two things in the hands push each other aside, a rope does not, and with both segments on the
+  same spot a tap could not tell which to let go. A tap on the segment next to a held one means the held one.
+
+What it took to keep it steady (settings in `src/config/rope.js`):
+
+- **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.12 kg to pieces.
+- **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95.
+- **A segment is as hard to spin about its length as to tip over.** With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
+  over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
+- **It resists folding sharper than 40 degrees,** or it lies in hairpins like a folding rule.
+- **Cost:** 0.45 ms a frame beside 1.25 for all the rest without drawing, on the machine it was built on (2026-12-31). Not measured on the phone.
 
 ## The coil
 
@@ -73,8 +84,7 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 
 Each step a version of its own, to try on the phone.
 
-1. **Loose rope.** First find out whether a rope can carry the full bucket steadily, and what it costs. Then: grabbed anywhere, both hands, over the
-   rail, doors and loose things, the hold on a PC. It starts loose.
+1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Tying and hauling:** knots, tying places, the rings, the bucket empty and full.
 3. **Drawing water:** tipping, filling, over the rail, Overboard.
 4. **The coil.** From then on the rope starts coiled.

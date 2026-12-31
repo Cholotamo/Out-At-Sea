@@ -1,0 +1,29 @@
+/**
+ * @module config/rope
+ * The rope (`world/rope.js`, `physics/rope.js`; docs/rope-design.md): a row of `segments` jointed end to end, metres and kilograms.
+ */
+
+export var ROPE = {
+  length: 6, segments: 30,
+  r: 0.015,                 // of the rope as it touches things
+  sides: 6, seenR: 0.019,   // of its skin, flat, and a little thicker, or it is lost among the planks
+  tapR: 0.032,              // and as a ray or a finger finds it
+  mass: 3.6,
+  friction: 0.45,
+  damp: 0.4, spin: 2,       // 1/s, of each segment
+  // kg m²: as hard to turn about its own length as end over end. As thin as it is, a rail would set it spinning, and all that hangs shaking.
+  turn: 0.0004,
+  // Solver rounds on top of the world's 4, for whatever hangs together with it. With 9 kg on the rope its joints open 12 mm
+  // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
+  rounds: 8,
+  ahead: 0.1,               // m: contacts are looked for this far ahead, as it is thinner than a fast step
+  // The hand on it is a spring to a point that goes where the hand does (N/m, N per m/s), never further ahead than gives `most`, N.
+  // A force on the segment itself, as on other things, would shake: it weighs next to nothing beside what hangs from it.
+  hand: { spring: 1500, damp: 180, most: 400, load: 2.5 },   // `load`: how much pulling with all of that slows the walk
+  apart: 0.13,              // m: each of two hands on it keeps so far to its own side
+  // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
+  bend: { from: 0.7, stiff: 0.08, damp: 0.003 },
+  thrown: 5                 // so many segments to either side fly along with the one thrown, ever less
+};
+/** Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in. */
+export var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.45, r1: 0.25 };

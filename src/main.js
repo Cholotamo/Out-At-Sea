@@ -67,6 +67,8 @@ import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
 import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
+import { buildRope } from "./world/rope.js";
+import { updateRopeSkin } from "./render/ropeSkin.js";
 import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { installTestHook } from "./testHook.js";
 
@@ -91,6 +93,7 @@ function animate() {
     updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
+    updateRopeSkin();
     updateReading(dt);
     updatePen(dt);
     updatePlayerFigure(dt);
@@ -150,6 +153,7 @@ function boot() {
   buildKettle();
   buildTins();
   buildPuddles();
+  buildRope();
   buildFigure();
   buildFenders();
 

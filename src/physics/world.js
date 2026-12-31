@@ -52,7 +52,7 @@ import {
   SMALL_CCD_OFF_SPEED,
   SMALL_CCD_ON_SPEED
 } from "../config/interaction.js";
-import { DECK_FRICTION, ROPE_COIL_FRICTION, STRUCTURE_FRICTION } from "../config/sea.js";
+import { DECK_FRICTION, STRUCTURE_FRICTION } from "../config/sea.js";
 import { showError } from "../state/runtime.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
@@ -66,6 +66,7 @@ import {
   GROUPS_PROP,
   GROUPS_PROP_HELD,
   GROUPS_PROP_RIM,
+  GROUPS_ROPE,
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
@@ -91,6 +92,7 @@ import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
+import { initRope, stepRope } from "./rope.js";
 import { stepFire } from "./fire.js";
 import { floatProp, leaveSea, lostAtSea, measure } from "./floating.js";
 import { stepPour } from "./pour.js";
@@ -111,9 +113,12 @@ var _amUpLocal = new THREE.Vector3();
 var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
+  if (prop.tuning && prop.tuning.group === "rope") return GROUPS_ROPE;
   return prop.kind !== "constrained" ? GROUPS_PROP : prop.fixture.clears === "always" ? GROUPS_DRAWER : GROUPS_CONSTRAINED;
 }
 
+/** The same while a hand has it: then the player is not in its way. */
+export function heldCollisionGroups(prop) { return prop.tuning && prop.tuning.group === "rope" ? GROUPS_ROPE : GROUPS_PROP_HELD; }
 
 function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction, material) {
   var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz)
@@ -299,7 +304,6 @@ function setupPhysics() {
   [-1.08, 1.08].forEach(function (x) {
     addStaticLocalCylinder(x, 2.9, 2.05, 0.18, 0.65);          // vents
   });
-  addStaticLocalCylinder(-1.5, DECK_Y + 0.18, 4.35, 0.42, 0.36, ROPE_COIL_FRICTION, "soft"); // rope coil
   addStaticLocalCylinder(-0.7, DECK_Y + 0.13, -6.22, 0.21, 0.26); // hawsepipe
 
   // Player capsule: kinematic mirror of the existing
@@ -354,7 +358,7 @@ function setupPhysics() {
       var desc = spec.cylinder ? globalThis.RAPIER.ColliderDesc.cylinder(spec.cylinder.hy, spec.cylinder.r) :
         spec.capsule ? globalThis.RAPIER.ColliderDesc.capsule(spec.capsule.hy, spec.capsule.r) :
         globalThis.RAPIER.ColliderDesc.cuboid(spec.half.x, spec.half.y, spec.half.z);
-      finish(desc.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)), GROUPS_PROP);
+      finish(desc.setTranslation(spec.at.x, spec.at.y, spec.at.z).setMass(prop.mass * (spec.massFrac || 0)), restCollisionGroups(prop));
       if (spec.rot) desc.setRotation({ x: spec.rot.x, y: spec.rot.y, z: spec.rot.z, w: spec.rot.w });
       if (spec.rotY) desc.setRotation({ x: 0, y: Math.sin(spec.rotY / 2), z: 0, w: Math.cos(spec.rotY / 2) });
       var part = spec.piece != null ? prop.pieces[spec.piece] : prop;
@@ -440,6 +444,7 @@ function setupPhysics() {
     snapshotProp(item, true);
   });
   initFigure();
+  initRope();
   initMagnets();
   initBoatPhysics();
   tell("afloat");
@@ -775,6 +780,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       });
       holdList().forEach(applyHandForce);
+      stepRope();
       worldState.constrainedInteractables.forEach(applyJointForces);
       worldState.constrainedInteractables.forEach(applyJointThrow);
       // Soft body push, after joint forces (which reset
@@ -1018,7 +1024,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         gt.y - segY, gt.z - pFeetW.z);
       if (gDist > 0.26 + prop.boundRadius + 0.02) {
         prop.colliders.forEach(function (c) {
-          c.setCollisionGroups(GROUPS_PROP);
+          c.setCollisionGroups(restCollisionGroups(prop));
         });
         prop.releaseGrace = false;
       }

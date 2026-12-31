@@ -6,7 +6,7 @@
  * pause and strong-motion breakout.
  */
 
-import { activeHeld, holdForProp, holdList, pocketBusy } from "../interaction/holds.js";
+import { activeHeld, holdForProp, holdHere, holdList, pocketBusy } from "../interaction/holds.js";
 import {
   PAIR_DOUBLE_GAP_MS,
   PAIR_TAP_LAND_MS,
@@ -239,7 +239,7 @@ export function handleDoubleTap(x, y) {
   var found = pickAtTap(ndcX, ndcY);
   if (found) {
     found.pick = itemFirst(found.pick, ndcX, ndcY, "touch");
-    var hold = holdForProp(found.pick.prop);
+    var hold = holdHere(found.pick.prop);
     if (hold) {
       if (hold.mode !== "touch") return;
       // Double-tap a held item itself: release it,

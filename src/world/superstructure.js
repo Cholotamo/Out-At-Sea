@@ -1,7 +1,7 @@
 /**
  * @module world/superstructure
  * Wheelhouse, deckhouse trim and roof, funnel/roof gear, aft mast with flag
- * and rigging, deck gear (bollards, rope coils, winch drum), and fenders.
+ * and rigging, deck gear (bollards, winch drum), and fenders.
  */
 
 import { THREE } from "../lib/three.js";
@@ -269,14 +269,6 @@ export function bollard(x, z) {
   cyl(0.09, 0.105, 0.46, sceneState.materials.blackMat, x - 0.14, DECK_Y + 0.23, z, 10);
   cyl(0.09, 0.105, 0.46, sceneState.materials.blackMat, x + 0.14, DECK_Y + 0.23, z, 10);
   box(0.46, 0.09, 0.2, sceneState.materials.blackMat, x, DECK_Y + 0.48, z);
-}
-
-export function ropeCoil(x, z, r) {
-  for (var i = 0; i < 3; i++) {
-    var coil = part(sceneState.boat, flatGeo(new THREE.TorusGeometry(r - i * 0.045, 0.065, 7, 18)),
-      sceneState.materials.ropeMat, x, DECK_Y + 0.07 + i * 0.11, z);
-    coil.rotation.x = Math.PI / 2;
-  }
 }
 
 export function buildDeckGear() {

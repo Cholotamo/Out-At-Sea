@@ -33,7 +33,8 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 
 - WASD or arrows: walk
 - Mouse: look
-- Hold click: grab, release to let go (click a thing taken from a pocket to let go of it)
+- Hold click: grab, release to let go (click a thing taken from a pocket to let go of it).
+  Rope stays in the hand: click it once to take it, again to let go, so that the other hand can take it further along
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
 - The notebook scrolled right in opens, and stays in the hand without the button: drag from beside it to turn pages, scroll up to shut it, down once more to pocket it. Keys do nothing meanwhile, unless the pen is in the other hand: scribble in the pad with the mouse, move the pen with the arrow keys or Space, and press Tab to draw on the page itself and back

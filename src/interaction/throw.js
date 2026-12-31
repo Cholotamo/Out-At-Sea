@@ -292,6 +292,7 @@ export function throwHeld(gesture, hold) {
   releaseGrab(true, hold, true);
   body.wakeUp();
   setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });
+  if (tuning.thrown) tuning.thrown(prop, { x: vx, y: vy, z: vz });
   partsOf(prop).forEach(function (part) {
     part.body.enableCcd(true);
     part.ccdEnabled = true;

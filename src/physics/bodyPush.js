@@ -509,7 +509,7 @@ export function applyPropBodyPush(prop, px, pz) {
     prop.impactKnockCooldown = Math.max(0, prop.impactKnockCooldown - PHYS_DT);
   }
   prop.bodyPushContact = false;
-  if (!prop.body || prop.releaseGrace ||
+  if (!prop.body || prop.releaseGrace || prop.tuning.passesPlayer ||
       prop.pocketedSide || heldAsWhole(prop)) return;
   var contact = playerPropContact(prop, px, pz);
   if (!contact || contact.dist - RADIUS > 0.07) return;

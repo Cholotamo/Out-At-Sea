@@ -89,5 +89,7 @@ export var PROP_SOUNDS = {
     splash: SMALL_SPLASH,
     drag: drag("dragSmall", DRAG_SMALL_GAIN, SMALL, 0.18)
   },
-  bedding: { surface: "bedding", splash: SMALL_SPLASH }
+  bedding: { surface: "bedding", splash: SMALL_SPLASH },
+  // Thumps by its weight, like cloth. Its own sounds are still to come (docs/rope-design.md).
+  rope: { surface: "bedding", splash: SMALL_SPLASH }
 };

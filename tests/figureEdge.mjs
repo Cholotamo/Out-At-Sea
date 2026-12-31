@@ -68,7 +68,7 @@ function setup(rough) {
     'switching hands on the way into the pocket': () => { go(1.4, 8.4, 0, -0.3); t.pocketHeld(take('wrench', 0.45)); run(3); t.setActiveHand(-1); run(50); m.pockets = Object.values(t.getPockets()).filter(Boolean).length; },
     'turning back almost in the pocket': () => {
       m.back = [];
-      [['wall', 1.74, 2.2, 0], ['bunk', 1, -1.5, 0], ['table', 0.2, 0.4, 3.14], ['rail', 2.9, 6, 0], ['doorway', -0.93, 3.4, 3.14]].forEach(([where, x, z, yaw]) => [1, -1].forEach((side) => {
+      [['wall', 1.74, 2.2, 0], ['bunk', 1, -1.5, 0], ['table', 0.2, 0.4, 3.14], ['rail', 2.9, 6, 0], ['doorway', -0.93, 3.25, 3.14]].forEach(([where, x, z, yaw]) => [1, -1].forEach((side) => {
         t.holdList().forEach((h) => t.releaseGrab(false, h)); t.props.forEach((p) => t.respawnProp(p)); t.setActiveHand(side);
         go(x, z, yaw, -0.3); was = [];
         const h = take('wrench', 0.4, side), least = t.reachLimits.depthMin;

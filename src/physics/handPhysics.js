@@ -6,7 +6,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { clampDepth, holdList, holdMaxDepth, holdMinDepth, holdsForProp, pocketAnimatingHold, syncPairFrom } from "../interaction/holds.js";
+import { clampDepth, holdList, holdMaxDepth, holdMinDepth, holdsForProp, pocketAnimatingHold, sameThing, syncPairFrom } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import {
   CARRY_YAW_KD,
@@ -40,6 +40,7 @@ import {
   boatLocalToWorldPoint,
   boatPointVelocityWorld
 } from "./boatPhysics.js";
+import { isRope, pullRope } from "./rope.js";
 import { seatMoved } from "./seat.js";
 import { applyDragForce, dragTilt, isDragged, updateDragHold } from "./dragHold.js";
 import { hookCarries, magnetReach } from "./magnets.js";
@@ -222,6 +223,10 @@ export function updateHandDepth(dt, hold) {
   if (Math.abs(hold.handSide - hold.handBlend) < 0.002) {
     hold.handBlend = hold.handSide;
   }
+  // Two things in the hands push each other aside, but not rope: it goes through itself.
+  var other = handState.hands[-hold.handSide];
+  var apart = hold.prop.tuning.handsApart && other && sameThing(other.prop, hold.prop) ? hold.prop.tuning.handsApart : 0;
+  hold.apart += (apart - hold.apart) * hk;
   // Allowed area, re-judged as depth and drift move:
   // a pinch pull-in with a big wipe offset eases the
   // offset in with the depth, a hand pass swings the
@@ -369,6 +374,7 @@ export function applyHandForce(hold) {
   } else {
     hold.breakTimer = Math.max(0, hold.breakTimer - PHYS_DT * 2);
   }
+  if (isRope(prop)) { pullRope(hold, target); return; }
   var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
   var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
   // Velocity of the grab point itself, spin included, damped relative to boat motion.

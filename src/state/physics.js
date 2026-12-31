@@ -15,18 +15,20 @@
    shins is manual (footprint blocking + capped push force)
    instead of infinite-force capsule squeezing. */
 var GRP_WORLD = 1, GRP_PROP = 2, GRP_PLAYER = 4,
-    GRP_CONSTRAINED = 8;
+    GRP_CONSTRAINED = 8, GRP_ROPE = 16;
 
 export function interactionGroups(membership, filter) {
   return (membership << 16) | filter;
 }
 
 export var GROUPS_WORLD = interactionGroups(GRP_WORLD,
-  GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED);
+  GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
 export var GROUPS_PROP = interactionGroups(GRP_PROP,
-  GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED);
+  GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
 export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
-  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
+/* The rope meets all but itself and the player, held or not (`group: "rope"` in the tuning of its segments). */
+export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
 /* Rolling rim disc on the bucket mouth: a prop member that
    only filters the boat/world, so on its side the bucket
    rolls on a smooth circular rim while other props, the
@@ -36,10 +38,10 @@ export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
 export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
 export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
 export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
-  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
 /* A drawer keeps to its slide by the joint alone: rubbing on the case round it
    would jam it. What is in it still meets both. The stove's wheel, on its hinge, likewise. */
-export var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP);
+export var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP | GRP_ROPE);
 
 /**
  * @typedef {Object} PhysicsState
