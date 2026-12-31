@@ -12,7 +12,6 @@ import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { SKIN_ROWS } from "../render/ropeSkin.js";
-import { flingRope } from "../physics/rope.js";
 import { registerProp } from "./props.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
@@ -40,9 +39,9 @@ export function buildRope() {
     var along = points[i].clone().sub(points[i + 1]), middle = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
     var prop = registerProp("rope " + (i + 1), g, middle, 0, R.mass / n, [mat], {
       material: "hemp", sound: "rope", sharedThump: true, noDragSound: true,
-      group: "rope", staysInHand: true, handsApart: R.apart, oneSkin: true, passesPlayer: true, pushTier: "tiny",
+      group: "rope", staysInHand: true, oneSkin: true, passesPlayer: true, pushTier: "tiny",
       grabAt: new THREE.Vector3(),
-      heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, thrown: flingRope,
+      heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, handForceMul: R.hand.force, throwMul: R.hand.thrown, torqueMul: 0.05,
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },
       colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
       colliderFriction: R.friction, colliderRestitution: 0,
@@ -53,7 +52,7 @@ export function buildRope() {
     prop.whole = segments;
     segments.push(prop);
   }
-  worldState.rope = { segments: segments, half: half, hinges: [], hands: [], skin: buildSkin(mat, step) };
+  worldState.rope = { segments: segments, half: half, hinges: [], skin: buildSkin(mat, step) };
 }
 
 /** Six flat sides, a ring either side of where two segments meet and a lid at either end. Every facet has corners of its own, so that it stays flat. */

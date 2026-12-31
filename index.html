@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.5</div>
+      <div class="version" id="version">v0.55.6</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -10618,8 +10618,8 @@ three/build/three.module.js:
   }
   function slideFriction(item, omega, effort) {
     var m = item.body.mass();
-    var pull2 = -9.81 * m * boatLocalToWorldDir(item.joint.axis).y;
-    var stop2 = -(m * omega / PHYS_DT + pull2 + effort);
+    var pull = -9.81 * m * boatLocalToWorldDir(item.joint.axis).y;
+    var stop2 = -(m * omega / PHYS_DT + pull + effort);
     return Math.max(-item.jointFriction, Math.min(item.jointFriction, stop2));
   }
   function turnFriction(item, theta, omega, effort) {
@@ -10768,7 +10768,7 @@ three/build/three.module.js:
     var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
     var near = smooth(t);
     return {
-      lat: hold.handBlend * Math.max(HIP_DRIFT_LAT * near, hold.apart),
+      lat: hold.handBlend * HIP_DRIFT_LAT * near,
       vert: HIP_DRIFT_VERT * near
     };
   }
@@ -10945,14 +10945,14 @@ three/build/three.module.js:
     if (!hand || !hand.shoulder.lengthSq()) return null;
     return boatWorldToLocalPoint(boatLocalToWorldPoint({ x: player.x, y: player.feetY, z: player.z }).add(hand.shoulder));
   }
-  function reachable(to, arm2, most, way2) {
+  function reachable(to, arm2, most, way) {
     var x = to.x - arm2.x, y = to.y - arm2.y, z = to.z - arm2.z, flat2 = Math.hypot(x, z), far = Math.hypot(flat2, y);
     if (far <= most) return;
-    if (way2 > 0) {
+    if (way > 0) {
       x *= most / far;
       y *= most / far;
       z *= most / far;
-    } else if (way2 < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat2 * flat2));
+    } else if (way < 0) y = Math.sign(y) * Math.sqrt(Math.max(0, most * most - flat2 * flat2));
     else {
       y = Math.min(y, most * 0.95);
       var less = Math.min(1, Math.sqrt(most * most - y * y) / Math.max(1e-3, flat2));
@@ -11027,8 +11027,8 @@ three/build/three.module.js:
     var quat = quatOf(body), fixQuat = quatOf(m.fixture.body);
     var spot = pointOf(body, quat, cfg.spot);
     var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
-    var dist = gap.length(), pull2 = m.connected ? cfg.hold : cfg.draw;
-    if (dist >= pull2.range) {
+    var dist = gap.length(), pull = m.connected ? cfg.hold : cfg.draw;
+    if (dist >= pull.range) {
       m.parted = m.connected && held;
       setConnected(m, false);
       return;
@@ -11041,15 +11041,15 @@ three/build/three.module.js:
       var back2 = new THREE.Vector3(0, 0, -1).applyQuaternion(quat).applyQuaternion(fixQuat.clone().invert());
       if (Math.abs(Math.atan2(back2.x, -back2.z)) > cfg.facing) return;
     }
-    var fade = 1 - dist / pull2.range * (dist / pull2.range);
+    var fade = 1 - dist / pull.range * (dist / pull.range);
     m.reach = fade;
     if (dist < MAGNET_CLICK_DIST && angle < MAGNET_CLICK_ANGLE) setConnected(m, true);
     var com = body.worldCom(), lv = body.linvel(), av = body.angvel(), vb = boatPointVelocityWorld(spot);
     var arm2 = spot.clone().sub(new THREE.Vector3(com.x, com.y, com.z));
     var vel = new THREE.Vector3(av.x, av.y, av.z).cross(arm2).add(new THREE.Vector3(lv.x - vb.x, lv.y - vb.y, lv.z - vb.z));
-    var force2 = gap.multiplyScalar(pull2.force * Math.min(1, dist / 0.02) / (dist || 1)).addScaledVector(vel, -40).clampLength(0, pull2.force).multiplyScalar(fade);
+    var force2 = gap.multiplyScalar(pull.force * Math.min(1, dist / 0.02) / (dist || 1)).addScaledVector(vel, -40).clampLength(0, pull.force).multiplyScalar(fade);
     var s2 = Math.sqrt(Math.max(1e-9, 1 - err.w * err.w));
-    var torque = new THREE.Vector3(err.x, err.y, err.z).multiplyScalar(angle / s2 * pull2.turn * 4).addScaledVector(new THREE.Vector3(av.x, av.y, av.z), -pull2.turn * 0.4).clampLength(0, pull2.turn).multiplyScalar(fade);
+    var torque = new THREE.Vector3(err.x, err.y, err.z).multiplyScalar(angle / s2 * pull.turn * 4).addScaledVector(new THREE.Vector3(av.x, av.y, av.z), -pull.turn * 0.4).clampLength(0, pull.turn).multiplyScalar(fade);
     if (!held && !prop.bodyPushContact) {
       body.resetForces(true);
       body.resetTorques(true);
@@ -12519,11 +12519,11 @@ three/build/three.module.js:
   function stepHits(figure) {
     var H2 = FIGURE_HIT, hit = figure.hits;
     if (hit.size) {
-      var kind = hit.where[0], way2 = reaction(kind, hit.where[1]), more = hit.size - hit.done;
-      for (var name in way2.loose) hit.loose[name] = Math.max(hit.loose[name] || 0, way2.loose[name] * H2.loose * Math.sqrt(hit.size));
+      var kind = hit.where[0], way = reaction(kind, hit.where[1]), more = hit.size - hit.done;
+      for (var name in way.loose) hit.loose[name] = Math.max(hit.loose[name] || 0, way.loose[name] * H2.loose * Math.sqrt(hit.size));
       if (more > 0) {
         _axis$1.crossVectors(UP$e, hit.push);
-        for (var limb in way2.tip) jerk(figure.byName[limb], _axis$1, way2.tip[limb] * more);
+        for (var limb in way.tip) jerk(figure.byName[limb], _axis$1, way.tip[limb] * more);
         if (kind !== "belly" && kind !== "leg") jerk(figure.byName.chest, UP$e, H2.spin * hit.twist * more);
         hit.done = hit.size;
       }
@@ -12813,14 +12813,14 @@ three/build/three.module.js:
   function nurse(figure) {
     var pain = figure.pain, turns = figure.motion.turns, m = figure.motion, bend2 = 0, nod = 0, arch = 0, roll2 = 0;
     pain.sores.forEach(function(sore) {
-      var k = nursed(sore) * pain.bent, way2 = FIGURE_NURSE[sore.where];
+      var k = nursed(sore) * pain.bent, way = FIGURE_NURSE[sore.where];
       if (sore.back) {
-        arch = Math.max(arch, way2.bend * k * 0.3);
+        arch = Math.max(arch, way.bend * k * 0.3);
         if (!reaches(figure, 0, sore) && !reaches(figure, 1, sore)) roll2 = Math.max(roll2, 0.12 * k);
-      } else bend2 = Math.max(bend2, way2.bend * k);
-      nod = Math.max(nod, way2.nod * k);
-      pain.low = Math.max(pain.low, way2.low * k);
-      pain.slow = Math.min(pain.slow, 1 - way2.slow * k);
+      } else bend2 = Math.max(bend2, way.bend * k);
+      nod = Math.max(nod, way.nod * k);
+      pain.low = Math.max(pain.low, way.low * k);
+      pain.slow = Math.min(pain.slow, 1 - way.slow * k);
       if (sore.where === "leg") {
         pain.low += FIGURE_NURSE.dip * k * m.swing[sore.side === "right " ? 1 : 0] * m.walk;
       }
@@ -12928,13 +12928,13 @@ three/build/three.module.js:
     var over = Math.max(0, Math.min(1, (0.8 - _v$a.copy(UP$d).applyQuaternion(turns.pelvis).y) / 0.3));
     pain.sores.forEach(function(sore, n2) {
       if (sore.left <= 0) return;
-      var way2 = N.lying[sore.back ? "chest" : sore.where], k = n2 ? 0.6 : 1;
-      curl.bend = Math.max(curl.bend, way2.bend * k * (sore.back ? -0.3 : 1));
-      curl.nod = Math.max(curl.nod, way2.nod * k);
+      var way = N.lying[sore.back ? "chest" : sore.where], k = n2 ? 0.6 : 1;
+      curl.bend = Math.max(curl.bend, way.bend * k * (sore.back ? -0.3 : 1));
+      curl.nod = Math.max(curl.nod, way.nod * k);
       [0, 1].forEach(function(i2) {
         var bad = sore.where === "leg" && sore.side === HANDS[i2];
-        curl.hip[i2] = Math.max(curl.hip[i2], (bad ? N.lying.kneeUp.hip : way2.hip) * k);
-        curl.knee[i2] = Math.max(curl.knee[i2], (bad ? N.lying.kneeUp.knee : way2.knee) * k);
+        curl.hip[i2] = Math.max(curl.hip[i2], (bad ? N.lying.kneeUp.hip : way.hip) * k);
+        curl.knee[i2] = Math.max(curl.knee[i2], (bad ? N.lying.kneeUp.knee : way.knee) * k);
       });
     });
     turns.chest.copy(turns.pelvis).multiply(_q$a.setFromAxisAngle(X, -curl.bend));
@@ -12951,8 +12951,8 @@ three/build/three.module.js:
     return true;
   }
   function rock(figure, down, pelvis2, chest2, p) {
-    var N = FIGURE_NURSE, safe = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way2) {
-      return floorBelow({ x: p.x + way2[0] * 0.6, y: p.y + 0.1, z: p.z + way2[1] * 0.6 }, 0.7) < Infinity;
+    var N = FIGURE_NURSE, safe = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way) {
+      return floorBelow({ x: p.x + way[0] * 0.6, y: p.y + 0.1, z: p.z + way[1] * 0.6 }, 0.7) < Infinity;
     });
     if (!safe) return;
     bodyTurn(pelvis2, _body$1);
@@ -13154,9 +13154,9 @@ three/build/three.module.js:
   var _v$8 = new THREE.Vector3(), _w$3 = new THREE.Vector3(), _at$1 = new THREE.Vector3(), _turn$5 = new THREE.Vector3();
   function onFloor(hips) {
     var under2 = floorBelow(hips, 1);
-    return under2 < Infinity && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way2) {
-      var there = floorBelow({ x: hips.x + way2[0] * 0.35, y: hips.y, z: hips.z + way2[1] * 0.35 }, 1);
-      return there < Infinity || clearance(hips, { x: way2[0], y: 0, z: way2[1] }, 0.6) < Infinity;
+    return under2 < Infinity && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(function(way) {
+      var there = floorBelow({ x: hips.x + way[0] * 0.35, y: hips.y, z: hips.z + way[1] * 0.35 }, 1);
+      return there < Infinity || clearance(hips, { x: way[0], y: 0, z: way[1] }, 0.6) < Infinity;
     });
   }
   function canRise(hips) {
@@ -13620,10 +13620,10 @@ three/build/three.module.js:
       _turn$4.crossVectors(upOf$1(limb, _up), UP$a).multiplyScalar(S2.turn * (1 - sure));
       wantedInWorld(figure, limb, _q$6).multiply(_p$9.set(-r.x, -r.y, -r.z, r.w));
       var half = Math.acos(Math.min(1, Math.abs(_q$6.w))), sin = Math.max(1e-4, Math.sin(half));
-      var pull2 = (_q$6.w < 0 ? -1 : 1) * 2 * half / sin * M.turn * sure, slow2 = mix2(S2.turnDrag, M.turnDrag);
-      _turn$4.x += _q$6.x * pull2 - (w.x - b.x) * slow2;
-      _turn$4.y += _q$6.y * pull2 - (w.y - b.y - figure.spin) * slow2;
-      _turn$4.z += _q$6.z * pull2 - (w.z - b.z) * slow2;
+      var pull = (_q$6.w < 0 ? -1 : 1) * 2 * half / sin * M.turn * sure, slow2 = mix2(S2.turnDrag, M.turnDrag);
+      _turn$4.x += _q$6.x * pull - (w.x - b.x) * slow2;
+      _turn$4.y += _q$6.y * pull - (w.y - b.y - figure.spin) * slow2;
+      _turn$4.z += _q$6.z * pull - (w.z - b.z) * slow2;
       var firm = firmness(figure, limb.limb.name);
       limb.body.applyTorqueImpulse(_turn$4.clampLength(0, mix2(S2.turnMax, M.turnMax)).multiplyScalar(on2 * firm / 2), true);
     });
@@ -13719,8 +13719,8 @@ three/build/three.module.js:
     _down.y += v.y - u.y;
     _down.z += v.z - u.z;
     _down.sub(_along$1.set(o.x, o.y, o.z).cross(_arm.copy(at2).sub(c)));
-    var way2 = _along$1.copy(_pull).normalize(), firm = Math.max(0, Math.min(K.most, _pull.length() - _down.dot(way2) * K.drag));
-    _pull.copy(way2).multiplyScalar(firm * PHYS_DT);
+    var way = _along$1.copy(_pull).normalize(), firm = Math.max(0, Math.min(K.most, _pull.length() - _down.dot(way) * K.drag));
+    _pull.copy(way).multiplyScalar(firm * PHYS_DT);
     limb.body.applyImpulseAtPoint({ x: _pull.x, y: _pull.y, z: _pull.z }, at2, true);
     chest2.body.applyImpulseAtPoint({ x: -_pull.x, y: -_pull.y, z: -_pull.z }, at2, true);
   }
@@ -13815,13 +13815,13 @@ three/build/three.module.js:
       soft = FIGURE_SOFT_STOP_PULL * loose;
       drag2 += FIGURE_SOFT_STOP_DRAG * loose * Math.min(1, Math.abs(over) / Math.max(room, 1e-3));
     }
-    var pull2 = Math.max(ease + hold + soft, 1e-6);
+    var pull = Math.max(ease + hold + soft, 1e-6);
     made.joint.rawSet.jointConfigureMotor(
       made.joint.handle,
       axis2.id,
-      (ease * axis2.ease + hold * axis2.aim + soft * edge) / pull2,
+      (ease * axis2.ease + hold * axis2.aim + soft * edge) / pull,
       0,
-      pull2,
+      pull,
       drag2
     );
   }
@@ -13841,12 +13841,12 @@ three/build/three.module.js:
       figure.motion.arms * FIGURE_MOTION.armsFirm,
       made.side ? handFirm(figure, made.side) : 0
     ) : 0;
-    var pull2 = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
-    if (made.side) pull2 *= 1 - handFirm(figure, made.side);
-    var k = (_turn$2.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull2 * brace * PHYS_DT;
+    var pull = made.spec.reach + ((made.b.limb.kind === "head" ? FIGURE_MOTION.neck : FIGURE_MOTION.arms) - made.spec.reach) * firm;
+    if (made.side) pull *= 1 - handFirm(figure, made.side);
+    var k = (_turn$2.w < 0 ? -1 : 1) * Math.min(1, 2 * half) / sin * pull * brace * PHYS_DT;
     _along.set(0, 1, 0).applyQuaternion(made.b.limb.hang).applyQuaternion(_child.set(q.x, q.y, q.z, q.w));
     var twist = _turn$2.x * _along.x + _turn$2.y * _along.y + _turn$2.z * _along.z;
-    twist *= firm * (Math.min(1, FIGURE_MOTION.twist * made.thin / (PHYS_DT * PHYS_DT) / pull2) - 1);
+    twist *= firm * (Math.min(1, FIGURE_MOTION.twist * made.thin / (PHYS_DT * PHYS_DT) / pull) - 1);
     _turn$2.x += _along.x * twist;
     _turn$2.y += _along.y * twist;
     _turn$2.z += _along.z * twist;
@@ -14424,7 +14424,6 @@ three/build/three.module.js:
     releaseGrab(true, hold, true);
     body.wakeUp();
     setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });
-    if (tuning.thrown) tuning.thrown(prop, { x: vx, y: vy, z: vz });
     partsOf(prop).forEach(function(part2) {
       part2.body.enableCcd(true);
       part2.ccdEnabled = true;
@@ -15266,8 +15265,6 @@ three/build/three.module.js:
       // is inert while paired.
       handSide: side2,
       handBlend: 0,
-      apart: 0,
-      // m to its own side, beside the other hand on the same rope (`handsApart`)
       pairPartner: null,
       pairPrimary: true,
       pairCentreLocal: null,
@@ -16316,7 +16313,7 @@ three/build/three.module.js:
   }
   var ROPE = {
     // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with
-    // the length, `bend.stiff` and `thrown` against it.
+    // the length, `bend.stiff` against it, and `hand` against its weight.
     length: 6,
     segments: 10,
     r: 0.024,
@@ -16341,30 +16338,21 @@ three/build/three.module.js:
     rounds: 8,
     ahead: 0.1,
     // m: contacts are looked for this far ahead, as it is thinner than a fast step
-    // The hand on it is a spring to a point that goes where the hand does (N/m, N per m/s), never further ahead than gives `most`, N.
-    // A force on the segment itself, as on other things, would shake: it weighs next to nothing beside what hangs from it.
-    // That point itself follows as softly as the pillow does: `soft` as its handForceMul, `sag` what is left of its weight.
-    hand: { spring: 1500, damp: 180, most: 400, soft: 0.9, sag: 0.55, load: 2.5 },
-    // `load`: how much pulling with all of that slows the walk
-    apart: 0.13,
-    // m: each of two hands on it keeps so far to its own side
+    // It is held and thrown as anything else is, by one segment, so much harder than for something of that weight alone, as all the rest
+    // hangs from it. `load`: how much pulling with all of that slows the walk.
+    hand: { force: 6, thrown: 2, load: 1.1 },
     // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
     bend: { from: 0.9, stiff: 0.08, damp: 3e-3 },
     // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
     // friction: once picked up, all of it whirls and whips about and will not stop.
-    rub: 10,
-    thrown: 2
-    // so many segments to either side fly along with the one thrown, ever less
+    rub: 10
   };
   var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 };
   var MIDDLE = { x: 0, y: 0, z: 0 };
-  var pull = new THREE.Vector3(), way = new THREE.Vector3(), fold = new THREE.Vector3(), axes = [], before = [], after$1 = [], share$1 = [];
+  var fold = new THREE.Vector3(), axes = [], before = [], after$1 = [], share$1 = [];
   for (var n = 0; n < ROPE.segments; n++) [axes, before, after$1].forEach(function(row) {
     row.push(new THREE.Vector3());
   });
-  function isRope(prop) {
-    return !!worldState.rope && prop.whole === worldState.rope.segments;
-  }
   function initRope() {
     var RAPIER = globalThis.RAPIER, rope = worldState.rope, half = rope.half;
     rope.segments.forEach(function(seg, i2) {
@@ -16375,34 +16363,6 @@ three/build/three.module.js:
       var joint = RAPIER.JointData.spherical({ x: 0, y: -half, z: 0 }, { x: 0, y: half, z: 0 });
       rope.hinges.push(physicsState.world.createImpulseJoint(joint, rope.segments[i2 - 1].body, seg.body, true));
     });
-  }
-  function pullRope(hold, target) {
-    var rope = worldState.rope, H2 = ROPE.hand, at2 = hold.prop.body.translation();
-    var hand = rope.hands.find(function(h) {
-      return h.hold === hold;
-    });
-    if (!hand) rope.hands.push(hand = { hold, body: takeHold(hold.prop, at2), at: new THREE.Vector3().copy(at2), v: new THREE.Vector3().copy(hold.prop.body.linvel()) });
-    var boat = boatPointVelocityWorld(at2);
-    pull.subVectors(target, hand.at).multiplyScalar(HAND_SPRING * H2.soft);
-    pull.addScaledVector(way.subVectors(hand.v, boat), -HAND_DAMP * H2.soft).clampLength(0, 9.81 * 5 * H2.soft);
-    pull.y -= 9.81 * H2.sag;
-    hand.v.addScaledVector(pull, PHYS_DT);
-    hand.at.addScaledVector(hand.v, PHYS_DT);
-    way.subVectors(hand.at, at2);
-    var far = way.length(), lead = H2.most / H2.spring;
-    if (far > lead) {
-      way.multiplyScalar(lead / far);
-      hand.at.addVectors(way, at2);
-      hand.v.copy(hold.prop.body.linvel());
-    }
-    hand.body.setNextKinematicTranslation(hand.at);
-    hold.pull += (Math.min(1, far / lead) - hold.pull) * 0.12;
-  }
-  function takeHold(seg, at2) {
-    var RAPIER = globalThis.RAPIER, world = physicsState.world;
-    var body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at2.x, at2.y, at2.z));
-    world.createImpulseJoint(RAPIER.JointData.spring(0, ROPE.hand.spring, ROPE.hand.damp, MIDDLE, MIDDLE), body, seg.body, true);
-    return body;
   }
   function unfold(segs) {
     var B = ROPE.bend;
@@ -16438,23 +16398,9 @@ three/build/three.module.js:
     }
   }
   function stepRope() {
-    var rope = worldState.rope;
-    unfold(rope.segments);
-    rub(rope.segments);
-    rope.hands = rope.hands.filter(function(h) {
-      if (handState.hands[h.hold.handSide] === h.hold) return true;
-      physicsState.world.removeRigidBody(h.body);
-      return false;
-    });
-  }
-  function flingRope(prop, v) {
-    var segs = prop.whole, from = segs.indexOf(prop);
-    for (var i2 = Math.max(0, from - ROPE.thrown); i2 <= Math.min(segs.length - 1, from + ROPE.thrown); i2++) {
-      var body = segs[i2].body, k = 1 - Math.abs(i2 - from) / (ROPE.thrown + 1);
-      if (i2 === from) continue;
-      var b = boatPointVelocityWorld(body.translation()), now = body.linvel();
-      body.setLinvel({ x: now.x + (v.x - b.x) * k, y: now.y + (v.y - b.y) * k, z: now.z + (v.z - b.z) * k }, true);
-    }
+    var segs = worldState.rope.segments;
+    unfold(segs);
+    rub(segs);
   }
   function upOf(v) {
     return new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(v.prop.body));
@@ -16731,14 +16677,14 @@ three/build/three.module.js:
     var bottle = worldState.oilBottle, lantern = worldState.lantern;
     var prop = bottle.prop, lamp2 = lantern.prop, hold = holdForProp(prop), tip = prop.tip;
     var ready = !!hold && !pocketHas(prop) && !prop.inWater && !lamp2.inWater;
-    var dist = Infinity, pull2 = 0;
+    var dist = Infinity, pull = 0;
     if (ready) {
       var pose2 = pourPose(lamp2);
       pose2.middle.y += POUR.lift * (1 - tip.amount);
-      pull2 = drawAt(handOff(prop, lamp2.body.translation(), hold, pose2.middle));
-      bottle.filling = pull2 > 0 && (bottle.filling || lantern.oil < REFILL_BELOW);
+      pull = drawAt(handOff(prop, lamp2.body.translation(), hold, pose2.middle));
+      bottle.filling = pull > 0 && (bottle.filling || lantern.oil < REFILL_BELOW);
       bottle.drawn = bottle.filling ? 1 : Math.max(0, bottle.drawn - PHYS_DT / POUR.letGoS);
-      if (bottle.drawn > 0) drawTo(prop, lamp2.body, hold, goRound(prop, lamp2, pose2.middle), pull2 * bottle.drawn);
+      if (bottle.drawn > 0) drawTo(prop, lamp2.body, hold, goRound(prop, lamp2, pose2.middle), pull * bottle.drawn);
       if (bottle.filling) {
         dist = pose2.middle.distanceTo(prop.body.translation());
         tip.neck.copy(pose2.neck);
@@ -16747,7 +16693,7 @@ three/build/three.module.js:
       bottle.filling = false;
       bottle.drawn = 0;
     }
-    bottle.tipping = pull2 > DRAW.lean && dist < (bottle.tipping ? POUR.tipFar : POUR.tipNear);
+    bottle.tipping = pull > DRAW.lean && dist < (bottle.tipping ? POUR.tipFar : POUR.tipNear);
     tip.amount = easeTo(tip.amount, bottle.tipping ? 1 : 0, POUR.tipS);
     if (!ready) tip.amount = 0;
     var neckY = new THREE.Vector3(0, 1, 0).applyQuaternion(quatOf(prop.body)).y;
@@ -17264,16 +17210,16 @@ three/build/three.module.js:
     setLitres(v, had - out);
     out = had - v.litres + v.brim;
     v.brim = 0;
-    var way2 = downSlope(up);
-    if (slant < 0.03) way2.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up);
-    if (way2.lengthSq() < 1e-8) way2.set(1, 0, 0).projectOnPlane(up);
-    way2.normalize();
+    var way = downSlope(up);
+    if (slant < 0.03) way.copy(v.rim.lengthSq() ? v.rim : { x: 1, y: 0, z: 0 }).projectOnPlane(up);
+    if (way.lengthSq() < 1e-8) way.set(1, 0, 0).projectOnPlane(up);
+    way.normalize();
     if (s2.outline) {
       var turn2 = new THREE.Quaternion().copy(v.prop.body.rotation());
-      if (slant < 0.03 && !ran) way2.set(0, 0, 1);
-      else way2.applyQuaternion(turn2.clone().invert());
-      if (way2.x > 0 && Math.abs(way2.z) < 0.4) way2.set(0.917, 0, way2.z < 0 ? -0.4 : 0.4);
-      way2.applyQuaternion(turn2);
+      if (slant < 0.03 && !ran) way.set(0, 0, 1);
+      else way.applyQuaternion(turn2.clone().invert());
+      if (way.x > 0 && Math.abs(way.z) < 0.4) way.set(0.917, 0, way.z < 0 ? -0.4 : 0.4);
+      way.applyQuaternion(turn2);
     }
     v.runs = [];
     var r = slant < 0.6 ? s2.lip : s2.r1, y = s2.rim;
@@ -17289,7 +17235,7 @@ three/build/three.module.js:
       y = o[i2][1];
       v.runs = o.slice(0, i2 + 1);
     }
-    v.rim.copy(way2.multiplyScalar(r).addScaledVector(up, y));
+    v.rim.copy(way.multiplyScalar(r).addScaledVector(up, y));
     var to = pourInto(v.rim.clone().add(v.prop.body.translation()), out, liquid, v);
     v.spill.fall = to.fall;
     v.spill.to = to.vessel;
@@ -17353,23 +17299,23 @@ three/build/three.module.js:
   }
   function step(tin) {
     if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop);
-    var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull2 = 0, ready = false, off2 = Infinity;
+    var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off2 = Infinity;
     if (hold && mug && standsReady(mug, P$1.upright) && !prop.inWater) {
       var to = pose$1(tin, mug, hold);
       var mugHold = holdForProp(mug.prop);
       off2 = handOff(prop, mug.prop.body.translation(), hold, to.rest);
       var range = tin.given ? P$1.waits : tin.tipping || tin.falling ? DRAW : P$1.draw;
-      pull2 = drawAt(off2, range) * toBeHad(mugHold);
-      drawTo(prop, mug.prop.body, hold, to.via, pull2);
+      pull = drawAt(off2, range) * toBeHad(mugHold);
+      drawTo(prop, mug.prop.body, hold, to.via, pull);
       tip.quat.copy(to.quat);
       var dist = to.middle.distanceTo(prop.body.translation());
-      ready = pull2 > DRAW.lean && dist < (tin.tipping ? P$1.tipFar : P$1.tipNear) && to.quat.angleTo(quatOf(prop.body)) < P$1.facing;
+      ready = pull > DRAW.lean && dist < (tin.tipping ? P$1.tipFar : P$1.tipNear) && to.quat.angleTo(quatOf(prop.body)) < P$1.facing;
     }
-    tin.beside = pull2 > 0;
+    tin.beside = pull > 0;
     if (off2 > DRAW.gone) tin.given = false;
     tin.tipping = ready && !tin.given;
     tin.lean = easeTo(tin.lean, tin.tipping ? 1 : 0, P$1.tipS);
-    tip.amount = easeTo(tip.amount, pull2 > DRAW.lean || tin.lean > 0.1 ? 1 : 0, P$1.tipS);
+    tip.amount = easeTo(tip.amount, pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0, P$1.tipS);
     if (!hold) tip.amount = 0;
     tin.mouth.set(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
     if (!tin.falling && tin.tipping && tin.lean > P$1.pours) {
@@ -17461,19 +17407,19 @@ three/build/three.module.js:
   }
   function stepKettlePour() {
     var kettle = worldState.kettle, pour = kettle.pour;
-    var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull2 = 0, dist = Infinity;
+    var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
     if (!pour.beside && !pour.on) pour.over = nearestTaker(prop);
     var mug = pour.over;
     if (hold && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
       to = pose(kettle, mug, hold);
       var mugHold = holdForProp(mug.prop);
-      pull2 = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * toBeHad(mugHold);
-      pour.filling = pull2 > 0 && kettle.litres > 0 && fullness(mug) < (pour.filling ? 1 : P.refill);
-      pour.beside = pull2 > 0 && (pour.beside || pour.filling);
-      if (!pour.beside) pull2 = 0;
-      drawTo(prop, mug.prop.body, hold, to.via, pull2);
-      if (tip.amount > 0.01) holdOver(prop, hold, pull2 * tip.amount);
-      if (mugHold) holdOver(mug.prop, mugHold, pull2);
+      pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * toBeHad(mugHold);
+      pour.filling = pull > 0 && kettle.litres > 0 && fullness(mug) < (pour.filling ? 1 : P.refill);
+      pour.beside = pull > 0 && (pour.beside || pour.filling);
+      if (!pour.beside) pull = 0;
+      drawTo(prop, mug.prop.body, hold, to.via, pull);
+      if (tip.amount > 0.01) holdOver(prop, hold, pull * tip.amount);
+      if (mugHold) holdOver(mug.prop, mugHold, pull);
       if (pour.beside) {
         dist = to.middle.distanceTo(prop.body.translation());
         tip.quat.copy(to.quat);
@@ -17481,8 +17427,8 @@ three/build/three.module.js:
     } else {
       pour.filling = pour.beside = false;
     }
-    pour.pull = pull2;
-    var turning2 = pour.beside && pull2 > DRAW.lean && !to.low;
+    pour.pull = pull;
+    var turning2 = pour.beside && pull > DRAW.lean && !to.low;
     pour.tipping = pour.filling && turning2 && dist < (pour.tipping ? P.tipFar : P.tipNear) && tip.quat.angleTo(quatOf(prop.body)) < P.facing;
     pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS);
     tip.amount = easeTo(tip.amount, turning2 || pour.lean > 0.1 ? 1 : 0, P.tipS);
@@ -17809,9 +17755,6 @@ three/build/three.module.js:
     if (Math.abs(hold.handSide - hold.handBlend) < 2e-3) {
       hold.handBlend = hold.handSide;
     }
-    var other2 = handState.hands[-hold.handSide];
-    var apart2 = hold.prop.tuning.handsApart && other2 && sameThing(other2.prop, hold.prop) ? hold.prop.tuning.handsApart : 0;
-    hold.apart += (apart2 - hold.apart) * hk;
     clampOffsets(hold);
   }
   function updateHeldTargetVelocity(dt, hold) {
@@ -17940,10 +17883,6 @@ three/build/three.module.js:
       }
     } else {
       hold.breakTimer = Math.max(0, hold.breakTimer - PHYS_DT * 2);
-    }
-    if (isRope(prop)) {
-      pullRope(hold, target);
-      return;
     }
     var com = body.worldCom(), lv = body.linvel(), av = body.angvel();
     var rx = grabWorld.x - com.x, ry = grabWorld.y - com.y, rz = grabWorld.z - com.z;
@@ -18970,25 +18909,25 @@ three/build/three.module.js:
     return atHandPlace(hold, POCKET_GRAB_EPS);
   }
   function pullToPocket(hold, to, source, now) {
-    var at2 = hold.depthTarget, pull2 = at2 - to, minD = holdMinDepth(hold.prop);
+    var at2 = hold.depthTarget, pull = at2 - to, minD = holdMinDepth(hold.prop);
     var anim = pocketAnimatingHold(hold) && handState.pocketAnims[hold.handSide];
     if (anim && anim.phase === "settle") {
       if (anim.outcome === "commit") return { to: null, took: false };
       if (anim.dir === "out") {
-        if (pull2 < 0) resumePocketScrubFromAbort(anim, pull2, source, now);
+        if (pull < 0) resumePocketScrubFromAbort(anim, pull, source, now);
         return { to: null, took: true };
       }
-      if (pull2 > 0) {
-        resumePocketScrubFromAbort(anim, pull2, source, now);
+      if (pull > 0) {
+        resumePocketScrubFromAbort(anim, pull, source, now);
         keepWindup(hold, now);
         return { to: null, took: true };
       }
-      if (!pull2) return { to: null, took: false };
+      if (!pull) return { to: null, took: false };
       handoffPocketInNow(anim, now, true);
     } else if (anim) {
-      var leftover = drivePocketScrub(anim, pull2, source, now);
+      var leftover = drivePocketScrub(anim, pull, source, now);
       if (leftover <= 0) {
-        if (pull2 > 0) keepWindup(hold, now);
+        if (pull > 0) keepWindup(hold, now);
         return { to: null, took: true };
       }
       to = minD + leftover;
@@ -20243,14 +20182,14 @@ three/build/three.module.js:
     cz /= far;
     var into = player.vx * cx + player.vz * cz;
     if (into <= 0) return;
-    var along2 = player.vz * cx - player.vx * cz, left = fromSeat(pose2, 0, -1), way2 = Math.sign(along2);
+    var along2 = player.vz * cx - player.vx * cz, left = fromSeat(pose2, 0, -1), way = Math.sign(along2);
     if (Math.abs(along2) < 0.35 * into) {
-      way2 = 1;
+      way = 1;
       var side2 = (left.z - pose2.z) * cx - (left.x - pose2.x) * cz > 0 ? 1 : -1;
-      if (!sideFree(pose2, side2)) way2 = -1;
+      if (!sideFree(pose2, side2)) way = -1;
     }
-    player.vx -= (cx + cz * way2) * into;
-    player.vz -= (cz - cx * way2) * into;
+    player.vx -= (cx + cz * way) * into;
+    player.vz -= (cz - cx * way) * into;
   }
   function updateSit(dt) {
     var s2 = player.sit;
@@ -20409,8 +20348,8 @@ three/build/three.module.js:
   }
   function holdOver(prop, hold, share2) {
     var arm2 = hold.local.clone().applyQuaternion(quatOf(prop.body)), t = prop.body.translation();
-    var pull2 = new THREE.Vector3().copy(handPlace(hold)).sub(arm2).sub(t).multiplyScalar(HAND_SPRING).add(new THREE.Vector3(0, 9.81 * (1 - (prop.tuning.gravityComp || 0)), 0));
-    prop.body.addTorque(arm2.cross(pull2).multiplyScalar(-prop.mass * share2), true);
+    var pull = new THREE.Vector3().copy(handPlace(hold)).sub(arm2).sub(t).multiplyScalar(HAND_SPRING).add(new THREE.Vector3(0, 9.81 * (1 - (prop.tuning.gravityComp || 0)), 0));
+    prop.body.addTorque(arm2.cross(pull).multiplyScalar(-prop.mass * share2), true);
   }
   function addWick(wick) {
     worldState.wicks.push(wick);
@@ -20465,7 +20404,7 @@ three/build/three.module.js:
     }
     if (pose2) tip.quat.copy(pose2.quat);
     var dist = pose2 ? pose2.middle.distanceTo(prop.body.translation()) : Infinity;
-    var off2 = pose2 ? handOff(prop, pointOn(bodyOf(place2), place2.seen), hold, pose2.middle) : Infinity, pull2 = drawAt(off2);
+    var off2 = pose2 ? handOff(prop, pointOn(bodyOf(place2), place2.seen), hold, pose2.middle) : Infinity, pull = drawAt(off2);
     var wanted2 = inHand2 && !(place2.prop && place2.prop.inWater) && off2 < (lighter2.open ? LIGHTER_FAR : lit ? 0 : LIGHTER_NEAR);
     if (wanted2 !== lighter2.open) {
       lighter2.open = wanted2;
@@ -20475,7 +20414,7 @@ three/build/three.module.js:
     }
     lighter2.lid = easeTo(lighter2.lid, lighter2.open ? 1 : 0, LIGHTER_LID_S);
     var drawn2 = lighter2.open && !lit;
-    lighter2.leaning = drawn2 && pull2 > DRAW.lean;
+    lighter2.leaning = drawn2 && pull > DRAW.lean;
     tip.amount = inHand2 ? easeTo(tip.amount, lighter2.leaning ? 1 : 0, B.leanS) : 0;
     lighter2.touching = drawn2 && dist < (lighter2.touching ? 2.5 : 1) * LIGHTER_TOUCH && tip.quat.angleTo(quatOf(prop.body)) < B.waitTurn;
     if (!lighter2.open) return;
@@ -20485,7 +20424,7 @@ three/build/three.module.js:
       lighter2.heat = 0;
       click(lighter2, 0.8);
     }
-    if (drawn2) drawTo(prop, bodyOf(place2), hold, pose2.middle, pull2);
+    if (drawn2) drawTo(prop, bodyOf(place2), hold, pose2.middle, pull);
     if (!lighter2.touching) lighter2.heat = 0;
     else if (lighter2.burning) {
       lighter2.heat += PHYS_DT;
@@ -22081,9 +22020,9 @@ three/build/three.module.js:
       book.ready = hold && !tipping && runtimeState.started ? book.ready + dt : 0;
       if (book.ready >= READING.settle) open(book, hold);
     }
-    var way2 = book.reading ? 1 : -1;
-    book.up = Math.max(0, Math.min(1, book.up + way2 * dt / READING.upTime));
-    book.lid = Math.max(0, Math.min(1, book.lid + way2 * dt / READING.lidTime));
+    var way = book.reading ? 1 : -1;
+    book.up = Math.max(0, Math.min(1, book.up + way * dt / READING.upTime));
+    book.lid = Math.max(0, Math.min(1, book.lid + way * dt / READING.lidTime));
     if (pocketHas(book.prop)) book.up = 0;
     stepSheets(book, dt);
     swayNow(book, dt);
@@ -24362,22 +24301,22 @@ three/build/three.module.js:
     var line = hand.clone().sub(arm2.at).normalize(), at2 = new V$8();
     return {
       line,
-      square: function(way2) {
-        return way2.addScaledVector(line, -way2.dot(line)).normalize();
+      square: function(way) {
+        return way.addScaledVector(line, -way.dot(line)).normalize();
       },
       /** How far beyond what is possible, or in a wall, with the elbow that way, turned `a` further round. */
-      off: function(way2, a) {
-        at2.copy(way2).applyAxisAngle(line, a).multiplyScalar(out).addScaledVector(line, along2).add(arm2.at);
+      off: function(way, a) {
+        at2.copy(way).applyAxisAngle(line, a).multiplyScalar(out).addScaledVector(line, along2).add(arm2.at);
         return Math.max(0, beyondShoulder(shoulderRoll(arm2, at2, hand)) - (slack || 0)) + (walls ? 20 * inWall(at2) : 0) + PLAYER_FIGURE.trunkCounts * inBody(arm2, at2, hand);
       }
     };
   }
   var STEPS = 24;
-  function turnBack(c, way2) {
-    if (!c.off(way2, 0)) return 0;
+  function turnBack(c, way) {
+    if (!c.off(way, 0)) return 0;
     var step2 = Math.PI / STEPS, best = 0, least = Infinity;
     for (var i2 = 1; i2 <= STEPS && least > 0; i2++) for (var a = i2 * step2, n2 = 0; n2 < 2; n2++, a = -a) {
-      var o = c.off(way2, a);
+      var o = c.off(way, a);
       if (o < least - 1e-6) {
         least = o;
         best = a;
@@ -24385,43 +24324,43 @@ three/build/three.module.js:
     }
     if (!least) for (var from = best - Math.sign(best) * step2, k = 0; k < 7; k++) {
       var mid = (from + best) / 2;
-      if (c.off(way2, mid)) from = mid;
+      if (c.off(way, mid)) from = mid;
       else best = mid;
     }
     return best;
   }
-  function swing(way2, want, share2, most, arm2, hand) {
+  function swing(way, want, share2, most, arm2, hand) {
     var d = Math.max(0.05, arm2.at.distanceTo(hand)), long = Math.max(1, d / ((UPPER_ARM + FOREARM) * 0.999));
     var along2 = ((UPPER_ARM * UPPER_ARM - FOREARM * FOREARM) * long * long + d * d) / (2 * d);
     var c = circle(arm2, hand, along2, Math.sqrt(Math.max(1e-6, UPPER_ARM * UPPER_ARM * long * long - along2 * along2)), 0, true);
-    c.square(way2);
-    var to = c.square(want.clone()), start = way2.clone();
+    c.square(way);
+    var to = c.square(want.clone()), start = way.clone();
     to.applyAxisAngle(c.line, turnBack(c, to));
-    way2.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way2))));
-    var turn2 = Math.atan2(_u.crossVectors(way2, to).dot(c.line), way2.dot(to));
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
+    var turn2 = Math.atan2(_u.crossVectors(way, to).dot(c.line), way.dot(to));
     function free(a) {
-      for (var i2 = 1; i2 < 8; i2++) if (c.off(way2, a * i2 / 8) > 0.02) return a * (i2 - 1) / 8;
+      for (var i2 = 1; i2 < 8; i2++) if (c.off(way, a * i2 / 8) > 0.02) return a * (i2 - 1) / 8;
       return a;
     }
     if (Math.abs(turn2) > 0.3 && free(turn2) !== turn2) {
       var round = turn2 - Math.sign(turn2) * 2 * Math.PI;
       turn2 = free(round) === round ? round : free(turn2);
     }
-    way2.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share2)));
-    var past = turnBack(c, way2);
-    if (Math.abs(past) < most) way2.applyAxisAngle(c.line, past);
-    var all = Math.atan2(_u.crossVectors(start, way2).dot(c.line), start.dot(way2));
-    return Math.abs(all) > most ? way2.copy(start).applyAxisAngle(c.line, Math.sign(all) * most) : way2;
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share2)));
+    var past = turnBack(c, way);
+    if (Math.abs(past) < most) way.applyAxisAngle(c.line, past);
+    var all = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
+    return Math.abs(all) > most ? way.copy(start).applyAxisAngle(c.line, Math.sign(all) * most) : way;
   }
   function makePossible(elbow, most, arm2, hand, slack) {
-    var way2 = elbow.clone().sub(arm2.at), line = hand.clone().sub(arm2.at).normalize(), along2 = way2.dot(line);
-    way2.addScaledVector(line, -along2);
-    var out = way2.length();
+    var way = elbow.clone().sub(arm2.at), line = hand.clone().sub(arm2.at).normalize(), along2 = way.dot(line);
+    way.addScaledVector(line, -along2);
+    var out = way.length();
     if (out < 1e-3) return elbow;
     var c = circle(arm2, hand, along2, out, slack);
-    c.square(way2);
-    way2.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way2))));
-    return elbow.copy(arm2.at).addScaledVector(line, along2).addScaledVector(way2, out);
+    c.square(way);
+    way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
+    return elbow.copy(arm2.at).addScaledVector(line, along2).addScaledVector(way, out);
   }
   function hangs(arm2, hand, hanging, swinging) {
     var joint = hand.joint;
@@ -25134,8 +25073,8 @@ three/build/three.module.js:
     join(limbs);
     moveTrunk(limbs, new V$3(0, NECK_TO_EYES.up, -0.09).applyQuaternion(limbs.head.turn).add(limbs.head.at).negate().add(eyes));
   }
-  function bendOver(limbs, way2, by, share2) {
-    var about = new V$3().crossVectors(UP$3, way2);
+  function bendOver(limbs, way, by, share2) {
+    var about = new V$3().crossVectors(UP$3, way);
     limbs.pelvis.turn.premultiply(_q$1.setFromAxisAngle(about, by * share2));
     limbs.chest.turn.premultiply(_q$1.setFromAxisAngle(about, by));
     join(limbs);
@@ -25177,9 +25116,9 @@ three/build/three.module.js:
     pose2.stand = (pose2.stand + dt / LOOPS.stand.time) % 1;
     addLoop(rec, LOOPS.stand, pose2.stand, 1 - steps.walk);
     var round = player.bobPhase / Math.PI / 2 - 0.5, back2 = steps.backwards;
-    [[round, 1 - back2], [-round, back2]].forEach(function(way2) {
-      var at2 = PLAYER_FIGURE.landsAt + way2[0];
-      addLoop(rec, LOOPS.walk, at2 - Math.floor(at2), steps.walk * way2[1]);
+    [[round, 1 - back2], [-round, back2]].forEach(function(way) {
+      var at2 = PLAYER_FIGURE.landsAt + way[0];
+      addLoop(rec, LOOPS.walk, at2 - Math.floor(at2), steps.walk * way[1]);
     });
     ORDER.forEach(function(name) {
       rec.turns[name].normalize();
@@ -25212,8 +25151,8 @@ three/build/three.module.js:
   function turned(limb, about, forward) {
     return limb.copy(_lean$1).multiply(_q.setFromAxisAngle(UP$2, about)).multiply(_q.setFromAxisAngle(RIGHT, -forward));
   }
-  function aheadOf(way2, by) {
-    return -(way2.x * Math.sin(player.yaw) + way2.z * Math.cos(player.yaw)) * by;
+  function aheadOf(way, by) {
+    return -(way.x * Math.sin(player.yaw) + way.z * Math.cos(player.yaw)) * by;
   }
   function standTrunk(L, rec, face, peek) {
     var deckUp = _v.copy(UP$2).applyQuaternion(activeBoatQuat()), sit = player.sit, low = smooth(sit.low), ahead = 0;
@@ -25227,10 +25166,10 @@ three/build/three.module.js:
       bendOver(L, out, peek.tip, PLAYER_FIGURE.tipHips);
     }
     if (low) {
-      var over = boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, new V$2()).setY(0), way2 = sit.face + boatState.yaw;
+      var over = boatLocalToWorldDir({ x: sit.x, y: 0, z: sit.z }, new V$2()).setY(0), way = sit.face + boatState.yaw;
       var rise = PLAYER_FIGURE.sitRise * Math.sin(Math.PI * low) * PLAYER_FIGURE.sitTorso;
-      over.x -= Math.sin(way2) * rise;
-      over.z -= Math.cos(way2) * rise;
+      over.x -= Math.sin(way) * rise;
+      over.z -= Math.cos(way) * rise;
       var tip = Math.min(PLAYER_FIGURE.sitTip, Math.asin(Math.min(1, over.length() / PLAYER_FIGURE.sitTorso)));
       if (tip > 1e-4) {
         ahead += aheadOf(over.normalize(), tip);
@@ -25369,8 +25308,8 @@ three/build/three.module.js:
     L.pelvis.at.set(0, JOINT_Y.pelvis - SINK, 0);
     L.chest.at.set(0, WAIST, 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
     L.head.at.set(0, NECK, 0).applyQuaternion(L.chest.turn).add(L.chest.at);
-    [["right ", 1], ["left ", -1]].forEach(function(way2) {
-      var name = way2[0], side2 = way2[1], foot2 = L[name + "foot"];
+    [["right ", 1], ["left ", -1]].forEach(function(way) {
+      var name = way[0], side2 = way[1], foot2 = L[name + "foot"];
       foot2.at.set(STANCE * side2, JOINT_Y.foot, 0.02);
       foot2.turn.setFromAxisAngle(UP$1, -SPLAY * side2);
       var hip = new V$1(HIP[0] * side2, HIP[1], 0).applyQuaternion(L.pelvis.turn).add(L.pelvis.at);
@@ -30038,7 +29977,6 @@ three/build/three.module.js:
         noDragSound: true,
         group: "rope",
         staysInHand: true,
-        handsApart: R.apart,
         oneSkin: true,
         passesPlayer: true,
         pushTier: "tiny",
@@ -30046,7 +29984,9 @@ three/build/three.module.js:
         heldAngDamp: R.spin,
         restAngDamp: R.spin,
         pullLoad: R.hand.load,
-        thrown: flingRope,
+        handForceMul: R.hand.force,
+        throwMul: R.hand.thrown,
+        torqueMul: 0.05,
         boundRadius: half + 0.02,
         pushHalf: { x: R.r, y: half, z: R.r },
         colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
@@ -30063,7 +30003,7 @@ three/build/three.module.js:
       prop.whole = segments;
       segments.push(prop);
     }
-    worldState.rope = { segments, half, hinges: [], hands: [], skin: buildSkin(mat, step2) };
+    worldState.rope = { segments, half, hinges: [], skin: buildSkin(mat, step2) };
   }
   function buildSkin(mat, step2) {
     var n2 = SKIN_ROWS, k = ROPE.sides, uv = [], v0 = 0;

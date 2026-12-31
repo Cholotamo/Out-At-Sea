@@ -5,7 +5,7 @@
 
 export var ROPE = {
   // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with
-  // the length, `bend.stiff` and `thrown` against it.
+  // the length, `bend.stiff` against it, and `hand` against its weight.
   length: 6, segments: 10,
   r: 0.024,                 // of the rope as it touches things
   sides: 6, seenR: 0.028,   // of its skin, flat, and a little thicker
@@ -21,17 +21,14 @@ export var ROPE = {
   // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
   rounds: 8,
   ahead: 0.1,               // m: contacts are looked for this far ahead, as it is thinner than a fast step
-  // The hand on it is a spring to a point that goes where the hand does (N/m, N per m/s), never further ahead than gives `most`, N.
-  // A force on the segment itself, as on other things, would shake: it weighs next to nothing beside what hangs from it.
-  // That point itself follows as softly as the pillow does: `soft` as its handForceMul, `sag` what is left of its weight.
-  hand: { spring: 1500, damp: 180, most: 400, soft: 0.9, sag: 0.55, load: 2.5 },   // `load`: how much pulling with all of that slows the walk
-  apart: 0.13,              // m: each of two hands on it keeps so far to its own side
+  // It is held and thrown as anything else is, by one segment, so much harder than for something of that weight alone, as all the rest
+  // hangs from it. `load`: how much pulling with all of that slows the walk.
+  hand: { force: 6, thrown: 2, load: 1.1 },
   // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
   bend: { from: 0.9, stiff: 0.08, damp: 0.003 },
   // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
   // friction: once picked up, all of it whirls and whips about and will not stop.
-  rub: 10,
-  thrown: 2                 // so many segments to either side fly along with the one thrown, ever less
+  rub: 10
 };
 /** Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in. */
 export var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 };

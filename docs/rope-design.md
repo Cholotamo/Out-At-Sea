@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.5); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.6); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -19,12 +19,14 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 - **A door does not shut on it:** it stays ajar until the rope is cleared. So do the fore hatch and the drawers.
 - **It sinks slowly,** like natural fibre, so slack hangs down beside the bucket. Getting wet changes nothing.
 - Not pocketed, coiled or not.
-- **With both hands on it each keeps 13 cm to its own side.** Two things in the hands push each other aside, a rope does not, and with both segments on the
-  same spot a tap could not tell which to let go.
+- **It is held and thrown as anything else is** (the user, 2026-12-31, v0.55.6: as little as possible of its own in other systems), only harder for its weight:
+  `hand` in `src/config/rope.js`. Gone are a spring joint for the hand, needed while a segment weighed 0.2 kg, a throw that took the neighbours along, and
+  13 cm between two hands on it.
+- **Known, from that:** with both hands on it they hold it at nearly the same spot, as it passes through itself, and a double tap there lets go of the
+  wrong one in some 4 of 10. Letting a held segment touch the others did not part them.
 
 What it took to keep it steady (settings in `src/config/rope.js`):
 
-- **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.2 kg to pieces.
 - **Thicker, heavier and looser than at first** (the user, on trying v0.55.0): 5.5 cm for 3.8, 6 kg for 3.6, and freer to bend.
 - **Its skin turns no faster than the rope itself.** Worked out anew every frame from one end, it leapt round by up to 170 degrees in a frame, seen as flicker. Nor may it leap where
   the rope folds back on itself (v0.55.4).
@@ -34,9 +36,8 @@ What it took to keep it steady (settings in `src/config/rope.js`):
   over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
 - **Its segments rub at their joints** (v0.55.2). Without friction there, every pick-up set them whirling at up to 30 rad/s and the rope flipped over in the
   hand: the user saw it jerk about. Loose is limp, not frictionless. Measured in the pick-up itself; held still, it had looked calm.
-- **It is to feel like the pillow, weighty but light** (the user, 2026-12-31, v0.55.3). The hand's point follows by the very spring that carries the pillow and all
-  else, soft, sagging and swinging a little; only from that point to the segment is the joint strong, for the load. Before, the joint went straight to where the
-  player pointed, and every turn jolted the rope: up to 780 m/s² where the pillow has 150. Now about 100.
+- **It is to feel like the pillow, weighty but light** (the user, 2026-12-31, v0.55.3): on the same soft spring, sagging and swinging a little. Drawn straight to
+  where the player points it was jolted at every turn.
 - **How the hand works for other things is not to be changed for the rope** (the user).
 - **Its skin turns at a joint in two steps,** 15 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
 - **It springs back a little from any bend over 52 degrees at a joint,** or it lies in hairpins like a folding rule.

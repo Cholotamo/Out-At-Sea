@@ -80,7 +80,7 @@ export function handDrift(hold) {
   var t = (HIP_DRIFT_START - hold.depth) / Math.max(0.05, HIP_DRIFT_START - minD);
   var near = smooth(t);
   return {
-    lat: hold.handBlend * Math.max(HIP_DRIFT_LAT * near, hold.apart),
+    lat: hold.handBlend * HIP_DRIFT_LAT * near,
     vert: HIP_DRIFT_VERT * near
   };
 }

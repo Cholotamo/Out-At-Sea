@@ -189,7 +189,6 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     // A pair never drifts (handDrift), so its blend
     // is inert while paired.
     handSide: side, handBlend: 0,
-    apart: 0,   // m to its own side, beside the other hand on the same rope (`handsApart`)
     pairPartner: null, pairPrimary: true,
     pairCentreLocal: null,
     modeCueWakeUntil: 0,
