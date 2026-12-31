@@ -1,13 +1,13 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.0); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.1); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
 
 ## The rope
 
-- **One, about 6 m long and 3 cm thick,** where the old scenery coil was on the aft deck; that one goes, and the wrench lies on the deck beside
+- **One, about 6 m long and 5.5 cm thick,** where the old scenery coil was on the aft deck; that one goes, and the wrench lies on the deck beside
   it. The rail is 2.7 m above the water amidships, 3.1 m at the bow and stern.
 - **Low poly and in segments, like the pillow:** one skin with six flat sides over some 30 segments, bending visibly about every 20 cm.
 - **Always a real rope,** whether it hangs, lies or trails. A hand takes the segment nearest the tap, anywhere along it, and each hand can hold one.
@@ -22,11 +22,14 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 
 What it took to keep it steady (settings in `src/config/rope.js`):
 
-- **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.12 kg to pieces.
-- **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95.
+- **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.2 kg to pieces.
+- **Thicker, heavier and looser than at first** (the user, on trying v0.55.0): 5.5 cm for 3.8, 6 kg for 3.6, and freer to bend and swing.
+- **Its skin turns no faster than the rope itself.** Worked out anew every frame from one end, it leapt round by up to 170 degrees in a frame, seen as flicker.
+  Nor does a carried rope pulse as something to take, though the other hand can take it.
+- **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95 (at 0.12 kg a segment).
 - **A segment is as hard to spin about its length as to tip over.** With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
   over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
-- **It resists folding sharper than 40 degrees,** or it lies in hairpins like a folding rule.
+- **It resists folding sharper than 60 degrees,** or it lies in hairpins like a folding rule.
 - **Cost:** 0.45 ms a frame beside 1.25 for all the rest without drawing, on the machine it was built on (2026-12-31). Not measured on the phone.
 
 ## The coil

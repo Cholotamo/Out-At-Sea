@@ -36,6 +36,13 @@ try {
     // A tap finds it, wherever.
     g.stand(-1.6, 7.3); out.tap = [0, 7, 14, 22, 29].map((i) => { const p = g.pickAt(at(i)); return !!p && /^rope/.test(p.prop.name); });
 
+    // Swung about in the hand, its skin does not leap round.
+    aft(); g.take(segs[4], at(4), 1); step(5); look(P.yaw, -0.4); step(90);
+    { const skin = t.sceneState.scene.children.find((m) => m.name === 'rope'), q = skin.geometry.attributes.position.array, y = P.yaw; let was = null; out.turn = 0;
+      step(300, (n) => { P.yaw = y + Math.sin(n / 25) * 0.6; const now = [];
+        for (let i = 1; i < 29; i++) { const k = i * 108, c = [0, 1, 2].map((a) => { let v = 0; for (let j = 0; j < 6; j++) v += q[k + j * 18 + a] / 6; return v; }); now.push(new g.V(q[k] - c[0], q[k + 1] - c[1], q[k + 2] - c[2]).normalize()); }
+        if (was) now.forEach((v, i) => { out.turn = Math.max(out.turn, v.angleTo(was[i]) * 57.3); }); was = now; }); }
+
     // One hand in the middle, then the other further on.
     aft(); g.take(segs[14], at(14), 1); step(5); look(0, -0.3); step(30);
     out.one = { held: g.holds(segs[14]), up: at(14).y, gap: gap() };
@@ -64,6 +71,7 @@ try {
   console.log(JSON.stringify(out, null, 1));
   assert.equal(out.start.n, 30); assert.ok(out.start.speed < 0.02 && out.start.low > 1.68 && out.start.gap < 2, 'lies still on the deck');
   assert.ok(out.tap.every(Boolean), 'a tap finds every part of it');
+  assert.ok(out.turn < 45, 'its skin does not leap round');
   assert.ok(out.one.held === 1 && out.one.up > 2.4 && out.one.gap < 10, 'held in one hand');
   assert.ok(out.both.held.length === 2 && Math.min(...out.both.up) > 2.4 && out.both.gap < 10, 'held in both hands');
   assert.ok(out.swingOk && out.swing < 40, 'joints hold while it is swung');
@@ -76,8 +84,10 @@ try {
   const more = await page.evaluate(() => {
     const g = window.game, { t, P, step } = g, { segs, gap, at, speed, go, look, aft, finite } = window.rope, out = {};
     // Lying over the crate, it rests on it.
-    const crate = g.prop('crate'); aft(); segs.forEach((s, i) => { s.body.setTranslation({ x: at(i).x, y: at(i).y + 0.9, z: at(i).z }, true); });
-    g.place(crate, -2.25 + 0.33, 1.68 + 0.4, 6.525); step(240);
+    const crate = g.prop('crate'); aft(); g.stand(2.5, 8);
+    // Straight across it, as much on one side as on the other.
+    segs.forEach((s, i) => { s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setRotation({ x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 }, true); s.body.setTranslation({ x: 2.9 - 0.2 * i, y: 2.75, z: 6.5 }, true); });
+    g.place(crate, 0, 1.68 + 0.4, 6.5); step(400);
     const c = crate.body.translation(); out.crate = { above: Math.max(...segs.map((s, i) => at(i).y)) - c.y, inside: segs.filter((s, i) => Math.hypot(at(i).x - c.x, at(i).z - c.z) < 0.15 && Math.abs(at(i).y - c.y) < 0.15).length, gap: gap() };
     t.respawnProp(crate);
     // Swung hard at the back wall of the cabin and its closed door, nothing of it gets in.
@@ -130,7 +140,7 @@ try {
     const g = window.game, { t, step } = g, { segs, gap, at, speed, aft, finite } = window.rope, d = g.fixture('cabin door'), out = { gap: 0 };
     const turn = (a, w) => { d.body.setTranslation(d.joint.anchor, true); d.body.setRotation({ x: 0, y: -Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true); const r = d.colliderSpec.offset.x; d.body.setLinvel({ x: -w * Math.sin(a) * r, y: 0, z: w * Math.cos(a) * r }, true); d.body.setAngvel({ x: 0, y: -w, z: 0 }, true); };
     aft(); g.stand(2.5, 7.5); turn(1.4, -5); step(240); out.alone = t.jointAngle(d); turn(1.4, 0); const q = Math.SQRT1_2;
-    segs.forEach((s, i) => { s.body.setRotation({ x: -q, y: 0, z: 0, w: q }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setTranslation({ x: -0.7, y: 1.95, z: 7 - 0.2 * i }, true); });
+    segs.forEach((s, i) => { s.body.setRotation({ x: q, y: 0, z: 0, w: q }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setTranslation({ x: -0.7, y: 1.95, z: 7 - 0.2 * i }, true); });
     step(150); out.across = segs.filter((s, i) => at(i).z < 3.8).length; out.open = t.jointAngle(d);
     turn(1.4, -5); step(240, () => { out.gap = Math.max(out.gap, gap()); }); out.shut = t.jointAngle(d);
     let loud = 0; step(120, () => { loud = Math.max(loud, speed()); }); out.restless = loud; out.still = segs.filter((s, i) => at(i).z < 3.8).length; out.finite = finite(); turn(0, 0);
@@ -147,6 +157,8 @@ try {
       for (let k = 0; k < 2; k++) { stage.dispatchEvent(new PointerEvent('pointerdown', o)); step(3); stage.dispatchEvent(new PointerEvent('pointerup', o)); step(4); }
       step(10); out.push(t.holdList().map((h) => segs.indexOf(h.prop) + (h.handSide > 0 ? 'R' : 'L')).sort().join(' ')); };
     aft(); g.stand(-1.6, 6.5); g.lookAt(at(0)); step(3); tapAt(0);
+    // Carried, it does not pulse as if still to be taken by the other hand.
+    { const mat = t.sceneState.scene.children.find((m) => m.name === 'rope').material; window.rope.glow = 0; look(g.P.yaw, -0.5); step(150); step(120, () => { window.rope.glow = Math.max(window.rope.glow, mat.uniforms.uEmissive.value.r); }); }
     // Tapped where it shows, without looking there: the held one goes with the look.
     const seen = (i) => { const v = new V().copy(at(i)).project(t.camera), p = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && v.z < 1 && t.pickProp(v.x, v.y); return p && p.prop === segs[i]; };
     for (let k = 0; k < 3; k++) {
@@ -156,7 +168,7 @@ try {
     }
     return out;
   });
-  console.log(taps);
+  console.log(taps); const glow = await phone.evaluate(() => window.rope.glow); console.log({ glow }); assert.ok(glow < 0.01, 'in the hand it does not pulse');
   const hands = taps.filter((x) => !/^to/.test(x)).map((x) => x.split(' ').filter(Boolean).length);
   assert.deepEqual(hands, [1, 2, 1, 2, 1, 2, 1], 'hand over hand by double taps');
 

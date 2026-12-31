@@ -4,7 +4,7 @@
  * is as for any loose thing. Settings: `config/rope.js`.
  *
  * A hand has a segment by a spring joint to a body of its own, unseen, that goes ahead to where the hand wants it: solved together with
- * all that hangs from it, it stays steady with 9 kg on a segment of 0.12, where a force on that alone shakes it to pieces.
+ * all that hangs from it, it stays steady with 9 kg on a segment of 0.2, where a force on that alone shakes it to pieces.
  */
 
 import { THREE } from "../lib/three.js";

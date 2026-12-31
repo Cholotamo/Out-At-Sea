@@ -1,18 +1,21 @@
 /**
  * @module render/ropeSkin
  * Lays the rope's one skin (`world/rope.js`) over its segments, every frame, where they are drawn. A ring of corners stands where two
- * segments meet, square to both of them alike, and is carried on from one to the next without turning, so that the skin never twists
- * however its segments spin about themselves.
+ * segments meet, square to both of them alike. Each ring keeps the way it was turned the frame before, and only eases towards its
+ * neighbour's: worked out anew from one end, the far one would leap round whenever the rope changes shape, and its light flicker.
  */
 
 import { THREE } from "../lib/three.js";
 import { ROPE } from "../config/rope.js";
 import { worldState } from "../state/world.js";
 
-var points = [], rings = [], along = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3(), other = new THREE.Vector3(), turn = new THREE.Quaternion();
+var EASE = 0.15, MOST = 0.04;   // of the turn to its neighbour in a frame, and never more, rad
+var WIDEST = 1.6;
+var points = [], rings = [], sides = [], along = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3(), other = new THREE.Vector3(), bend = new THREE.Vector3(), corner = new THREE.Vector3(), turn = new THREE.Quaternion();
 for (var i = 0; i <= ROPE.segments; i++) {
   points.push(new THREE.Vector3());
   rings.push([]);
+  sides.push(new THREE.Vector3());   // where the first corner of its ring is; none yet
   for (var s = 0; s < ROPE.sides; s++) rings[i].push(new THREE.Vector3());
 }
 
@@ -27,19 +30,28 @@ export function updateRopeSkin() {
   for (var i = 1; i < n; i++) points[i].multiplyScalar(0.5);
 
   along.subVectors(points[1], points[0]).normalize();
-  side.set(1, 0, 0).applyQuaternion(segs[0].group.quaternion);
-  side.addScaledVector(along, -side.dot(along)).normalize();
+  square(side.set(1, 0, 0).applyQuaternion(segs[0].group.quaternion), along);
   for (i = 0; i <= n; i++) {
     if (i < n) next.subVectors(points[i + 1], points[i]).normalize(); else next.copy(along);
     // Half way round the bend for this ring, the other half for the way on.
     v.addVectors(along, next);
     var level = v.lengthSq() > 1e-4 ? v.normalize() : v.copy(along);
-    side.applyQuaternion(turn.setFromUnitVectors(along, level));
-    side.addScaledVector(level, -side.dot(level)).normalize();
+    square(side.applyQuaternion(turn.setFromUnitVectors(along, level)), level);   // as its neighbour has it
+    var own = sides[i];
+    if (!own.lengthSq() || !square(own, level)) own.copy(side);
+    else if (i) {
+      var off = Math.atan2(other.crossVectors(own, side).dot(level), own.dot(side)) * EASE;
+      own.applyAxisAngle(level, Math.max(-MOST, Math.min(MOST, off)));
+    }
+    side.copy(own);
     other.crossVectors(level, side);
+    // Across a bend the ring is as much wider as it stands askew, or the rope would be pinched there.
+    var wider = Math.min(WIDEST, 1 / Math.max(0.1, along.dot(level))) - 1;
+    if (wider > 1e-3) bend.crossVectors(along, next).cross(level).normalize(); else bend.set(0, 0, 0);
     for (var s = 0; s < k; s++) {
       var a = s / k * Math.PI * 2;
       rings[i][s].copy(points[i]).addScaledVector(side, Math.cos(a) * ROPE.seenR).addScaledVector(other, Math.sin(a) * ROPE.seenR);
+      rings[i][s].addScaledVector(bend, corner.subVectors(rings[i][s], points[i]).dot(bend) * wider);
     }
     side.applyQuaternion(turn.setFromUnitVectors(level, next));
     along.copy(next);
@@ -47,15 +59,23 @@ export function updateRopeSkin() {
   fill(rope.skin.geometry, n, k);
 }
 
+/** Makes `v` square to `axis`, 1 long; false if it lay along it. */
+function square(v, axis) {
+  v.addScaledVector(axis, -v.dot(axis));
+  if (v.lengthSq() < 1e-4) return false;
+  v.normalize();
+  return true;
+}
+
 function fill(geo, n, k) {
   var attr = geo.attributes.position, out = attr.array, at = 0;
-  function corner(p) { out[at++] = p.x; out[at++] = p.y; out[at++] = p.z; }
+  function put(p) { out[at++] = p.x; out[at++] = p.y; out[at++] = p.z; }
   for (var i = 0; i < n; i++) for (var s = 0; s < k; s++) {
     var a = rings[i][s], b = rings[i + 1][s], c = rings[i + 1][(s + 1) % k], d = rings[i][(s + 1) % k];
-    corner(a); corner(c); corner(b); corner(a); corner(d); corner(c);
+    put(a); put(c); put(b); put(a); put(d); put(c);
   }
-  for (s = 0; s < k; s++) { corner(points[0]); corner(rings[0][(s + 1) % k]); corner(rings[0][s]); }
-  for (s = 0; s < k; s++) { corner(points[n]); corner(rings[n][s]); corner(rings[n][(s + 1) % k]); }
+  for (s = 0; s < k; s++) { put(points[0]); put(rings[0][(s + 1) % k]); put(rings[0][s]); }
+  for (s = 0; s < k; s++) { put(points[n]); put(rings[n][s]); put(rings[n][(s + 1) % k]); }
   attr.needsUpdate = true;
   geo.computeVertexNormals();
   geo.computeBoundingSphere();

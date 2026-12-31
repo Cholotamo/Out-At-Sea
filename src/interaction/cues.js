@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { activeHeld, anyHeld, freeHandSide, holdForProp, holdHere, holdList, sameThing } from "./holds.js";
+import { activeHeld, anyHeld, freeHandSide, heldAsWhole, holdForProp, holdList, sameThing } from "./holds.js";
 import { CLUTCH_MODES, FLOOR_REACH, GRAB_REACH } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -168,13 +168,16 @@ export function updateGrabReticles() {
   });
 }
 
+/** Held, or the rest of a rope that is: seen as one, all of it would pulse for as long as it is carried. */
+function inHand(prop) { return prop.tuning && prop.tuning.oneSkin ? heldAsWhole(prop) : !!holdForProp(prop); }
+
 export function updateGrabCue() {
   var cueProp = null, centrePick = null;
   // The pre-grab pulse lives while a hand is free to
   // take the thing; both hands full, nothing pulses.
   if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
     centrePick = itemFirst(pickProp(0, 0), 0, 0, runtimeState.lastInputTouch ? "touch" : "desktop");
-    if (centrePick && !holdHere(centrePick.prop) &&
+    if (centrePick && !inHand(centrePick.prop) &&
         !(centrePick.prop.twoHanded && anyHeld())) {
       cueProp = centrePick.prop;
     }
@@ -193,7 +196,7 @@ export function updateGrabCue() {
       var eye = eyePos(), dir = lookDir(), best = Infinity;
       var feetW = playerFeetWorld();
       allInteractables().forEach(function (prop) {
-        if (holdHere(prop) || prop.pocketedSide) return;
+        if (inHand(prop) || prop.pocketedSide) return;
         // No pulse for the crate/hatch while a hand
         // is busy: the tap cannot take it.
         if (prop.twoHanded && anyHeld()) return;

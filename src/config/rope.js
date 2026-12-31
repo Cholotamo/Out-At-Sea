@@ -5,14 +5,14 @@
 
 export var ROPE = {
   length: 6, segments: 30,
-  r: 0.015,                 // of the rope as it touches things
-  sides: 6, seenR: 0.019,   // of its skin, flat, and a little thicker, or it is lost among the planks
-  tapR: 0.032,              // and as a ray or a finger finds it
-  mass: 3.6,
+  r: 0.024,                 // of the rope as it touches things
+  sides: 6, seenR: 0.028,   // of its skin, flat, and a little thicker
+  tapR: 0.04,               // and as a ray or a finger finds it
+  mass: 6,
   friction: 0.45,
-  damp: 0.4, spin: 2,       // 1/s, of each segment
+  damp: 0.25, spin: 1.2,       // 1/s, of each segment
   // kg m²: as hard to turn about its own length as end over end. As thin as it is, a rail would set it spinning, and all that hangs shaking.
-  turn: 0.0004,
+  turn: 0.0007,
   // Solver rounds on top of the world's 4, for whatever hangs together with it. With 9 kg on the rope its joints open 12 mm
   // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
   rounds: 8,
@@ -22,7 +22,7 @@ export var ROPE = {
   hand: { spring: 1500, damp: 180, most: 400, load: 2.5 },   // `load`: how much pulling with all of that slows the walk
   apart: 0.13,              // m: each of two hands on it keeps so far to its own side
   // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
-  bend: { from: 0.7, stiff: 0.08, damp: 0.003 },
+  bend: { from: 1.1, stiff: 0.06, damp: 0.003 },
   thrown: 5                 // so many segments to either side fly along with the one thrown, ever less
 };
 /** Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in. */

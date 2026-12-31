@@ -58,7 +58,7 @@ export function buildRope() {
 
 /** Six flat sides, a ring where two segments meet and a lid at either end. Every facet has corners of its own, so that it stays flat. */
 function buildSkin(mat, step) {
-  var n = ROPE.segments, k = ROPE.sides, uv = [], turns = Math.round(step / (2 * Math.PI * ROPE.r));
+  var n = ROPE.segments, k = ROPE.sides, uv = [], turns = Math.round(step / (2 * Math.PI * ROPE.seenR));
   for (var i = 0; i < n; i++) for (var s = 0; s < k; s++) {
     var u0 = s / k, u1 = (s + 1) / k, v0 = i * turns, v1 = v0 + turns;
     uv.push(u0, v0, u0, v1, u1, v1, u0, v0, u1, v1, u1, v0);
