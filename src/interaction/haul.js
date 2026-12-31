@@ -95,7 +95,8 @@ export function firmly(hold, place) {
   if (!hold.prop.tuning.hauled) return false;
   var fist = fists[hold.handSide], want = haulIn(hold), f = hold.firm, H = HAUL, up = new THREE.Vector3(0, 1, 0);
   if (!f && !hold.tookOn && !(hold.pulled && want > 0.01)) return false;
-  if (f && !hold.tookOn && want < 0.01 && f.in < 0.02) { loosen(fist); hold.pulled = false; return false; }
+  // Pushed out again it stays so until it is over the rail, or it would have to go higher halfway.
+  if (f && !hold.tookOn && want < 0.01 && f.in < 0.02 && (hold.outboard || !player.peek.by)) { loosen(fist); hold.pulled = false; return false; }
   var hip = pocketMouth(hold.handSide, new THREE.Vector3()), at = boatWorldToLocalPoint(hip);
   if (insideBulwark(at.x, at.z) < H.near) { at.y = Math.max(at.y, railTopNear(at.x, at.z) + H.over); hip = boatLocalToWorldPoint(at); }
   if (!f) {

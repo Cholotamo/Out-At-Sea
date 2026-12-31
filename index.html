@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.56.1</div>
+      <div class="version" id="version">v0.56.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -10873,7 +10873,8 @@ three/build/three.module.js:
     var body = hold.prop.body, t = body.translation();
     var at2 = hold.local.clone().applyQuaternion(quatOf(body)).add(new THREE.Vector3(t.x, t.y, t.z));
     var from = boatWorldToLocalPoint(at2), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 }, top = railTopNear(from.x, from.z);
-    return { from, middle: boatWorldToLocalPoint(t), half, top, clear: top + Math.max(0, at2.y - t.y + half.y) + PEEK.overClear };
+    var tall = hold.firm ? Math.min(half.x, half.z) : Math.max(0, at2.y - t.y + half.y);
+    return { from, middle: boatWorldToLocalPoint(t), half, top, clear: top + tall + PEEK.overClear };
   }
   function leastOut(hold, r) {
     var n2 = player.peek.rail;
@@ -14360,7 +14361,7 @@ three/build/three.module.js:
     if (!hold.prop.tuning.hauled) return false;
     var fist = fists[hold.handSide], want = haulIn(hold), f2 = hold.firm, H2 = HAUL, up = new THREE.Vector3(0, 1, 0);
     if (!f2 && !hold.tookOn && !(hold.pulled && want > 0.01)) return false;
-    if (f2 && !hold.tookOn && want < 0.01 && f2.in < 0.02) {
+    if (f2 && !hold.tookOn && want < 0.01 && f2.in < 0.02 && (hold.outboard || !player.peek.by)) {
       loosen(fist);
       hold.pulled = false;
       return false;

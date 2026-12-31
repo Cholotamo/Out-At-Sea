@@ -202,7 +202,9 @@ function atRail(hold) {
   var body = hold.prop.body, t = body.translation();
   var at = hold.local.clone().applyQuaternion(quatOf(body)).add(new THREE.Vector3(t.x, t.y, t.z));
   var from = boatWorldToLocalPoint(at), half = hold.prop.pushHalf || { x: 0.1, y: 0.1, z: 0.1 }, top = railTopNear(from.x, from.z);
-  return { from: from, middle: boatWorldToLocalPoint(t), half: half, top: top, clear: top + Math.max(0, at.y - t.y + half.y) + P.overClear };
+  // A rope being hauled bends over it, and only the hand is to clear it; as a stiff piece it would lift the hand to the face.
+  var tall = hold.firm ? Math.min(half.x, half.z) : Math.max(0, at.y - t.y + half.y);
+  return { from: from, middle: boatWorldToLocalPoint(t), half: half, top: top, clear: top + tall + P.overClear };
 }
 /** How far out the grip must be for the thing to hang clear of the cap. */
 function leastOut(hold, r) {

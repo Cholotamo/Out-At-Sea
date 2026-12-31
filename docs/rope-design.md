@@ -83,6 +83,9 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
   rope did: up, then across, catching on the rail, never quite at the hip. The user, leaning over the rail in third person: "it looks rough". Now
   the hand makes the pocket's one smooth stroke, and the piece in it, jointed to the hand, passes the rail as a pocketed thing does. The rest of
   the rope still meets the rail.
+- **Pushed out again it goes as a thing from the pocket does,** low over the rail. What a hand lifts over it is raised until all of it is clear;
+  the piece counted as a stiff 60 cm, the hand went up by the face and the shoulder rolled over after it (the user's video, v0.56.1). A rope
+  bends: only the hand has to clear.
 - **Letting out hand over hand** is not built: a pull and a fast push is a throw. Look at it again with the bucket.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.

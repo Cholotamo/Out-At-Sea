@@ -1,7 +1,7 @@
 /**
  * Hauling: a full pull brings the rope to the hip, the other hand takes the next piece and only then the first lets go; one spread or one scroll is
  * one pull; standing, sitting, leaning over the rail; with up to 9 kg on the rope; with one hand alone; what is caught slips from the
- * hand; the end stays in it; a throw is still a throw; and its arms do what arms do; against the built ./index.html?test=1.
+ * hand; the end stays in it, and goes out again as from the pocket; a throw is still a throw; and its arms do what arms do; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame, installClock } from './kit.js';
@@ -67,7 +67,10 @@ try {
     // Let go altogether, it is all new.
     drop(); frame(3); out.over = JSON.stringify(t.getHaul());
     }
-    if (part === 'rail') { out.rail = {}; for (const load of [0, 4, 9.2]) { rail(load, -1); out.rail['leaning ' + load] = watched(() => pulls(5)); light(); rail(load, -0.35); out.rail['upright ' + load] = watched(() => pulls(5)); light(); } }
+    if (part === 'rail') { out.rail = {}; for (const load of [0, 4, 9.2]) { rail(load, -1); out.rail['leaning ' + load] = watched(() => pulls(5));
+      // Out again from the hip, as a thing from the pocket: low over the rail, not up by the face, where the elbow would roll over the shoulder.
+      let high = 0; const up = () => { const h = P.figure.hands.all.find((x) => x.hold); if (h) high = Math.max(high, h.at.y); };
+      frame(30); up(); k.pinch(-120, 500, false, up); k.run(700, up); out.rail['leaning ' + load].back = { who: who(), high: +high.toFixed(2) }; light(); rail(load, -0.35); out.rail['upright ' + load] = watched(() => pulls(5)); light(); } }
     // One hand, the other with the wrench.
     if (part === 'one') { out.one = {}; for (const load of [0, 4, 9.2]) { rail(load, -1); const w = k.prop('wrench'); w.body.setTranslation(t.eyePos().addScaledVector(t.lookDir(), 0.5), true);
       t.grabProp({ prop: w, point: t.eyePos().addScaledVector(t.lookDir(), 0.5), dist: 0.5 }, 'touch', -1); t.setActiveHand(1); frame(30); out.one[load] = watched(() => pulls(5)); out.one[load].wrench = !!t.holdForProp(w); light(); } }
@@ -105,7 +108,7 @@ try {
   assert.ok(!out.caught[0].changed || !out.caught[0].to, 'caught: it slips');
   assert.deepEqual([out.behind[1], out.ahead[1]], ['5L', '5L'], 'the other hand comes along from wherever it was');
   for (const [how, r] of Object.entries(out.rail)) {
-    ok(r, how, 4); assert.deepEqual(r.row.map((p) => p.to), ['3L', '2R', '1L', '0R', '0R'], how + ': to the end, which stays in the hand');
+    ok(r, how, 4); if (r.back) assert.ok(r.back.who === '0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`); assert.deepEqual(r.row.map((p) => p.to), ['3L', '2R', '1L', '0R', '0R'], how + ': to the end, which stays in the hand');
     assert.ok(r.row.reduce((a, p) => a + p.up, 0) > 2 && r.row.every((p) => !p.none), how + ': it comes up'); assert.ok(r.through < 3, `${how}: through the side of the boat in ${r.through} frames`);
   }
   for (const [load, r] of Object.entries(out.one)) assert.ok(r.wrench && r.row[4].to === '-1L 0R' && r.row.slice(1, 4).reduce((a, p) => a + p.up, 0) > 1.2, `one hand, ${load} kg`);
