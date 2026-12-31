@@ -32,7 +32,7 @@ export function fromAbove(goal, prop, clear) {
   var from = prop.body.translation();
   return goal.clone().setY(goal.y + Math.min(clear, Math.hypot(from.x - goal.x, from.z - goal.z)));
 }
-/** Which vessel a tool in the hand is for: the nearest that `takes` it (`takesScoops`, `takesPour`), or none. Whoever has begun with one keeps to it. */
+/** Which vessel a tool in the hand is for: the nearest that `takes` it (`takesPour`), or none. Whoever has begun with one keeps to it. */
 export function nearestTaker(prop, takes) {
   var from = prop.body.translation(), least = Infinity;
   return worldState.vessels.reduce(function (best, v) {
