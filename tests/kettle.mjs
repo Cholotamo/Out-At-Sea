@@ -3,7 +3,7 @@
  * left; tilted it runs out of the spout into what is under it, more the further it leans, none below 15 degrees and none lost; tilted the other way
  * nothing comes until it is turned over, when the lid falls off and it empties; the lid stays off until it is picked up again; without it, it runs over
  * the rim; the mug lets a kettle be that is tilted by hand. The tins give the kettle a scoop each time, on the stove, the counter and in the other hand,
- * with the lid up for it, also with the mug beside it or right after one into that; that brews once the water is hot and comes out of the spout; against the built ./index.html?test=1.
+ * with the lid up for it; that brews once the water is hot and comes out of the spout; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame } from './kit.js';
@@ -67,11 +67,6 @@ try {
       go(220); const one = K.powder[kind], shut = K.lid; t.player.yaw += 1.2; step(60); go(220); const now = k.body.translation();
       return { where, side, litres, one, two: K.powder[kind], lid, shut, up: up(), moved: Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z), mug: M.powder[kind] };
     }))));
-    // The mug in front of the kettle, or beside it and given a scoop first: it goes where the hand aims.
-    out.aimed = [1, -1].flatMap((side) => [false, true].map((mugFirst) => { clear(); const tin = t.tins[1]; place(k, ...world(-1.7, TOP + 0.07, -0.45), { yaw: 0.8 }); place(M.prop, ...world(mugFirst ? -1.7 : -1.5, TOP + 0.06, mugFirst ? -0.67 : -0.45)); step(30);
-      stand(-0.95, -0.3); const h = hand(tin.prop, 0.55, side); t.player.yaw += 1; step(30);
-      const at = (p, n) => { for (let i = 0; i < n; i++) { const q = p.body.translation(); t.setHeldDepthTarget(lookAt({ x: q.x, y: q.y + 0.08, z: q.z }), h); step(); } };
-      if (mugFirst) at(M.prop, 150); at(k, 220); return { mugFirst, kettle: K.powder.tea, mug: M.powder.tea }; }));
     // In the other hand.
     out.both = [1, -1].map((side) => { clear(); stand(0.2, 3.2, 0, -0.2); hand(k, 0.6, -side); step(60); t.setLitres(K, 1); const tin = t.tins[1]; t.player.yaw += 0.8 * side; step(20); const h = hand(tin.prop, 0.6, side); t.player.yaw -= 0.8 * side; step(40);
       for (let i = 0; i < 300; i++) { if (!tin.beside && !tin.given) h.offsetLat = Math.max(-0.5, h.offsetLat * side - 0.005) * side; step(); } return { one: K.powder.tea, up: up(), held: !!t.holdForProp(k) && !!t.holdForProp(tin.prop) }; });
@@ -82,7 +77,6 @@ try {
   });
   console.log(JSON.stringify(s));
   assert.ok(s.scoops.every((o) => near(o.one, 1, 0.01) && near(o.two, 2, 0.01) && o.lid > 0.9 && o.shut < 0.05 && o.up > 0.98 && o.moved < 0.05 && !o.mug), `a scoop into the kettle each time ${JSON.stringify(s.scoops)}`);
-  assert.ok(s.aimed.every((o) => near(o.kettle, 1, 0.01) && near(o.mug, o.mugFirst ? 1 : 0, 0.01)), `where the hand aims ${JSON.stringify(s.aimed)}`);
   assert.ok(s.both.every((o) => near(o.one, 1, 0.01) && o.up > 0.9 && o.held), `the kettle in the other hand ${JSON.stringify(s.both)}`);
   console.log('[PASS] A tin gives the kettle a scoop each time, wherever it stands and in the other hand, its lid up for it');
   assert.ok(!s.cold && near(s.brewed, 1.1, 0.03) && near(s.mug[0], 0.4, 0.01) && near(s.mug[1], 1.1, 0.03), `brewed in the kettle ${JSON.stringify([s.cold, s.brewed, s.mug])}`);

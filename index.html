@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.3</div>
+      <div class="version" id="version">v0.55.4</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -6951,8 +6951,6 @@ three/build/three.module.js:
     draw: { full: 0.1, gone: 0.17 },
     fresh: { full: 0.06, gone: 0.12 },
     waits: { full: 0.04, gone: 0.1 },
-    keeps: 0.03,
-    // of mug and kettle, the hand must aim so much nearer to the other before it goes there, m
     over: 0.03,
     // from the mug's rim up to the tin's edge
     lift: 0.12,
@@ -17218,28 +17216,9 @@ three/build/three.module.js:
     var rest = rim.clone().addScaledVector(side2, tin.spec.r).setY(rim.y + P$1.over + lift2 - tin.spec.h / 2);
     return { middle: goal, via: fromAbove(goal, tin.prop, P$1.clear), rest, quat };
   }
-  function offFrom(tin, v, hold) {
-    return handOff(tin.prop, v.prop.body.translation(), hold, rimOf(v).setY(rimOf(v).y + P$1.over + P$1.lift - tin.spec.h / 2));
-  }
-  function aimAt(tin, hold) {
-    var best = null, least = Infinity;
-    worldState.vessels.forEach(function(v) {
-      if (!v.shape.takesScoops || !standsReady(v, P$1.upright)) return;
-      var off2 = offFrom(tin, v, hold) - (v === tin.over ? P$1.keeps : 0);
-      if (off2 < least) {
-        best = v;
-        least = off2;
-      }
-    });
-    if (!best || best === tin.over) return;
-    tin.over = best;
-    tin.side = null;
-    tin.given = false;
-  }
   function step(tin) {
-    var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop);
-    if (hold && !tin.tipping && !tin.falling && tin.lean < 0.05) aimAt(tin, hold);
-    var mug = tin.over, pull = 0, ready = false, off2 = Infinity;
+    if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop, "takesScoops");
+    var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off2 = Infinity;
     if (hold && mug && standsReady(mug, P$1.upright) && !prop.inWater) {
       var to = pose$1(tin, mug, hold);
       var mugHold = holdForProp(mug.prop);

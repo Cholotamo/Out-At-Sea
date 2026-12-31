@@ -1,6 +1,6 @@
 /**
  * @module physics/scoop
- * The coffee tin and the tea tin over the mug or the kettle, whichever the hand aims at. In a hand and near it, the tin alone is drawn there, tips itself (`prop.tip`), and one scoop falls:
+ * The coffee tin and the tea tin over the mug or the kettle, whichever is nearer. In a hand and near it, the tin alone is drawn there, tips itself (`prop.tip`), and one scoop falls:
  * into that, or whatever is under it by then. Then it rights itself and waits there, and gives no more until the hand has moved off
  * and come back. Its lid opens as it tips. Settings: `SCOOP` in `config/tins.js`. Drawn by `render/powder.js`.
  */
@@ -9,7 +9,7 @@ import { THREE } from "../lib/three.js";
 import { holdForProp } from "../interaction/holds.js";
 import { tell } from "../state/events.js";
 import { easeTo } from "../lib/maths.js";
-import { besideArch, besideVessel, fromAbove, leantOver, standsReady, toBeHad } from "./overVessel.js";
+import { besideArch, besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
 import { rimOf } from "./hollow.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
@@ -36,29 +36,10 @@ function pose(tin, mug, hold) {
   return { middle: goal, via: fromAbove(goal, tin.prop, P.clear), rest: rest, quat: quat };
 }
 
-/** How far the hand is off a vessel, m, wherever the tin would stand beside it. */
-function offFrom(tin, v, hold) {
-  return handOff(tin.prop, v.prop.body.translation(), hold, rimOf(v).setY(rimOf(v).y + P.over + P.lift - tin.spec.h / 2));
-}
-/** It is for the vessel the hand aims at, not the one the tin happens to be nearest: drawn to one of two, it would never get to the other. */
-function aimAt(tin, hold) {
-  var best = null, least = Infinity;
-  worldState.vessels.forEach(function (v) {
-    if (!v.shape.takesScoops || !standsReady(v, P.upright)) return;
-    var off = offFrom(tin, v, hold) - (v === tin.over ? P.keeps : 0);
-    if (off < least) { best = v; least = off; }
-  });
-  if (!best || best === tin.over) return;
-  tin.over = best;
-  tin.side = null;
-  tin.given = false;
-}
-
 /** What it has begun with one mug it ends there. */
 function step(tin) {
-  var prop = tin.prop, tip = prop.tip, hold = holdForProp(prop);
-  if (hold && !tin.tipping && !tin.falling && tin.lean < 0.05) aimAt(tin, hold);
-  var mug = tin.over, pull = 0, ready = false, off = Infinity;
+  if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop, "takesScoops");
+  var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off = Infinity;
   if (hold && mug && standsReady(mug, P.upright) && !prop.inWater) {
     var to = pose(tin, mug, hold);
     var mugHold = holdForProp(mug.prop);

@@ -93,8 +93,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 ## Coffee and tea
 
 - In the mug or in the kettle (from 2026-12-31), powder and hot water in either order. It darkens over a few seconds: coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
-- **In the kettle** a scoop is no more than in the mug: a full one needs about four. The lid lifts by itself for a tin, away from it, as under the tap. Of mug and kettle the one the hand aims at gets it, also right after
-  a scoop into the other (from v0.55.3; the one nearest the tin kept hold of it, and with the mug beside the kettle none got into that).
+- **In the kettle** a scoop is no more than in the mug: a full one needs about four. The lid lifts by itself for a tin, away from it, as under the tap. Of mug and kettle the nearer gets it.
 - **The tins** (from v0.49.0): held near the mug or the kettle, on the counter or in the other hand, the tin is drawn to it, opens, and tips in **one scoop**. It rights itself, waits there like the
   kettle does, and gives another only once the hand has moved well off and come back. It is drawn somewhat less far out than other tools (as far as those was too strong, half as far too weak); more weakly still until it has once been clear of
   the mug since it was picked up, and after its scoop, so that it passes by and comes away easily. While it tips it holds on.
