@@ -15,7 +15,8 @@ export var HAUL = {
   // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
   // back like that for `slipAfter` s, or `slip` m open, it slips.
   ease: 0.03, stop: 0.08, slip: 0.16, slipAfter: 1,
-  reach: 0.3,          // s the arm of the figure takes to the next piece
+  reach: 0.3,          // s the arm of the figure takes to the next piece; till then the other hand holds on
+  lift: 0.12,          // m it lifts the rope meanwhile, outside the rail
   again: 0.25,         // s for one hand alone to let go and take hold further on
   rest: 0.25           // s without scrolling before a wheel starts the next pull
 };

@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.56.2</div>
+      <div class="version" id="version">v0.56.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -7465,7 +7465,7 @@ three/build/three.module.js:
     return nearestWall(x, z).top;
   }
   function keepInside(at2, clear) {
-    for (var pass = 0; pass < 4; pass++) {
+    for (var pass2 = 0; pass2 < 4; pass2++) {
       outline.forEach(function(w) {
         var short = clear - inside(w, at2.x, at2.z);
         if (short > 0) {
@@ -13739,20 +13739,20 @@ three/build/three.module.js:
       });
     });
     var at2 = { x: 0, y: 0, z: 0 }, free = globalThis.RAPIER.JointData.generic(at2, at2, { x: 1, y: 0, z: 0 }, 0);
-    function pass(a, b) {
+    function pass2(a, b) {
       figure.passes.push(physicsState.world.createImpulseJoint(free, figure.byName[a].body, figure.byName[b].body, true));
     }
     ["upper arm", "forearm"].forEach(function(left) {
       ["left ", "right "].forEach(function(side2) {
-        pass(side2 + left, "head");
+        pass2(side2 + left, "head");
       });
       ["upper arm", "forearm"].forEach(function(right) {
-        pass("left " + left, "right " + right);
+        pass2("left " + left, "right " + right);
       });
     });
     ["left forearm", "right forearm"].forEach(function(arm2) {
       ["chest", "pelvis", "left thigh", "right thigh"].forEach(function(other2) {
-        pass(arm2, other2);
+        pass2(arm2, other2);
       });
     });
   }
@@ -13877,8 +13877,8 @@ three/build/three.module.js:
     var active = figure.braced || !!figure.rise || !!figure.wriggle || !!figure.fall || !!figure.pain.down;
     if (figure.passing !== active) {
       figure.passing = active;
-      figure.passes.forEach(function(pass) {
-        pass.setContactsEnabled(!figure.passing);
+      figure.passes.forEach(function(pass2) {
+        pass2.setContactsEnabled(!figure.passing);
       });
     }
     figure.joints.forEach(function(made) {
@@ -14283,7 +14283,9 @@ three/build/three.module.js:
     slip: 0.16,
     slipAfter: 1,
     reach: 0.3,
-    // s the arm of the figure takes to the next piece
+    // s the arm of the figure takes to the next piece; till then the other hand holds on
+    lift: 0.12,
+    // m it lifts the rope meanwhile, outside the rail
     again: 0.25,
     // s for one hand alone to let go and take hold further on
     rest: 0.25
@@ -14328,7 +14330,7 @@ three/build/three.module.js:
     });
     return !n2[0] || n2[1] && sum[1] / n2[1] > sum[0] / n2[0] ? 1 : -1;
   }
-  var fists = { "-1": { hold: null, body: null, joint: null }, "1": { hold: null, body: null, joint: null } };
+  var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
   function tighten(fist, hold, at2) {
     var RAPIER = globalThis.RAPIER, world = physicsState.world, body = hold.prop.body;
     if (!fist.body) fist.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -14336,15 +14338,17 @@ three/build/three.module.js:
     fist.hold = hold;
     fist.body.setTranslation(at2, true);
     fist.joint = world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, hold.local), fist.body, body, true);
-    hold.prop.colliders.forEach(function(c) {
-      c.setCollisionGroups(GROUPS_ROPE_HAULED);
+  }
+  function pass(fist, yes) {
+    if (fist.passes === yes) return;
+    fist.passes = yes;
+    fist.hold.prop.colliders.forEach(function(c) {
+      c.setCollisionGroups(yes ? GROUPS_ROPE_HAULED : GROUPS_ROPE);
     });
   }
   function loosen(fist) {
     physicsState.world.removeImpulseJoint(fist.joint, true);
-    fist.hold.prop.colliders.forEach(function(c) {
-      c.setCollisionGroups(GROUPS_ROPE);
-    });
+    pass(fist, false);
     fist.hold.firm = null;
     fist.hold = null;
   }
@@ -14381,6 +14385,15 @@ three/build/three.module.js:
     f2.since = ease < 0.05 ? f2.since + PHYS_DT : 0;
     if (open2 > H2.slip || f2.since > H2.slipAfter) {
       releaseGrab(false, hold);
+      return true;
+    }
+    var other2 = handState.hands[-hold.handSide];
+    var waits = !!other2 && !!other2.leaves && !hold.leaves;
+    pass(fist, !waits && !hold.leaves);
+    if (waits) {
+      at2 = boatWorldToLocalPoint(fist.body.translation());
+      if (insideBulwark(at2.x, at2.z) < 0 && at2.y < railTopNear(at2.x, at2.z)) f2.at.y += H2.lift / H2.reach * PHYS_DT;
+      fist.body.setNextKinematicTranslation(playerFeetWorld().add(f2.at));
       return true;
     }
     f2.speed += (H2.follow * H2.follow * (want - f2.in) - 2 * H2.follow * f2.speed) * PHYS_DT;
@@ -14426,6 +14439,10 @@ three/build/three.module.js:
     });
     if (!held.length && !haul.again) haul.way = 0;
     held.forEach(function(hold) {
+      if (hold.leaves) {
+        if (now >= hold.leaves) releaseGrab(false, hold);
+        return;
+      }
       if (hold.pulled && handState.hands[hold.handSide] === hold && hold.firm && hold.firm.full) changeHands(hold, now);
     });
   }
@@ -14451,6 +14468,8 @@ three/build/three.module.js:
         hold.pulled = false;
         return;
       }
+      hold.leaves = now + HAUL.reach * 1e3;
+      return;
     }
     releaseGrab(false, hold);
   }
@@ -25139,7 +25158,7 @@ three/build/three.module.js:
     need.out = boatLocalToWorldDir({ x: near.nx, y: 0, z: near.nz });
     var high = smooth(railHigh(near.s));
     var over = smooth(player.peek.by * 2.5) * (1 - high), _at2 = new V$5();
-    for (var pass = 0; pass < 4; pass++) {
+    for (var pass2 = 0; pass2 < 4; pass2++) {
       var up = 0, back2 = 0;
       [[limbs.chest, CHEST, over], [limbs.pelvis, PELVIS, 0]].forEach(function(part2) {
         part2[1].forEach(function(point2) {
@@ -29135,7 +29154,7 @@ three/build/three.module.js:
     stepZ = stepZ || 0;
     var prevX = player.x - stepX;
     var prevZ = player.z - stepZ;
-    for (var pass = 0; pass < 2; pass++) {
+    for (var pass2 = 0; pass2 < 2; pass2++) {
       clampToBulwarks();
       worldState.constrainedInteractables.forEach(function(item) {
         if (!item.playerBlocker) return;
@@ -29170,7 +29189,7 @@ three/build/three.module.js:
         var prevDist = prevContact ? prevContact.dist : RADIUS$1;
         var inward = Math.max(0, Math.min(RADIUS$1, prevDist) - contact.dist);
         var push = Math.min(pen, inward);
-        if (pass === 0 && allowSlowYield) {
+        if (pass2 === 0 && allowSlowYield) {
           var weight2 = propPushWeight(prop);
           if (weight2 >= PROP_HEAVY_YIELD_MASS) {
             var prePen = Math.max(0, pen - push);

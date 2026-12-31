@@ -5,8 +5,8 @@
  * busy with something else, the same hand does both, one after the other. Little else knows of it: a pull asks `pullsNow()`, `firmly()` takes
  * over from the hand's own force while it hauls, `updateHaul()` runs once per frame, and the figure's arm asks `haulIn()` and `tookOn`.
  *
- * On the hold: `pulled`, the player has pulled since it was taken; `tookOn`, taken over from the other hand; `firm`, see `firmly()`; `restUntil`, a
- * time. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, decided at the first pull and kept until it is let go
+ * On the hold: `pulled`, the player has pulled since it was taken; `tookOn`, taken over from the other hand; `firm`, see `firmly()`; `leaves`, when it lets
+ * go, the other hand having taken over; `restUntil`, a time. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, decided at the first pull and kept until it is let go
  * altogether; `again`: { side, prop, mode, at }, one hand on its way.
  */
 
@@ -61,7 +61,7 @@ function wayAhead(hold) {
 /* ----- The hand leads ----- */
 
 // What the hand is to the rope while it hauls, one for each side: a body that goes where the hand does, jointed to the held piece.
-var fists = { "-1": { hold: null, body: null, joint: null }, "1": { hold: null, body: null, joint: null } };
+var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
 
 function tighten(fist, hold, at) {
   var RAPIER = globalThis.RAPIER, world = physicsState.world, body = hold.prop.body;
@@ -70,11 +70,16 @@ function tighten(fist, hold, at) {
   fist.hold = hold;
   fist.body.setTranslation(at, true);
   fist.joint = world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, hold.local), fist.body, body, true);
-  hold.prop.colliders.forEach(function (c) { c.setCollisionGroups(GROUPS_ROPE_HAULED); });
+}
+/** Whether the held piece passes the rail, as it does while the hand moves it. */
+function pass(fist, yes) {
+  if (fist.passes === yes) return;
+  fist.passes = yes;
+  fist.hold.prop.colliders.forEach(function (c) { c.setCollisionGroups(yes ? GROUPS_ROPE_HAULED : GROUPS_ROPE); });
 }
 function loosen(fist) {
   physicsState.world.removeImpulseJoint(fist.joint, true);
-  fist.hold.prop.colliders.forEach(function (c) { c.setCollisionGroups(GROUPS_ROPE); });
+  pass(fist, false);
   fist.hold.firm = null;
   fist.hold = null;
 }
@@ -108,6 +113,17 @@ export function firmly(hold, place) {
   hold.pull += (1 - ease - hold.pull) * 0.12;
   f.since = ease < 0.05 ? f.since + PHYS_DT : 0;
   if (open > H.slip || f.since > H.slipAfter) { releaseGrab(false, hold); return true; }
+  // Until the other hand lets go this one only holds on: its arm is still on the way there.
+  var other = handState.hands[-hold.handSide];
+  var waits = !!other && !!other.leaves && !hold.leaves;
+  pass(fist, !waits && !hold.leaves);   // both only wait: they rest on the rail
+  if (waits) {
+    // Outside the rail it takes the weight meanwhile: straight from hand to hand, the rope would be pulled into the wood.
+    at = boatWorldToLocalPoint(fist.body.translation());
+    if (insideBulwark(at.x, at.z) < 0 && at.y < railTopNear(at.x, at.z)) f.at.y += H.lift / H.reach * PHYS_DT;
+    fist.body.setNextKinematicTranslation(playerFeetWorld().add(f.at));
+    return true;
+  }
   // Critically damped, as on the way into the pocket.
   f.speed += (H.follow * H.follow * (want - f.in) - 2 * H.follow * f.speed) * PHYS_DT;
   f.in = clamp01(f.in + f.speed * PHYS_DT);
@@ -150,6 +166,7 @@ export function updateHaul(now) {
   var held = holdList().filter(function (h) { return h.prop.tuning.hauled; });
   if (!held.length && !haul.again) haul.way = 0;
   held.forEach(function (hold) {
+    if (hold.leaves) { if (now >= hold.leaves) releaseGrab(false, hold); return; }
     if (hold.pulled && handState.hands[hold.handSide] === hold && hold.firm && hold.firm.full) changeHands(hold, now);
   });
 }
@@ -163,7 +180,7 @@ function changeHands(hold, now) {
     handState.haul.again = { side: side, prop: next, mode: hold.mode, at: now + HAUL.again * 1000 };
     return;
   }
-  // The other hand first, wherever on the rope it was, and only then does this one let go.
+  // The other hand first, wherever on the rope it was, and only when its arm is there too does this one let go.
   if (other && other.prop === next) {
     other.depthTarget = clampDepth(HAUL.out, next);
     other.pulled = false;
@@ -173,6 +190,8 @@ function changeHands(hold, now) {
   } else {
     if (other) releaseGrab(false, other);
     if (!takeOn(next, -side, hold.mode)) { hold.pulled = false; return; }
+    hold.leaves = now + HAUL.reach * 1000;
+    return;
   }
   releaseGrab(false, hold);
 }

@@ -73,6 +73,8 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **A full pull goes to the hip, by the way into the pocket,** in every posture, but the rope stays in the hand, solid and with its weight. The old
   pull stopped short of that and mostly took up slack: 3 cm at the far end. Now each brings in about one segment, 60 cm.
 - **Then the hands change by themselves:** the other hand takes the next segment ahead and only then the first lets go, so that nothing drops.
+  The first holds on until the other's arm is really there, a third of a second (asked for by the user, v0.56.3); outside the rail the new hand
+  lifts 12 cm meanwhile, or 9 kg pulls the rope between the hands into the wood.
   A hand already on the rope, wherever, lets go there and comes along.
 - **Ahead** is the side of the rope that lies further in front of the player at the first pull, until it is let go of altogether. Decided anew
   at each pull it could take what was just hauled in.
