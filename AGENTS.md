@@ -71,6 +71,7 @@ What was agreed with the user, and what was tried and turned down. Read the one 
 | Sitting down, seated, standing up | `sitting-design.md` |
 | One object acting on another, magnets, throwing doors, hold styles | `special-interactions.md` |
 | Adding an object (it must say what it is made of, and how it sounds: header of `src/config/propSounds.js`), or anything in water | `floating.md` |
+| The rope: hauling, tying, the coil (not built yet) | `rope-design.md` |
 | Ambient sounds, gulls, an event that changes them | `ambience-design.md` |
 | Anything drawn, shadows, speed | `performance.md` |
 | Two systems at once, or a fault that needs both | `stress-cases.md`: its rules and results, then only the case you need |

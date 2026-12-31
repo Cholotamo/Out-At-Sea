@@ -1,9 +1,9 @@
 # Sounds
 
-All 99 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
+All 103 files are mono 44.1 kHz MP3 (converted from Cholo's cut OGG files on
 2026-12-23 for universal iOS/Safari, Android, and desktop Web Audio support).
 - `ambience/` (3 long loops): mono MP3, 44.1 kHz, 48 kbps (`libmp3lame`).
-- All other folders (96 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
+- All other folders (100 short clips/loops): mono MP3, 44.1 kHz, 64 kbps (`libmp3lame`), but `galley/burner_loop.mp3` 48 kbps.
 
 Import files from here so Vite inlines them as base64 data URIs into the
 single-file build (decoded via `atob` -> `ArrayBuffer`, zero `fetch()` calls).
@@ -76,6 +76,7 @@ material's three into a steady **drag bed** (terms in `CONTEXT.md`).
 | `dragging_small_01..03.mp3` | Small/light prop scraping | scrapes, ~0.6-0.9 s | wrench, tins and the notebook on all surfaces; blended into a drag bed like the others. |
 | `dragging_fabric_01..03.mp3` | Anything sliding on bedding | scrapes, ~0.75-0.9 s | Fabric rubs; blended into a drag bed that replaces the prop's own scrape or roll on the bunk or the pillow, and is the only sliding sound of the pillow and the figure. |
 | `bedding_thump_01..03.mp3` | Anything landing on bedding | one-shot variants, 0.4 s | **Thump** on the bunk mattress or the pillow, and the pillow or a limb of the figure landing on anything (`0.6x`); mids boosted for phone speakers; heavier props play lower and louder. The notebook landing on anything (`1.35x`). |
+| `rope_creak_01..04.mp3` | A rope under a heavy load | one-shot variants, 2.4-6 s | Not in the build yet: docs/rope-design.md, Sound. Sounds far heavier than a bucket as it is. Cut (2026-12-31) from freesound.org 145721, `Mooring Rope.wav` by Rmutt (CC0), at 31.3, 36.0, 54.4 and 58.2 s, its hum round 1.1 kHz and all below 90 Hz taken out. |
 | `lighter_click_01..03.mp3` | Flip lighter's lid and wheel | one-shot variants, 0.1 s | The lighter opening, striking and shutting, its only sound (`lighter` in `config/oneShots.js`). At `0.72x`, the compass's lid (`compassLid`). Cut from freesound.org 850369 (CC0), at 0.51, 2.85 and 5.17 s. Knocked, the lighter uses the small metal clanks at `1.34x`. |
 | `glass_tink_01..03.mp3` | Oil bottle on anything | one-shot variants, 0.4 s | `impacts.js`; also softly as it rolls (`glassRoll`). Cut from freesound.org 272216 (CC0), at 9.06, 10.79 and 13.22 s. |
 | `window_tink_01..03.mp3` | Something hard on a porthole or the door's pane | one-shot variants, 0.4 s | On top of what hit it, pitched down the bigger it is (`WINDOW_HIT`). Cut from freesound.org 545567 (CC0), at 0.74, 5.22 and 14.62 s. |

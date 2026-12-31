@@ -1,0 +1,88 @@
+# Rope
+
+Agreed 2026-12-31. Status: **designed, nothing built.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+
+Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
+drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
+
+## The rope
+
+- **One, about 6 m long and 3 cm thick,** where the old scenery coil was on the aft deck; that one goes, and the wrench lies on the deck beside
+  it. The rail is 2.7 m above the water amidships, 3.1 m at the bow and stern.
+- **Low poly and in segments, like the pillow:** one skin with six flat sides over some 30 segments, bending visibly about every 20 cm.
+- **Always a real rope,** whether it hangs, lies or trails. A hand takes the segment nearest the tap, anywhere along it, and each hand can hold one.
+- **It touches the deck, the rail, doors and loose things,** and rubs over the rail, which helps to hold a load. It is light, so mostly it gives way itself.
+  It passes through the player, itself, and the object it is tied to near the knot, or that would shake. Wrapped round something it may
+  hold, but that is not promised. If the phone gets slow, touching loose things is the first to reconsider, with the user.
+- **A door does not shut on it:** it stays ajar until the rope is cleared. So do the fore hatch and the drawers.
+- **It sinks slowly,** like natural fibre, so slack hangs down beside the bucket. Getting wet changes nothing.
+- Not pocketed, coiled or not.
+
+## The coil
+
+- **Tapping the loose rope in the hand coils all of it into that hand** (Use, F on a keyboard), like a tape measure. It slips past whatever is in the
+  way, so that it cannot jam. With an end tied, the tap does nothing.
+- **Taking the coil takes all of it,** to carry, set down or throw. A short end sticks out: pulling that, or going away with it tied, pays
+  rope out, and the coil shrinks until it is gone. It never falls loose all at once.
+- Its coiled part needs next to no physics, which spares the phone.
+
+## Tying and untying
+
+- **The rope end is drawn to a tying place like the lantern to its hook,** and ties at once: a loop of two turns, and a small sound. The object may stand,
+  hang or be in the other hand. Only an end in the hand ties. Once untied, it has to go out of reach before it ties again.
+- **Untying takes a pull apart:** one hand on the rope end itself, the other on the object, for about half a second against some resistance. Holding
+  the rope any higher never unties it, however hard the pull: bringing the bucket aboard looks much the same. From the boat one hand is enough.
+- **Tying places at first:** the bucket's handle, the four bollards, and a new iron ring inside the rail amidships on each side, where the
+  rail is lowest and no bollard is in reach. Others are data on the object, each to be tested by itself.
+- One knot to a tying place. Not to be tied: the two ends to each other, round the rail, or the middle of the rope.
+- Untying by an event may come later.
+
+## Hauling
+
+- **No new gestures.** Take a segment, spread to pull it in, take the next with the other hand (a grab goes to the free one), pull, let the first go, and so on.
+- **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
+  object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
+- **The hand feels the load, not the segment.** A hand's strength goes by the weight of what it holds, so on a light segment alone it could not lift
+  9 kg. One hand always holds the full bucket. It is felt as lag: the hand comes up slower, the rope hangs straight.
+- **Something too heavy or caught** stays where it is, and the rope slips from the hand in the end.
+- **Let go with both hands,** and it runs out until something stops it, the knot at its other end or nothing.
+- **Walking off with it:** a loose thing drags along and slows the player as a crate does. Tied fast, it slows them to a stop, then slips from the hand. It
+  never pulls the player or moves the view.
+
+## Drawing water
+
+- **Let the bucket float, then jerk the rope to tip it:** its rim goes under and it fills as it already does. One or two jerks should do. Nothing fills by itself.
+- **The rope does not bring it over the rail.** Hauled up it hangs outside, and the free hand lifts it over by the handle.
+
+## Overboard
+
+- The rope and what is tied to it are one chain. Nothing on it is lost while any of it is held, tied to the boat or lying aboard. All of it in the
+  sea, it comes back as anything does: each to its own place, untied, the rope coiled.
+- **Keep this loose: coming back by itself is to be taken out of the game later** (the user, 2026-12-31). The rope only answers whether something is
+  secured aboard; `lostAtSea()` in `src/physics/floating.js` asks it, and the rope hears `respawn` like anyone else. No timers and no way back of its own, and it must
+  work as well for things that stay in the sea for good.
+
+## Sound
+
+- **Creak under load:** `rope_creak_01..04` in `src/assets/sounds/props/`, one at random, louder with the load, only when a heavy one comes on or swings.
+  An empty bucket does not creak. **As recorded it sounds like hauling a piano** (the user; it held a ferry): the bucket must sound a lot lighter, so
+  higher, shorter, thinner and quieter.
+- Rubbing: the fabric drag. Tying, untying, landing: impacts there are already, pitched.
+
+## Order of building
+
+Each step a version of its own, to try on the phone.
+
+1. **Loose rope.** First find out whether a rope can carry the full bucket steadily, and what it costs. Then: grabbed anywhere, both hands, over the
+   rail, doors and loose things, the hold on a PC. It starts loose.
+2. **Tying and hauling:** knots, tying places, the rings, the bucket empty and full.
+3. **Drawing water:** tipping, filling, over the rail, Overboard.
+4. **The coil.** From then on the rope starts coiled.
+5. **Sounds and stress cases.**
+
+## Turned down
+
+- A tap further along moving the slack hand there: no new grabbing.
+- The coil dropping loose all at once when tapped.
+- Rope passing through doors and loose things.
+- Marked places to grab it by.
