@@ -6,13 +6,16 @@
 export var HAUL = {
   from: 0.6,           // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
   out: 0.9,            // how far out the next hand has it, for a full pull of its own
-  over: 0.32, rise: 0.2,   // it passes this high over the rail, and begins to rise that far outside of it
-  clear: 0.12,         // hanging outside, it only comes inboard once the hand is about this far above the rail
-  // The rope itself this near to its place at the hip is a full pull; or `nearly` there for `wait` s, as a heavy one catches on the rail with
-  // each of its joints and comes free once the next hand has it.
-  there: 0.15, nearly: 0.42, wait: 0.2,
+  // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
+  // first is gone in about `settle` s, longer from more than `far` m.
+  follow: 14, fast: 2.5, settle: 0.14, far: 0.35,
+  over: 0.1,           // above the rail, as long as that is within `near` m
+  near: 0.55,
+  full: 0.96, there: 0.06,   // so much of the way in, and the hand that near to it, is a full pull
+  // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
+  // back like that for `slipAfter` s, or `slip` m open, it slips.
+  ease: 0.03, stop: 0.08, slip: 0.16, slipAfter: 1,
+  reach: 0.3,          // s the arm of the figure takes to the next piece
   again: 0.25,         // s for one hand alone to let go and take hold further on
-  rest: 0.25,          // s without scrolling before a wheel starts the next pull
-  // A load that hangs back more than `lag` is pulled harder and harder, by `more` N a second for each metre, up to `most` N on top.
-  heave: { lag: 0.12, more: 300, most: 110 }
+  rest: 0.25           // s without scrolling before a wheel starts the next pull
 };

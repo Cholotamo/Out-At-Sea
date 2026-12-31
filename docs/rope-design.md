@@ -79,13 +79,14 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **With the other hand busy** the same hand lets go and takes hold again a quarter of a second later, and some runs back: the price of one hand.
 - **One spread is one pull.** The rest of it does nothing: it belonged to the hand that let go. On a PC the wheel has to rest for a quarter of a second.
 - **Half a pull stays where it is** and can be pushed out again. At the end of the rope there is no next segment, and the hand keeps the end.
-- **Over the rail it goes up before it comes in,** or a heavy load is pulled against the side. Its joints still catch on the cap, so a pull
-  that has nearly arrived and gets no further counts too.
+- **The hand leads and the rope follows** (`firmly()`). At first only the place it went to was the pocket's, and the hand trailed after whatever the
+  rope did: up, then across, catching on the rail, never quite at the hip. The user, leaning over the rail in third person: "it looks rough". Now
+  the hand makes the pocket's one smooth stroke, and the piece in it, jointed to the hand, passes the rail as a pocketed thing does. The rest of
+  the rope still meets the rail.
 - **Letting out hand over hand** is not built: a pull and a fast push is a throw. Look at it again with the bucket.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
-- **The hand feels the load, not the segment.** Its strength goes by the weight of what it holds, so 9 kg on a light segment hung half a metre below
-  it and slipped. What hangs back more than 12 cm is pulled harder and harder, to a limit (`heave()`); a loose rope never hangs back that far, and feels as before.
+- **The load slows the hand:** how far the rope's joints are pulled open there tells how hard it pulls. 9 kg comes up as surely as nothing.
 - **Something too heavy or caught** stays where it is, and the rope slips from the hand in the end.
 - **Let go with both hands,** and it runs out until something stops it, the knot at its other end or nothing.
 - **Walking off with it:** a loose thing drags along and slows the player as a crate does. Tied fast, it slows them to a stop, then slips from the hand. It

@@ -17,6 +17,7 @@ import { player } from "../../state/player.js";
 import { bodyPeek } from "../peek.js";
 import { newJoint } from "./joints.js";
 import { heldPoint } from "./nearFace.js";
+import { HAUL } from "../../config/haul.js";
 import { haulIn } from "../../interaction/haul.js";
 import { leanBlocked } from "./steps.js";
 
@@ -89,7 +90,7 @@ export function findGrips(hands, shoulder, feet, dt) {
     hand.since = 0;
     var anim = handState.pocketAnims[hand.side];
     // It hangs right by the pocket; bent over, further off.
-    hand.on = !(anim && anim.dir === "out") ? P.handOn : Math.min(P.handOn, Math.max(P.handPocket,
+    hand.on = hold.tookOn ? HAUL.reach : !(anim && anim.dir === "out") ? P.handOn : Math.min(P.handOn, Math.max(P.handPocket,
       gripOf(hand.spot, hold.prop, feet, _p).distanceTo(hand.at) * P.handPocketFar));
   });
   all.forEach(function (hand) {

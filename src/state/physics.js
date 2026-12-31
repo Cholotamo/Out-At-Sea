@@ -29,6 +29,8 @@ export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
 /* The rope meets all but itself and the player, held or not (`group: "rope"` in the tuning of its segments). */
 export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+/* A piece of it in the hand that hauls: it passes the rail as what is pocketed does. */
+export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
 /* Rolling rim disc on the bucket mouth: a prop member that
    only filters the boat/world, so on its side the bucket
    rolls on a smooth circular rim while other props, the

@@ -35,7 +35,6 @@ import { slides } from "../physics/jointForces.js";
 import { backToMark, cameraTiltQuat, eyePos, lookDir } from "../player/eyes.js";
 import { manipulationLimits } from "./clutch.js";
 import { heldUpBy, toMouth } from "./heldUp.js";
-import { toHip } from "./haul.js";
 
 
 /* ----- The aim ----- */
@@ -172,7 +171,7 @@ export function aimAtPoint(hold, point) {
 export function handPlace(hold) {
   var target = handAim(hold);
   if (hold.prop.kind === "free") overTheRail(hold, target);
-  return toHip(hold, target);
+  return target;
 }
 /** Has what is held come to that place, to within `slack` m? Walking, it trails the hand by as much as the spring gives,
  * and anywhere on that stretch it has; and leaning out, the rail may be what stops it. */

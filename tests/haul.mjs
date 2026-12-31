@@ -48,9 +48,14 @@ try {
     const k = window.kit, { t, P, segs, at, frame, drop, who, look, deck, rail, light, take } = window.haul, out = {};
     /** Spreads until nothing changes: who has it after each, the most hands on it at a time, how far the far end came, the frames till the change. */
     const pulls = (n, px = 150) => { const row = []; for (let i = 0; i < n; i++) { const was = who(), y = at(0).y; let seen = was, changed = 0, none = 0, both = 0, f = 0;
-      const see = () => { f++; const now = who(); if (now !== seen) { seen = now; if (!changed) changed = f; row.changes = (row.changes || 0) + 1; } if (!now) none++; if (t.holdList().length > 1) both++; };
+      const see = () => { f++; wall(); joints(); const now = who(); if (now !== seen) { seen = now; if (!changed) changed = f; row.changes = (row.changes || 0) + 1; } if (!now) none++; if (t.holdList().length > 1) both++; };
       k.pinch(px, 400, false, see); k.run(1170, see); row.push({ to: who(), up: +(at(0).y - y).toFixed(2), changed, none }); } return row; };
-    const watched = (f) => { k.watch(); const r = f(), w = k.report(); return { row: r, changes: r.changes, arm: +w.arm.toFixed(2), armAt: w.armAt, elbow: +w.elbow.toFixed(2), elbowAt: w.elbowAt, bad: w.bad }; };
+    /** How wide its joints come apart, m. */
+    let open = 0; const joints = () => { const end = (g, y) => new k.V(0, y, 0).applyQuaternion(g.quaternion).add(g.position); for (let i = 1; i < segs.length; i++) open = Math.max(open, end(segs[i - 1].group, -0.3).distanceTo(end(segs[i].group, 0.3))); };
+    /** Frames in which it goes through the side of the boat at the starboard rail (x 3.88, z 1), and not over it; lower down the hull falls away inwards. */
+    let through = 0; const wall = () => { let was = null; for (let i = 0; i < segs.length; i++) for (const y of [0.3, -0.3]) { const p = new k.V(0, y, 0).applyQuaternion(segs[i].group.quaternion).add(segs[i].group.position);
+      if (was && (was.x - 3.88) * (p.x - 3.88) < 0) { const u = (3.88 - was.x) / (p.x - was.x); const y1 = was.y + (p.y - was.y) * u; if (y1 > 1.95 && y1 < 2.6) { through++; return; } } was = p; } };
+    const watched = (f) => { through = 0; open = 0; k.watch(); const r = f(), w = k.report(); return { row: r, through, open: +open.toFixed(3), changes: r.changes, arm: +w.arm.toFixed(2), armAt: w.armAt, elbow: +w.elbow.toFixed(2), elbowAt: w.elbowAt, bad: w.bad }; };
     if (part === 'deck') {
     deck(); out.deck = watched(() => pulls(4));
     deck(); out.long = watched(() => pulls(1, 340));   // one long spread is one pull
@@ -90,7 +95,7 @@ try {
   });
   console.log({ pc });
 
-  const ok = (r, what, n) => { assert.equal(r.row.filter((p) => p.changed).length, n, what + ': hands change at each full pull'); assert.ok(!r.bad, r.bad); assert.ok(r.arm < 0.35, `${what}: an arm is bent wrong for ${r.arm} s, ${r.armAt}`); assert.ok(r.elbow < 0.3, `${what}: an elbow leaps ${r.elbow} m, ${r.elbowAt}`); };
+  const ok = (r, what, n) => { assert.ok(r.open < 0.1, `${what}: a joint comes ${r.open} m apart`); assert.equal(r.row.filter((p) => p.changed).length, n, what + ': hands change at each full pull'); assert.ok(!r.bad, r.bad); assert.ok(r.arm < 0.35, `${what}: an arm is bent wrong for ${r.arm} s, ${r.armAt}`); assert.ok(r.elbow < 0.2, `${what}: an elbow leaps ${r.elbow} m, ${r.elbowAt}`); };
   ok(out.deck, 'deck', 4); assert.deepEqual(out.deck.row.map((p) => p.to), ['5L', '4R', '3L', '2R'], 'hand over hand');
   assert.ok(out.deck.row.every((p) => !p.none), 'never out of both hands');
   assert.equal(out.long.row[0].to, out.deck.row[0].to, 'a long spread is one pull');
@@ -101,7 +106,7 @@ try {
   assert.deepEqual([out.behind[1], out.ahead[1]], ['5L', '5L'], 'the other hand comes along from wherever it was');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, 4); assert.deepEqual(r.row.map((p) => p.to), ['3L', '2R', '1L', '0R', '0R'], how + ': to the end, which stays in the hand');
-    assert.ok(r.row.slice(1, 4).reduce((a, p) => a + p.up, 0) > 1.4 && r.row.every((p) => !p.none), how + ': it comes up');
+    assert.ok(r.row.reduce((a, p) => a + p.up, 0) > 2 && r.row.every((p) => !p.none), how + ': it comes up'); assert.ok(r.through < 3, `${how}: through the side of the boat in ${r.through} frames`);
   }
   for (const [load, r] of Object.entries(out.one)) assert.ok(r.wrench && r.row[4].to === '-1L 0R' && r.row.slice(1, 4).reduce((a, p) => a + p.up, 0) > 1.2, `one hand, ${load} kg`);
   assert.ok(out.sat === 'seated' && out.stillSat === 'seated', 'sits'); ok(out.seated, 'seated', 2);
