@@ -12,6 +12,18 @@ Ideas already agreed in part. Nothing here is in the game, and nothing is built 
 - **Time of day:** eating will move the day on (2026-12-30). Until then the sun stays where it is, and coffee and tea are there at any hour.
 - **NPC:** paused: [npc.md](npc.md).
 
+## What still knows too much (after the refactor passes, 2026-12-31)
+
+No fault in the game. Each is worth undoing only when something new needs it.
+
+- `src/interaction/heldUp.js` does two jobs: held before the eyes, and at the mouth. When something else is held to the mouth.
+- The loose lid is the kettle's alone (`src/physics/kettleLid.js`). When a pot gets one.
+- One stove, with one ring and one glow, and the sink is the only drain.
+- `src/interaction/pocket.js` and `src/interaction/grab.js` need each other. The riskiest to touch for how it feels on the phone.
+- 34 files still import each other in a circle, 75 before (v0.54.12).
+- A new vessel, or a new thing to light, is data; a new tool still needs a step of its own ([special-interactions.md](special-interactions.md)).
+- Left so on purpose: the order of the physics steps is written out by hand in `src/physics/world.js`.
+
 ## Wet cloth (design only, agreed 2026-12-24)
 
 - For any prop marked as cloth; the pillow is the only one so far.
