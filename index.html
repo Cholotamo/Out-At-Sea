@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.4</div>
+      <div class="version" id="version">v0.55.5</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5613,11 +5613,11 @@ three/build/three.module.js:
   var HELD_LEAN = 1.05;
   var DIP = { heard: 0.35, plop: 0.3 };
   var CATCH_UP = 0.6;
-  var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
+  var KNOCK = { least: 1.8, slop: 0.13, most: 0.6, powder: 3 };
   var SWING = { w: 8.5, most: 1.5, step: [0.08, 0.2] };
   var STREAM = { rings: 16, leaves: 0.5, gapS: 0.05, keepS: 1.2 };
   var STREAM_REACH = 3;
-  var DRINK = { before: 0.06, from: 0.12, by: 1.3, most: 1.6, feet: [-1.25, -0.8], near: 0.05, flow: [0.02, 0.075], well: 0.4 };
+  var DRINK = { before: 0.06, from: 0.12, by: 1.3, most: 1.6, feet: [-1.25, -0.8], near: 0.05, flow: [0.02, 0.075], well: 0.4, last: { lean: 0.9, litres: 0.15 } };
   var KETTLE_POUR = {
     flow: 0.16,
     // l/s: a mug in 2.5 s
@@ -17100,6 +17100,7 @@ three/build/three.module.js:
     v.sips = atMouth(v, hold, slant);
     if (v.sips) {
       v.slop = 0;
+      if (slant > Math.sin(DRINK.last.lean) && v.litres <= DRINK.last.litres) keeps = 0;
       flow = sipFlow(v, keeps);
       if (slant < 0.03 || !toLips(lowestOfRim(v, up))) keeps = s.litres;
     } else if (hold && !v.turned && up.y > Math.cos(HELD_LEAN)) {
@@ -17163,7 +17164,7 @@ three/build/three.module.js:
     if (v && !v.shut) v.powder[kind] += scoops2;
   }
   function brew(v) {
-    if (!v.litres && !v.shut && scoopsIn(v) && upOf(v).y < 0.2) {
+    if (!v.litres && !v.shut && scoopsIn(v) && (upOf(v).y < 0.2 || v.knock > KNOCK.powder)) {
       var under2 = streamFrom(upOf(v).multiplyScalar(v.shape.rim).add(v.prop.body.translation()), v);
       POWDERS.forEach(function(k) {
         addPowder(under2.vessel, k, v.powder[k]);

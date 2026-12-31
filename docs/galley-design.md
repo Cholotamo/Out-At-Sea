@@ -81,7 +81,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   lower. It takes colour, warmth and powder along. Left under, both even out: [floating.md](floating.md). In water that does not reach its lip it stays empty, as it does upside down.
 - **The bucket** holds five kettles, less than its size would, so that one kettle covers its bottom. Full it hangs lower and swings less. With water in
   it, it is always taken by its handle: hung from its rim it would tip out.
-- With water in it, the mug does not go in the pocket. The sea fills them, but they come back empty.
+- With water or powder in it, the mug does not go in the pocket. Dry powder falls out turned over, or on a hard landing even if it lands upright; set down or dropped a little way it stays. The sea fills them, but they come back empty.
 - **Kettle over the mug** (from v0.45.0): held near it, the kettle is drawn to the mug's side, on the side of the hand that has it, turns its spout to it, tips
   and fills it in about 2.5 s. The mug stands on something or is in the other hand. Full, the kettle rights itself and waits there until the hand moves off;
   let go at once, it went through the mug to where the hand pointed. It does not pour again until a quarter of the mug is gone. By itself the spout pours nowhere else.
@@ -103,7 +103,7 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
   It runs over with the water when a tap is left on, out of the kettle too: keeping it in was tried in v0.55.1 and undone (2026-12-31).
 - **A mug warms on the stove's ring** like the kettle, about 20 s from cold: gone cold it steams again, and powder afloat dissolves. It never whistles.
 - **Drinking** (from v0.50.0) is no animation of its own. Pulled right in, the mug comes to the mouth and stays level there, handle to the hand's side, so that you see into it.
-  Looking up leans it, and what runs over its lip is drunk: a little up is a sip, further up more, all the way back empties it. Looking level again stops it.
+  Looking up leans it, and what runs over its lip is drunk: a little up is a sip, further up more, well back empties it, without a last mouthful left behind unseen (it kept the mug out of the pocket). Looking level again stops it.
   Glancing up a little, walking, or looking up with the mug held out drinks nothing. Looking down at the feet, or with a compass or book up in the other hand, it comes away from the mouth.
 - At the mouth the mug never spills: it waits until its lip is at yours, however quickly you look or turn. Let go of, it does.
 - Plain water can be drunk too, and hot drinks do no harm.

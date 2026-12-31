@@ -5,7 +5,8 @@
  * Drinking: the mug pulled right in and the look turned up, faster the further up; nothing level, held out, or walking; none spilled.
  * The sound: one for each scoop, once it is falling, the same dry or wet; none while the tin only waits there.
  * Edge cases (docs/stress-cases.md, S26 on): a tin pulled across the mug or set down beside it; kettle and tin leave the mug at the mouth alone; the lid shuts
- * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water; quick looks and turns
+ * softly; powder stays out of the pocket, falls from mug to bucket, and runs over with the water; a hard landing throws powder out,
+ * a short drop does not; with the head well back no last mouthful stays; quick looks and turns
  * spill nothing at the mouth; a mug warms on the stove's ring; what is drunk counts by the amount.
  */
 import assert from 'node:assert/strict';
@@ -130,6 +131,11 @@ try {
     // The powder.
     reset(); out.pockets = [M.prop.pocketable]; M.powder.coffee = 1; step(1); out.pockets.push(M.prop.pocketable);
     { const c = B.prop.body.translation(); place(M.prop, c.x, c.y + 0.5, c.z); M.prop.body.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true); step(2); out.moved = [M.powder.coffee, B.powder.coffee]; }
+    // Dropped so far, m, onto the open floor and landing upright: a throw's fall clears it, a short one does not.
+    out.fell = [0.12, 1.2].map((m) => {
+      reset(); place(M.prop, ...t.sceneState.boatRoot.localToWorld(new V(0.2, 1.33 + 0.05 + m, 1.7)).toArray()); M.powder.coffee = 1; step(120);
+      return { left: M.powder.coffee, up: new V(0, 1, 0).applyQuaternion(M.prop.group.quaternion).y, pocketable: M.prop.pocketable };
+    });
     reset(); t.setLitres(M, 0.4); M.powder.tea = 1; M.brim = 0.1; step(1); out.over = M.powder.tea; reset();
     return out;
   });
@@ -138,6 +144,7 @@ try {
   assert.ok(e.lid[0] < 0.5 && e.lid[1] < 0.05, `the lid shuts softly ${JSON.stringify(e.lid)}`);
   assert.deepEqual(e.pockets, [true, false], 'no powder in the pocket');
   assert.ok(e.moved[0] === 0 && e.moved[1] === 1 && near(e.over, 0.8, 0.01), `powder goes where it falls ${JSON.stringify([e.moved, e.over])}`);
+  assert.ok(e.fell.every((f) => f.up > 0.9) && e.fell[0].left === 1 && !e.fell[0].pocketable && e.fell[1].left === 0 && e.fell[1].pocketable, `a hard landing empties a mug of powder ${JSON.stringify(e.fell)}`);
   console.log('[PASS] A tin passes by the mug, leaves it alone at the mouth, and no powder is lost on the way');
 
   // 5c. Edge cases of drinking, and warming it up.
@@ -147,6 +154,8 @@ try {
     const up = (litres) => { drop(); t.puddles.forEach((p) => { p.wet = 0; }); Object.assign(D, { litres: 0, brewed: 0, finished: 0 }); stand(0.2, 3.2, 0, 0); const h = hand(M.prop, 0.5, 1); t.setLitres(M, litres); M.strength = 1; M.color = [0.1, 0.05, 0.02]; t.setHeldDepthTarget(0.2, h); step(90); return h; };
     out.quick = [0.08, 0.25, 1.3].map((by) => { up(0.4); let most = 0; for (let i = 0; i < 3; i++) { look(1.3, by); step(20); most = Math.max(most, wet()); look(-0.3, by); step(20); most = Math.max(most, wet()); } return [most, M.litres + D.litres]; });
     up(0.4); look(0.75, 0.03); step(60, () => { P.yaw += 0.12; }); out.turning = [wet(), M.litres + D.litres];
+    // The head well back, but not all the way: nothing stays behind, and it goes in the pocket.
+    out.wellBack = [0.8, 0.9, 1].map((to) => { up(0.4); look(to, 0.03); step(900); return [M.litres, M.prop.pocketable]; }); look(0, 0.03);
     // Half of one, the rest poured away, and half of the next.
     up(0.4); look(1, 0.03); for (let i = 0; M.litres > 0.2 && i < 900; i++) step(1); look(0, 0.03); const half = D.finished; t.setLitres(M, 0); t.setLitres(M, 0.4 - D.brewed); M.strength = 1; look(1.3, 0.03); for (let i = 0; M.litres && i < 900; i++) step(1);
     out.halves = [half, D.finished, D.brewed]; look(0, 0.03); drop();
@@ -157,6 +166,7 @@ try {
     while (M.heat < 0.99 && n < 1800) { s.glow = 1; step(1); n++; } out.warm = { s: n / 60, heat: M.heat, powder: M.powder.coffee, strength: M.strength }; s.glow = was; s.lit = false; t.respawnProp(M.prop); t.respawnProp(t.kettle.prop); return out;
   });
   assert.ok([...c.quick, c.turning].every(([w, all]) => w === 0 && near(all, 0.4, 1e-6)), `quick looks and turns spill nothing ${JSON.stringify(c)}`);
+  assert.ok(c.wellBack[0][0] > 0.1 && c.wellBack.slice(1).every(([l, p]) => l === 0 && p), `no last mouthful stays ${JSON.stringify(c.wellBack)}`);
   assert.ok(c.halves[0] === 0 && c.halves[1] === 1, `counted by the amount ${JSON.stringify(c.halves)}`);
   assert.ok(c.stove.on && c.stove.up > 0.99 && c.warm.s < 28 && c.warm.powder < 0.1 && c.warm.strength > 1, `a mug warms on the ring ${JSON.stringify([c.stove, c.warm])}`);
   console.log('[PASS] Quick looks spill nothing, halves count, and cold coffee warms on the ring');

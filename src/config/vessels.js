@@ -29,8 +29,9 @@ export var HELD_LEAN = 1.05;
 export var DIP = { heard: 0.35, plop: 0.3, mixes: 0.6 };
 /** It catches only while its up points this much up. */
 export var CATCH_UP = 0.6;
-/** Out of the hand, a knock that changes its speed by this at once, m/s, throws out `slop` of its water for each m/s, `most` at most. */
-export var KNOCK = { least: 1.8, slop: 0.13, most: 0.6 };
+/** Out of the hand, a knock that changes its speed by this at once, m/s, throws out `slop` of its water for each m/s, `most` at most.
+    One of `powder` m/s throws out all its dry powder, however it lands: a throw does, setting it down or a short drop does not. */
+export var KNOCK = { least: 1.8, slop: 0.13, most: 0.6, powder: 3 };
 /** The water in it swings like a pendulum: rad/s, and how soon it settles (1/s); no further than `most` (1 is 45 degrees).
     `step`: how hard a footfall jolts it in the hand, to one side and then the other. */
 export var SWING = { w: 8.5, damp: 1.6, most: 1.5, step: [0.08, 0.2] };
@@ -42,9 +43,9 @@ export var STREAM_REACH = 3;
 /**
  * Drinking (`interaction/heldUp.js`, `physics/vessels.js`): held up to the mouth, the mug leans with the look. `down`, `ahead`: the mouth from the
  * eyes, m, along the head; `before`: m in front of it while level, so that you see into it; `from`: rad of looking up that do nothing; `by`: rad it leans for each beyond that, `most` in all; `feet`: looking down between these it comes away; `near`: m from the mouth
- * that water still reaches it; `flow`: l/s, barely running over and well over; `well`: that is so much of a full mug too much for how it leans.
+ * that water still reaches it; `flow`: l/s, barely running over and well over; `well`: that is so much of a full mug too much for how it leans; `last`: leaning so far, rad, what is left goes down whole once it is no more than so many l.
  */
-export var DRINK = { down: 0.08, ahead: 0.065, before: 0.06, from: 0.12, by: 1.3, most: 1.6, feet: [-1.25, -0.8], near: 0.05, flow: [0.02, 0.075], well: 0.4 };
+export var DRINK = { down: 0.08, ahead: 0.065, before: 0.06, from: 0.12, by: 1.3, most: 1.6, feet: [-1.25, -0.8], near: 0.05, flow: [0.02, 0.075], well: 0.4, last: { lean: 0.9, litres: 0.15 } };
 
 /** The kettle over the mug (`physics/kettlePour.js`). How near the hand must be: `DRAW`, config/drawing.js, over `near`. */
 export var KETTLE_POUR = {

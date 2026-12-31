@@ -12,7 +12,7 @@ import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { listen, tell } from "../state/events.js";
 import { POWDERS } from "../config/tins.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { CATCH_UP, DIP, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
+import { CATCH_UP, DIP, DRINK, HELD_LEAN, KNOCK, LEAST, STREAM_REACH } from "../config/vessels.js";
 import { BREW, COOL_S, LIQUIDS, MUGFUL } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { heldUpBy } from "../interaction/heldUp.js";
@@ -154,6 +154,7 @@ function spill(v) {
   v.sips = atMouth(v, hold, slant);
   if (v.sips) {
     v.slop = 0;
+    if (slant > Math.sin(DRINK.last.lean) && v.litres <= DRINK.last.litres) keeps = 0;   // no mouthful stays behind unseen
     flow = sipFlow(v, keeps);
     // The head is ahead of it, or it is held aside: it waits for the lips.
     if (slant < 0.03 || !toLips(lowestOfRim(v, up))) keeps = s.litres;
@@ -204,9 +205,9 @@ function spill(v) {
 }
 /** So many scoops fall into `v`; into nothing, they are lost. */
 export function addPowder(v, kind, scoops) { if (v && !v.shut) v.powder[kind] += scoops; }
-/** Powder in hot water becomes coffee or tea; in cold it stays as it is, and dry it falls out of what is turned over. */
+/** Powder in hot water becomes coffee or tea; in cold it stays as it is, and dry it falls out of what is turned over or lands hard. */
 function brew(v) {
-  if (!v.litres && !v.shut && scoopsIn(v) && upOf(v).y < 0.2) {
+  if (!v.litres && !v.shut && scoopsIn(v) && (upOf(v).y < 0.2 || v.knock > KNOCK.powder)) {
     var under = streamFrom(upOf(v).multiplyScalar(v.shape.rim).add(v.prop.body.translation()), v);
     POWDERS.forEach(function (k) { addPowder(under.vessel, k, v.powder[k]); v.powder[k] = 0; });
   }
