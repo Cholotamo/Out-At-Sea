@@ -43,11 +43,11 @@ export var KETTLE_SPAWN = {
   x: STOVE_AT.x + 0.075, y: STOVE_AT.y + STOVE_TOP + KETTLE.h / 2, z: STOVE_AT.z + 0.125, yaw: 0.25
 };
 /**
- * The lid comes off, out of the hand, when the kettle's up points less than `tilt` up, or when a knock
+ * The lid comes off in the hand only once the player has turned the kettle `turned` rad over, its hole pointing down; out of the hand when the kettle's up points less than `tilt` up, or when a knock
  * would throw water out of an open vessel (`KNOCK`, config/vessels.js). It hops off at `up` and `out` m/s,
  * and flies back in `back` s when the kettle is picked up.
  */
-export var LID_OFF = { tilt: 0.5, up: 0.7, out: 0.8, back: 0.22 };
+export var LID_OFF = { turned: 1.6, tilt: 0.5, up: 0.7, out: 0.8, back: 0.22 };
 export var LID_PROP = { r: 0.067, h: 0.012, mass: 0.18 };
 export var LID = { open: 1.75, s: 0.13, rattle: 0.09, gap: [0.16, 0.5] };   // the last: s between two rattles that are heard
 

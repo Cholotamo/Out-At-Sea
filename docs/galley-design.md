@@ -52,8 +52,12 @@ The rest is agreed only in outline. The room: [cabin-design.md](cabin-design.md)
 - Boils in about 60 s full and 20 s with one mug, on high: a faint hiss, wisps, then strong steam and a rattling lid. Hot for a few minutes off the
   fire. Never boils dry. The flames spread out round its foot, or they would be hidden under it.
 - **The lid comes off** (2026-12-30) when the kettle, out of the hand, is knocked or tilted past about 60 degrees: a loose thing, to be picked up
-  like any other, not pocketable. In the hand it stays on. Picking up the kettle brings the lid back onto it by itself, from anywhere.
-- **It spills over the open rim**, never out of the spout. Water running out of the spout whenever it lay on its side was turned down.
+  like any other, not pocketable. Picking up the kettle brings the lid back onto it by itself, from anywhere.
+- **Turned by hand** (agreed 2026-12-31) in the rotate mode, like anything else, it follows the finger and stays as it is left. From about 15 degrees it pours out of the spout
+  onto whatever is there: a trickle at first, more the further it leans, a full kettle sooner than one nearly empty. Upright, neither walking nor a swell spills any.
+- **In the hand the lid falls off only when the kettle is turned right over**, past 90 degrees, on purpose. Tilted less, away from the spout, nothing comes out. It stays off until the
+  kettle is picked up anew, and without it the water runs over the rim too. Turned down: the lid swinging open on its hinge as it tilts, and coming back as soon as the kettle is upright.
+- **Out of the hand it spills over the open rim**, never out of the spout. Water running out of the spout whenever it lay on its side was turned down.
 - **It whistles:** rising over a few seconds once it boils, for as long as it is left, dying away off the fire. Heard on deck, muffled. Without its lid it
   only steams. The cap on its spout flips open to pour (version 3).
 
@@ -80,16 +84,19 @@ Agreed 2026-12-30. Kettle, mug and bucket hold water, and it passes from one to 
 - With water in it, the mug does not go in the pocket. The sea fills them, but they come back empty.
 - **Kettle over the mug** (from v0.45.0): held near it, the kettle is drawn to the mug's side, on the side of the hand that has it, turns its spout to it, tips
   and fills it in about 2.5 s. The mug stands on something or is in the other hand. Full, the kettle rights itself and waits there until the hand moves off;
-  let go at once, it went through the mug to where the hand pointed. It does not pour again until a quarter of the mug is gone. The spout pours nowhere else.
+  let go at once, it went through the mug to where the hand pointed. It does not pour again until a quarter of the mug is gone. By itself the spout pours nowhere else.
+  Once the player has tilted it by more than 15 degrees the mug lets it be, until it is upright again.
 - **Heard** (from v0.46.0): the bucket's water slops as it is carried, knocked or set down, not as it stands in a swell; spilled water splashes when it lands, not when
   it leaves. Only the bucket sloshes. The tap was too loud at a gain of 0.3 and is at half that.
-- Turned down: drawing the kettle to the bucket, and pouring from the spout by turning the kettle by hand.
+- Turned down: drawing the kettle to the bucket.
 
 ## Coffee and tea
 
-- Straight in the mug, powder and hot water in either order. It darkens over a few seconds: coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
-- **The tins** (from v0.49.0): held near the mug, on the counter or in the other hand, the tin is drawn to it, opens, and tips in **one scoop**. It rights itself, waits there like the
-  kettle does, and gives another only once the hand has moved well off and come back. It is drawn more weakly than other tools, so that it passes by and comes away easily; only while it tips does it hold on.
+- In the mug or in the kettle (from 2026-12-31), powder and hot water in either order. It darkens over a few seconds: coffee nearly black, tea amber. Cold water makes nothing. Neither tin runs out.
+- **In the kettle** a scoop is no more than in the mug: a full one needs about four. The lid lifts by itself for a tin, away from it, as under the tap. Of mug and kettle the nearer gets it.
+- **The tins** (from v0.49.0): held near the mug or the kettle, on the counter or in the other hand, the tin is drawn to it, opens, and tips in **one scoop**. It rights itself, waits there like the
+  kettle does, and gives another only once the hand has moved well off and come back. It is drawn somewhat less far out than other tools (as far as those was too strong, half as far too weak); more weakly still until it has once been clear of
+  the mug since it was picked up, and after its scoop, so that it passes by and comes away easily. While it tips it holds on.
   The mug at the mouth is left alone, by the kettle too. Two scoops make a stronger, darker drink. Turned down: pouring for as long as it is held
   there, and refusing a second scoop.
 - **Hot enough is seen:** a mug steams just as long as powder still turns to coffee or tea in it. Powder in cold water waits, also poured back into the kettle and boiled there.

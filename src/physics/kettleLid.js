@@ -1,6 +1,6 @@
 /**
  * @module physics/kettleLid
- * The kettle's lid. Out of the hand, a knock or a tilt sends it off, and then it is a loose thing like any other; it is among
+ * The kettle's lid. Out of the hand, a knock or a tilt sends it off; in the hand, only the player turning the kettle right over. Then it is a loose thing like any other; it is among
  * `worldState.props` only while it is off. Picking the kettle up brings it back from wherever it is, and so does either of them
  * going overboard. On the kettle it is drawn as `lidPart`. Settings: `LID_OFF` in `config/water.js`.
  */
@@ -16,6 +16,7 @@ import { boatState } from "../state/boat.js";
 import { worldState } from "../state/world.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { boatWorldToLocalPoint } from "./boatPhysics.js";
+import { turnedOver } from "./kettlePour.js";
 import { setMotion, setPose } from "./floppy.js";
 import { snapshotProp } from "./world.js";
 
@@ -64,8 +65,11 @@ export function stepLid(kettle, hold, up) {
     kettle.lidBack = Math.max(0, kettle.lidBack - PHYS_DT / LID_OFF.back);
     if (!kettle.lidBack) tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(kettle.prop.body.translation()) });
   }
-  if (hold && kettle.lidOff) putOn(kettle, true);
-  if (!hold && !kettle.lidOff && (kettle.knock || up.y < LID_OFF.tilt)) comesOff(kettle, up);
+  // Each time it is picked up, and not again while it stays in the hand.
+  if (hold && hold !== kettle.heldBy && kettle.lidOff) putOn(kettle, true);
+  kettle.heldBy = hold;
+  var off = hold ? up.y < 0 && turnedOver(hold) > LID_OFF.turned : kettle.knock || up.y < LID_OFF.tilt;
+  if (off && !kettle.lidOff) comesOff(kettle, up);
   kettle.shut = !kettle.lidOff && kettle.lid < 0.5;
 }
 

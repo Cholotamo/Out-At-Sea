@@ -113,6 +113,7 @@ export function updateStreams() {
     var d = drawn.get(row);
     if (!d) drawn.set(row, d = build(row.r));
     if (row.of) dyeRunning(d.thread.material, row.of);
+    d.r = row.r;
     show(d, row.on && (!row.prop || row.prop.group.visible), row.at(), row.fall, !row.to);
   });
 }

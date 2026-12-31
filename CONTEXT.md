@@ -76,7 +76,7 @@ Coffee or tea as it comes out of its tin, before hot water has made a drink of i
 _Avoid_: Grounds, leaves, instant
 
 **Scoop**:
-What a tin tips into the mug at a time.
+What a tin tips into the mug or the kettle at a time, enough for one mug.
 _Avoid_: Spoon, dose
 
 **Drawer unit**:

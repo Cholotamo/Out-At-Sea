@@ -3,26 +3,43 @@
  * The kettle over the mug. In a hand and near it, with water in the one and room in the other, the kettle alone is drawn to the mug
  * from above, turns to it, tips its spout over it (`prop.tip`) and fills it; full, it rights itself and waits beside it until the hand moves
  * off. What leaves the spout falls like any stream (`vessels.js`), so if the mug is gone it lands where the mug stood.
- * Nothing else makes the spout pour. Settings: `KETTLE_POUR` in `config/vessels.js`.
+ * Turned by the player in the rotate mode it pours by itself nowhere: the spout runs, onto whatever is there, by how far the water stands above its lip, and
+ * the mug no longer draws it. Settings: `KETTLE_POUR` and `KETTLE_TILT` in `config/vessels.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { holdForProp, pocketHas } from "../interaction/holds.js";
 import { easeTo } from "../lib/maths.js";
 import { besideVessel, fromAbove, leantOver, nearestTaker, standsReady, toBeHad } from "./overVessel.js";
-import { rimOf } from "./hollow.js";
-import { fullness } from "./liquids.js";
+import { rimOf, upOf } from "./hollow.js";
+import { fullness, levelIn } from "./liquids.js";
 import { quatOf } from "../lib/pose.js";
 import { DRAW } from "../config/drawing.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { KETTLE_POUR } from "../config/vessels.js";
+import { KETTLE_POUR, KETTLE_TILT, VESSELS } from "../config/vessels.js";
 import { KETTLE } from "../config/water.js";
 import { worldState } from "../state/world.js";
 import { drawAt, drawTo, handOff, holdOver } from "./drawing.js";
 import { streamFrom } from "./streams.js";
 import { orAll, pourInto, takeOut } from "./vessels.js";
 
-var P = KETTLE_POUR;
+var P = KETTLE_POUR, T = KETTLE_TILT;
+
+/** How far over the player has turned what a hand has, rad: not how it swings, nor how it tips by itself. */
+export function turnedOver(hold) { return Math.acos(Math.max(-1, Math.min(1, new THREE.Vector3(0, 1, 0).applyQuaternion(hold.gripClutchQuat).y))); }
+
+/** How high the water stands above the lip of the spout as the kettle leans, m; without end once that points straight down. */
+function headAt(kettle) {
+  var turn = quatOf(kettle.prop.body), x = new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y, up = upOf(kettle).y;
+  if (up <= 0.01) return x < 0 ? Infinity : 0;
+  return levelIn(kettle) - (KETTLE.spout.y + KETTLE.spout.x * x / up);
+}
+/** Turned by hand: what runs out of the spout in one substep, l. It keeps what lies below the lip. */
+function runsOut(kettle) {
+  var head = headAt(kettle), s = VESSELS.kettle;
+  if (head <= (kettle.pour.on ? 0 : 0.002)) return 0;
+  return Math.min(kettle.litres, head / (s.full - s.floor) * s.litres, P.flow * PHYS_DT * Math.max(T.least, Math.min(1, head / T.head)));
+}
 
 /** Its spout over the middle of the mug: where the kettle's middle goes as far as it has tipped, and how it is turned when it has. */
 function pose(kettle, mug, hold) {
@@ -49,10 +66,11 @@ function pose(kettle, mug, hold) {
 /** Once per substep, after the hands' forces. */
 export function stepKettlePour() {
   var kettle = worldState.kettle, pour = kettle.pour;
-  var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
-  if (!pour.beside && !pour.on) pour.over = nearestTaker(prop);
+  var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), turned = hold ? turnedOver(hold) : 0, to = null, pull = 0, dist = Infinity;
+  kettle.turned = turned > (kettle.turned ? T.until : T.from);
+  if (!pour.beside && !pour.on) pour.over = nearestTaker(prop, "takesPour");
   var mug = pour.over;
-  if (hold && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
+  if (hold && !kettle.turned && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
     to = pose(kettle, mug, hold);
     var mugHold = holdForProp(mug.prop);
     pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * toBeHad(mugHold);
@@ -75,14 +93,20 @@ export function stepKettlePour() {
   pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS, PHYS_DT);
   tip.amount = easeTo(tip.amount, turning || pour.lean > 0.1 ? 1 : 0, P.tipS, PHYS_DT);
   if (!hold) tip.amount = pour.lean = 0;
+  // Hung from its handle it would stand up again: the wrist has it for as long as it is being turned, or is.
+  pour.steady = hold ? easeTo(pour.steady, hold.rotating || turned > 0.05 ? 1 : 0, T.steady, PHYS_DT) : 0;
+  if (pour.steady > 0.01) holdOver(prop, hold, pour.steady * (1 - pull * tip.amount));
 
   var turn = quatOf(prop.body), dip = -new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y;
   var mouth = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(turn).add(prop.body.translation());
-  // It starts only over the mug, and stops only as the spout comes up.
-  pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
-  if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
+  var litres = P.flow * PHYS_DT;
+  if (kettle.turned) pour.on = (litres = runsOut(kettle)) > 0;
+  // By itself it starts only over the mug, and stops only as the spout comes up.
+  else pour.on = !!hold && kettle.litres > 0 && dip > P.dip && (pour.on || pour.tipping && streamFrom(mouth, kettle).vessel === mug);
+  if (pour.on && !kettle.turned && !pour.tipping && fullness(mug) >= 1) pour.on = false;
   if (!pour.on) return;
-  var out = orAll(kettle, Math.min(P.flow * PHYS_DT, kettle.litres)), into = pourInto(mouth, out, takeOut(kettle, out), kettle);
+  pour.r = P.stream * Math.sqrt(litres / (P.flow * PHYS_DT));
+  var out = orAll(kettle, Math.min(litres, kettle.litres)), into = pourInto(mouth, out, takeOut(kettle, out), kettle);
   pour.fall = into.fall;
   pour.to = into.vessel;
 }

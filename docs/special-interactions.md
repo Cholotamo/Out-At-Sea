@@ -69,7 +69,7 @@ does, what releases it. Then pick the kind:
 
 | | Joining | Held tool |
 | --- | --- | --- |
-| Built so far | Chair and door, lantern and hook | Lighter and fuse, oil bottle and filler, kettle and mug, tins and mug |
+| Built so far | Chair and door, lantern and hook | Lighter and fuse, oil bottle and filler, kettle and mug, tins and mug or kettle |
 | After letting go | Stays joined | Over |
 | The other thing | A hinged fixture or a fixed hook on the boat | A loose object, anywhere, even in the other hand |
 | What it does | Holds, by contact, friction or a joint | Acts while held there: lights, pours |
@@ -80,7 +80,7 @@ does, what releases it. Then pick the kind:
 runs it. An entry binds a loose prop with compound colliders either to a hinged
 `fixture`, like the chair and the door, or to a fixed `hook` on the boat.
 
-**Held tool:** something new to light is a row (`addWick()`, `src/physics/lighter.js`), something new to scoop or pour into a `takesScoops` in
+**Held tool:** something new to light is a row (`addWick()`, `src/physics/lighter.js`), something new to scoop or pour into a `takesScoops` or `takesPour` in
 `src/config/vessels.js`. A new tool has its own step (`src/physics/lighter.js`, `src/physics/pour.js`) and settings, and works in the same order: find the place and pose on
 the target, ask how much of the tool the target has (`handOff()`, `drawAt()`), draw it there
 (`drawTo()`), turn it by `prop.tip`, and act only once it is settled in place. Keep to one
@@ -133,9 +133,10 @@ fixed, visible place on the target: pouring anywhere round the lantern felt wron
   water beside its handle tilts it and the pour breaks off and starts again.
 - Unlike the oil bottle it is not let go when full: see [galley-design.md](galley-design.md).
 
-## The coffee and tea tins and the mug
+## The coffee and tea tins, the mug and the kettle
 
 - Held tools: `src/physics/scoop.js`; what it shares with the kettle, which mug it goes to and the geometry, is `src/physics/overVessel.js`. They work like the kettle over the mug, but are held by the middle, so nothing need be taken out of the hand's pull.
+- The kettle's handle stands over its hole: a tin comes from whichever side of it is nearer, and rises above it before it leaves, or it would sweep the kettle off the stove.
 - Whatever vessel is under the tin's edge as the scoop falls gets the powder; if the mug has gone, it is lost.
 
 ## The lantern and its roof hook

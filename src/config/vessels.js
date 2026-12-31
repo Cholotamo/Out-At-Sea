@@ -11,12 +11,12 @@ import { KETTLE, MUGFUL } from "./water.js";
  *
  * `foot`: from its middle down to what it stands on, for one that can stand on the stove's ring and warms there; `boils`: it hisses and steams there, and is drawn to the ring; `whistles`: with its lid on; `steams`: wisps over what is hot in it; `wide`: radius of its hollow on average, and `weightAt`: how high its own weight hangs, both for floating; `floor`, `rim`: heights inside; `full`: of the water when full, some way under the rim, so that a swell spills nothing;
  * `r0`, `r1`: inner radius at floor and rim; `lip`: where a stream over the rim falls clear, standing straight; `outline`: in its place, the outside from the rim down, which water runs down until it curves in under it; `flow`: l/s over
- * the rim; `fills`: l/s in over it, well under water; `turns`: a wide one turns the water in and round it along, so that it rights itself slowly (in place of `spin`, config/floating.js); `handle`: with water in it, it is taken here wherever it is tapped; `steady`: a full one swings that much less in the hand; `sloshes`: its water is heard; `stream`: how thick, m; `takesScoops`: the tins and the kettle are drawn to it, the nearest if there are several; `shown`: the hand makes up for this share of the water's weight, the rest drags it down.
+ * the rim; `fills`: l/s in over it, well under water; `turns`: a wide one turns the water in and round it along, so that it rights itself slowly (in place of `spin`, config/floating.js); `handle`: with water in it, it is taken here wherever it is tapped; `steady`: a full one swings that much less in the hand; `sloshes`: its water is heard; `stream`: how thick, m; `takesScoops`: the tins are drawn to it, `takesPour`: the kettle is, each to the nearest; `arch`: its handle stands over its hole along x, so the tins come from either side of that, higher by `lift`, and tip in `aside` from the middle, m; `shown`: the hand makes up for this share of the water's weight, the rest drags it down.
  */
 export var VESSELS = {
   kettle: { litres: 1.6, foot: KETTLE.h / 2, wide: 0.088, weightAt: 0, floor: -0.05, rim: KETTLE.h / 2, full: 0.052, r0: KETTLE.neck - 0.003, r1: KETTLE.neck - 0.003,
-    outline: KETTLE.outline, flow: 1, fills: 0.5, stream: 0.011, shown: 0.5, boils: true, whistles: true },
-  mug: { litres: MUGFUL, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 0.007, shown: 0.8, takesScoops: true, steams: true },
+    outline: KETTLE.outline, flow: 1, fills: 0.5, stream: 0.011, shown: 0.5, boils: true, whistles: true, takesScoops: true, arch: { aside: 0.03, lift: 0.12 } },
+  mug: { litres: MUGFUL, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 0.007, shown: 0.8, takesScoops: true, takesPour: true, steams: true },
   bucket: { litres: 8, wide: 0.206, weightAt: -0.058, floor: -0.178, rim: 0.215, full: 0.14, r0: 0.18, r1: 0.232, lip: 0.285, flow: 4, fills: 12, turns: 35, stream: 0.026, shown: 0.65,
     handle: { x: 0, y: 0.455, z: 0 }, steady: 5, sloshes: true }
 };
@@ -64,3 +64,9 @@ export var KETTLE_POUR = {
   tipNear: 0.06, tipFar: 0.15, tipS: 0.25,     // as for the oil bottle
   refill: 0.75              // once full it does not pour again until less than this is left
 };
+/**
+ * The kettle tilted by the player's own hand (`physics/kettlePour.js`). `from`: rad it must be turned before anything runs out or the mug lets it be, and
+ * `until`: back to this before that ends; `head`: m of water above the lip of the spout that make the full stream, `least`: share of it at first;
+ * `steady`: s until the wrist has it, so that its weight no longer hangs it upright.
+ */
+export var KETTLE_TILT = { from: 0.26, until: 0.2, head: 0.05, least: 0.12, steady: 0.12 };

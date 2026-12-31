@@ -157,7 +157,7 @@ function spill(v) {
     flow = sipFlow(v, keeps);
     // The head is ahead of it, or it is held aside: it waits for the lips.
     if (slant < 0.03 || !toLips(lowestOfRim(v, up))) keeps = s.litres;
-  } else if (hold && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
+  } else if (hold && !v.turned && up.y > Math.cos(HELD_LEAN)) { keeps = s.litres; v.slop = 0; }
   if (v.shut) { keeps = s.litres; v.slop = 0; }
   // Under water it keeps what lies below the water round it.
   if (v.dipped) { keeps = Math.max(keeps, s.litres * v.under); v.slop = 0; }

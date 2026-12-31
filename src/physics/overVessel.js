@@ -9,12 +9,18 @@ import { pocketHas } from "../interaction/holds.js";
 import { heldUpBy } from "../interaction/heldUp.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
+import { quatOf } from "../lib/pose.js";
 import { upOf } from "./hollow.js";
 
 /** Level, from the vessel to the side it stands on: where it is, or, right above, the side of the hand, `handSide` m of it. */
 export function besideVessel(v, prop, hold, handSide) {
   var at = v.prop.body.translation(), from = prop.body.translation(), hand = handSide * hold.handSide;
   return new THREE.Vector3(from.x - at.x + Math.cos(player.yaw) * hand, 0, from.z - at.z - Math.sin(player.yaw) * hand).normalize();
+}
+/** The same for one with its handle over its hole (`arch`): to whichever side of the handle that is. */
+export function besideArch(v, prop, hold, handSide) {
+  var across = new THREE.Vector3(0, 0, 1).applyQuaternion(quatOf(v.prop.body)).setY(0).normalize();
+  return across.multiplyScalar(across.dot(besideVessel(v, prop, hold, handSide)) < 0 ? -1 : 1);
 }
 /** Turned with its x to the vessel, from that side, and that end `lean` rad down. */
 export function leantOver(side, lean) {
@@ -26,11 +32,11 @@ export function fromAbove(goal, prop, clear) {
   var from = prop.body.translation();
   return goal.clone().setY(goal.y + Math.min(clear, Math.hypot(from.x - goal.x, from.z - goal.z)));
 }
-/** Which vessel a tool in the hand is for: the nearest that `takesScoops`, or none. Whoever has begun with one keeps to it. */
-export function nearestTaker(prop) {
+/** Which vessel a tool in the hand is for: the nearest that `takes` it (`takesScoops`, `takesPour`), or none. Whoever has begun with one keeps to it. */
+export function nearestTaker(prop, takes) {
   var from = prop.body.translation(), least = Infinity;
   return worldState.vessels.reduce(function (best, v) {
-    if (!v.shape.takesScoops) return best;
+    if (v.prop === prop || !v.shape[takes]) return best;
     var p = v.prop.body.translation(), far = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
     if (far >= least) return best;
     least = far;

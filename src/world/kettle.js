@@ -36,7 +36,7 @@ export function buildKettle() {
     new THREE.Matrix4()]]), iron, 0, 0, 0);
   part(g, mergeGeos([[new THREE.CylinderGeometry(0.012, 0.012, 0.075, 7), new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, top, 0)]]), wood, 0, 0, 0);
 
-  // The lid, on its hinge at the back; it moves, so it has its own shadow (render/shadowCasters.js).
+  // The lid, on its hinge at the back or, for a tin that comes from there, at the front (`lidHinge`); it moves, so it has its own shadow (render/shadowCasters.js).
   var lid = new THREE.Group();
   lid.position.set(0, half, -K.neck);
   lid.userData.moves = true;
@@ -89,10 +89,10 @@ export function buildKettle() {
   });
   var kettle = worldState.kettle = Object.assign(addVessel(prop, VESSELS.kettle), {
     lidProp: loose, lidOff: null, lidBack: 0, lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, lidPart: lid, cap: cap,
-    lid: 0
+    lid: 0, lidHinge: -1, heldBy: null, turned: false
   });
-  // Its spout. It pours last of all, but sounds like the rest of the kettle's water.
+  // Its spout. It sounds like the rest of the kettle's water.
   kettle.pour = Object.assign(addStream({ prop: prop, of: kettle, r: KETTLE_POUR.stream, flow: KETTLE_POUR.flow, heard: VESSELS.kettle.flow,
     at: function () { return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position); }
-  }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0, side: null, over: null });
+  }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0, side: null, over: null, steady: 0 });
 }

@@ -16,8 +16,9 @@ export var TINS = [
 /** The kinds of powder there are: a third tin is one more row above, and what it makes one more in `LIQUIDS`. */
 export var POWDERS = TINS.map(function (T) { return T.powder; });
 export var SCOOP = {
-  // How near the hand must be, m (`DRAW`, config/drawing.js, less of it): before its scoop, and after, when it only waits. While it tips, all of `DRAW`.
-  draw: { full: 0.06, gone: 0.12 }, waits: { full: 0.04, gone: 0.1 },
+  // How near the hand must be, m. `draw`: somewhat less than other tools (`DRAW`, config/drawing.js), which was too much; `fresh`: until the hand has once been
+  // clear of the mug since it took the tin, or one just lifted past it would tip; `waits`: after its scoop. While it tips, all of `DRAW`.
+  draw: { full: 0.1, gone: 0.17 }, fresh: { full: 0.06, gone: 0.12 }, waits: { full: 0.04, gone: 0.1 },
   over: 0.03,              // from the mug's rim up to the tin's edge
   lift: 0.12,              // comes in this much higher, so that its foot clears the mug,
   clear: 0.1,              // and higher yet while it is that far to the side

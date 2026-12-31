@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.54.14",
+  "version": "0.55.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -34,6 +34,7 @@
     "test:chair": "node tests/chair.mjs",
     "test:stove": "node tests/stove.mjs",
     "test:vessels": "node tests/vessels.mjs",
+    "test:kettle": "node tests/kettle.mjs",
     "test:drinks": "node tests/drinks.mjs",
     "test:water": "node tests/water.mjs",
     "test:sit": "node tests/sit.mjs",

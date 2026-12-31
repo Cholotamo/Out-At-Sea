@@ -19,7 +19,7 @@ var steams = new Map();
 
 /** On its hinge, or on its way back to it from wherever it lay. */
 function placeLid(kettle, group) {
-  var lid = kettle.lidPart, home = new THREE.Vector3(0, KETTLE.h / 2, -KETTLE.neck), k = kettle.lidBack * kettle.lidBack;
+  var lid = kettle.lidPart, home = new THREE.Vector3(0, KETTLE.h / 2, KETTLE.neck * kettle.lidHinge), k = kettle.lidBack * kettle.lidBack;
   lid.position.copy(home);
   if (!k) return;
   var back = group.quaternion.clone().invert(), was = lid.quaternion.clone();
@@ -63,6 +63,7 @@ function showKettle(kettle) {
   // Boiling, the lid jumps, and the cap with it.
   var t = runtimeState.elapsed, shake = kettle.boiling ? Math.abs(Math.sin(t * 31) * Math.sin(t * 13)) * (runtimeState.reducedMotion ? 0.3 : 1) : 0;
   kettle.lidPart.rotation.set(-LID.open * kettle.lid - LID.rattle * shake, 0, 0);
+  if (kettle.lidHinge > 0) kettle.lidPart.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0));   // opens the other way
   placeLid(kettle, kettle.prop.group);
   kettle.cap.rotation.z = kettle.pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
 }

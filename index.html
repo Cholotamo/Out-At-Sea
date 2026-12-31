@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.54.14</div>
+      <div class="version" id="version">v0.55.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5518,7 +5518,7 @@ three/build/three.module.js:
     z: STOVE_AT.z + 0.125,
     yaw: 0.25
   };
-  var LID_OFF = { tilt: 0.5, up: 0.7, out: 0.8, back: 0.22 };
+  var LID_OFF = { turned: 1.6, tilt: 0.5, up: 0.7, out: 0.8, back: 0.22 };
   var LID_PROP = { r: 0.067, h: 0.012, mass: 0.18 };
   var LID = { s: 0.13, rattle: 0.09, gap: [0.16, 0.5] };
   var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING.z };
@@ -5584,9 +5584,11 @@ three/build/three.module.js:
       stream: 0.011,
       shown: 0.5,
       boils: true,
-      whistles: true
+      whistles: true,
+      takesScoops: true,
+      arch: { aside: 0.03, lift: 0.12 }
     },
-    mug: { litres: MUGFUL, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 7e-3, shown: 0.8, takesScoops: true, steams: true },
+    mug: { litres: MUGFUL, foot: 0.049, wide: 0.0425, weightAt: -0.01, floor: -0.04, rim: 0.049, full: 0.034, r0: 0.041, r1: 0.044, lip: 0.052, flow: 0.8, fills: 1.2, stream: 7e-3, shown: 0.8, takesScoops: true, takesPour: true, steams: true },
     bucket: {
       litres: 8,
       wide: 0.206,
@@ -5650,6 +5652,7 @@ three/build/three.module.js:
     refill: 0.75
     // once full it does not pour again until less than this is left
   };
+  var KETTLE_TILT = { from: 0.26, until: 0.2, head: 0.05, least: 0.12, steady: 0.12 };
   var runtimeState = {
     errorBox: null,
     reducedMotion: false,
@@ -6786,6 +6789,7 @@ three/build/three.module.js:
       var d = drawn$1.get(row);
       if (!d) drawn$1.set(row, d = build$1(row.r));
       if (row.of) dyeRunning(d.thread.material, row.of);
+      d.r = row.r;
       show(d, row.on && (!row.prop || row.prop.group.visible), row.at(), row.fall, !row.to);
     });
   }
@@ -6938,12 +6942,14 @@ three/build/three.module.js:
       spawn: { x: -1.965, y: COUNTER_TOP_Y + 0.05, z: -1.52, yaw: 0.12 }
     }
   ];
-  var POWDERS = TINS.map(function(T) {
-    return T.powder;
+  var POWDERS = TINS.map(function(T2) {
+    return T2.powder;
   });
   var SCOOP = {
-    // How near the hand must be, m (`DRAW`, config/drawing.js, less of it): before its scoop, and after, when it only waits. While it tips, all of `DRAW`.
-    draw: { full: 0.06, gone: 0.12 },
+    // How near the hand must be, m. `draw`: somewhat less than other tools (`DRAW`, config/drawing.js), which was too much; `fresh`: until the hand has once been
+    // clear of the mug since it took the tin, or one just lifted past it would tip; `waits`: after its scoop. While it tips, all of `DRAW`.
+    draw: { full: 0.1, gone: 0.17 },
+    fresh: { full: 0.06, gone: 0.12 },
     waits: { full: 0.04, gone: 0.1 },
     over: 0.03,
     // from the mug's rim up to the tin's edge
@@ -7047,8 +7053,8 @@ three/build/three.module.js:
       if (d.run) showRun(v, d.run);
     });
   }
-  var parts = null, KINDS = TINS.map(function(T) {
-    return { name: T.powder, color: new THREE.Color(T.shows) };
+  var parts = null, KINDS = TINS.map(function(T2) {
+    return { name: T2.powder, color: new THREE.Color(T2.shows) };
   });
   function buildGrains(tin) {
     var one = flatGeo(new THREE.TetrahedronGeometry(1)), shape = one.attributes.position.array, normal = one.attributes.normal.array, n = POWDER.grains;
@@ -10628,9 +10634,9 @@ three/build/three.module.js:
     return Math.max(-item.jointFriction, Math.min(item.jointFriction, stop2));
   }
   function turnFriction(item, theta, omega, effort) {
-    var T = item.joint.turns, past = theta - Math.max(item.joint.limits[0], Math.min(item.joint.limits[1], theta));
-    if (past) effort -= T.stop * past + T.damping * omega;
-    var still2 = -(T.inertia * omega / PHYS_DT + effort);
+    var T2 = item.joint.turns, past = theta - Math.max(item.joint.limits[0], Math.min(item.joint.limits[1], theta));
+    if (past) effort -= T2.stop * past + T2.damping * omega;
+    var still2 = -(T2.inertia * omega / PHYS_DT + effort);
     return effort + Math.max(-item.jointFriction, Math.min(item.jointFriction, still2));
   }
   function applyJointForces(item) {
@@ -15642,8 +15648,8 @@ three/build/three.module.js:
   }
   function atTable(pose2) {
     if (stepSurfaceY(pose2.x, pose2.z) !== CABIN_FLOOR_Y) return null;
-    var T = TABLE, best = null;
-    [[1, 0, T.x1, T.z0, T.z1], [-1, 0, -T.x0, T.z0, T.z1], [0, 1, T.z1, T.x0, T.x1], [0, -1, -T.z0, T.x0, T.x1]].forEach(function(side2) {
+    var T2 = TABLE, best = null;
+    [[1, 0, T2.x1, T2.z0, T2.z1], [-1, 0, -T2.x0, T2.z0, T2.z1], [0, 1, T2.z1, T2.x0, T2.x1], [0, -1, -T2.z0, T2.x0, T2.x1]].forEach(function(side2) {
       var nx = side2[0], nz = side2[1], off2 = Math.abs(wrap$1(Math.atan2(-nx, -nz) - pose2.yaw));
       var out = pose2.x * nx + pose2.z * nz - side2[2], along = nx ? pose2.z : pose2.x;
       var on2 = Math.max(side2[3] + SIT.tableCorner, Math.min(side2[4] - SIT.tableCorner, along));
@@ -16372,9 +16378,9 @@ three/build/three.module.js:
     var points = [], all = 0, from = body.translation(), back2 = quatOf(body).clone().invert();
     prop.colliders.forEach(function(c) {
       if (c.parent().handle !== body.handle) return;
-      var type = c.shapeType(), T = globalThis.RAPIER.ShapeType, half;
-      if (type === T.Cuboid) half = c.halfExtents();
-      else half = { x: c.radius() * ROUND$1, y: c.halfHeight() + (type === T.Capsule ? c.radius() * 0.6 : 0), z: c.radius() * ROUND$1 };
+      var type = c.shapeType(), T2 = globalThis.RAPIER.ShapeType, half;
+      if (type === T2.Cuboid) half = c.halfExtents();
+      else half = { x: c.radius() * ROUND$1, y: c.halfHeight() + (type === T2.Capsule ? c.radius() * 0.6 : 0), z: c.radius() * ROUND$1 };
       var at2 = new THREE.Vector3().copy(c.translation()).sub(from).applyQuaternion(back2), q = c.rotation();
       var turn2 = back2.clone().multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w)), volume = c.volume();
       var axes = ["x", "y", "z"].map(function(k) {
@@ -16615,6 +16621,10 @@ three/build/three.module.js:
     var at2 = v.prop.body.translation(), from = prop.body.translation(), hand = handSide * hold.handSide;
     return new THREE.Vector3(from.x - at2.x + Math.cos(player.yaw) * hand, 0, from.z - at2.z - Math.sin(player.yaw) * hand).normalize();
   }
+  function besideArch(v, prop, hold, handSide) {
+    var across = new THREE.Vector3(0, 0, 1).applyQuaternion(quatOf(v.prop.body)).setY(0).normalize();
+    return across.multiplyScalar(across.dot(besideVessel(v, prop, hold, handSide)) < 0 ? -1 : 1);
+  }
   function leantOver(side2, lean) {
     var x = side2.clone().multiplyScalar(-Math.cos(lean)).setY(-Math.sin(lean)), y = side2.clone().multiplyScalar(-Math.sin(lean)).setY(Math.cos(lean));
     return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
@@ -16623,10 +16633,10 @@ three/build/three.module.js:
     var from = prop.body.translation();
     return goal.clone().setY(goal.y + Math.min(clear, Math.hypot(from.x - goal.x, from.z - goal.z)));
   }
-  function nearestTaker(prop) {
+  function nearestTaker(prop, takes) {
     var from = prop.body.translation(), least = Infinity;
     return worldState.vessels.reduce(function(best, v) {
-      if (!v.shape.takesScoops) return best;
+      if (v.prop === prop || !v.shape[takes]) return best;
       var p = v.prop.body.translation(), far = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
       if (far >= least) return best;
       least = far;
@@ -17092,7 +17102,7 @@ three/build/three.module.js:
       v.slop = 0;
       flow = sipFlow(v, keeps);
       if (slant < 0.03 || !toLips(lowestOfRim(v, up))) keeps = s.litres;
-    } else if (hold && up.y > Math.cos(HELD_LEAN)) {
+    } else if (hold && !v.turned && up.y > Math.cos(HELD_LEAN)) {
       keeps = s.litres;
       v.slop = 0;
     }
@@ -17195,24 +17205,25 @@ three/build/three.module.js:
   });
   var P$1 = SCOOP;
   function pose$1(tin, mug, hold) {
-    if (!tin.beside || !tin.side) tin.side = besideVessel(mug, tin.prop, hold, P$1.handSide);
-    var side2 = tin.side, quat = leantOver(side2, tin.lean * P$1.lean), rim = rimOf(mug);
+    var arch = mug.shape.arch;
+    if (!tin.beside || !tin.side) tin.side = (arch ? besideArch : besideVessel)(mug, tin.prop, hold, P$1.handSide);
+    var side2 = tin.side, quat = leantOver(side2, tin.lean * P$1.lean), rim = rimOf(mug).addScaledVector(side2, arch ? arch.aside : 0), lift2 = P$1.lift + (arch ? arch.lift : 0);
     function middle2(q, up) {
       return rim.clone().sub(new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(q)).setY(rim.y + up);
     }
     var edge = new THREE.Vector3(tin.spec.r, tin.spec.h / 2, 0).applyQuaternion(quat);
-    var goal = middle2(quat, P$1.over + P$1.lift * (1 - tin.lean) - edge.y);
-    var rest = rim.clone().addScaledVector(side2, tin.spec.r).setY(rim.y + P$1.over + P$1.lift - tin.spec.h / 2);
+    var goal = middle2(quat, P$1.over + lift2 * (1 - tin.lean) - edge.y);
+    var rest = rim.clone().addScaledVector(side2, tin.spec.r).setY(rim.y + P$1.over + lift2 - tin.spec.h / 2);
     return { middle: goal, via: fromAbove(goal, tin.prop, P$1.clear), rest, quat };
   }
   function step(tin) {
-    if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop);
+    if (!tin.beside && !tin.falling && !tin.given) tin.over = nearestTaker(tin.prop, "takesScoops");
     var mug = tin.over, prop = tin.prop, tip = prop.tip, hold = holdForProp(prop), pull = 0, ready = false, off2 = Infinity;
     if (hold && mug && standsReady(mug, P$1.upright) && !prop.inWater) {
       var to = pose$1(tin, mug, hold);
       var mugHold = holdForProp(mug.prop);
       off2 = handOff(prop, mug.prop.body.translation(), hold, to.rest);
-      var range = tin.given ? P$1.waits : tin.tipping || tin.falling ? DRAW : P$1.draw;
+      var range = tin.given ? P$1.waits : tin.tipping || tin.falling ? DRAW : tin.clear ? P$1.draw : P$1.fresh;
       pull = drawAt(off2, range) * toBeHad(mugHold);
       drawTo(prop, mug.prop.body, hold, to.via, pull);
       tip.quat.copy(to.quat);
@@ -17221,6 +17232,7 @@ three/build/three.module.js:
     }
     tin.beside = pull > 0;
     if (off2 > DRAW.gone) tin.given = false;
+    tin.clear = !!hold && (tin.clear || off2 > DRAW.gone);
     tin.tipping = ready && !tin.given;
     tin.lean = easeTo(tin.lean, tin.tipping ? 1 : 0, P$1.tipS);
     tip.amount = easeTo(tip.amount, pull > DRAW.lean || tin.lean > 0.1 ? 1 : 0, P$1.tipS);
@@ -17238,6 +17250,11 @@ three/build/three.module.js:
     tin.fellAt = boatWorldToLocalPoint({ x: tin.mouth.x, y: tin.mouth.y - under2.fall, z: tin.mouth.z });
     addPowder(under2.vessel, tin.spec.powder, part2 / P$1.s);
     if (!tin.falling) tin.given = true;
+  }
+  function scoopFor(v) {
+    return worldState.tins.find(function(tin) {
+      return tin.over === v && (tin.beside && !tin.given || tin.falling || tin.lean > 0.05);
+    });
   }
   function stepScoops() {
     worldState.tins.forEach(step);
@@ -17295,7 +17312,20 @@ three/build/three.module.js:
       if (v.shape.boils) boil(v, over);
     });
   }
-  var P = KETTLE_POUR;
+  var P = KETTLE_POUR, T = KETTLE_TILT;
+  function turnedOver(hold) {
+    return Math.acos(Math.max(-1, Math.min(1, new THREE.Vector3(0, 1, 0).applyQuaternion(hold.gripClutchQuat).y)));
+  }
+  function headAt(kettle) {
+    var turn2 = quatOf(kettle.prop.body), x = new THREE.Vector3(1, 0, 0).applyQuaternion(turn2).y, up = upOf(kettle).y;
+    if (up <= 0.01) return x < 0 ? Infinity : 0;
+    return levelIn(kettle) - (KETTLE.spout.y + KETTLE.spout.x * x / up);
+  }
+  function runsOut(kettle) {
+    var head2 = headAt(kettle), s = VESSELS.kettle;
+    if (head2 <= (kettle.pour.on ? 0 : 2e-3)) return 0;
+    return Math.min(kettle.litres, head2 / (s.full - s.floor) * s.litres, P.flow * PHYS_DT * Math.max(T.least, Math.min(1, head2 / T.head)));
+  }
   function pose(kettle, mug, hold) {
     var at2 = mug.prop.body.translation(), from = kettle.prop.body.translation();
     if (kettle.prop.tip.amount < 0.03 || !kettle.pour.side) kettle.pour.side = besideVessel(mug, kettle.prop, hold, P.handSide);
@@ -17315,10 +17345,11 @@ three/build/three.module.js:
   }
   function stepKettlePour() {
     var kettle = worldState.kettle, pour = kettle.pour;
-    var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), to = null, pull = 0, dist = Infinity;
-    if (!pour.beside && !pour.on) pour.over = nearestTaker(prop);
+    var prop = kettle.prop, tip = prop.tip, hold = holdForProp(prop), turned2 = hold ? turnedOver(hold) : 0, to = null, pull = 0, dist = Infinity;
+    kettle.turned = turned2 > (kettle.turned ? T.until : T.from);
+    if (!pour.beside && !pour.on) pour.over = nearestTaker(prop, "takesPour");
     var mug = pour.over;
-    if (hold && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
+    if (hold && !kettle.turned && mug && standsReady(mug, pour.beside ? P.keeps : P.upright) && !pocketHas(prop) && worldState.tap.into !== kettle) {
       to = pose(kettle, mug, hold);
       var mugHold = holdForProp(mug.prop);
       pull = drawAt(P.near * handOff(prop, mug.prop.body.translation(), hold, to.rest)) * toBeHad(mugHold);
@@ -17341,12 +17372,17 @@ three/build/three.module.js:
     pour.lean = easeTo(pour.lean, pour.tipping ? 1 : 0, P.tipS);
     tip.amount = easeTo(tip.amount, turning2 || pour.lean > 0.1 ? 1 : 0, P.tipS);
     if (!hold) tip.amount = pour.lean = 0;
+    pour.steady = hold ? easeTo(pour.steady, hold.rotating || turned2 > 0.05 ? 1 : 0, T.steady) : 0;
+    if (pour.steady > 0.01) holdOver(prop, hold, pour.steady * (1 - pull * tip.amount));
     var turn2 = quatOf(prop.body), dip2 = -new THREE.Vector3(1, 0, 0).applyQuaternion(turn2).y;
     var mouth2 = new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(turn2).add(prop.body.translation());
-    pour.on = !!hold && kettle.litres > 0 && dip2 > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
-    if (pour.on && !pour.tipping && fullness(mug) >= 1) pour.on = false;
+    var litres = P.flow * PHYS_DT;
+    if (kettle.turned) pour.on = (litres = runsOut(kettle)) > 0;
+    else pour.on = !!hold && kettle.litres > 0 && dip2 > P.dip && (pour.on || pour.tipping && streamFrom(mouth2, kettle).vessel === mug);
+    if (pour.on && !kettle.turned && !pour.tipping && fullness(mug) >= 1) pour.on = false;
     if (!pour.on) return;
-    var out = orAll(kettle, Math.min(P.flow * PHYS_DT, kettle.litres)), into = pourInto(mouth2, out, takeOut(kettle, out), kettle);
+    pour.r = P.stream * Math.sqrt(litres / (P.flow * PHYS_DT));
+    var out = orAll(kettle, Math.min(litres, kettle.litres)), into = pourInto(mouth2, out, takeOut(kettle, out), kettle);
     pour.fall = into.fall;
     pour.to = into.vessel;
   }
@@ -17389,8 +17425,10 @@ three/build/three.module.js:
       kettle.lidBack = Math.max(0, kettle.lidBack - PHYS_DT / LID_OFF.back);
       if (!kettle.lidBack) tell("sound", { name: "lidRattle", at: boatWorldToLocalPoint(kettle.prop.body.translation()) });
     }
-    if (hold && kettle.lidOff) putOn(kettle, true);
-    if (!hold && !kettle.lidOff && (kettle.knock || up.y < LID_OFF.tilt)) comesOff(kettle, up);
+    if (hold && hold !== kettle.heldBy && kettle.lidOff) putOn(kettle, true);
+    kettle.heldBy = hold;
+    var off2 = hold ? up.y < 0 && turnedOver(hold) > LID_OFF.turned : kettle.knock || up.y < LID_OFF.tilt;
+    if (off2 && !kettle.lidOff) comesOff(kettle, up);
     kettle.shut = !kettle.lidOff && kettle.lid < 0.5;
   }
   function lidComesBack(prop) {
@@ -17417,7 +17455,9 @@ three/build/three.module.js:
     stepKettlePour();
     worldState.vessels.forEach(drawToRing);
     stepTap(tap);
-    kettle.lid = easeTo(kettle.lid, tap.into === kettle ? 1 : 0, LID.s);
+    var tin = scoopFor(kettle);
+    if (kettle.lid < 0.02) kettle.lidHinge = tin && tin.side && tin.side.dot(new THREE.Vector3(0, 0, 1).applyQuaternion(quatOf(kettle.prop.body))) < 0 ? 1 : -1;
+    kettle.lid = easeTo(kettle.lid, tap.into === kettle || tin ? 1 : 0, LID.s);
     noteKnocks();
     stepLid(kettle, holdForProp(kettle.prop), up);
     stepVessels();
@@ -20683,25 +20723,25 @@ three/build/three.module.js:
     return at(new THREE.CylinderGeometry(r, r, h, 8), x, y, z);
   }
   function buildTap() {
-    var T = TAP, y = COUNTER_TOP_Y, b = T.bend, m = T.mouth, points = [];
-    [[T.x, y], [T.x, T.top - b], [T.x + b * 0.3, T.top - b * 0.3], [T.x + b, T.top], [m.x - b, T.top], [m.x - b * 0.3, T.top - b * 0.3], [m.x, T.top - b], [m.x, m.y]].forEach(function(p) {
-      points.push(new THREE.Vector3(p[0], p[1], T.z));
+    var T2 = TAP, y = COUNTER_TOP_Y, b = T2.bend, m = T2.mouth, points = [];
+    [[T2.x, y], [T2.x, T2.top - b], [T2.x + b * 0.3, T2.top - b * 0.3], [T2.x + b, T2.top], [m.x - b, T2.top], [m.x - b * 0.3, T2.top - b * 0.3], [m.x, T2.top - b], [m.x, m.y]].forEach(function(p) {
+      points.push(new THREE.Vector3(p[0], p[1], T2.z));
     });
     var path = new THREE.CurvePath();
     for (var i = 1; i < points.length; i++) path.add(new THREE.LineCurve3(points[i - 1], points[i]));
     part(sceneState.boatWorldParts, mergeGeos([
-      [new THREE.TubeGeometry(path, 26, T.r, 7), new THREE.Matrix4()],
-      rod(T.r + 4e-3, 0.022, m.x, m.y + 8e-3, T.z),
-      rod(0.024, 0.014, T.x, y + 7e-3, T.z),
+      [new THREE.TubeGeometry(path, 26, T2.r, 7), new THREE.Matrix4()],
+      rod(T2.r + 4e-3, 0.022, m.x, m.y + 8e-3, T2.z),
+      rod(0.024, 0.014, T2.x, y + 7e-3, T2.z),
       // What the lever stands on, and the pipe between the two.
       rod(0.022, 0.014, LEVER.x, y + 7e-3, LEVER.z),
       rod(0.013, LEVER.y - y, LEVER.x, (y + LEVER.y) / 2, LEVER.z),
-      at(new THREE.BoxGeometry(0.016, 0.016, LEVER.z - T.z), T.x, y + 0.02, (T.z + LEVER.z) / 2)
+      at(new THREE.BoxGeometry(0.016, 0.016, LEVER.z - T2.z), T2.x, y + 0.02, (T2.z + LEVER.z) / 2)
     ]), sceneState.materials.brassMat, 0, 0, 0);
     var S2 = SINK$1, w = 0.016, h = 0.012, mx = (S2.x0 + S2.x1) / 2, long = S2.z1 - S2.z0 + w, wide = S2.x1 - S2.x0 + w;
     part(sceneState.boatWorldParts, mergeGeos([
-      at(new THREE.BoxGeometry(w, h, long), S2.x0, y, T.z),
-      at(new THREE.BoxGeometry(w, h, long), S2.x1, y, T.z),
+      at(new THREE.BoxGeometry(w, h, long), S2.x0, y, T2.z),
+      at(new THREE.BoxGeometry(w, h, long), S2.x1, y, T2.z),
       at(new THREE.BoxGeometry(wide, h, w), mx, y, S2.z0),
       at(new THREE.BoxGeometry(wide, h, w), mx, y, S2.z1)
     ]), std(12831947), 0, 0, 0);
@@ -20711,7 +20751,7 @@ three/build/three.module.js:
       sceneState.materials.blackMat,
       (SINK$1.x0 + SINK$1.x1) / 2,
       y - SINK$1.deep + 2e-3,
-      T.z
+      T2.z
     );
     drain.rotation.x = -Math.PI / 2;
   }
@@ -23435,7 +23475,10 @@ three/build/three.module.js:
       lidFrom: { at: new THREE.Vector3(), turn: new THREE.Quaternion() },
       lidPart: lid,
       cap,
-      lid: 0
+      lid: 0,
+      lidHinge: -1,
+      heldBy: null,
+      turned: false
     });
     kettle.pour = Object.assign(addStream({
       prop,
@@ -23446,7 +23489,7 @@ three/build/three.module.js:
       at: function() {
         return new THREE.Vector3(KETTLE.spout.x, KETTLE.spout.y, 0).applyQuaternion(prop.group.quaternion).add(prop.group.position);
       }
-    }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0, side: null, over: null });
+    }), { filling: false, beside: false, tipping: false, lean: 0, pull: 0, side: null, over: null, steady: 0 });
   }
   function eachLimb(each) {
     FIGURE_LIMBS.forEach(function(limb) {
@@ -24170,8 +24213,8 @@ three/build/three.module.js:
     return out.copy(at2).sub(arm2.chest.at).applyQuaternion(_back$1.copy(arm2.chest.turn).invert());
   }
   function inTrunk(c) {
-    var T = PLAYER_FIGURE.trunk;
-    return Math.max(0, Math.min((1 - Math.hypot(c.x / T.wide, c.z / T.deep)) * T.deep, T.top - c.y, c.y - T.bottom));
+    var T2 = PLAYER_FIGURE.trunk;
+    return Math.max(0, Math.min((1 - Math.hypot(c.x / T2.wide, c.z / T2.deep)) * T2.deep, T2.top - c.y, c.y - T2.bottom));
   }
   function inHead(c) {
     var H2 = PLAYER_FIGURE.head;
@@ -24185,11 +24228,11 @@ three/build/three.module.js:
     return Math.max(at2(arm2.at, 0), at2(arm2.at, 0.25), at2(hand, 0.25), at2(hand, 0.5));
   }
   function outOfTrunk(arm2, at2) {
-    var deep = inTrunk(fromChest(arm2, at2, _c)), T = PLAYER_FIGURE.trunk;
+    var deep = inTrunk(fromChest(arm2, at2, _c)), T2 = PLAYER_FIGURE.trunk;
     if (!deep) return at2;
-    var r = Math.hypot(_c.x / T.wide, _c.z / T.deep), more = deep / T.deep;
+    var r = Math.hypot(_c.x / T2.wide, _c.z / T2.deep), more = deep / T2.deep;
     if (r < 0.05) {
-      _c.x += arm2.side * more * T.wide;
+      _c.x += arm2.side * more * T2.wide;
     } else {
       _c.x *= (r + more) / r;
       _c.z *= (r + more) / r;
@@ -24890,9 +24933,9 @@ three/build/three.module.js:
   var UP$3 = new V$4(0, 1, 0);
   var _p$2 = new V$4(), _v$1 = new V$4(), _w = new V$4();
   function restSeated(side2, thigh2) {
-    var sit = player.sit, T = PLAYER_FIGURE.sitTable, s = Math.sin(sit.face), c = Math.cos(sit.face);
+    var sit = player.sit, T2 = PLAYER_FIGURE.sitTable, s = Math.sin(sit.face), c = Math.cos(sit.face);
     if (!sit.plan.table) return new V$4(0, -THIGH * PLAYER_FIGURE.sitThigh, -0.1).applyQuaternion(thigh2.turn).add(thigh2.at);
-    return boatLocalToWorldDir({ x: -s * T.ahead + c * side2 * T.aside, y: T.up, z: -c * T.ahead - s * side2 * T.aside });
+    return boatLocalToWorldDir({ x: -s * T2.ahead + c * side2 * T2.aside, y: T2.up, z: -c * T2.ahead - s * side2 * T2.aside });
   }
   function restOnThigh(hands, hand, thigh2, walk2) {
     var busy = hands.all.some(function(other) {
@@ -29086,7 +29129,7 @@ three/build/three.module.js:
   }
   var steams = /* @__PURE__ */ new Map();
   function placeLid(kettle, group) {
-    var lid = kettle.lidPart, home2 = new THREE.Vector3(0, KETTLE.h / 2, -0.062), k = kettle.lidBack * kettle.lidBack;
+    var lid = kettle.lidPart, home2 = new THREE.Vector3(0, KETTLE.h / 2, KETTLE.neck * kettle.lidHinge), k = kettle.lidBack * kettle.lidBack;
     lid.position.copy(home2);
     if (!k) return;
     var back2 = group.quaternion.clone().invert(), was = lid.quaternion.clone();
@@ -29124,6 +29167,7 @@ three/build/three.module.js:
   function showKettle(kettle) {
     var t = runtimeState.elapsed, shake = kettle.boiling ? Math.abs(Math.sin(t * 31) * Math.sin(t * 13)) * (runtimeState.reducedMotion ? 0.3 : 1) : 0;
     kettle.lidPart.rotation.set(-1.75 * kettle.lid - LID.rattle * shake, 0, 0);
+    if (kettle.lidHinge > 0) kettle.lidPart.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0));
     placeLid(kettle, kettle.prop.group);
     kettle.cap.rotation.z = kettle.pour.on ? 1.9 : 0.12 * shake * kettle.whistle;
   }
@@ -29136,11 +29180,11 @@ three/build/three.module.js:
       if (v.shape.steams) showWisps(v, steamOf(v, MUG_STEAM), dt);
     });
   }
-  function buildTin(T) {
-    var g2 = new THREE.Group(), lid = new THREE.Group(), half = T.h / 2, segs = T.round ? 12 : 4;
-    var paint = psxMaterial({ color: T.paint }), band = psxMaterial({ color: T.band }), inside2 = psxMaterial({ color: 7170656, side: THREE.BackSide });
-    var powder2 = psxMaterial({ color: T.shows });
-    var wide = T.round ? T.r : T.r * Math.SQRT2, turn2 = T.round ? 0 : Math.PI / 4;
+  function buildTin(T2) {
+    var g2 = new THREE.Group(), lid = new THREE.Group(), half = T2.h / 2, segs = T2.round ? 12 : 4;
+    var paint = psxMaterial({ color: T2.paint }), band = psxMaterial({ color: T2.band }), inside2 = psxMaterial({ color: 7170656, side: THREE.BackSide });
+    var powder2 = psxMaterial({ color: T2.shows });
+    var wide = T2.round ? T2.r : T2.r * Math.SQRT2, turn2 = T2.round ? 0 : Math.PI / 4;
     function tube2(r, h, y, open2) {
       return flatGeo(new THREE.CylinderGeometry(r, r, h, segs, 1, open2).rotateY(turn2)).translate(0, y, 0);
     }
@@ -29152,17 +29196,17 @@ three/build/three.module.js:
         return [geo, new THREE.Matrix4()];
       })), mat, x || 0, 0, 0);
     }
-    put([tube2(wide, T.h - 0.012, -6e-3, true), disc(wide, -half, false)], paint, g2);
-    put([tube2(wide + 9e-4, T.h * 0.34, -4e-3, true), tube2(wide + 12e-4, 4e-3, -half + 3e-3, true)], band, g2);
-    put([tube2(wide * 0.97, T.h - 0.02, 0, true)], inside2, g2);
+    put([tube2(wide, T2.h - 0.012, -6e-3, true), disc(wide, -half, false)], paint, g2);
+    put([tube2(wide + 9e-4, T2.h * 0.34, -4e-3, true), tube2(wide + 12e-4, 4e-3, -half + 3e-3, true)], band, g2);
+    put([tube2(wide * 0.97, T2.h - 0.02, 0, true)], inside2, g2);
     put([disc(wide * 0.96, half - 0.03, true)], powder2, g2);
-    put([tube2(wide + 15e-4, 0.013, 5e-4, true), disc(wide + 15e-4, 7e-3, true), disc(wide + 15e-4, 65e-4, false)], paint, lid, T.r);
-    put([flatGeo(new THREE.CylinderGeometry(9e-3, 0.011, 6e-3, 8)).translate(0, 0.01, 0)], band, lid, T.r);
-    lid.position.set(-T.r, half - 7e-3, 0);
+    put([tube2(wide + 15e-4, 0.013, 5e-4, true), disc(wide + 15e-4, 7e-3, true), disc(wide + 15e-4, 65e-4, false)], paint, lid, T2.r);
+    put([flatGeo(new THREE.CylinderGeometry(9e-3, 0.011, 6e-3, 8)).translate(0, 0.01, 0)], band, lid, T2.r);
+    lid.position.set(-T2.r, half - 7e-3, 0);
     lid.userData.moves = true;
     g2.add(lid);
-    var S2 = T.spawn;
-    var prop = registerProp(T.name, g2, new THREE.Vector3(S2.x, S2.y, S2.z), S2.yaw, T.mass, [paint, band], smallTinTuning(T, {
+    var S2 = T2.spawn;
+    var prop = registerProp(T2.name, g2, new THREE.Vector3(S2.x, S2.y, S2.z), S2.yaw, T2.mass, [paint, band], smallTinTuning(T2, {
       material: "powder in a tin",
       restAngDamp: 0.3,
       tip: { quat: new THREE.Quaternion(), amount: 0 },
@@ -29173,11 +29217,11 @@ three/build/three.module.js:
       startsClose: true,
       heldAngDamp: 6,
       torqueMul: 0.03,
-      rollRadius: T.round ? T.r : 0,
+      rollRadius: T2.round ? T2.r : 0,
       grip: { zoneMin: 0, zoneMax: 0, across: 0, servoKp: 0.45, servoKd: 0.045, servoCap: 1.4, level: true, headPitch: 0, pitchFollow: 0, outward: 0, roll: 0 },
-      colliders: [Object.assign(T.round ? { cylinder: { r: T.r, hy: half } } : { half: { x: T.r, y: half, z: T.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
+      colliders: [Object.assign(T2.round ? { cylinder: { r: T2.r, hy: half } } : { half: { x: T2.r, y: half, z: T2.r } }, { at: { x: 0, y: 0, z: 0 }, massFrac: 1 })]
     }));
-    worldState.tins.push({ prop, spec: T, lidPart: lid, lean: 0, tipping: false, beside: false, side: null, over: null, given: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 } });
+    worldState.tins.push({ prop, spec: T2, lidPart: lid, lean: 0, tipping: false, beside: false, side: null, over: null, given: false, clear: false, falling: 0, mouth: new THREE.Vector3(), into: null, fall: 0, fellAt: { x: 0, y: 0, z: 0 } });
   }
   function buildTins() {
     TINS.forEach(buildTin);
