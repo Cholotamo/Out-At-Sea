@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.8); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.9); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -9,9 +9,8 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 
 - **One, about 6 m long and 5.5 cm thick,** where the old scenery coil was on the aft deck; that one goes, and the wrench lies on the deck beside
   it. The rail is 2.7 m above the water amidships, 3.1 m at the bow and stern.
-- **Low poly and in segments, like the pillow:** one skin with six flat sides over 10 segments of 60 cm (the user, 2026-12-31, v0.55.5: longer pieces, to
-  cost less; it had 30, then 20). The skin turns over 15 cm to either side of a joint, so that every straight piece seen is 30 cm, or it looked like sticks.
-  Each segment being that long, the hands can hold two next to each other.
+- **Low poly and in segments, like the pillow:** one skin with six flat sides over 20 segments of 30 cm. It had 30 of 20 cm, and 10 of 60 for speed; but the
+  hand has a segment by its middle, and 60 cm lies across it like a stick, so that no joint, however loose, makes the rope look limp.
 - **Always a real rope,** whether it hangs, lies or trails. A hand takes the segment nearest the tap, anywhere along it, and each hand can hold one.
 - **It touches the deck, the rail, doors and loose things,** and rubs over the rail, which helps to hold a load. It is light, so mostly it gives way itself.
   It passes through the player, itself, and the object it is tied to near the knot, or that would shake. Wrapped round something it may
@@ -23,7 +22,7 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
   `hand` in `src/config/rope.js`. Gone are a spring joint for the hand, needed while a segment weighed 0.2 kg, a throw that took the neighbours along, and
   13 cm between two hands on it.
 - **Known, from that:** with both hands on it they hold it at nearly the same spot, as it passes through itself, and a double tap there lets go of the
-  wrong one in some 4 of 10. Letting a held segment touch the others did not part them.
+  wrong one in some 4 of 10. Pulled in, a hand goes to its own side and nearly all go right: fine so (the user). Letting a held segment touch the others did not part them.
 
 What it took to keep it steady (settings in `src/config/rope.js`):
 
@@ -39,11 +38,12 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 - **It is to feel like the pillow, weighty but light** (the user, 2026-12-31, v0.55.3): on the same soft spring, sagging and swinging a little. Drawn straight to
   where the player points it was jolted at every turn.
 - **How the hand works for other things is not to be changed for the rope** (the user).
-- **Its skin turns at a joint in two steps,** 15 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
-- **It springs back a little from any bend over 52 degrees at a joint,** or it lies in hairpins like a folding rule.
+- **Its skin turns at a joint in two steps,** 7.5 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
+- **The joints of v0.55.2 on the soft pull** (the user, 2026-12-31, v0.55.9): it springs back only from a bend over 95 degrees at a joint. What had jolted it was
+  the pull of then, straight to where the player points (416 m/s², now some 40), not the joints. Those before, that did not rub, still whirl for 4 s.
 - **Turned down** (the user, 2026-12-31, tried in v0.55.7): floppier, held by a joint through `grabAt`, so that both sides hung straight down from the hand, with
   joints that rub a tenth as much, half the damping, and a skin that turned more tightly at sharp folds. Taken out whole; why was not said.
-- **Cost:** 0.45 ms a frame with 30 segments beside 1.25 for all the rest without drawing, on the machine it was built on; about 40% of that with 10 (2026-12-31). Not measured on the phone.
+- **Cost:** 0.45 ms a frame with 30 segments beside 1.25 for all the rest without drawing, on the machine it was built on; about two thirds of that with 20, 40% with 10 (2026-12-31). Not measured on the phone.
 
 ## The coil
 

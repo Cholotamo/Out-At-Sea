@@ -14,7 +14,7 @@ async function open(options) {
     const g = window.game, { t, P, V, step } = g, segs = t.props.filter((p) => /^rope /.test(p.name));
     const end = (p, y) => { const q = p.body.rotation(); return new V(0, y, 0).applyQuaternion(p.group.quaternion.clone().set(q.x, q.y, q.z, q.w)).add(p.body.translation()); };
     /** How far its joints stand open, the worst, mm. */
-    const gap = () => { let m = 0; for (let i = 1; i < segs.length; i++) m = Math.max(m, end(segs[i - 1], -0.3).distanceTo(end(segs[i], 0.3))); return m * 1000; };
+    const gap = () => { let m = 0; for (let i = 1; i < segs.length; i++) m = Math.max(m, end(segs[i - 1], -0.15).distanceTo(end(segs[i], 0.15))); return m * 1000; };
     const at = (i) => segs[i].body.translation();
     const speed = () => Math.max(...segs.map((s) => Math.hypot(...Object.values(s.body.linvel()))));
     const finite = () => segs.every((s) => Number.isFinite(at(segs.indexOf(s)).x));
@@ -34,37 +34,37 @@ try {
     step(120); out.start = { n: segs.length, speed: speed(), low: lowest(), gap: gap() };
 
     // A tap finds it, wherever.
-    g.stand(-1.6, 6.5); out.tap = [0, 2, 4, 7, 9].map((i) => { const p = g.pickAt(at(i)); return !!p && /^rope/.test(p.prop.name); });
+    g.stand(-1.6, 6.5); out.tap = [0, 5, 9, 15, 19].map((i) => { const p = g.pickAt(at(i)); return !!p && /^rope/.test(p.prop.name); });
 
     // Swung about in the hand, its skin does not leap round.
-    out.turn = 0; for (const held of [1, 2, 3]) { aft(); g.take(segs[held], at(held), 1); step(5); look(P.yaw, -0.4); step(90);
+    out.turn = 0; for (const held of [2, 3, 5]) { aft(); g.take(segs[held], at(held), 1); step(5); look(P.yaw, -0.4); step(90);
       const skin = t.sceneState.scene.children.find((m) => m.name === 'rope'), q = skin.geometry.attributes.position.array, y = P.yaw; let was = null;
       step(300, (n) => { P.yaw = y + Math.sin(n / 25) * 0.6; const now = [];
-        for (let i = 1; i < 18; i++) { const k = i * 108, c = [0, 1, 2].map((a) => { let v = 0; for (let j = 0; j < 6; j++) v += q[k + j * 18 + a] / 6; return v; }); now.push(new g.V(q[k] - c[0], q[k + 1] - c[1], q[k + 2] - c[2]).normalize()); }
+        for (let i = 1; i < 38; i++) { const k = i * 108, c = [0, 1, 2].map((a) => { let v = 0; for (let j = 0; j < 6; j++) v += q[k + j * 18 + a] / 6; return v; }); now.push(new g.V(q[k] - c[0], q[k + 1] - c[1], q[k + 2] - c[2]).normalize()); }
         if (was) now.forEach((v, i) => { out.turn = Math.max(out.turn, v.angleTo(was[i]) * 57.3); }); was = now; }); }
 
     // Picked up, it does not whirl about: how fast its segments turn, all through the first seconds and after.
-    out.whirl = [0, 0, 0]; [1, 2, 5].forEach((k, n) => { aft(); g.stand(-1.6, 6.5); g.take(segs[k], at(k), 1); const p = P.pitch;
+    out.whirl = [0, 0, 0]; [2, 5, 10].forEach((k, n) => { aft(); g.stand(-1.6, 6.5); g.take(segs[k], at(k), 1); const p = P.pitch;
       step(180, (i) => { P.pitch = p + (-0.2 - p) * Math.min(1, i / 48); segs.forEach((s) => { const w = s.body.angvel(); out.whirl[n] += Math.hypot(w.x, w.y, w.z) / segs.length / 180; }); }); });
 
     // Carried about it is never jolted: no harder than the pillow, which stands 150 m/s² at worst.
-    aft(); g.stand(-1.6, 6.5); g.take(segs[2], at(2), 1); { const p = P.pitch, y = P.yaw; let was = null; out.jolt = 0;
+    aft(); g.stand(-1.6, 6.5); g.take(segs[5], at(5), 1); { const p = P.pitch, y = P.yaw; let was = null; out.jolt = 0;
       step(330, (i) => { P.pitch = p + (-0.25 - p) * Math.min(1, i / 40); if (i > 90) P.yaw = y + Math.sin((i - 90) / 20) * 0.6;
         const v = segs.map((s) => s.body.linvel()); if (was) v.forEach((a, k) => { out.jolt = Math.max(out.jolt, Math.hypot(a.x - was[k].x, a.y - was[k].y, a.z - was[k].z) * 60); }); was = v; }); }
 
     // One hand in the middle, then the other further on.
-    aft(); g.take(segs[4], at(4), 1); step(5); look(0, -0.3); step(30);
-    out.one = { held: g.holds(segs[4]), up: at(4).y, gap: gap() };
-    g.take(segs[6], at(6), -1); step(5); look(0, -0.2); step(40);
-    out.both = { held: t.holdList().map((h) => h.prop.name), up: [at(4).y, at(6).y], gap: gap() };
+    aft(); g.take(segs[9], at(9), 1); step(5); look(0, -0.3); step(30);
+    out.one = { held: g.holds(segs[9]), up: at(9).y, gap: gap() };
+    g.take(segs[13], at(13), -1); step(5); look(0, -0.2); step(40);
+    out.both = { held: t.holdList().map((h) => h.prop.name), up: [at(9).y, at(13).y], gap: gap() };
     // Swung about, the joints hold.
     out.swing = 0; for (let k = 0; k < 6; k++) look(k % 2 ? -1.2 : 1.2, k % 3 ? -0.6 : 0.5, 14, () => { out.swing = Math.max(out.swing, gap()); });
     out.swingOk = finite();
     g.drop(); step(600); out.dropped = { speed: speed(), low: lowest(), gap: gap(), hands: t.holdList().length };
 
     // Over the rail, a good piece of it, and let go: that stays hanging there.
-    aft(); g.take(segs[1], at(1), 1); step(5); look(0, 0); go(1.2, 6.2, 100); go(2.9, 4.5, 100); go(3.43, 1, 130); look(-Math.PI / 2, 0); step(30); look(-Math.PI / 2, -1.1, 60); step(40);
-    out.overHeld = { held: g.holds(segs[1]), x: at(0).x, y: at(0).y };
+    aft(); g.take(segs[3], at(3), 1); step(5); look(0, 0); go(1.2, 6.2, 100); go(2.9, 4.5, 100); go(3.43, 1, 130); look(-Math.PI / 2, 0); step(30); look(-Math.PI / 2, -1.1, 60); step(40);
+    out.overHeld = { held: g.holds(segs[3]), x: at(0).x, y: at(0).y };
     g.drop(); step(900); out.over = { top: Math.max(...segs.map((s, i) => at(i).y)), end: at(0).y, deck: segs.filter((s, i) => at(i).y < 1.75).length, speed: speed(), gap: gap() };
 
     // The player walks through it.
@@ -78,7 +78,7 @@ try {
     return out;
   });
   console.log(JSON.stringify(out, null, 1));
-  assert.equal(out.start.n, 10); assert.ok(out.start.speed < 0.02 && out.start.low > 1.68 && out.start.gap < 2, 'lies still on the deck');
+  assert.equal(out.start.n, 20); assert.ok(out.start.speed < 0.02 && out.start.low > 1.68 && out.start.gap < 2, 'lies still on the deck');
   assert.ok(out.tap.every(Boolean), 'a tap finds every part of it');
   assert.ok(out.turn < 45, 'its skin does not leap round');
   assert.ok(out.jolt < 120, 'carried about it is not jolted');
@@ -88,7 +88,7 @@ try {
   assert.ok(out.swingOk && out.swing < 40, 'joints hold while it is swung');
   assert.ok(out.dropped.speed < 0.1 && out.dropped.low > 1.67 && out.dropped.gap < 2 && !out.dropped.hands, 'dropped, it comes to rest on the deck');
   assert.ok(out.overHeld.held === 1 && out.overHeld.x > 3.9, 'held out over the rail');
-  assert.ok(out.over.top > 2.6 && out.over.end < 2.4 && out.over.deck > 1 && out.over.speed < 0.15, 'let go, it stays over the rail');
+  assert.ok(out.over.top > 2.6 && out.over.end < 2.4 && out.over.deck > 3 && out.over.speed < 0.15, 'let go, it stays over the rail');
   assert.ok(out.through > 1, 'does not stop the player');
   assert.ok(out.thrown.far > 1.2 && out.thrown.gap < 60 && !out.thrown.held, 'thrown');
 
@@ -97,28 +97,28 @@ try {
     // Lying over the crate, it rests on it.
     const crate = g.prop('crate'); aft(); g.stand(2.5, 8);
     // Straight across it, as much on one side as on the other.
-    segs.forEach((s, i) => { s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setRotation({ x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 }, true); s.body.setTranslation({ x: 2.7 - 0.6 * i, y: 2.75, z: 6.5 }, true); });
+    segs.forEach((s, i) => { s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setRotation({ x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 }, true); s.body.setTranslation({ x: 2.85 - 0.3 * i, y: 2.75, z: 6.5 }, true); });
     g.place(crate, 0, 1.68 + 0.4, 6.5); step(400);
     const c = crate.body.translation(); out.crate = { above: Math.max(...segs.map((s, i) => at(i).y)) - c.y, inside: segs.filter((s, i) => Math.hypot(at(i).x - c.x, at(i).z - c.z) < 0.15 && Math.abs(at(i).y - c.y) < 0.15).length, gap: gap() };
     t.respawnProp(crate);
     // Swung hard at the back wall of the cabin and its closed door, nothing of it gets in.
-    aft(); g.take(segs[1], at(1), 1); step(5); look(0, 0); go(0, 6.3, 60);
+    aft(); g.take(segs[2], at(2), 1); step(5); look(0, 0); go(0, 6.3, 60);
     out.wall = 9; out.wallGap = 0; const wall = () => { out.wall = Math.min(out.wall, ...segs.map((s, i) => at(i).z)); out.wallGap = Math.max(out.wallGap, gap()); };
     for (let k = 0; k < 4; k++) { go(0, 7.4, 20, wall); go(0, 5.6, 14, wall); } for (let k = 0; k < 4; k++) look(k % 2 ? -1 : 1, 0, 12, wall);
     out.wallOk = finite(); out.door = t.constrained.map((d) => d.name + ' ' + (+t.jointAngle(d).toFixed(2)));
 
     // Pulled at while the other end is caught fast: the grip slips, as with other things.
-    aft(); const post = segs[9].body; g.take(segs[8], at(8), 1); step(5); post.setBodyType(1, true); look(0, 0);
+    aft(); const post = segs[19].body; g.take(segs[17], at(17), 1); step(5); post.setBodyType(1, true); look(0, 0);
     out.tight = 0; go(3, 8.5, 150, () => { out.tight = Math.max(out.tight, gap()); }); out.slipped = !t.holdList().length; post.setBodyType(0, true); step(5); out.tightOk = finite();
 
     // One end in the sea: it stays. All of it: it sinks, is lost and comes back, whole.
     aft();
     const side = { x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 }, still = { x: 0, y: 0, z: 0 };
-    segs.forEach((s, i) => { const outside = i < 6; s.body.setLinvel(still, true); s.body.setAngvel(still, true); s.body.setRotation(outside ? { x: 0, y: 0, z: 1, w: 0 } : side, true);
-      s.body.setTranslation(outside ? { x: 4.25, y: 3.25 - 0.6 * (6 - i), z: 6 } : { x: 3.9 - 0.6 * (i - 6), y: 2.98, z: 6 }, true); });
+    segs.forEach((s, i) => { const outside = i < 11; s.body.setLinvel(still, true); s.body.setAngvel(still, true); s.body.setRotation(outside ? { x: 0, y: 0, z: 1, w: 0 } : side, true);
+      s.body.setTranslation(outside ? { x: 4.25, y: 3.1 - 0.3 * (11 - i), z: 6 } : { x: 4.05 - 0.3 * (i - 11), y: 2.98, z: 6 }, true); });
     step(900); out.half = { wet: segs.filter((s, i) => at(i).y < 0).length, dry: segs.filter((s, i) => at(i).y > 1.6).length };
-    segs.forEach((s, i) => { s.body.setTranslation({ x: 7 + 0.6 * i, y: 0.5, z: 3 }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, true); });
-    let back = 0; step(120); out.sinks = at(5).y; for (let i = 1; i < 60 * 60 && !back; i++) { step(); if (at(0).y > 1.6 && at(9).y > 1.6) back = i / 60; } step(60);
+    segs.forEach((s, i) => { s.body.setTranslation({ x: 7 + 0.3 * i, y: 0.5, z: 3 }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }, true); });
+    let back = 0; step(120); out.sinks = at(10).y; for (let i = 1; i < 60 * 60 && !back; i++) { step(); if (at(0).y > 1.6 && at(19).y > 1.6) back = i / 60; } step(60);
     out.back = back; out.backLies = { gap: gap(), speed: speed(), low: Math.min(...segs.map((s, i) => at(i).y)) };
     return out;
   });
@@ -126,7 +126,7 @@ try {
   assert.ok(more.crate.above > 0.2 && !more.crate.inside && more.crate.gap < 5, 'lies on the crate');
   assert.ok(more.wallOk && more.wall > 4 && more.wallGap < 60, 'joints hold against the wall');
   assert.ok(more.slipped && more.tightOk && more.tight < 60, 'pulled too hard, the hand slips and the rope stays whole');
-  assert.ok(more.half.wet > 1 && more.half.dry > 2, 'with one end aboard it is not lost');
+  assert.ok(more.half.wet > 1 && more.half.dry > 3, 'with one end aboard it is not lost');
   assert.ok(more.sinks < 0 && more.back > 0 && more.backLies.gap < 3 && more.backLies.low > 1.67, 'all of it lost, it comes back whole');
 
   // PC: a press takes it and it stays; the next press on it lets go. Other things still go with the button.
@@ -137,7 +137,7 @@ try {
     Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => stage });
     document.dispatchEvent(new Event('pointerlockchange'));
     const click = () => { press('pointerdown'); step(4); press('pointerup'); step(4); };
-    aft(); g.stand(-1.6, 6.5); const seen = g.pickAt(window.rope.at(2)); out.seen = seen && seen.prop.name; click(); out.kept = t.holdList().map((h) => h.prop.name);
+    aft(); g.stand(-1.6, 6.5); const seen = g.pickAt(window.rope.at(5)); out.seen = seen && seen.prop.name; click(); out.kept = t.holdList().map((h) => h.prop.name);
     step(30); const a = t.holdList()[0]; if (a) g.lookAt(a.prop.body.translation()); step(2); if (a) g.lookAt(a.prop.body.translation()); click(); out.gone = t.holdList().length;
     g.drop(); const w = g.prop('wrench'); step(30); { const q = w.body.translation(); g.stand(q.x + 0.5, q.z + 0.4); } for (let k = 0; k < 2; k++) g.pickAt(w.body.translation()); press('pointerdown'); step(4); out.wrench = g.holds(w); press('pointerup'); step(4); out.wrenchGone = !g.holds(w);
     return out;
@@ -151,7 +151,7 @@ try {
     const g = window.game, { t, step } = g, { segs, gap, at, speed, aft, finite } = window.rope, d = g.fixture('cabin door'), out = { gap: 0 };
     const turn = (a, w) => { d.body.setTranslation(d.joint.anchor, true); d.body.setRotation({ x: 0, y: -Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }, true); const r = d.colliderSpec.offset.x; d.body.setLinvel({ x: -w * Math.sin(a) * r, y: 0, z: w * Math.cos(a) * r }, true); d.body.setAngvel({ x: 0, y: -w, z: 0 }, true); };
     aft(); g.stand(2.5, 7.5); turn(1.4, -5); step(240); out.alone = t.jointAngle(d); turn(1.4, 0); const q = Math.SQRT1_2;
-    segs.forEach((s, i) => { s.body.setRotation({ x: q, y: 0, z: 0, w: q }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setTranslation({ x: -0.7, y: 1.95, z: 7 - 0.6 * i }, true); });
+    segs.forEach((s, i) => { s.body.setRotation({ x: q, y: 0, z: 0, w: q }, true); s.body.setLinvel({ x: 0, y: 0, z: 0 }, true); s.body.setTranslation({ x: -0.7, y: 1.95, z: 7 - 0.3 * i }, true); });
     step(150); out.across = segs.filter((s, i) => at(i).z < 3.8).length; out.open = t.jointAngle(d);
     turn(1.4, -5); step(240, () => { out.gap = Math.max(out.gap, gap()); }); out.shut = t.jointAngle(d);
     let loud = 0; step(120, () => { loud = Math.max(loud, speed()); }); out.restless = loud; out.still = segs.filter((s, i) => at(i).z < 3.8).length; out.finite = finite(); turn(0, 0);
@@ -164,18 +164,24 @@ try {
   const phone = await open({ mode: 'touch', viewport: { width: 900, height: 415 } });
   const taps = await phone.evaluate(() => {
     const g = window.game, { t, V, step } = g, { segs, at, look, aft } = window.rope, stage = t.sceneState.stage, out = [];
-    const tapAt = (i) => { const v = new V().copy(at(i)).project(t.camera), o = { pointerId: 11, pointerType: 'touch', bubbles: true, clientX: (v.x + 1) * 450, clientY: (1 - v.y) * 207.5 };
+    const tapAt = (i, p = at(i)) => { const v = new V().copy(p).project(t.camera), o = { pointerId: 11, pointerType: 'touch', bubbles: true, clientX: (v.x + 1) * 450, clientY: (1 - v.y) * 207.5 };
       for (let k = 0; k < 2; k++) { stage.dispatchEvent(new PointerEvent('pointerdown', o)); step(3); stage.dispatchEvent(new PointerEvent('pointerup', o)); step(4); }
       step(10); out.push(t.holdList().map((h) => segs.indexOf(h.prop) + (h.handSide > 0 ? 'R' : 'L')).sort().join(' ')); };
     aft(); g.stand(-1.6, 6.5); g.lookAt(at(0)); step(3); tapAt(0);
     // Carried, it does not pulse as if still to be taken by the other hand.
     { const mat = t.sceneState.scene.children.find((m) => m.name === 'rope').material; window.rope.glow = 0; look(g.P.yaw, -0.5); step(150); step(120, () => { window.rope.glow = Math.max(window.rope.glow, mat.uniforms.uEmissive.value.r); }); }
-    // Tapped where it shows, without looking there: the held one goes with the look.
-    const seen = (i) => { const v = new V().copy(at(i)).project(t.camera), p = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && v.z < 1 && t.pickProp(v.x, v.y); return p && p.prop === segs[i]; };
+    // Tapped where it shows, without looking there: the held one goes with the look, and the other hand's may hide its middle.
+    const spot = (i) => { for (let y = -0.14; y < 0.15; y += 0.04) { const q = segs[i].body.rotation(), p = new V(0, y, 0).applyQuaternion(segs[i].group.quaternion.clone().set(q.x, q.y, q.z, q.w)).add(at(i)), v = p.clone().project(t.camera);
+      const hit = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && v.z < 1 && t.pickProp(v.x, v.y); if (hit && hit.prop === segs[i]) return p; } return null; };
     for (let k = 0; k < 3; k++) {
-      look(g.P.yaw, -0.5); step(40); if (!t.holdList().length) { out.push('to nothing held'); break; }
-      const one = segs.indexOf(t.holdList()[0].prop); let next = one + 1; while (next < 9 && !seen(next)) next++;
-      out.push('to ' + next); tapAt(next); step(40); if (seen(one)) tapAt(one); else out.push('first one out of sight');
+      look(g.P.yaw, -0.8); step(40); if (!t.holdList().length) { out.push('to nothing held'); break; }
+      const one = segs.indexOf(t.holdList()[0].prop); let next = one + 2; while (next < 19 && !spot(next)) next++;
+      out.push('to ' + next); tapAt(next, spot(next) || undefined); step(40);
+      // Pulled in, as one hauls, the hand that has it goes to its own side, clear of the other.
+      { const h = t.holdForProp(segs[next]); if (h) t.setHeldDepthTarget(0.5, h); } step(60);
+      // Not to be seen from here, one looks up or down a little.
+      let first = spot(one); for (const p of [-0.5, -1.1, -0.2]) if (!first) { look(g.P.yaw, p); step(30); first = spot(one); }
+      if (first) tapAt(one, first); else out.push('to none: the first one is hidden');
     }
     return out;
   });
@@ -187,7 +193,7 @@ try {
   const sea = await open({ calm: false });
   const swell = await sea.evaluate(() => {
     const g = window.game, { t, step } = g, { segs, gap, at, go, look, aft, finite } = window.rope; let worst = 0;
-    aft(); g.take(segs[1], at(1), 1); step(5); look(0, 0); go(1.2, 6.2, 100); go(2.9, 4.5, 100); go(3.43, 1, 130); look(-Math.PI / 2, 0); look(-Math.PI / 2, -1, 60);
+    aft(); g.take(segs[3], at(3), 1); step(5); look(0, 0); go(1.2, 6.2, 100); go(2.9, 4.5, 100); go(3.43, 1, 130); look(-Math.PI / 2, 0); look(-Math.PI / 2, -1, 60);
     const held = t.holdList().length, body = t.holdList()[0]; step(900, () => { worst = Math.max(worst, gap()); });
     // What it costs: steps with it moving, against steps with it asleep and left out.
     const clock = g.clock, time = (n) => { const a = clock.realNow(); for (let i = 0; i < n; i++) step(); return (clock.realNow() - a) / n; };
