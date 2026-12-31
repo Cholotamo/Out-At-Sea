@@ -33,10 +33,6 @@ export function holdForProp(prop) {
   if (handState.hands[1] && handState.hands[1].prop === prop) return handState.hands[1];
   return null;
 }
-/** The hold a tap on this prop means: its own, or that on the segment of the rope next to it, as the hand covers both. */
-export function holdHere(prop) {
-  return holdForProp(prop) || (prop.beside || []).map(holdForProp).find(Boolean) || null;
-}
 /** The same prop, or two parts of one whole? */
 export function sameThing(a, b) { return a === b || !!a.whole && a.whole === b.whole; }
 /** Is this prop held, or any other part of the whole it belongs to? */

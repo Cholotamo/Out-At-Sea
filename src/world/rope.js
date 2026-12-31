@@ -1,7 +1,7 @@
 /**
  * @module world/rope
  * Builds the rope (docs/rope-design.md): `worldState.rope`. Each segment is an ordinary free prop, so that either hand can take any of them;
- * `prop.whole` lists them all and `prop.beside` those next to it. `physics/rope.js` joints them together. What is seen is one flat-sided
+ * `prop.whole` lists them all. `physics/rope.js` joints them together. What is seen is one flat-sided
  * skin over all of them, bent where they meet; the segments themselves only have an unseen shape for a tap to find.
  */
 
@@ -53,7 +53,6 @@ export function buildRope() {
     prop.whole = segments;
     segments.push(prop);
   }
-  segments.forEach(function (prop, i) { prop.beside = [segments[i - 1], segments[i + 1]].filter(Boolean); });
   worldState.rope = { segments: segments, half: half, hinges: [], hands: [], skin: buildSkin(mat, step) };
 }
 

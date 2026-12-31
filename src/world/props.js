@@ -88,7 +88,6 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     name: name, group: group, spawn: spawn.clone(), spawnYaw: spawnYaw,
     spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
     whole: null,    // if it is one of several props jointed together: all of them
-    beside: null,   // for a segment of the rope: those next to it
     figure: null,   // for a limb: the figure (physics/figure/)
     mass: mass, cueMats: cueMats, body: null, colliders: [], rimCollider: null,
     rimEnabled: true, ccdEnabled: false,

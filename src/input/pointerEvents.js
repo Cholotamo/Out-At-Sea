@@ -5,7 +5,7 @@
  * two-finger parallel-drag clutch with mid-touch breakout.
  */
 
-import { activeHeld, holdHere, pocketAnimatingHold } from "../interaction/holds.js";
+import { activeHeld, holdForProp, pocketAnimatingHold } from "../interaction/holds.js";
 import { PINCH_K } from "../config/interaction.js";
 import { runtimeState } from "../state/runtime.js";
 import { sceneState } from "../state/scene.js";
@@ -234,7 +234,7 @@ export function initPointerEvents() {
       inputState.clickAt = performance.now();
       var centrePick = pickProp(0, 0);
       var centreHold = centrePick ?
-        holdHere(centrePick.prop) : null;
+        holdForProp(centrePick.prop) : null;
       if (centreHold && centreHold.mode === "desktop") {
         releaseGrab(false, centreHold, true);
         inputState.grabPointerIds[e.pointerId] = true;

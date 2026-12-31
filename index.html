@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.4</div>
+      <div class="version" id="version">v0.55.5</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9825,9 +9825,6 @@ three/build/three.module.js:
     if (handState.hands[1] && handState.hands[1].prop === prop) return handState.hands[1];
     return null;
   }
-  function holdHere(prop) {
-    return holdForProp(prop) || (prop.beside || []).map(holdForProp).find(Boolean) || null;
-  }
   function sameThing(a, b) {
     return a === b || !!a.whole && a.whole === b.whole;
   }
@@ -14901,7 +14898,7 @@ three/build/three.module.js:
     var found = pickAtTap(ndcX, ndcY);
     if (found) {
       found.pick = itemFirst(found.pick, ndcX, ndcY, "touch");
-      var hold = holdHere(found.pick.prop);
+      var hold = holdForProp(found.pick.prop);
       if (hold) {
         if (hold.mode !== "touch") return;
         releaseGrab(false, hold, true);
@@ -15511,7 +15508,7 @@ three/build/three.module.js:
         if (!inOblong(gx, gy)) continue;
         var pick = pickProp(gx, gy);
         if (!pick) continue;
-        if (holdHere(pick.prop)) continue;
+        if (holdForProp(pick.prop)) continue;
         if (pick.prop.twoHanded && anyHeld()) continue;
         var sx = (gx - ndcX) / OBLONG_RX;
         var sy = (gy - ndcY) / OBLONG_RY;
@@ -15600,7 +15597,7 @@ three/build/three.module.js:
     var found = forgiving ? pickAtTap(ndcX, ndcY) : null;
     var pick = found ? found.pick : pickProp(ndcX, ndcY);
     pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
-    if (pick && holdHere(pick.prop)) pick = null;
+    if (pick && holdForProp(pick.prop)) pick = null;
     if (!pick && forgiving) pick = oblongPick(ndcX, ndcY);
     if (!pick) return false;
     var preferred = handState.activeHand;
@@ -16321,13 +16318,13 @@ three/build/three.module.js:
     // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with
     // the length, `bend.stiff` and `thrown` against it.
     length: 6,
-    segments: 20,
+    segments: 10,
     r: 0.024,
     // of the rope as it touches things
     sides: 6,
     seenR: 0.028,
     // of its skin, flat, and a little thicker
-    round: 0.06,
+    round: 0.15,
     // m to either side of a joint where its skin begins to turn, so that no bend is one hard corner
     tapR: 0.04,
     // and as a ray or a finger finds it
@@ -16338,7 +16335,7 @@ three/build/three.module.js:
     // 1/s, of each segment
     // kg m²: as hard to turn about its own length as end over end, or a rail would set it spinning, as thin as it is, and all that hangs
     // shaking. And three times what it would be end over end, which calms it.
-    turn: 675e-5,
+    turn: 0.054,
     // Solver rounds on top of the world's 4, for whatever hangs together with it. With 9 kg on the rope its joints open 12 mm
     // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
     rounds: 8,
@@ -16352,14 +16349,14 @@ three/build/three.module.js:
     apart: 0.13,
     // m: each of two hands on it keeps so far to its own side
     // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
-    bend: { from: 0.75, stiff: 0.08, damp: 3e-3 },
+    bend: { from: 0.9, stiff: 0.08, damp: 3e-3 },
     // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
     // friction: once picked up, all of it whirls and whips about and will not stop.
     rub: 10,
-    thrown: 3
+    thrown: 2
     // so many segments to either side fly along with the one thrown, ever less
   };
-  var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.45, r1: 0.25 };
+  var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 };
   var MIDDLE = { x: 0, y: 0, z: 0 };
   var pull = new THREE.Vector3(), way = new THREE.Vector3(), fold = new THREE.Vector3(), axes = [], before = [], after$1 = [], share$1 = [];
   for (var n = 0; n < ROPE.segments; n++) [axes, before, after$1].forEach(function(row) {
@@ -22178,8 +22175,6 @@ three/build/three.module.js:
       spawnQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),
       whole: null,
       // if it is one of several props jointed together: all of them
-      beside: null,
-      // for a segment of the rope: those next to it
       figure: null,
       // for a limb: the figure (physics/figure/)
       mass,
@@ -29717,7 +29712,7 @@ three/build/three.module.js:
       if (e.pointerType === "mouse" && e.button === 0) {
         inputState.clickAt = performance.now();
         var centrePick = pickProp(0, 0);
-        var centreHold = centrePick ? holdHere(centrePick.prop) : null;
+        var centreHold = centrePick ? holdForProp(centrePick.prop) : null;
         if (centreHold && centreHold.mode === "desktop") {
           releaseGrab(false, centreHold, true);
           inputState.grabPointerIds[e.pointerId] = true;
@@ -30068,9 +30063,6 @@ three/build/three.module.js:
       prop.whole = segments;
       segments.push(prop);
     }
-    segments.forEach(function(prop2, i3) {
-      prop2.beside = [segments[i3 - 1], segments[i3 + 1]].filter(Boolean);
-    });
     worldState.rope = { segments, half, hinges: [], hands: [], skin: buildSkin(mat, step2) };
   }
   function buildSkin(mat, step2) {

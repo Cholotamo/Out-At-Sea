@@ -5,7 +5,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdHere, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
+import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
 import { quatOf } from "../lib/pose.js";
 import { LAYER_NO_SHADOW } from "../config/boat.js";
 import {
@@ -495,7 +495,7 @@ export function oblongPick(ndcX, ndcY, excludeHeld) {
       // already in a hand is never its target, so
       // tapping empty space beside a held bucket
       // reaches past it instead of re-gripping it.
-      if (excludeHeld && holdHere(pick.prop)) continue;
+      if (excludeHeld && holdForProp(pick.prop)) continue;
       // A two-handed crate/hatch is never an
       // oblong target while a hand is busy:
       // reaching past it for something else is
@@ -583,7 +583,7 @@ export function tryGrabAt(ndcX, ndcY, mode, forgiving, tapClientX) {
   // re-grip. (Double-tapping it releases it instead —
   // that path reads the tap itself, in handleDoubleTap.)
   pick = itemFirst(pick, ndcX, ndcY, forgiving ? "touch" : "desktop");
-  if (pick && holdHere(pick.prop)) pick = null;
+  if (pick && holdForProp(pick.prop)) pick = null;
   if (!pick && forgiving) pick = oblongPick(ndcX, ndcY, true);
   if (!pick) return false;
   // Hand choice: with both hands free the tap side
