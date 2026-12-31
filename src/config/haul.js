@@ -5,7 +5,7 @@
 
 export var HAUL = {
   from: 0.6,           // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
-  out: 0.9,            // how far out the next hand has it, for a full pull of its own
+  out: 0.9,            // how far out the other hand has it as its pull begins
   // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
   // first is gone in about `settle` s, longer from more than `far` m.
   follow: 14, fast: 2.5, settle: 0.14, far: 0.35,
@@ -15,8 +15,10 @@ export var HAUL = {
   // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
   // back like that for `slipAfter` s, or `slip` m open, it slips.
   ease: 0.03, stop: 0.08, slip: 0.16, slipAfter: 1,
-  reach: 0.3,          // s the arm of the figure takes to the next piece; till then the other hand holds on
-  lift: 0.12,          // m it lifts the rope meanwhile, outside the rail
+  nearly: 0.8,         // so much of the way in, the free hand reaches for the next piece
+  slack: 0.3,          // m beyond a hand's reach before what it took is out of it again
+  reach: 0.3,          // s the arm of the figure takes to get there; till then the hand at the hip does not let go
+  away: 0.04,          // m of a new spread that is a next pull, and of a push that lets go what the free hand took
   again: 0.25,         // s for one hand alone to let go and take hold further on
-  rest: 0.25           // s without scrolling before a wheel starts the next pull
+  rest: 0.25           // s without scrolling makes the next scroll a new gesture
 };

@@ -68,18 +68,23 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 ## Hauling
 
 Built in v0.56.0, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/haul.js`. Asked for by the user: the least intrusive way, with no
-say in other systems. Anything in pieces with `tuning.hauled` could use it; the rest of the game only makes the four calls named in that file.
+say in other systems. Anything in pieces with `tuning.hauled` could use it; the rest of the game only makes the few calls named in that file.
 
 - **A full pull goes to the hip, by the way into the pocket,** in every posture, but the rope stays in the hand, solid and with its weight. The old
   pull stopped short of that and mostly took up slack: 3 cm at the far end. Now each brings in about one segment, 60 cm.
-- **Then the hands change by themselves:** the other hand takes the next segment ahead and only then the first lets go, so that nothing drops.
-  The first holds on until the other's arm is really there, a third of a second (asked for by the user, v0.56.3); outside the rail the new hand
-  lifts 12 cm meanwhile, or 9 kg pulls the rope between the hands into the wood.
-  A hand already on the rope, wherever, lets go there and comes along.
+- **There it stays, and nothing is let go by itself** (the user, v0.57.0). A free hand takes the next segment and holds it, all within that one spread. A hand
+  already on the rope, wherever, is not affected.
+- **The next spread is the other hand's:** the one at the hip lets go and reaches for the segment after, while the other pulls. Not before the arm
+  that took over is really there, a third of a second.
+- **Pushed away again,** the rope goes out in the hand that pulled it, and what the free hand took by itself is let go. What it held before stays.
+- **If the hand at the hip lets go** some other way (tapped, slipped), what the other took is from then on held as anything else.
+- **Before that** (v0.56) the hands changed by themselves at the end of a pull, with the first letting go at once, later a third of a second after. It never
+  looked right: the pull had no end one could see, and the hand at the hip was gone as soon as it got there.
 - **Ahead** is the side of the rope that lies further in front of the player at the first pull, until it is let go of altogether. Decided anew
   at each pull it could take what was just hauled in.
-- **With the other hand busy** the same hand lets go and takes hold again a quarter of a second later, and some runs back: the price of one hand.
-- **One spread is one pull.** The rest of it does nothing: it belonged to the hand that let go. On a PC the wheel has to rest for a quarter of a second.
+- **With the other hand busy** the next spread makes the same hand let go, take hold again a quarter of a second later and pull; some runs back meanwhile: the
+  price of one hand.
+- **One spread is one pull.** The rest of it does nothing: the next pull needs a new one. On a PC the wheel has to rest for a quarter of a second.
 - **Half a pull stays where it is** and can be pushed out again. At the end of the rope there is no next segment, and the hand keeps the end.
 - **The hand leads and the rope follows** (`firmly()`). At first only the place it went to was the pocket's, and the hand trailed after whatever the
   rope did: up, then across, catching on the rail, never quite at the hip. The user, leaning over the rail in third person: "it looks rough". Now
