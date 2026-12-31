@@ -32,6 +32,7 @@ import { inputState } from "../state/input.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { gripPose, tipOver } from "../interaction/gripPose.js";
 import { noteAtHip } from "../interaction/pocket.js";
+import { heave } from "../interaction/haul.js";
 import { easeTurning, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
 import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";
@@ -423,6 +424,8 @@ export function applyHandForce(hold) {
   if (fl > maxForce) {
     fx *= maxForce / fl; fy *= maxForce / fl; fz *= maxForce / fl;
   }
+  var more = heave(hold, target.x - grabWorld.x, target.y - grabWorld.y, target.z - grabWorld.z);
+  fx += more.x; fy += more.y; fz += more.z;
   // Forces accumulate: stepPhysics resets each held
   // body ONCE before the hands pull, so a pair's
   // two springs add instead of the second wiping

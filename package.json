@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.55.10",
+  "version": "0.56.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -48,6 +48,7 @@
     "test:pocket": "node tests/pocketSmoothness.mjs",
     "test:manip": "node tests/manipulationLimits.mjs",
     "test:rope": "node tests/rope.mjs",
+    "test:haul": "node tests/haul.mjs",
     "test:floating": "node tests/floating.mjs",
     "test:audio": "node tests/audioSurroundings.mjs"
   },

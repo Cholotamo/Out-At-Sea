@@ -17,6 +17,7 @@ import { player } from "../../state/player.js";
 import { bodyPeek } from "../peek.js";
 import { newJoint } from "./joints.js";
 import { heldPoint } from "./nearFace.js";
+import { haulIn } from "../../interaction/haul.js";
 import { leanBlocked } from "./steps.js";
 
 var V = THREE.Vector3;
@@ -110,6 +111,7 @@ export function findGrips(hands, shoulder, feet, dt) {
     var pocketing = handState.pocketAnims[hand.side];
     // Its pocket is on the body: that never bends for it, or it would run after its own hip.
     if (pocketing) { hand.goal = null; hand.fromHip = pocketing.dir === "out"; }
+    else if (hand.hold && haulIn(hand.hold) > 0.3) hand.goal = null;
     else if (hand.grip && hand.fromHip) hand.goal = (hand.goal || new V()).copy(hand.grip);
     else if (hand.grip) {
       // Down to where the thing was, then up along with it: it is in the hand long before that.

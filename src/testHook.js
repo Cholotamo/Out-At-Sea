@@ -189,6 +189,7 @@ export function installTestHook() {
       },
       heldWalkFactor: heldWalkFactor,
       cycleClutchMode: cycleClutchMode,
+      getHaul: function () { return handState.haul; },
       getActiveHand: function () { return handState.activeHand; },
       setActiveHand: setActiveHand,
       tryGrabAt: tryGrabAt, itemFirst: itemFirst, pickProp: pickProp,

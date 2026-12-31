@@ -67,11 +67,25 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Hauling
 
-- **No new gestures.** Take a segment, spread to pull it in, take the next with the other hand (a grab goes to the free one), pull, let the first go, and so on.
+Built in v0.56.0, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/haul.js`. Asked for by the user: the least intrusive way, with no
+say in other systems. Anything in pieces with `tuning.hauled` could use it; the rest of the game only makes the four calls named in that file.
+
+- **A full pull goes to the hip, by the way into the pocket,** in every posture, but the rope stays in the hand, solid and with its weight. The old
+  pull stopped short of that and mostly took up slack: 3 cm at the far end. Now each brings in about one segment, 60 cm.
+- **Then the hands change by themselves:** the other hand takes the next segment ahead and only then the first lets go, so that nothing drops.
+  A hand already on the rope, wherever, lets go there and comes along.
+- **Ahead** is the side of the rope that lies further in front of the player at the first pull, until it is let go of altogether. Decided anew
+  at each pull it could take what was just hauled in.
+- **With the other hand busy** the same hand lets go and takes hold again a quarter of a second later, and some runs back: the price of one hand.
+- **One spread is one pull.** The rest of it does nothing: it belonged to the hand that let go. On a PC the wheel has to rest for a quarter of a second.
+- **Half a pull stays where it is** and can be pushed out again. At the end of the rope there is no next segment, and the hand keeps the end.
+- **Over the rail it goes up before it comes in,** or a heavy load is pulled against the side. Its joints still catch on the cap, so a pull
+  that has nearly arrived and gets no further counts too.
+- **Letting out hand over hand** is not built: a pull and a fast push is a throw. Look at it again with the bucket.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
-- **The hand feels the load, not the segment.** A hand's strength goes by the weight of what it holds, so on a light segment alone it could not lift
-  9 kg. One hand always holds the full bucket. It is felt as lag: the hand comes up slower, the rope hangs straight.
+- **The hand feels the load, not the segment.** Its strength goes by the weight of what it holds, so 9 kg on a light segment hung half a metre below
+  it and slipped. What hangs back more than 12 cm is pulled harder and harder, to a limit (`heave()`); a loose rope never hangs back that far, and feels as before.
 - **Something too heavy or caught** stays where it is, and the rope slips from the hand in the end.
 - **Let go with both hands,** and it runs out until something stops it, the knot at its other end or nothing.
 - **Walking off with it:** a loose thing drags along and slows the player as a crate does. Tied fast, it slows them to a stop, then slips from the hand. It
@@ -102,7 +116,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 Each step a version of its own, to try on the phone.
 
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
-2. **Tying and hauling:** knots, tying places, the rings, the bucket empty and full.
+2. **Hauling: built. Tying next:** knots, tying places, the rings, the bucket empty and full.
 3. **Drawing water:** tipping, filling, over the rail, Overboard.
 4. **The coil.** From then on the rope starts coiled.
 5. **Sounds and stress cases.**

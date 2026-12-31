@@ -43,7 +43,7 @@ import { atHandPlace, handAim } from "./handPlace.js";
 import { keepWindup } from "./throw.js";
 import { gripPose } from "./gripPose.js";
 import { makeHold } from "./grab.js";
-import { alongHips, onHips } from "../player/figure/places.js";
+import { alongHips, onHips, pocketMouth } from "../player/figure/places.js";
 import { endClutch } from "./clutch.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
@@ -171,10 +171,7 @@ function pocketAnchorWorld(side) {
   return onHips(new THREE.Vector3(side * POCKET_AT.side, POCKET_AT.up, POCKET_AT.back), new THREE.Vector3());
 }
 // Just over its mouth.
-function pocketMouthWorld(side) {
-  return onHips(new THREE.Vector3(side * (POCKET_AT.side + POCKET_AT.out), POCKET_AT.up + POCKET_AT.over,
-    POCKET_AT.back - POCKET_AT.before), new THREE.Vector3());
-}
+function pocketMouthWorld(side) { return pocketMouth(side, new THREE.Vector3()); }
 // Where the hand has a thing just before it goes in or after it comes out.
 // Leaning out, the hand itself is over the rail or in the wood of it: it is
 // passed over the pocket instead, inboard, and goes over the rail from there.

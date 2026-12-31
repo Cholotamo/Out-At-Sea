@@ -52,6 +52,7 @@ import { updateLighterFlame } from "./render/lighterFlame.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { mergeShadowCasters } from "./render/shadowCasters.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
+import { updateHaul } from "./interaction/haul.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
   initGrabReticles,
@@ -86,6 +87,7 @@ function animate() {
     updatePlayer(dt);
     updateHandDepth(dt);
     updatePocketAnims(now);
+    updateHaul(now);
     updateHeldTargetVelocity(dt);
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();

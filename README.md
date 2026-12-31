@@ -17,6 +17,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Tap the lit lantern while holding it: put it out
 - Turn the stove's red wheel: grab its rim and go round with two fingers, anticlockwise to open. Then hold the lighter to the ring; closing the wheel puts the fire out
 - Spread / pinch: pull in / push out
+- Rope pulled right in: the other hand takes it further on, ready for the next spread
 - Swipe with two fingers together: move the held item in its grab mode (window-wipe at first / table-wipe / rotate)
 - Pull a small item to your hip and keep spreading: pocket it
 - Pull the compass right in: it comes up before your eyes and opens; keep spreading to pocket it
@@ -34,6 +35,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - WASD or arrows: walk
 - Mouse: look
 - Hold click: grab, release to let go (click a thing taken from a pocket to let go of it).
+  Rope scrolled right in: the other hand takes it further on; stop scrolling for a moment, then scroll again
   Rope stays in the hand: click it once to take it, again to let go, so that the other hand can take it further along
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
