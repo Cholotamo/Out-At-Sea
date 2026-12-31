@@ -8,7 +8,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { PHYS_DT } from "../config/interaction.js";
+import { HAND_DAMP, HAND_SPRING, PHYS_DT } from "../config/interaction.js";
 import { ROPE } from "../config/rope.js";
 import { handState } from "../state/hands.js";
 import { physicsState } from "../state/physics.js";
@@ -16,7 +16,7 @@ import { worldState } from "../state/world.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
 
 var MIDDLE = { x: 0, y: 0, z: 0 };
-var fold = new THREE.Vector3(), axes = [], before = [], after = [], share = [];
+var pull = new THREE.Vector3(), way = new THREE.Vector3(), fold = new THREE.Vector3(), axes = [], before = [], after = [], share = [];
 for (var n = 0; n < ROPE.segments; n++) [axes, before, after].forEach(function (row) { row.push(new THREE.Vector3()); });
 
 export function isRope(prop) { return !!worldState.rope && prop.whole === worldState.rope.segments; }
@@ -38,10 +38,24 @@ export function initRope() {
 export function pullRope(hold, target) {
   var rope = worldState.rope, H = ROPE.hand, at = hold.prop.body.translation();
   var hand = rope.hands.find(function (h) { return h.hold === hold; });
-  if (!hand) rope.hands.push(hand = { hold: hold, body: takeHold(hold.prop, at) });
-  var x = target.x - at.x, y = target.y - at.y, z = target.z - at.z, far = Math.hypot(x, y, z), lead = H.most / H.spring;
-  var k = far > lead ? lead / far : 1;
-  hand.body.setNextKinematicTranslation({ x: at.x + x * k, y: at.y + y * k, z: at.z + z * k });
+  if (!hand) rope.hands.push(hand = { hold: hold, body: takeHold(hold.prop, at), at: new THREE.Vector3().copy(at), v: new THREE.Vector3().copy(hold.prop.body.linvel()) });
+  // Drawn there by the same soft spring as anything else in the hand (applyHandForce()), sagging and swinging a little: that is what
+  // makes a thing feel as if it weighed something.
+  var boat = boatPointVelocityWorld(at);
+  pull.subVectors(target, hand.at).multiplyScalar(HAND_SPRING * H.soft);
+  pull.addScaledVector(way.subVectors(hand.v, boat), -HAND_DAMP * H.soft).clampLength(0, 9.81 * 5 * H.soft);
+  pull.y -= 9.81 * H.sag;
+  hand.v.addScaledVector(pull, PHYS_DT);
+  hand.at.addScaledVector(hand.v, PHYS_DT);
+  // Never far ahead of the segment: that is how what hangs from it, or holds it fast, is felt.
+  way.subVectors(hand.at, at);
+  var far = way.length(), lead = H.most / H.spring;
+  if (far > lead) {
+    way.multiplyScalar(lead / far);
+    hand.at.addVectors(way, at);
+    hand.v.copy(hold.prop.body.linvel());
+  }
+  hand.body.setNextKinematicTranslation(hand.at);
   hold.pull += (Math.min(1, far / lead) - hold.pull) * 0.12;
 }
 function takeHold(seg, at) {

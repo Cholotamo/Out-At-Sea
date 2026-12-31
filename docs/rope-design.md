@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.2); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.3); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -31,8 +31,12 @@ What it took to keep it steady (settings in `src/config/rope.js`):
   over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
 - **Its segments rub at their joints** (v0.55.2). Without friction there, every pick-up set them whirling at up to 30 rad/s and the rope flipped over in the
   hand: the user saw it jerk about. Loose is limp, not frictionless. Measured in the pick-up itself; held still, it had looked calm.
-- **The hand itself is not to be changed for the rope** (the user, 2026-12-31): what the rope does wrong is put right in the rope.
-- **It resists folding sharper than 60 degrees,** or it lies in hairpins like a folding rule.
+- **It is to feel like the pillow, weighty but light** (the user, 2026-12-31, v0.55.3). The hand's point follows by the very spring that carries the pillow and all
+  else, soft, sagging and swinging a little; only from that point to the segment is the joint strong, for the load. Before, the joint went straight to where the
+  player pointed, and every turn jolted the rope: up to 780 m/s² where the pillow has 150. Now about 100.
+- **How the hand works for other things is not to be changed for the rope** (the user).
+- **Its skin turns at a joint in two steps,** 6 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
+- **It springs back a little from any bend over 30 degrees,** or it lies in hairpins like a folding rule.
 - **Cost:** 0.45 ms a frame beside 1.25 for all the rest without drawing, on the machine it was built on (2026-12-31). Not measured on the phone.
 
 ## The coil

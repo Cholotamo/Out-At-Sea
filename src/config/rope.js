@@ -7,6 +7,7 @@ export var ROPE = {
   length: 6, segments: 30,
   r: 0.024,                 // of the rope as it touches things
   sides: 6, seenR: 0.028,   // of its skin, flat, and a little thicker
+  round: 0.06,              // m to either side of a joint where its skin begins to turn, so that no bend is one hard corner
   tapR: 0.04,               // and as a ray or a finger finds it
   mass: 6,
   friction: 0.45,
@@ -20,10 +21,11 @@ export var ROPE = {
   ahead: 0.1,               // m: contacts are looked for this far ahead, as it is thinner than a fast step
   // The hand on it is a spring to a point that goes where the hand does (N/m, N per m/s), never further ahead than gives `most`, N.
   // A force on the segment itself, as on other things, would shake: it weighs next to nothing beside what hangs from it.
-  hand: { spring: 1500, damp: 180, most: 400, load: 2.5 },   // `load`: how much pulling with all of that slows the walk
+  // That point itself follows as softly as the pillow does: `soft` as its handForceMul, `sag` what is left of its weight.
+  hand: { spring: 1500, damp: 180, most: 400, soft: 0.9, sag: 0.55, load: 2.5 },   // `load`: how much pulling with all of that slows the walk
   apart: 0.13,              // m: each of two hands on it keeps so far to its own side
   // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
-  bend: { from: 1.1, stiff: 0.06, damp: 0.003 },
+  bend: { from: 0.5, stiff: 0.12, damp: 0.003 },
   // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
   // friction: once picked up, all of it whirls and whips about and will not stop.
   rub: 10,

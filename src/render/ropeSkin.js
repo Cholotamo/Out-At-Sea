@@ -1,7 +1,7 @@
 /**
  * @module render/ropeSkin
- * Lays the rope's one skin (`world/rope.js`) over its segments, every frame, where they are drawn. A ring of corners stands where two
- * segments meet, square to both of them alike. Each ring keeps the way it was turned the frame before, and only eases towards its
+ * Lays the rope's one skin (`world/rope.js`) over its segments, every frame, where they are drawn. A ring of corners stands a little to
+ * either side of where two segments meet, so that the skin turns there in two steps, square to both of its neighbours alike. Each ring keeps the way it was turned the frame before, and only eases towards its
  * neighbour's: worked out anew from one end, the far one would leap round whenever the rope changes shape, and its light flicker.
  */
 
@@ -12,7 +12,11 @@ import { worldState } from "../state/world.js";
 var EASE = 0.15, MOST = 0.04;   // of the turn to its neighbour in a frame, and never more, rad
 var WIDEST = 1.6;
 var points = [], rings = [], sides = [], along = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3(), other = new THREE.Vector3(), bend = new THREE.Vector3(), corner = new THREE.Vector3(), turn = new THREE.Quaternion();
-for (var i = 0; i <= ROPE.segments; i++) {
+/** Rows of facets along it: one for each segment and one for each joint. */
+export var SKIN_ROWS = 2 * ROPE.segments - 1;
+var ends = [];   // of the segments
+for (var i = 0; i <= ROPE.segments; i++) ends.push(new THREE.Vector3());
+for (i = 0; i <= SKIN_ROWS; i++) {
   points.push(new THREE.Vector3());
   rings.push([]);
   sides.push(new THREE.Vector3());   // where the first corner of its ring is; none yet
@@ -21,13 +25,19 @@ for (var i = 0; i <= ROPE.segments; i++) {
 
 export function updateRopeSkin() {
   var rope = worldState.rope, segs = rope.segments, n = segs.length, k = ROPE.sides, v = new THREE.Vector3();
-  points.forEach(function (p) { p.set(0, 0, 0); });
+  ends.forEach(function (p) { p.set(0, 0, 0); });
   segs.forEach(function (seg, i) {
     v.set(0, rope.half, 0).applyQuaternion(seg.group.quaternion);
-    points[i].add(seg.group.position).add(v);
-    points[i + 1].add(seg.group.position).sub(v);
+    ends[i].add(seg.group.position).add(v);
+    ends[i + 1].add(seg.group.position).sub(v);
   });
-  for (var i = 1; i < n; i++) points[i].multiplyScalar(0.5);
+  for (var i = 1; i < n; i++) ends[i].multiplyScalar(0.5);
+  var part = ROPE.round / (2 * rope.half);
+  for (i = 0; i < n; i++) {
+    points[2 * i].lerpVectors(ends[i], ends[i + 1], i ? part : 0);
+    points[2 * i + 1].lerpVectors(ends[i], ends[i + 1], i < n - 1 ? 1 - part : 1);
+  }
+  n = SKIN_ROWS;
 
   along.subVectors(points[1], points[0]).normalize();
   square(side.set(1, 0, 0).applyQuaternion(segs[0].group.quaternion), along);
