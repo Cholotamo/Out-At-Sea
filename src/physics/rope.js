@@ -16,8 +16,8 @@ import { worldState } from "../state/world.js";
 import { boatPointVelocityWorld } from "./boatPhysics.js";
 
 var MIDDLE = { x: 0, y: 0, z: 0 };
-var fold = new THREE.Vector3(), axes = [];
-for (var n = 0; n < ROPE.segments; n++) axes.push(new THREE.Vector3());
+var fold = new THREE.Vector3(), axes = [], before = [], after = [], share = [];
+for (var n = 0; n < ROPE.segments; n++) [axes, before, after].forEach(function (row) { row.push(new THREE.Vector3()); });
 
 export function isRope(prop) { return !!worldState.rope && prop.whole === worldState.rope.segments; }
 
@@ -69,10 +69,32 @@ function unfold(segs) {
   }
 }
 
+/**
+ * Neighbours take on each other's turning. Solved for the whole row at once, by what it will be after the step and not what it was
+ * before, so that no amount of it can shake (Thomas's way through a matrix with three diagonals).
+ */
+function rub(segs) {
+  var n = segs.length, k = ROPE.rub;
+  if (segs[0].body.isSleeping()) return;
+  for (var i = 0; i < n; i++) {
+    var w = segs[i].body.angvel(), into = 1 + (i ? k : 0) + (i < n - 1 ? k : 0) - (i ? k * share[i - 1] : 0);
+    share[i] = k / into;
+    before[i].set(w.x, w.y, w.z);
+    after[i].copy(before[i]);
+    if (i) after[i].addScaledVector(after[i - 1], k);
+    after[i].divideScalar(into);
+  }
+  for (i = n - 1; i >= 0; i--) {
+    if (i < n - 1) after[i].addScaledVector(after[i + 1], share[i]);
+    segs[i].body.applyTorqueImpulse(fold.subVectors(after[i], before[i]).multiplyScalar(ROPE.turn), false);
+  }
+}
+
 /** Once per substep, after the hands have pulled: whichever has let go in any way at all has no hold on it any more. */
 export function stepRope() {
   var rope = worldState.rope;
   unfold(rope.segments);
+  rub(rope.segments);
   rope.hands = rope.hands.filter(function (h) {
     if (handState.hands[h.hold.handSide] === h.hold) return true;
     physicsState.world.removeRigidBody(h.body);   // and its joint with it

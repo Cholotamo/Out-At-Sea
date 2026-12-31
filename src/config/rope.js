@@ -10,9 +10,10 @@ export var ROPE = {
   tapR: 0.04,               // and as a ray or a finger finds it
   mass: 6,
   friction: 0.45,
-  damp: 0.25, spin: 1.2,       // 1/s, of each segment
-  // kg m²: as hard to turn about its own length as end over end. As thin as it is, a rail would set it spinning, and all that hangs shaking.
-  turn: 0.0007,
+  damp: 1.2, spin: 1.2,     // 1/s, of each segment
+  // kg m²: as hard to turn about its own length as end over end, or a rail would set it spinning, as thin as it is, and all that hangs
+  // shaking. And three times what it would be end over end, which calms it.
+  turn: 0.002,
   // Solver rounds on top of the world's 4, for whatever hangs together with it. With 9 kg on the rope its joints open 12 mm
   // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
   rounds: 8,
@@ -23,6 +24,9 @@ export var ROPE = {
   apart: 0.13,              // m: each of two hands on it keeps so far to its own side
   // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
   bend: { from: 1.1, stiff: 0.06, damp: 0.003 },
+  // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
+  // friction: once picked up, all of it whirls and whips about and will not stop.
+  rub: 10,
   thrown: 5                 // so many segments to either side fly along with the one thrown, ever less
 };
 /** Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in. */

@@ -43,6 +43,10 @@ try {
         for (let i = 1; i < 29; i++) { const k = i * 108, c = [0, 1, 2].map((a) => { let v = 0; for (let j = 0; j < 6; j++) v += q[k + j * 18 + a] / 6; return v; }); now.push(new g.V(q[k] - c[0], q[k + 1] - c[1], q[k + 2] - c[2]).normalize()); }
         if (was) now.forEach((v, i) => { out.turn = Math.max(out.turn, v.angleTo(was[i]) * 57.3); }); was = now; }); }
 
+    // Picked up, it does not whirl about: how fast its segments turn, all through the first seconds and after.
+    out.whirl = [0, 0, 0]; [3, 8, 15].forEach((k, n) => { aft(); g.stand(-1.6, 6.5); g.take(segs[k], at(k), 1); const p = P.pitch;
+      step(180, (i) => { P.pitch = p + (-0.2 - p) * Math.min(1, i / 48); segs.forEach((s) => { const w = s.body.angvel(); out.whirl[n] += Math.hypot(w.x, w.y, w.z) / 30 / 180; }); }); });
+
     // One hand in the middle, then the other further on.
     aft(); g.take(segs[14], at(14), 1); step(5); look(0, -0.3); step(30);
     out.one = { held: g.holds(segs[14]), up: at(14).y, gap: gap() };
@@ -72,6 +76,7 @@ try {
   assert.equal(out.start.n, 30); assert.ok(out.start.speed < 0.02 && out.start.low > 1.68 && out.start.gap < 2, 'lies still on the deck');
   assert.ok(out.tap.every(Boolean), 'a tap finds every part of it');
   assert.ok(out.turn < 45, 'its skin does not leap round');
+  assert.ok(Math.max(...out.whirl) < 2, 'picked up, it does not whirl about');
   assert.ok(out.one.held === 1 && out.one.up > 2.4 && out.one.gap < 10, 'held in one hand');
   assert.ok(out.both.held.length === 2 && Math.min(...out.both.up) > 2.4 && out.both.gap < 10, 'held in both hands');
   assert.ok(out.swingOk && out.swing < 40, 'joints hold while it is swung');

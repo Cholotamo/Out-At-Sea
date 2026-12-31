@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.1); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.2); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -23,12 +23,15 @@ drinking, stains, cleaning) is not decided yet; until then it acts like any othe
 What it took to keep it steady (settings in `src/config/rope.js`):
 
 - **A hand is a spring joint to a body of its own, not a force.** A force that can lift a full bucket shakes a segment of 0.2 kg to pieces.
-- **Thicker, heavier and looser than at first** (the user, on trying v0.55.0): 5.5 cm for 3.8, 6 kg for 3.6, and freer to bend and swing.
+- **Thicker, heavier and looser than at first** (the user, on trying v0.55.0): 5.5 cm for 3.8, 6 kg for 3.6, and freer to bend.
 - **Its skin turns no faster than the rope itself.** Worked out anew every frame from one end, it leapt round by up to 170 degrees in a frame, seen as flicker.
   Nor does a carried rope pulse as something to take, though the other hand can take it.
 - **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95 (at 0.12 kg a segment).
-- **A segment is as hard to spin about its length as to tip over.** With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
+- **A segment is as hard to spin about its length as to tip over,** and three times harder to turn at all than it should be. With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
   over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
+- **Its segments rub at their joints** (v0.55.2). Without friction there, every pick-up set them whirling at up to 30 rad/s and the rope flipped over in the
+  hand: the user saw it jerk about. Loose is limp, not frictionless. Measured in the pick-up itself; held still, it had looked calm.
+- **The hand itself is not to be changed for the rope** (the user, 2026-12-31): what the rope does wrong is put right in the rope.
 - **It resists folding sharper than 60 degrees,** or it lies in hairpins like a folding rule.
 - **Cost:** 0.45 ms a frame beside 1.25 for all the rest without drawing, on the machine it was built on (2026-12-31). Not measured on the phone.
 

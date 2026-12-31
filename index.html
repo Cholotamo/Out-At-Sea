@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.55.1</div>
+      <div class="version" id="version">v0.55.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -12218,7 +12218,7 @@ three/build/three.module.js:
       m.phase = (m.phase + PHYS_DT * (m.walk * walkRate + m.turn * turnRate) / (m.walk + m.turn)) % 1;
     } else m.phase = figure.lastFoot ? 0.57 : 0.07;
     m.stand = (m.stand + PHYS_DT / LOOPS.stand.time) % 1;
-    var before = m.side;
+    var before2 = m.side;
     m.side = m.tall = 0;
     ORDER.forEach(function(name) {
       m.turns[name].set(0, 0, 0, 0);
@@ -12230,7 +12230,7 @@ three/build/three.module.js:
     ORDER.forEach(function(name) {
       m.turns[name].normalize();
     });
-    m.sway = Math.max(-0.5, Math.min(0.5, (m.side - before) / PHYS_DT));
+    m.sway = Math.max(-0.5, Math.min(0.5, (m.side - before2) / PHYS_DT));
     if (m.after > 0) {
       m.after = Math.max(0, m.after - PHYS_DT / M.settle);
       var left = m.after * m.after * (3 - 2 * m.after);
@@ -12553,9 +12553,9 @@ three/build/three.module.js:
     var sore = pain.sores.find(function(s2) {
       return s2.by === by && pain.clock - s2.seen < P2.same;
     });
-    var before = sore ? sore.pain : 0;
+    var before2 = sore ? sore.pain : 0;
     if (sore) sore.seen = pain.clock;
-    if (much <= before || much < P2.felt) return 0;
+    if (much <= before2 || much < P2.felt) return 0;
     if (sore && (sore.where !== where || sore.side !== side2)) {
       sore.ache -= sore.pain;
       sore.left = 0;
@@ -12582,13 +12582,13 @@ three/build/three.module.js:
       pain.sores = [sore].concat(pain.sores.filter(function(s2) {
         return s2 !== old;
       }));
-      before = 0;
+      before2 = 0;
     }
-    sore.ache = Math.min(P2.acheMost, sore.ache + much - before);
+    sore.ache = Math.min(P2.acheMost, sore.ache + much - before2);
     sore.pain = much;
     sore.all = sore.left = Math.min(P2.longest, P2.shortest + (much - P2.felt) * P2.lasts);
     if (figure.braced && (push.x || push.z)) {
-      var more = (jolt(much) - jolt(before)) * (where === "head" ? P2.joltHead : 1);
+      var more = (jolt(much) - jolt(before2)) * (where === "head" ? P2.joltHead : 1);
       pain.jolt.x = push.x;
       pain.jolt.z = push.z;
       pain.jolt.left += more;
@@ -13993,14 +13993,14 @@ three/build/three.module.js:
     });
   }
   function absorbRebound(prop, dir) {
-    var pieces = prop.pieces, before = 0, after2 = 0;
+    var pieces = prop.pieces, before2 = 0, after2 = 0;
     pieces.forEach(function(piece) {
       var v = piece.body.linvel(), b = boatPointVelocityWorld(piece.body.translation());
-      before += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
+      before2 += (piece.preRelVx * dir.x + piece.preRelVy * dir.y + piece.preRelVz * dir.z) / pieces.length;
       after2 += ((v.x - b.x) * dir.x + (v.y - b.y) * dir.y + (v.z - b.z) * dir.z) / pieces.length;
     });
-    var away = after2 > before ? 1 : -1;
-    var excess = after2 * away - Math.max(0, before * away);
+    var away = after2 > before2 ? 1 : -1;
+    var excess = after2 * away - Math.max(0, before2 * away);
     if (excess <= 0) return;
     pieces.forEach(function(piece) {
       var v = piece.body.linvel(), k = excess * away;
@@ -16329,11 +16329,12 @@ three/build/three.module.js:
     // and as a ray or a finger finds it
     mass: 6,
     friction: 0.45,
-    damp: 0.25,
+    damp: 1.2,
     spin: 1.2,
     // 1/s, of each segment
-    // kg m²: as hard to turn about its own length as end over end. As thin as it is, a rail would set it spinning, and all that hangs shaking.
-    turn: 7e-4,
+    // kg m²: as hard to turn about its own length as end over end, or a rail would set it spinning, as thin as it is, and all that hangs
+    // shaking. And three times what it would be end over end, which calms it.
+    turn: 2e-3,
     // Solver rounds on top of the world's 4, for whatever hangs together with it. With 9 kg on the rope its joints open 12 mm
     // at a hard pull with 8, 23 with 4, and with none it stretches by half a metre.
     rounds: 8,
@@ -16347,13 +16348,18 @@ three/build/three.module.js:
     // m: each of two hands on it keeps so far to its own side
     // It folds freely up to `from` rad where two segments meet; past that it pushes back, N m per rad, or it would lie in hairpins.
     bend: { from: 1.1, stiff: 0.06, damp: 3e-3 },
+    // How much two neighbours rub off each other's turning in a step, against what they weigh. With none it is a row of hinges without
+    // friction: once picked up, all of it whirls and whips about and will not stop.
+    rub: 10,
     thrown: 5
     // so many segments to either side fly along with the one thrown, ever less
   };
   var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.45, r1: 0.25 };
   var MIDDLE = { x: 0, y: 0, z: 0 };
-  var fold = new THREE.Vector3(), axes = [];
-  for (var n = 0; n < ROPE.segments; n++) axes.push(new THREE.Vector3());
+  var fold = new THREE.Vector3(), axes = [], before = [], after$1 = [], share$1 = [];
+  for (var n = 0; n < ROPE.segments; n++) [axes, before, after$1].forEach(function(row) {
+    row.push(new THREE.Vector3());
+  });
   function isRope(prop) {
     return !!worldState.rope && prop.whole === worldState.rope.segments;
   }
@@ -16402,9 +16408,26 @@ three/build/three.module.js:
       b.applyTorqueImpulse(fold.negate(), false);
     }
   }
+  function rub(segs) {
+    var n2 = segs.length, k = ROPE.rub;
+    if (segs[0].body.isSleeping()) return;
+    for (var i2 = 0; i2 < n2; i2++) {
+      var w = segs[i2].body.angvel(), into = 1 + (i2 ? k : 0) + (i2 < n2 - 1 ? k : 0) - (i2 ? k * share$1[i2 - 1] : 0);
+      share$1[i2] = k / into;
+      before[i2].set(w.x, w.y, w.z);
+      after$1[i2].copy(before[i2]);
+      if (i2) after$1[i2].addScaledVector(after$1[i2 - 1], k);
+      after$1[i2].divideScalar(into);
+    }
+    for (i2 = n2 - 1; i2 >= 0; i2--) {
+      if (i2 < n2 - 1) after$1[i2].addScaledVector(after$1[i2 + 1], share$1[i2]);
+      segs[i2].body.applyTorqueImpulse(fold.subVectors(after$1[i2], before[i2]).multiplyScalar(ROPE.turn), false);
+    }
+  }
   function stepRope() {
     var rope = worldState.rope;
     unfold(rope.segments);
+    rub(rope.segments);
     rope.hands = rope.hands.filter(function(h) {
       if (handState.hands[h.hold.handSide] === h.hold) return true;
       physicsState.world.removeRigidBody(h.body);
@@ -17033,10 +17056,10 @@ three/build/three.module.js:
       s2.going.z -= Math.sin(player.yaw) * jolt2;
     }
     s2.step = step2;
-    var before = s2.going.dot(s2.at);
+    var before2 = s2.going.dot(s2.at);
     s2.at.addScaledVector(s2.going, PHYS_DT);
     s2.fastest = Math.max(s2.fastest, s2.going.length() / SWING.w);
-    if (before > 0) s2.out = true;
+    if (before2 > 0) s2.out = true;
     else if (s2.out) {
       s2.out = false;
       tell("swung", { vessel: v, hard: s2.fastest });
@@ -20298,8 +20321,8 @@ three/build/three.module.js:
     var o = upright ? neckAboard(neckSwing()) : offset();
     return { x: player.x + o.x, y: player.feetY + EYE + o.y, z: player.z + o.z };
   }
-  function mouthPos(before) {
-    return eyePos().add(new THREE.Vector3(0, -0.08, -0.065 - (before || 0)).applyQuaternion(cameraOrientationQuat()));
+  function mouthPos(before2) {
+    return eyePos().add(new THREE.Vector3(0, -0.08, -0.065 - (before2 || 0)).applyQuaternion(cameraOrientationQuat()));
   }
   function eyesMark() {
     var d = player.peek.drawer;
@@ -21082,13 +21105,13 @@ three/build/three.module.js:
     book.inked[index]++;
   }
   function newLine(put) {
-    var before = null, last = null;
+    var before2 = null, last = null;
     function dot(x, y) {
       if (last && last[0] === x && last[1] === y) return;
-      var corner2 = before && Math.abs(x - before[0]) === 1 && Math.abs(y - before[1]) === 1;
+      var corner2 = before2 && Math.abs(x - before2[0]) === 1 && Math.abs(y - before2[1]) === 1;
       if (last && !corner2) {
         put(last[0], last[1]);
-        before = last;
+        before2 = last;
       }
       last = [x, y];
     }
@@ -21104,7 +21127,7 @@ three/build/three.module.js:
       },
       end: function() {
         if (last) put(last[0], last[1]);
-        before = last = null;
+        before2 = last = null;
       }
     };
   }
@@ -25439,10 +25462,10 @@ three/build/three.module.js:
     area.addEventListener("pointermove", function(e) {
       var finger = characterScreen() && view$1.fingers[e.pointerId];
       if (!finger) return;
-      var before = apart2(), dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+      var before2 = apart2(), dx = e.clientX - finger.x, dy = e.clientY - finger.y;
       finger.x = e.clientX;
       finger.y = e.clientY;
-      if (before) zoomBy$1(Math.log(Math.max(1, apart2()) / Math.max(1, before)) / Math.log(WHOLE.tall / FACE.tall));
+      if (before2) zoomBy$1(Math.log(Math.max(1, apart2()) / Math.max(1, before2)) / Math.log(WHOLE.tall / FACE.tall));
       else if (Object.keys(view$1.fingers).length === 1) {
         view$1.turn += dx * TURN;
         tiltBy(dy * TURN);
@@ -25639,14 +25662,14 @@ three/build/three.module.js:
     el2.addEventListener("pointermove", function(e) {
       var finger = view.fingers[e.pointerId], f2 = fingers();
       if (!finger || view.small) return;
-      var before = f2.length === 2 ? apart2(f2) : 0, dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+      var before2 = f2.length === 2 ? apart2(f2) : 0, dx = e.clientX - finger.x, dy = e.clientY - finger.y;
       if (view.pressed) {
         if (Math.hypot(e.clientX - view.pressed.x, e.clientY - view.pressed.y) < BODY_VIEW.tapMove) return;
         view.pressed = null;
       }
       finger.x = e.clientX;
       finger.y = e.clientY;
-      if (before) zoomBy(Math.log(apart2(f2) / before) / Math.log(BODY_VIEW.whole / BODY_VIEW.close));
+      if (before2) zoomBy(Math.log(apart2(f2) / before2) / Math.log(BODY_VIEW.whole / BODY_VIEW.close));
       else if (f2.length === 1) turnBy(dx, dy, e.pointerType === "touch" ? 42e-4 : 34e-4);
     });
     el2.addEventListener("pointerup", function(e) {
