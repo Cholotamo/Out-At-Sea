@@ -40,8 +40,7 @@ export function buildRope() {
     var prop = registerProp("rope " + (i + 1), g, middle, 0, R.mass / n, [mat], {
       material: "hemp", sound: "rope", sharedThump: true, noDragSound: true,
       group: "rope", staysInHand: true, oneSkin: true, passesPlayer: true, pushTier: "tiny",
-      // By a joint, or the very end, so that it hangs limp to both sides: held by its middle a segment lies across the hand like a stick.
-      grabAt: new THREE.Vector3(0, i < n - 1 ? half : -half, 0),
+      grabAt: new THREE.Vector3(),
       heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, handForceMul: R.hand.force, throwMul: R.hand.thrown, torqueMul: 0.05,
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },
       colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],

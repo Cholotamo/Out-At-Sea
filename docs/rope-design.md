@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.7); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.8); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -32,18 +32,17 @@ What it took to keep it steady (settings in `src/config/rope.js`):
   the rope folds back on itself (v0.55.4).
   Nor does a carried rope pulse as something to take, though the other hand can take it.
 - **8 more solver rounds.** With 9 kg at a hard pull its joints open 12 mm; with 4 rounds 23, with none 95 (at 0.12 kg a segment).
-- **A segment is as hard to spin about its length as to tip over,** and nearly twice as hard to turn at all as it should be. With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
+- **A segment is as hard to spin about its length as to tip over,** and three times harder to turn at all than it should be. With its true inertia, next to none, the rail set it spinning at 30 rad/s and what hung
   over it never came to rest. This also cut the opening when swung about from 71 to 12 mm.
 - **Its segments rub at their joints** (v0.55.2). Without friction there, every pick-up set them whirling at up to 30 rad/s and the rope flipped over in the
   hand: the user saw it jerk about. Loose is limp, not frictionless. Measured in the pick-up itself; held still, it had looked calm.
 - **It is to feel like the pillow, weighty but light** (the user, 2026-12-31, v0.55.3): on the same soft spring, sagging and swinging a little. Drawn straight to
   where the player points it was jolted at every turn.
 - **How the hand works for other things is not to be changed for the rope** (the user).
-- **Its skin turns at a joint in two steps,** up to 15 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
-- **Floppy** (the user, 2026-12-31, v0.55.7). A hand has a segment by its joint, or the rope by its very end: `grabAt`, as with the lantern. By its middle, 60 cm
-  of it lay across the hand and held both sides apart like a hoop, however loose the joints. These rub a tenth as much and it is damped by half as much; looser
-  still, it was jolted twice as hard and swayed on. It springs back only from a bend over 126 degrees.
-- **Its skin turns more tightly the sharper the fold,** or it cut the corner and hung 10 cm short of the hand.
+- **Its skin turns at a joint in two steps,** 15 cm to either side, as the pillow's is blended: one hard corner looked like a folding rule.
+- **It springs back a little from any bend over 52 degrees at a joint,** or it lies in hairpins like a folding rule.
+- **Turned down** (the user, 2026-12-31, tried in v0.55.7): floppier, held by a joint through `grabAt`, so that both sides hung straight down from the hand, with
+  joints that rub a tenth as much, half the damping, and a skin that turned more tightly at sharp folds. Taken out whole; why was not said.
 - **Cost:** 0.45 ms a frame with 30 segments beside 1.25 for all the rest without drawing, on the machine it was built on; about 40% of that with 10 (2026-12-31). Not measured on the phone.
 
 ## The coil
