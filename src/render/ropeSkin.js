@@ -15,7 +15,7 @@ var WIDEST = 1.6;
 var points = [], rings = [], sides = [], along = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3(), other = new THREE.Vector3(), bend = new THREE.Vector3(), corner = new THREE.Vector3(), turn = new THREE.Quaternion();
 /** Rows of facets along it: one for each segment and one for each joint. */
 export var SKIN_ROWS = 2 * ROPE.segments - 1;
-var ends = [];   // of the segments
+var ends = [], rounds = [];   // of the segments, and how far from each its skin begins to turn, m
 for (var i = 0; i <= ROPE.segments; i++) ends.push(new THREE.Vector3());
 for (i = 0; i <= SKIN_ROWS; i++) {
   points.push(new THREE.Vector3());
@@ -33,10 +33,15 @@ export function updateRopeSkin() {
     ends[i + 1].add(seg.group.position).sub(v);
   });
   for (var i = 1; i < n; i++) ends[i].multiplyScalar(0.5);
-  var part = ROPE.round / (2 * rope.half);
+  for (i = 1; i < n; i++) {
+    along.subVectors(ends[i], ends[i - 1]).normalize();
+    // The middle of the bend lies so far off the joint, for each metre that it is rounded by.
+    var cut = next.subVectors(ends[i + 1], ends[i]).normalize().sub(along).length() / 2;
+    rounds[i] = Math.min(ROPE.round, ROPE.cuts / Math.max(cut, 1e-3));
+  }
   for (i = 0; i < n; i++) {
-    points[2 * i].lerpVectors(ends[i], ends[i + 1], i ? part : 0);
-    points[2 * i + 1].lerpVectors(ends[i], ends[i + 1], i < n - 1 ? 1 - part : 1);
+    points[2 * i].lerpVectors(ends[i], ends[i + 1], i ? rounds[i] / (2 * rope.half) : 0);
+    points[2 * i + 1].lerpVectors(ends[i], ends[i + 1], i < n - 1 ? 1 - rounds[i + 1] / (2 * rope.half) : 1);
   }
   n = SKIN_ROWS;
 
@@ -72,7 +77,7 @@ export function updateRopeSkin() {
 }
 
 /** Of row `i`: 1 for a segment, and for a joint 1 when straight and 0 when folded shut. */
-function weight(i) { return i % 2 ? points[i].distanceTo(points[i + 1]) / (2 * ROPE.round) : 1; }
+function weight(i) { return i % 2 ? points[i].distanceTo(points[i + 1]) / (2 * rounds[(i + 1) / 2]) : 1; }
 
 /** Makes `v` square to `axis`, 1 long; false if it lay along it. */
 function square(v, axis) {

@@ -47,6 +47,13 @@ try {
     out.whirl = [0, 0, 0]; [1, 2, 5].forEach((k, n) => { aft(); g.stand(-1.6, 6.5); g.take(segs[k], at(k), 1); const p = P.pitch;
       step(180, (i) => { P.pitch = p + (-0.2 - p) * Math.min(1, i / 48); segs.forEach((s) => { const w = s.body.angvel(); out.whirl[n] += Math.hypot(w.x, w.y, w.z) / segs.length / 180; }); }); });
 
+    // Held, it hangs limp: both sides fall straight down from the hand, and its skin reaches it.
+    aft(); g.stand(-1.6, 6.5); { const h = g.take(segs[3], at(3), 1), p = P.pitch; step(150, (i) => { P.pitch = p * (1 - Math.min(1, (i + 1) / 40)); }); out.limp = 0;
+      const q = segs[3].body.rotation(), hand = h.local.clone().applyQuaternion(segs[3].group.quaternion.clone().set(q.x, q.y, q.z, q.w)).add(at(3));
+      [2, 3].forEach((i) => { out.limp = Math.max(out.limp, Math.hypot(at(i).x - hand.x, at(i).z - hand.z)); });
+      const v = t.sceneState.scene.children.find((m) => m.name === 'rope').geometry.attributes.position.array; out.skin = 9;
+      for (let i = 0; i < v.length; i += 3) out.skin = Math.min(out.skin, Math.hypot(v[i] - hand.x, v[i + 1] - hand.y, v[i + 2] - hand.z)); }
+
     // Carried about it is never jolted: no harder than the pillow, which stands 150 m/s² at worst.
     aft(); g.stand(-1.6, 6.5); g.take(segs[2], at(2), 1); { const p = P.pitch, y = P.yaw; let was = null; out.jolt = 0;
       step(330, (i) => { P.pitch = p + (-0.25 - p) * Math.min(1, i / 40); if (i > 90) P.yaw = y + Math.sin((i - 90) / 20) * 0.6;
@@ -81,6 +88,7 @@ try {
   assert.equal(out.start.n, 10); assert.ok(out.start.speed < 0.02 && out.start.low > 1.68 && out.start.gap < 2, 'lies still on the deck');
   assert.ok(out.tap.every(Boolean), 'a tap finds every part of it');
   assert.ok(out.turn < 45, 'its skin does not leap round');
+  assert.ok(out.limp < 0.12 && out.skin < 0.05, 'hangs limp from the hand');
   assert.ok(out.jolt < 120, 'carried about it is not jolted');
   assert.ok(Math.max(...out.whirl) < 2, 'picked up, it does not whirl about');
   assert.ok(out.one.held === 1 && out.one.up > 2.4 && out.one.gap < 10, 'held in one hand');
@@ -164,18 +172,20 @@ try {
   const phone = await open({ mode: 'touch', viewport: { width: 900, height: 415 } });
   const taps = await phone.evaluate(() => {
     const g = window.game, { t, V, step } = g, { segs, at, look, aft } = window.rope, stage = t.sceneState.stage, out = [];
-    const tapAt = (i) => { const v = new V().copy(at(i)).project(t.camera), o = { pointerId: 11, pointerType: 'touch', bubbles: true, clientX: (v.x + 1) * 450, clientY: (1 - v.y) * 207.5 };
+    const tapAt = (i, p = at(i)) => { const v = new V().copy(p).project(t.camera), o = { pointerId: 11, pointerType: 'touch', bubbles: true, clientX: (v.x + 1) * 450, clientY: (1 - v.y) * 207.5 };
       for (let k = 0; k < 2; k++) { stage.dispatchEvent(new PointerEvent('pointerdown', o)); step(3); stage.dispatchEvent(new PointerEvent('pointerup', o)); step(4); }
       step(10); out.push(t.holdList().map((h) => segs.indexOf(h.prop) + (h.handSide > 0 ? 'R' : 'L')).sort().join(' ')); };
     aft(); g.stand(-1.6, 6.5); g.lookAt(at(0)); step(3); tapAt(0);
     // Carried, it does not pulse as if still to be taken by the other hand.
     { const mat = t.sceneState.scene.children.find((m) => m.name === 'rope').material; window.rope.glow = 0; look(g.P.yaw, -0.5); step(150); step(120, () => { window.rope.glow = Math.max(window.rope.glow, mat.uniforms.uEmissive.value.r); }); }
     // Tapped where it shows, without looking there: the held one goes with the look.
-    const seen = (i) => { const v = new V().copy(at(i)).project(t.camera), p = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && v.z < 1 && t.pickProp(v.x, v.y); return p && p.prop === segs[i]; };
+    // Wherever along it that is, as it hangs from its upper end.
+    const spot = (i) => { for (let y = -0.28; y < 0.29; y += 0.07) { const q = segs[i].body.rotation(), p = new V(0, y, 0).applyQuaternion(segs[i].group.quaternion.clone().set(q.x, q.y, q.z, q.w)).add(at(i)), v = p.clone().project(t.camera);
+      const hit = Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && v.z < 1 && t.pickProp(v.x, v.y); if (hit && hit.prop === segs[i]) return p; } return null; };
     for (let k = 0; k < 3; k++) {
-      look(g.P.yaw, -0.5); step(40); if (!t.holdList().length) { out.push('to nothing held'); break; }
-      const one = segs.indexOf(t.holdList()[0].prop); let next = one + 1; while (next < 9 && !seen(next)) next++;
-      out.push('to ' + next); tapAt(next); step(40); if (seen(one)) tapAt(one); else out.push('first one out of sight');
+      look(g.P.yaw, -1); step(40); if (!t.holdList().length) { out.push('to nothing held'); break; }
+      const one = segs.indexOf(t.holdList()[0].prop); let next = one + 1; while (next < 9 && !spot(next)) next++;
+      out.push('to ' + next); tapAt(next, spot(next) || undefined); step(40); const first = spot(one); if (first) tapAt(one, first); else out.push('first one out of sight');
     }
     return out;
   });

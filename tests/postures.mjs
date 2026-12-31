@@ -203,6 +203,8 @@ const KNOWN = [
   // Found by this test, v0.37.2; not decided yet.
   { what: /(wiping the .*|compass and mug both up close), looking up/, but: { across: -0.5, behind: 20 }, why: 'an arm goes across the chest, or behind', is: (r) => r.across < MOVING.across || r.behind > MOVING.behind },
   { what: /(take out|carry the (lantern|kettle)): holding, (middle|bottom) drawer, left hand/, but: { face: 9, trunk: 6 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
+  // As the lantern and the kettle: held by its top (v0.55.7).
+  { what: /carry the rope 1: holding, bottom drawer/, but: { face: 9 }, why: 'the hand comes close by the face', is: (r) => r.face < 0.15 },
   // On the very edge of what is allowed ever since: a hair's breadth in how it stands decides.
   { what: /writing: peeking, (middle|bottom) drawer, left hand/, but: { across: ACROSS + 0.02 }, why: 'the pen arm is as far across the chest as it may be', is: (r) => (r.arms || []).some((u) => armBad(u)) },
 ];
