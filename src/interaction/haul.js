@@ -3,16 +3,18 @@
  * Hauling hand over hand, for anything in pieces with `tuning.hauled`: the rope (docs/rope-design.md). A full pull brings it to the hip, by the
  * pocket's way in, but in the hand and with its weight; a free hand then takes the next piece, and so it stays. The next spread is the other hand's:
  * the one at the hip lets go, and takes the piece after that in its turn. Pushed away, what was taken by itself is let go. With the other
- * hand busy the same one lets go and takes hold again. Little else knows of it: a pull asks `pullsNow()`, `firmly()` takes
+ * hand busy the same one lets go and takes hold again. Paying out is the same the other way: pushed out as far as it goes, the free hand takes the piece
+ * behind, and the next push is that hand's; it has the weight before the outer one lets go. Little else knows of it: a pull asks `pullsNow()`, `firmly()` takes
  * over from the hand's own force while it hauls, `updateHaul()` runs once per frame, and the figure's arm asks `haulIn()` and `tookOn`.
  *
  * On the hold: `pulled`, the player has pulled since it was taken; `tookOn`, hauling gave it to the hand; `along`, when (ms) that hand took it by itself:
  * it holds that up as anything else, until the player pulls with it; `seen`, `chosen` (ms), taken by hand
  * in the middle of a haul; `offered`, the other hand has had its chance at the next piece; `turn`, the
- * gesture that last pulled it; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, or 0: to neither
+ * gesture that last moved it; `pushed`, the player has pushed it since it was last pulled; `behind`, what was taken `along` is the piece behind, for paying
+ * out; `pays`, it goes out from where it was taken and not from the hip; `goes`, it lets go as soon as the other hand has the weight; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, or 0: to neither
  * (`wayAhead()`, `mindWay()`); `faced`, the player's yaw when that was settled, null while nothing is hauled;
  * `stood`: { x, z }, where they last pulled, or that was settled; `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
- * now going on, how far it has spread with the hand at the hip already; `wheelAt`, `wheel`: the last scroll, and which one it was.
+ * now going on, how far it has spread with the hand at the hip already, or closed with the hand right out; `wheelAt`, `wheel`: the last scroll, and which one it was.
  */
 
 import { THREE } from "../lib/three.js";
@@ -30,7 +32,7 @@ import { inputState } from "../state/input.js";
 import { eyePos } from "../player/eyes.js";
 import { playerFeetWorld } from "../player/silhouette.js";
 import { pocketMouth } from "../player/figure/places.js";
-import { clampDepth, holdList, holdMinDepth, sameThing } from "./holds.js";
+import { clampDepth, holdList, holdMaxDepth, holdMinDepth, sameThing } from "./holds.js";
 import { grabProp, releaseGrab } from "./grab.js";
 import { heldGrabWorld } from "./handHelpers.js";
 
@@ -50,17 +52,26 @@ function gestureOf(source, now) {
   haul.wheelAt = now;
   return haul.wheel;
 }
-/** The player sends the hand to depth `to`. Is that for the hand? Not a new spread with the rope at the hip already: that is the next pull. */
+/** The player sends the hand to depth `to`. Is that for the hand? Not a new spread with the rope at the hip already, or a new push with it right out:
+ * that is the next pull, or the next push. */
 export function pullsNow(hold, to, source, now) {
   if (!hold.prop.tuning.hauled) return true;
-  var haul = handState.haul, turn = gestureOf(source, now), by = hold.depthTarget - to, min = holdMinDepth(hold.prop);
+  var haul = handState.haul, turn = gestureOf(source, now), by = hold.depthTarget - to, min = holdMinDepth(hold.prop), max = holdMaxDepth(hold.prop);
+  var other = otherOn(hold);
   if (haul.turn !== turn) { haul.turn = turn; haul.spread = 0; }
   if (by > 0) {
     hold.pulled = true;
+    hold.pushed = hold.pays = false;
     if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0));
     haul.stood = { x: player.x, z: player.z };
   }
-  if (to > min + HAUL.away) letAlongGo(hold);
+  if (other && other.along ? (other.behind ? to < max - HAUL.away : to > min + HAUL.away) : to > min + HAUL.away && to < max - HAUL.away) letAlongGo(hold);
+  if (by < 0 && hold.depthTarget >= max - 0.001 && hold.pushed && hold.turn !== turn) {
+    haul.spread -= by;
+    if (haul.spread > HAUL.away) nextPush(hold, turn);
+    return false;
+  }
+  if (by < 0 && !hold.pushed) startPush(hold);
   if (hold.depthTarget > min + 0.001) hold.turn = turn;
   else if (by <= 0) haul.spread = 0;
   else if (hold.turn !== turn) {
@@ -100,7 +111,7 @@ function mindWay(hold, now) {
   var haul = handState.haul, other = otherOn(hold), fresh = !hold.seen;
   hold.seen = true;
   if (haul.faced === null) return;
-  if (fresh && !hold.tookOn && other) {
+  if (fresh && !hold.tookOn && other && !other.pushed) {
     var all = hold.prop.whole;
     settleWay(Math.sign(all.indexOf(hold.prop) - all.indexOf(other.prop)) || haul.way);
     hold.chosen = now;
@@ -158,7 +169,7 @@ function strain(hold, fist) {
 export function firmly(hold, place) {
   if (!hold.prop.tuning.hauled) return false;
   if (hold.along) return false;   // that hand holds it as anything else, till the player pulls with it
-  var fist = fists[hold.handSide], want = haulIn(hold), f = hold.firm, H = HAUL, up = new THREE.Vector3(0, 1, 0);
+  var fist = fists[hold.handSide], want = hold.pays ? 0 : haulIn(hold), f = hold.firm, H = HAUL, up = new THREE.Vector3(0, 1, 0);
   if (!f && !hold.tookOn && !(hold.pulled && want > 0.01)) return false;
   // Pushed out again it stays so until it is over the rail, or it would have to go higher halfway.
   if (f && !hold.tookOn && want < 0.01 && f.in < 0.02 && (hold.outboard || !player.peek.by)) { loosen(fist); hold.pulled = false; return false; }
@@ -202,6 +213,8 @@ function otherOn(hold) {
 }
 /** None at the end of the rope, nor if there is none to come. */
 function nextOf(hold) { var all = hold.prop.whole; return handState.haul.way && all[all.indexOf(hold.prop) + handState.haul.way]; }
+/** The piece on the other side, to pay out. */
+function backOf(hold) { var all = hold.prop.whole; return handState.haul.way && all[all.indexOf(hold.prop) - handState.haul.way]; }
 function eyeTo(prop) { return eyePos().distanceTo(prop.body.translation()); }
 /** What the other hand took by itself it lets go again. */
 function letAlongGo(hold) {
@@ -221,7 +234,8 @@ function takeOn(prop, side, mode) {
 function sendOut(hold) {
   hold.tookOn = true;
   hold.along = 0;
-  hold.depthTarget = clampDepth(HAUL.out, hold.prop);
+  if (!hold.behind) hold.depthTarget = clampDepth(HAUL.out, hold.prop);   // the one behind comes to the hip with it
+  hold.behind = false;
   hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
 }
 /** The rest of this gesture is for `hold`, and so is the `by` m it has already spread. */
@@ -241,12 +255,49 @@ function nextPull(hold, turn) {
     releaseGrab(false, hold);
     sendOut(other);
     giveTurn(other, turn, haul.spread);
-  } else if (next) {
-    releaseGrab(false, hold);
-    handState.activeHand = hold.handSide;   // what the other hand is busy with is not to feel the rest of it
-    handState.wheelDepthGuardUntil = now + HAUL.again * 1000;
-    haul.again = { side: hold.handSide, prop: next, mode: hold.mode, at: now + HAUL.again * 1000, turn: turn };
-  }
+  } else if (next) letGoFor(hold, next, turn, false);
+}
+/** Pushed: what is ahead is out. With an end in hand and the rest not ahead, that end is the one that goes out. */
+function startPush(hold) {
+  var all = hold.prop.whole, i = all.indexOf(hold.prop);
+  hold.pushed = true;
+  hold.offered = false;
+  if (!handState.haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0) || (i === 0 ? -1 : i === all.length - 1 ? 1 : 0));
+}
+/** From where it took hold that hand carries it out. */
+function payOut(hold, turn, by) {
+  hold.tookOn = hold.pushed = hold.pays = true;
+  hold.along = 0;
+  hold.behind = hold.offered = false;
+  hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
+  giveTurn(hold, turn, -by);
+}
+/** A new push with the rope right out: the other hand takes the weight and carries on, and only then that one lets go. */
+function nextPush(hold, turn) {
+  var other = otherOn(hold), back = backOf(hold), now = performance.now(), haul = handState.haul;
+  if (other) {
+    if (now < other.along + HAUL.reach * 1000) return;
+    hold.goes = true;
+    payOut(other, turn, haul.spread);
+  } else if (back) letGoFor(hold, back, turn, true);
+}
+/** One hand alone: it lets go, and is there again in a moment. */
+function letGoFor(hold, prop, turn, out) {
+  var now = performance.now();
+  releaseGrab(false, hold);
+  handState.activeHand = hold.handSide;   // what the other hand is busy with is not to feel the rest of it
+  handState.wheelDepthGuardUntil = now + HAUL.again * 1000;
+  handState.haul.again = { side: hold.handSide, prop: prop, mode: hold.mode, at: now + HAUL.again * 1000, turn: turn, out: out };
+}
+/** The free hand takes that piece by itself. */
+function takeAlong(hold, prop, behind) {
+  var took = prop && takeOn(prop, -hold.handSide, hold.mode);
+  if (!took) return;
+  took.along = performance.now();
+  took.behind = behind;
+  if (behind) took.depthTarget = clampDepth(HAUL.wait, prop);
+  hold.offered = true;
+  handState.activeHand = hold.handSide;
 }
 /** Once per frame: does the free hand take the next piece, and is the one hand there again? */
 export function updateHaul(now) {
@@ -261,23 +312,25 @@ export function updateHaul(now) {
   held.forEach(function (hold) { if (handState.hands[hold.handSide] === hold) mindWay(hold, now); });
   held.forEach(function (hold) {
     if (handState.hands[hold.handSide] !== hold) return;
-    var other = otherOn(hold);
-    if (hold.along) {
+    var other = otherOn(hold), free = !handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide];
+    if (hold.goes) {
+      if (!other || other.firm) releaseGrab(false, hold);
+    } else if (hold.along) {
       if (!other || handState.activeHand === hold.handSide) sendOut(hold);   // the player's own now
       else if (eyeTo(hold.prop) > GRAB_REACH + HAUL.slack) letAlongGo(other);
     } else if (handState.activeHand === hold.handSide && hold.pulled && !hold.offered && hold.firm && hold.firm.in > HAUL.nearly
-      && hold.depthTarget <= holdMinDepth(hold.prop) + 0.001 && !handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) {
-      var next = nextOf(hold), took = next && takeOn(next, -hold.handSide, hold.mode);
-      if (!took) return;
-      took.along = now;
-      hold.offered = true;
-      handState.activeHand = hold.handSide;
-    }
+      && hold.depthTarget <= holdMinDepth(hold.prop) + 0.001 && free) takeAlong(hold, nextOf(hold), false);
+    else if (handState.activeHand === hold.handSide && hold.pushed && !hold.offered && free
+      && hold.depthTarget >= holdMaxDepth(hold.prop) - 0.001 && hold.depth > hold.depthTarget - HAUL.there) takeAlong(hold, backOf(hold), true);
   });
 }
 /** The next piece if it is still in reach, else whichever is nearest; none, and the hand stays empty. The fingers may have gone on meanwhile. */
 function takeAgain(again) {
   var near = again.prop.whole.slice().sort(function (a, b) { return eyeTo(a) - eyeTo(b); })[0], turn = again.turn;
   var hold = takeOn(again.prop, again.side, again.mode) || takeOn(near, again.side, again.mode);
-  if (hold) giveTurn(hold, turn, turn && turn === inputState.twoTouch ? Math.max(0, turn.lastDist - turn.startDist) * PINCH_K : 0);
+  var by = turn && turn === inputState.twoTouch ? (turn.lastDist - turn.startDist) * PINCH_K : 0;
+  if (!hold) return;
+  if (!again.out) return giveTurn(hold, turn, Math.max(0, by));
+  hold.depthTarget = clampDepth(HAUL.wait, hold.prop);
+  payOut(hold, turn, Math.max(0, -by));
 }

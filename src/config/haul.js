@@ -12,6 +12,7 @@ export var HAUL = {
   walked: 0.5,         // m from where they last pulled, for it to go the other way as well, if the rope there is `lead` m further ahead
   lead: 0.4,
   turned: 1.75,        // rad the player has to turn round for the haul to go the other way
+  wait: 0.5,           // how far out the free hand has the piece behind, to pay it out
   out: 0.9,            // how far out the other hand has it as its pull begins
   // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
   // first is gone in about `settle` s, longer from more than `far` m.

@@ -102,7 +102,15 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **Pushed out again it goes as a thing from the pocket does,** low over the rail. What a hand lifts over it is raised until all of it is clear;
   the piece counted as a stiff 60 cm, the hand went up by the face and the shoulder rolled over after it (the user's video, v0.56.1). A rope
   bends: only the hand has to clear.
-- **Letting out hand over hand** is not built: a pull and a fast push is a throw. Look at it again with the bucket.
+- **Paying out** (the user's design, v0.59.0) is hauling in the mirror, by the same direction. A push carries the rope out from the hip; right out, the free
+  hand takes the segment behind, inboard, and so it stays. The next push is that hand's, and the outer one lets go. Less than all the way out only
+  pushes out, as before; one push is one segment, 60 cm. Pulled in again the hand behind lets go and it is hauling once more.
+  - The hand inboard has the weight before the outer one lets go (`goes`), so that it never runs, with 9 kg no more than with nothing. With one hand alone
+    it does run for a quarter of a second, as in hauling.
+  - It waits in front of the chest, not at the hip: outer hand and hip are over a metre apart, and a segment is 60 cm. For the same reason the next
+    segment is always in reach, however the heap lies. Caught in the heap, the rope slips from the hand in the end.
+  - The bare end with the rest aboard goes out first. The other end stays in the hand when all is out.
+  - A pull and a fast push straight after is still a throw.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
 - **The load slows the hand:** how far the rope's joints are pulled open there tells how hard it pulls. 9 kg comes up as surely as nothing.
