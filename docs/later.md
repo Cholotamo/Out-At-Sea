@@ -5,7 +5,7 @@ Ideas already agreed in part. Nothing here is in the game, and nothing is built 
 - **Galley:** stove, water, cooking, and the counter's cupboards: [galley-design.md](galley-design.md). Then the bunk's drawers.
 - **Stains** on the deck and furniture, from spilled drinks (2026-12-30), and cleaning them with sea water.
 - **Things lost overboard stay lost:** no more coming back by themselves (2026-12-31).
-- **Rope, and sea water** drawn with the bucket on it: [rope-design.md](rope-design.md), next to be built. Salt is to be kept apart from drinking water.
+- **Rope, and sea water** drawn with the bucket on it: [rope-design.md](rope-design.md). The rope and hauling are built; tying, drawing water, the coil and the sounds are not. Salt is to be kept apart from drinking water.
 - **Books:** saving the notebook, and printed books: [book-design.md](book-design.md).
 - **Writing, small and optional** (from a review, 2026-12-30): draw again only the page that changed, not both (`markOn`; measure first); see
   whether a scribble blinks off for one frame when the pen is lost (from reading the code only); a test that the pad's shape in

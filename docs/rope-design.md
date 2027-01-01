@@ -1,6 +1,7 @@
 # Rope
 
-Agreed 2026-12-31. Status: **step 1, the loose rope, is built (v0.55.10); the rest is only designed.** Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10) and hauling (v0.58.2) are built, and the user likes both; tying, drawing
+water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -50,8 +51,8 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 - **Tapping the loose rope in the hand coils all of it into that hand** (Use, F on a keyboard), like a tape measure. It slips past whatever is in the
   way, so that it cannot jam. With an end tied, the tap does nothing.
-- **Taking the coil takes all of it,** to carry, set down or throw. A short end sticks out: pulling that, or going away with it tied, pays
-  rope out, and the coil shrinks until it is gone. It never falls loose all at once.
+- **Taking the coil takes all of it,** to carry, set down or throw. A short end sticks out: pulling that, or going away with it tied, unwinds
+  it, and the coil shrinks until it is gone. It never falls loose all at once.
 - Its coiled part needs next to no physics, which spares the phone.
 
 ## Tying and untying
@@ -67,7 +68,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Hauling
 
-Built in v0.56.0, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/haul.js`. Asked for by the user: the least intrusive way, with no
+Built, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/haul.js`. Asked for by the user: the least intrusive way, with no
 say in other systems. Anything in pieces with `tuning.hauled` could use it; the rest of the game only makes the few calls named in that file.
 
 - **A full pull goes to the hip, by the way into the pocket,** in every posture, but the rope stays in the hand, solid and with its weight. The old
@@ -102,10 +103,6 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **Pushed out again it goes as a thing from the pocket does,** low over the rail. What a hand lifts over it is raised until all of it is clear;
   the piece counted as a stiff 60 cm, the hand went up by the face and the shoulder rolled over after it (the user's video, v0.56.1). A rope
   bends: only the hand has to clear.
-- **Letting out hand over hand** is not there: a pull and a fast push is a throw. Built twice as the mirror of hauling and taken out again by the user both times:
-  v0.59.0 and v0.59.1 (6cf4a64, 58abbda), the rope "freaks out" and the push had to be tried over and over; v0.60.0 (39f250c), other detection, a module of its
-  own and a limit on the rope's speed, still "very buggy". Each time the tests passed, with trembling fingers too, so they do not show what goes wrong in play:
-  first see it happen (a video, or a recording of the real touches), and ask the user before trying again.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
 - **The load slows the hand:** how far the rope's joints are pulled open there tells how hard it pulls. 9 kg comes up as surely as nothing.
@@ -139,10 +136,11 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 Each step a version of its own, to try on the phone.
 
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
-2. **Hauling: built. Tying next:** knots, tying places, the rings, the bucket empty and full.
-3. **Drawing water:** tipping, filling, over the rail, Overboard.
-4. **The coil.** From then on the rope starts coiled.
-5. **Sounds and stress cases.**
+2. **Hauling: built,** `npm run test:haul`.
+3. **Tying:** knots, tying places, the rings, the bucket empty and full.
+4. **Drawing water:** tipping, filling, over the rail, Overboard.
+5. **The coil.** From then on the rope starts coiled.
+6. **Sounds and stress cases.**
 
 ## Turned down
 
