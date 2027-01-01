@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10) and hauling (v0.58.2) are built, and the user likes both; tying, drawing
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10) and hauling (v0.58.2) are built, and the user likes both; paying out (v0.61.0) is built, to be tried; tying, drawing
 water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
@@ -92,8 +92,8 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
   a metre from where they last pulled, until the rope on the other side is the one clearly further ahead: backwards from the heap will do, without any turn (the
   user, v0.58.1). At the end of the rope, with nothing left to take on this side, it is enough that the rest lies well ahead, however that came about. On the spot, less than a clear turn changes nothing, or a look at the heap at the feet would haul it back.
   Turned down: the segment nearest the middle of the view, which small movements would flip.
-- **With the other hand busy** the next spread makes the same hand let go, take hold again a quarter of a second later and pull; some runs back meanwhile: the
-  price of one hand.
+- **It takes both hands** (the user, 2027-01-01, v0.61.0), and so does paying out. With the other one busy the rope stays at the hip, and comes in no further until that
+  hand is free; then it takes the next segment. Before that the same hand let go and took hold again.
 - **One spread is one pull.** The rest of it does nothing: the next pull needs a new one. On a PC the wheel has to rest for a quarter of a second.
 - **Half a pull stays where it is** and can be pushed out again. At the end of the rope there is no next segment, and the hand keeps the end.
 - **The hand leads and the rope follows** (`firmly()`). At first only the place it went to was the pocket's, and the hand trailed after whatever the
@@ -110,6 +110,22 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **Let go with both hands,** and it runs out until something stops it, the knot at its other end or nothing.
 - **Walking off with it:** a loose thing drags along and slows the player as a crate does. Tied fast, it slows them to a stop, then slips from the hand. It
   never pulls the player or moves the view.
+
+## Paying out
+
+Built, `npm run test:payout`; `src/interaction/payout.js`, settings in `src/config/payout.js`. Asked for by the user (2027-01-01) as the opposite of hauling, which was not to
+change for it, nor was throwing. It uses hauling's push and its way ahead as they are.
+
+- **One pinch is one push:** the rope goes out from the hip by the pocket's way until the arm is straight. Half a push stays where it is, and the next pinch goes on with it.
+- **With the arm straight the free hand takes the next segment,** 60 cm back. The next pinch is that hand's, and the outer one lets go.
+- **It waits on the pocket's way, in front of the hip,** as far in as the rope between the hands reaches: 40 to 50 cm ahead of the feet. Between the hip and a straight arm are 85 cm.
+  Turned down: taking hold 90 cm back, to be right at the hip, and a push that ends with the arm bent. The user: the pocket's arc exactly, made with care for every posture.
+- **The figure's hand is right on the rope there,** not before the face as with other things held that close: that took it 22 cm off the rope, and off the pocket's way.
+- **Too far in, both hands pull at the rope until it slips from them.** So the place is worked out beforehand, from where the other hand is going as well as from where it is.
+- **If the arm is out already,** as on taking the rope, the first pinch only brings the other hand.
+- **The side ahead goes out,** as hauling sees it; across, nothing. The very end in hand goes out too if all the rest lies behind: the way to begin over the rail.
+- **A spread hauls,** at any time: the outer hand pulls, the one that waits lets go.
+- **Leaning out, a push throws a loop of rope up to 60 cm above the eyes.** It did before; the user: leave it.
 
 ## Drawing water
 
@@ -136,7 +152,7 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 Each step a version of its own, to try on the phone.
 
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
-2. **Hauling: built,** `npm run test:haul`.
+2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying:** knots, tying places, the rings, the bucket empty and full.
 4. **Drawing water:** tipping, filling, over the rail, Overboard.
 5. **The coil.** From then on the rope starts coiled.

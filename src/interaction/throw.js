@@ -33,6 +33,7 @@ import {
 import { releaseGrab } from "./grab.js";
 import { pullToPocket } from "./pocket.js";
 import { pullsNow } from "./haul.js";
+import { pushesNow } from "./payout.js";
 
 export function evaluateThrowGesture(samples, minDepth, maxDepth) {
   if (!samples || samples.length < 3) return null;
@@ -321,7 +322,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   var now = nowOverride != null ? nowOverride : performance.now();
   var minD = holdMinDepth(hold.prop);
   var maxD = holdMaxDepth(hold.prop);
-  if (!pullsNow(hold, rawNext, source, now)) return false;
+  if (!pullsNow(hold, rawNext, source, now) || !pushesNow(hold, rawNext, now)) return false;
   var pocket = pullToPocket(hold, rawNext, source, now);
   if (pocket.to === null) return pocket.took;
   rawNext = pocket.to;

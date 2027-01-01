@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.60.1</div>
+      <div class="version" id="version">v0.61.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9794,7 +9794,8 @@ three/build/three.module.js:
     pocketScaleLastT: 0,
     pocketRetrieveGuardUntil: 0,
     grabCooldownUntil: 0,
-    haul: { way: 0, faced: null, stood: null, again: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
+    haul: { way: 0, faced: null, stood: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
+    payOut: { turn: null, push: 0 },
     wheelDepthGuardUntil: 0
   };
   function holdMinDepth(prop) {
@@ -14303,8 +14304,6 @@ three/build/three.module.js:
     // s the arm of the figure takes to get there; till then the hand at the hip does not let go
     away: 0.04,
     // m of a new spread that is a next pull, and of a push that lets go what the free hand took
-    again: 0.25,
-    // s for one hand alone to let go and take hold further on
     rest: 0.25
     // s without scrolling makes the next scroll a new gesture
   };
@@ -14514,33 +14513,24 @@ three/build/three.module.js:
     hold.depthTarget = clampDepth(hold.depthTarget - by, hold.prop);
   }
   function nextPull(hold, turn2) {
-    var other2 = otherOn(hold), next2 = nextOf(hold), now = performance.now(), haul = handState.haul;
+    var other2 = otherOn(hold), now = performance.now(), haul = handState.haul;
     if (!hold.firm || !hold.firm.full) return;
     if (other2) {
       if (now < other2.along + HAUL.reach * 1e3) return;
       releaseGrab(false, hold);
       sendOut(other2);
       giveTurn(other2, turn2, haul.spread);
-    } else if (next2) {
-      releaseGrab(false, hold);
-      handState.activeHand = hold.handSide;
-      handState.wheelDepthGuardUntil = now + HAUL.again * 1e3;
-      haul.again = { side: hold.handSide, prop: next2, mode: hold.mode, at: now + HAUL.again * 1e3, turn: turn2 };
-    }
+    } else hold.offered = false;
   }
   function updateHaul(now) {
-    var haul = handState.haul, again = haul.again;
-    if (again && now >= again.at) {
-      haul.again = null;
-      if (!handState.hands[again.side]) takeAgain(again);
-    }
+    var haul = handState.haul;
     [-1, 1].forEach(function(side2) {
       if (fists[side2].hold && handState.hands[side2] !== fists[side2].hold) loosen(fists[side2]);
     });
     var held = holdList().filter(function(h) {
       return h.prop.tuning.hauled;
     });
-    if (!held.length && !haul.again) {
+    if (!held.length) {
       haul.way = 0;
       haul.faced = haul.stood = null;
     }
@@ -14562,12 +14552,127 @@ three/build/three.module.js:
       }
     });
   }
-  function takeAgain(again) {
-    var near = again.prop.whole.slice().sort(function(a, b) {
-      return eyeTo(a) - eyeTo(b);
-    })[0], turn2 = again.turn;
-    var hold = takeOn(again.prop, again.side, again.mode) || takeOn(near, again.side, again.mode);
-    if (hold) giveTurn(hold, turn2, turn2 && turn2 === inputState.twoTouch ? Math.max(0, turn2.lastDist - turn2.startDist) * PINCH_K : 0);
+  var PAY_OUT = {
+    nearly: 0.1,
+    // so near to a straight arm, the free hand reaches for the next piece
+    between: 0.56,
+    // straight from hand to hand, of the 60 cm of rope: taut, both hands would pull at it until it slips
+    step: 0.01,
+    // how finely the free hand's place on the pocket's way is looked for
+    grip: 0.25
+    // no nearer to the end of a piece than 5 cm
+  };
+  function straight(hold) {
+    return hold.depthTarget > holdMaxDepth(hold.prop) - 1e-3;
+  }
+  function pushesNow(hold, to, now) {
+    if (!hold.prop.tuning.hauled) return true;
+    var pay = handState.payOut, haul = handState.haul, turn2 = haul.turn, by = to - hold.depthTarget;
+    if (pay.turn !== turn2) {
+      pay.turn = turn2;
+      pay.push = 0;
+    }
+    if (by <= 0) {
+      if (to < holdMaxDepth(hold.prop) - HAUL.away) {
+        letFedGo(hold);
+        hold.pushed = false;
+      }
+      pay.push = 0;
+      return true;
+    }
+    hold.pushed = true;
+    hold.fed = 0;
+    if (!haul.way) settleWay(wayOut$1(hold));
+    haul.stood = { x: player.x, z: player.z };
+    if (!straight(hold)) {
+      hold.pushTurn = turn2;
+      return true;
+    }
+    if (hold.pushTurn === turn2) return true;
+    pay.push += by;
+    if (pay.push > HAUL.away) nextPush(hold, turn2, now);
+    return false;
+  }
+  function wayOut$1(hold) {
+    var all = hold.prop.whole, i2 = all.indexOf(hold.prop), way = wayAhead(hold, HAUL.ahead, 0);
+    if (way || i2 && i2 < all.length - 1) return way;
+    var on2 = 0, across = 0, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    all.forEach(function(part2) {
+      if (part2 === hold.prop) return;
+      var at2 = boatWorldToLocalPoint(part2.body.translation()), x = player.x - at2.x, z = player.z - at2.z;
+      on2 += x * sin + z * cos;
+      across += x * cos - z * sin;
+    });
+    var behind = -on2 / (all.length - 1) > HAUL.ahead && Math.abs(across) * HAUL.across <= -on2;
+    return !behind ? 0 : i2 ? 1 : -1;
+  }
+  function nextBack(hold) {
+    var all = hold.prop.whole, way = handState.haul.way;
+    return way && all[all.indexOf(hold.prop) - way];
+  }
+  function isBack(other2, hold) {
+    var all = hold.prop.whole;
+    return (all.indexOf(hold.prop) - all.indexOf(other2.prop)) * handState.haul.way > 0;
+  }
+  function letFedGo(hold) {
+    var other2 = otherOn(hold);
+    hold.fedOn = false;
+    if (other2 && other2.fed) releaseGrab(false, other2);
+  }
+  function nextPush(hold, turn2, now) {
+    var other2 = otherOn(hold);
+    if (!other2) {
+      hold.pushTurn = turn2;
+      hold.fedOn = false;
+      return;
+    }
+    if (!isBack(other2, hold) || now < (other2.fed || 0) + HAUL.reach * 1e3) return;
+    releaseGrab(false, hold);
+    giveTurn(other2, turn2, -handState.payOut.push);
+    other2.pushed = true;
+    other2.pushTurn = turn2;
+    other2.fed = 0;
+  }
+  function updatePayOut(now) {
+    holdList().forEach(function(hold) {
+      if (!hold.prop.tuning.hauled || handState.hands[hold.handSide] !== hold) return;
+      var other2 = otherOn(hold);
+      if (hold.fed) {
+        if (!other2 || handState.activeHand === hold.handSide) hold.fed = 0;
+        else if (!isBack(hold, other2)) letFedGo(other2);
+        else findPlace(hold, other2, now);
+      } else if (handState.activeHand === hold.handSide && hold.pushed && !hold.fedOn && straight(hold) && hold.depth > holdMaxDepth(hold.prop) - PAY_OUT.nearly && !handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) {
+        feed(hold, now);
+      }
+    });
+  }
+  function feed(hold, now) {
+    var next2 = nextBack(hold);
+    if (!next2) return;
+    var along2 = Math.max(-0.25, Math.min(PAY_OUT.grip, hold.local.y));
+    var point2 = new THREE.Vector3(0, along2, 0).applyQuaternion(quatOf(next2.body)).add(next2.body.translation()), dist = eyePos().distanceTo(point2);
+    if (dist > GRAB_REACH) return;
+    var took = grabProp({ prop: next2, point: point2, dist }, hold.mode, -hold.handSide);
+    if (!took) return;
+    took.tookOn = true;
+    took.fed = now;
+    took.paid = true;
+    findPlace(took, hold, now);
+    took.depth = took.depthTarget;
+    hold.fedOn = true;
+    handState.activeHand = hold.handSide;
+  }
+  function findPlace(hold, other2, now) {
+    var from = heldGrabWorld(other2), far = Object.create(other2), arriving = now < hold.fed + HAUL.reach * 1e3, hip = pocketMouth(hold.handSide, new THREE.Vector3()), at2 = Object.create(hold), d = holdMinDepth(hold.prop), on2;
+    far.depth = other2.depthTarget;
+    far = handPlace(far);
+    for (; d < holdMaxDepth(hold.prop); d += PAY_OUT.step) {
+      at2.depth = d;
+      on2 = handPlace(at2).lerp(hip, haulIn(at2));
+      if (on2.distanceTo(from) < PAY_OUT.between && !(arriving && on2.distanceTo(far) > PAY_OUT.between)) break;
+    }
+    hold.depthTarget = clampDepth(d, hold.prop);
+    hold.depthSamples = [{ t: now, d: hold.depthTarget, src: "grab" }];
   }
   function evaluateThrowGesture(samples, minDepth, maxDepth) {
     if (!samples || samples.length < 3) return null;
@@ -14756,7 +14861,7 @@ three/build/three.module.js:
     var now = nowOverride != null ? nowOverride : performance.now();
     var minD = holdMinDepth(hold.prop);
     var maxD = holdMaxDepth(hold.prop);
-    if (!pullsNow(hold, rawNext, source, now)) return false;
+    if (!pullsNow(hold, rawNext, source, now) || !pushesNow(hold, rawNext, now)) return false;
     var pocket = pullToPocket(hold, rawNext, source, now);
     if (pocket.to === null) return pocket.took;
     rawNext = pocket.to;
@@ -23999,6 +24104,7 @@ three/build/three.module.js:
   function close(prop) {
     var anim = prop.body && pocketAnimForProp(prop), hold = anim ? anim.hold : prop.body && holdForProp(prop);
     if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim) return 0;
+    if (hold.paid) return 0;
     var out = anim ? smooth(1 - anim.shownP) : 1;
     return out * smooth((PLAYER_FIGURE.faceFar - prop.group.position.distanceTo(eyePos())) / (PLAYER_FIGURE.faceFar - PLAYER_FIGURE.faceNear)) * smooth((off.length() - PLAYER_FIGURE.faceOff[0]) / (PLAYER_FIGURE.faceOff[1] - PLAYER_FIGURE.faceOff[0]));
   }
@@ -30566,6 +30672,7 @@ three/build/three.module.js:
       updateHandDepth(dt);
       updatePocketAnims(now);
       updateHaul(now);
+      updatePayOut(now);
       updateHeldTargetVelocity(dt);
       stepPhysics(dt, prevPlayerX, prevPlayerZ);
       syncBoatVisual();

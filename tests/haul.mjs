@@ -1,42 +1,18 @@
 /**
  * Hauling: a spread brings the rope to the hip and the free hand takes the next piece, and so it stays; pushed away, that one lets go, but not what was
- * held already; the next spread is the other hand's. Standing, sitting, leaning over the rail; with up to 9 kg on the rope; with one hand
- * alone; what is caught slips from the hand; the end goes out again as from the pocket; a throw is still a throw; and its arms do what
+ * held already; the next spread is the other hand's. Standing, sitting, leaning over the rail; with up to 9 kg on the rope; one hand
+ * alone goes no further than the hip; what is caught slips from the hand; the end goes out again as from the pocket; a throw is still a throw; and its arms do what
  * arms do; against the built ./index.html?test=1.
  */
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame, installClock } from './kit.js';
 import { installKit } from './stressKit.js';
+import { setUp } from './ropeKit.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const built = pathToFileURL(process.env.GAME || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 const browser = await launchBrowser(), errors = [];
-const setUp = () => {
-  const t = window.__littleTugTest, P = t.player, segs = t.props.filter((p) => /^rope /.test(p.name)), still = { x: 0, y: 0, z: 0 }, q = Math.SQRT1_2;
-  const at = (i) => segs[i].body.translation(), frame = (n = 1, each) => { for (let i = 0; i < n; i++) { window.testClock.frame(); if (each) each(i); } };
-  const put = (i, x, y, z, turn) => { const b = segs[i].body; b.setLinvel(still, true); b.setAngvel(still, true); b.setRotation(turn, true); b.setTranslation({ x, y, z }, true); };
-  const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
-  const who = () => t.holdList().map((h) => segs.indexOf(h.prop) + (h.handSide > 0 ? 'R' : 'L')).join(' ');
-  const look = (yaw, pitch, n = 30) => { const a = P.yaw, b = P.pitch; frame(n, (i) => { P.yaw = a + (yaw - a) * (i + 1) / n; P.pitch = b + (pitch - b) * (i + 1) / n; }); };
-  const take = (i, side) => { const p = new (t.eyePos().constructor)().copy(at(i)); t.grabProp({ prop: segs[i], point: p, dist: p.distanceTo(t.eyePos()) }, window.haulMode || 'touch', side); };
-  /** Along the port side of the aft deck, its near end at the player's feet, looking along it. */
-  const deck = () => {
-    drop(); frame(20);
-    segs.forEach((s, i) => (i < 7 ? put(i, -1.8, 1.71, 9 - 0.6 * i, { x: q, y: 0, z: 0, w: q }) : put(i, -1.5 + 0.6 * (i - 7), 1.71, 5.1, { x: 0, y: 0, z: q, w: q })));
-    Object.assign(P, { x: -1.8, z: 5, yaw: Math.PI, pitch: -0.5, vx: 0, vz: 0 }); frame(3); take(6, 1); look(Math.PI, -0.3); frame(40);
-  };
-  /** Over the starboard rail, five pieces outside with `load` kg at the end, the rest aboard; `down`: how far the look is down, which leans out. */
-  const rail = (load, down) => {
-    drop(); frame(20); Object.assign(P, { x: 3.43, z: 1, yaw: -Math.PI / 2, pitch: 0, vx: 0, vz: 0 }); look(-Math.PI / 2, down, 40); frame(60);
-    segs.forEach((s, i) => (i < 5 ? put(i, 4.35, 2.9 - (4 - i) * 0.6, 1, { x: 0, y: 0, z: 1, w: 0 }) : put(i, 4.05 - 0.6 * (i - 5), 3.2, 1, { x: 0, y: 0, z: -q, w: q })));
-    take(4, 1); look(-Math.PI / 2, down, 20);
-    const c = segs[0].colliders[0]; if (load) c.setMassProperties(load, still, { x: 0.1, y: 0.1, z: 0.1 }, { x: 0, y: 0, z: 0, w: 1 });
-    frame(60);
-  };
-  const light = () => segs[0].colliders[0].setMassProperties(segs[0].mass, still, { x: 0.018, y: 0.018, z: 0.018 }, { x: 0, y: 0, z: 0, w: 1 });
-  window.haul = { t, P, segs, at, frame, drop, who, look, take, put, deck, rail, light };
-};
 try {
   /** Each part on a page of its own, at the same time. */
   const part = async (name) => {
@@ -76,7 +52,7 @@ try {
     // What the free hand took let go of by itself: not taken again until the rope has been away from the hip.
     deck(); out.own = steps((then) => { k.pinch(150, 400); then(); t.releaseGrab(false, t.holdList().find((x) => x.handSide < 0)); then(); });
     // Let go altogether, it is all new.
-    drop(); frame(3); out.over = [t.getHaul().way, t.getHaul().again];
+    drop(); frame(3); out.over = t.getHaul().way;
     }
     if (part === 'rail') { out.rail = {}; for (const load of [0, 4, 9.2]) { rail(load, -1); out.rail['leaning ' + load] = watched(() => pulls(5));
       // Out again from the hip, as a thing from the pocket: low over the rail, not up by the face, where the elbow would roll over the shoulder.
@@ -84,7 +60,8 @@ try {
       frame(30); up(); k.pinch(-120, 500, false, up); k.run(700, up); out.rail['leaning ' + load].back = { who: who(), high: +high.toFixed(2) }; light(); rail(load, -0.35); out.rail['upright ' + load] = watched(() => pulls(5)); light(); } }
     // One hand, the other with the wrench.
     if (part === 'one') { out.one = {}; for (const load of [0, 4, 9.2]) { rail(load, -1); const w = k.prop('wrench'); w.body.setTranslation(t.eyePos().addScaledVector(t.lookDir(), 0.5), true);
-      t.grabProp({ prop: w, point: t.eyePos().addScaledVector(t.lookDir(), 0.5), dist: 0.5 }, 'touch', -1); t.setActiveHand(1); frame(30); out.one[load] = watched(() => pulls(5)); out.one[load].wrench = !!t.holdForProp(w); light(); } }
+      t.grabProp({ prop: w, point: t.eyePos().addScaledVector(t.lookDir(), 0.5), dist: 0.5 }, 'touch', -1); t.setActiveHand(1); frame(30); out.one[load] = watched(() => pulls(5)); out.one[load].wrench = !!t.holdForProp(w);
+      t.releaseGrab(false, t.holdForProp(w)); frame(70); out.one[load].freed = who(); light(); } }
     if (part === 'more') {
     // Caught fast at the next piece: the hands do not change, and the grip slips.
     deck(); segs[5].body.setBodyType(1, true); { const h2 = t.holdList()[0], z = P.z; frame(60, (i) => { P.z = z - 0.5 * (i + 1) / 60; }); void h2; } out.caught = pulls(1); segs[5].body.setBodyType(0, true);
@@ -143,7 +120,7 @@ try {
   assert.deepEqual(out.behind, ['7L 6R', '7L 6R', '7L 6R', '7L 6R', '7L 6R'], 'held already, behind: it stays, and pulls next');
   assert.deepEqual(out.ahead, ['5L 6R', '5L 6R', '5L 6R', '5L 6R', '5L 4R'], 'held already, ahead: it stays, and pulls next');
   assert.deepEqual(out.other, ['6R', '5L 6R', '5L', '5L 4R'], 'the hip lets go: the other hand has it'); assert.deepEqual(out.own, ['6R', '5L 6R', '6R']);
-  assert.deepEqual(out.over, [0, null]);
+  assert.equal(out.over, 0);
   assert.ok(!out.thrown.who && out.thrown.far > 0.8, 'thrown');
   assert.deepEqual(out.way, { 'end, leaning': ['0R', '0R', '0R'], 'end, upright': ['0R', '0R', '0R'], 'near the end': ['1R', '0L 1R', '0L'],
     'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'],
@@ -155,10 +132,10 @@ try {
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, ['3L 4R', '3L 2R', '1L 2R', '1L 0R', '0R']);
-    if (r.back) assert.ok(r.back.who === '0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
+    if (r.back) assert.ok(r.back.who === '1L 0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
     assert.ok(r.row.reduce((a, p) => a + p.up, 0) > 2, how + ': it comes up'); assert.ok(r.through < 5, `${how}: through the side of the boat in ${r.through} frames`);
   }
-  for (const [load, r] of Object.entries(out.one)) { assert.ok(r.wrench && r.row.reduce((a, p) => a + p.up, 0) > 2, `one hand, ${load} kg`); ok(r, 'one hand ' + load, ['-1L 4R', '-1L 3R', '-1L 2R', '-1L 1R', '-1L 0R']); }
+  for (const [load, r] of Object.entries(out.one)) { assert.ok(r.wrench && r.row.reduce((a, p) => a + p.up, 0) > 0.4, `one hand, ${load} kg`); ok(r, 'one hand ' + load, Array(5).fill('-1L 4R')); assert.equal(r.freed, '3L 4R', 'the other hand free again: it takes the next piece'); }
   assert.ok(out.sat === 'seated' && out.stillSat === 'seated', 'sits'); ok(out.seated, 'seated', ['4L 5R', '4L 3R']);
   assert.deepEqual(pc, ['6R', '5L 6R', '5L 4R', '3L 4R'], 'one scroll is one pull');
   assert.deepEqual(errors, []);

@@ -34,7 +34,8 @@ export function noteFace(head) {
 function close(prop) {
   var anim = prop.body && pocketAnimForProp(prop), hold = anim ? anim.hold : prop.body && holdForProp(prop);
   if (!hold || hold.pairPartner || prop.kind !== "free" || prop === lamp() || prop.pocketedSide && !anim) return 0;
-  // The pocket is where it really is: on the way there it goes over to that.
+  // The pocket is where it really is: on the way there it goes over to that; and rope paid out keeps to that way.
+  if (hold.paid) return 0;
   var out = anim ? smooth(1 - anim.shownP) : 1;
   return out * smooth((P.faceFar - prop.group.position.distanceTo(eyePos())) / (P.faceFar - P.faceNear)) *
     smooth((off.length() - P.faceOff[0]) / (P.faceOff[1] - P.faceOff[0]));
