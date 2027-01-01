@@ -102,16 +102,9 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **Pushed out again it goes as a thing from the pocket does,** low over the rail. What a hand lifts over it is raised until all of it is clear;
   the piece counted as a stiff 60 cm, the hand went up by the face and the shoulder rolled over after it (the user's video, v0.56.1). A rope
   bends: only the hand has to clear.
-- **Paying out** (the user's design, v0.59.0) is hauling in the mirror, by the same direction. A push carries the rope out from the hip; right out, the free
-  hand goes to its hip and takes the rope that is there, as in hauling, and so it stays. The next push is that hand's, and the outer one lets go. Less than all the way out only
-  pushes out, as before; one push is as much as it is from hip to arm's end, about 1 m. 2/3 of the way counts as right out. Pulled in again the hand behind lets go and it is hauling once more.
-  - The hand inboard has the weight before the outer one lets go (`goes`), so that it never runs, with 9 kg no more than with nothing. With one hand alone
-    it does run for a quarter of a second, as in hauling.
-  - It takes hold anywhere on a segment (`atHip()`), with 25 cm more rope than it is straight (less pulled the outer hand off), and gives way if that pulls. First it took the middle of the
-    next segment (v0.59.0), and stopped in front of the chest, 60 cm being too short for the hip. Caught in the heap, the rope slips from the hand in the end.
-  - **A push always pays out something** (v0.59.1), other than a pull, which takes nothing when no rope lies ahead. The bare end goes first, wherever on board the
-    rest lies; from the middle the side more ahead does. The other end stays in the hand when all is out.
-  - A pull and a fast push straight after throws a rope just taken, but not one in the middle of a haul: it was lost on changing from one to the other.
+- **Letting out hand over hand** is not there: a pull and a fast push is a throw. Built as the mirror of hauling (v0.59.0, v0.59.1; 6cf4a64, 58abbda) and taken
+  out again by the user: the rope "freaks out", and the push had to be tried over and over. That held in play although the tests passed, so do not
+  bring it back as it was. Ask the user before trying again.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
 - **The load slows the hand:** how far the rope's joints are pulled open there tells how hard it pulls. 9 kg comes up as surely as nothing.

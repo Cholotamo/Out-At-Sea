@@ -101,7 +101,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Sink, tap, kettle; heat, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `physics/heat.js`, `render/water.js`, `render/puffs.js` | galley-design |
 | Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js`, `physics/overVessel.js` (geometry shared with the tins) | galley-design |
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/hollow.js` (its geometry), `physics/liquids.js`, `physics/streams.js` (all that falls), `render/streams.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
-| Hauling and paying out hand over hand | `config/haul.js`, `interaction/haul.js` | rope-design |
+| Hauling hand over hand | `config/haul.js`, `interaction/haul.js` | rope-design |
 | Rope: segments, joints, hands on it, its skin | `config/rope.js`, `world/rope.js`, `physics/rope.js`, `render/ropeSkin.js` | rope-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
