@@ -318,15 +318,23 @@ Making a knot, and undoing it on purpose.
 _Avoid_: Attach, detach, connect
 
 **Haul**:
-Pulling a rope in by full pulls, with a change of hands between one and the next. With one hand free, that hand lets go and takes the rope again.
+Pulling a rope in by full pulls, with a change of hands between one and the next. It takes both hands.
 _Avoid_: Reel, winch, hoist
+
+**Pay out**:
+Letting a rope out by full pushes, with a change of hands between one and the next: the opposite of hauling. It takes both hands.
+_Avoid_: Feed, lower, release, unwind (which a coil does)
 
 **Full pull**:
 A held rope brought all the way to the hip, the rope itself and not only the hand. Anything less stays where it is.
 _Avoid_: Stroke, tug
 
+**Full push**:
+A held rope sent out until the arm is straight. Anything less stays where it is.
+_Avoid_: Stroke, shove, throw (which lets go)
+
 **Change of hands**:
-The hand at the hip lets go and the other, which has the rope further along, pulls. A new gesture of the player's begins it; it never happens by itself.
+The hand that has done its pull or push lets go, and the other, which has the rope further along, does the next. A new gesture of the player's begins it; it never happens by itself.
 _Avoid_: Swap, pass (which moves a held object across)
 
 ### Light
