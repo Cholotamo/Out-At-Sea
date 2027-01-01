@@ -75,11 +75,15 @@ export function pullsNow(hold, to, source, now) {
  * the other side has to beat the one it goes to now. */
 function wayAhead(hold, least, lead) {
   var all = hold.prop.whole, i = all.indexOf(hold.prop);
+  // As if that side were drawn out straight: how far it leads the way the player faces; lying across, it leads nowhere. None: NaN, which is never more.
   function ahead(parts, behind) {
-    return parts.reduce(function (sum, part) {
-      var at = boatWorldToLocalPoint(part.body.translation()), by = (player.x - at.x) * Math.sin(player.yaw) + (player.z - at.z) * Math.cos(player.yaw);
-      return sum + (insideBulwark(at.x, at.z) < 0 && by > -behind ? Math.max(1, by) : by);
-    }, 0) / parts.length;   // none: NaN, which is never more
+    var on = 0, across = 0, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    parts.forEach(function (part) {
+      var at = boatWorldToLocalPoint(part.body.translation()), x = player.x - at.x, z = player.z - at.z, by = x * sin + z * cos;
+      on += insideBulwark(at.x, at.z) < 0 && by > -behind ? Math.max(1, by) : by;
+      across += x * cos - z * sin;
+    });
+    return Math.abs(across) * HAUL.across > on ? NaN : on / parts.length;
   }
   function pick(behind) {
     var back = ahead(all.slice(0, i), behind), on = ahead(all.slice(i + 1), behind);

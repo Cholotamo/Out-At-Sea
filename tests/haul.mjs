@@ -108,6 +108,9 @@ try {
     // Walking backwards, never turning, till the rope lies ahead: with the end in hand, and with one piece still to come.
     for (const n of [7, 5]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < n; i++) pull(); l.push(who()); k.stick(0, -1); k.run(1500); k.stick(0, 0); frame(40); l.push(who());
       for (let i = 0; i < 4; i++) { pull(); l.push(who()); } out.way['backwards ' + n] = l; }
+    // A long rope leading off ahead, somewhat aside, and across.
+    for (const [name, off] of [['straight', 0], ['aside', 0.7], ['across', 1.35]]) { deck(); drop(); segs.forEach((s, i) => { s.body.setTranslation({ x: -1.8, y: 1.9, z: 5.6 + 0.58 * i }, true); s.body.setRotation({ x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }, true); });
+      P.x = -1.8; P.z = 5; take(0, 1); look(Math.PI + off, -0.3, 30); const l = [who()]; for (let i = 0; i < 2; i++) { k.pinch(150, 400); frame(70); l.push(who()); } out.way[name] = l; }
     // Seated.
     deck(); drop(); segs.forEach((s, i) => window.haul.put(i, -2.4, 1.75, 9.4 - 0.55 * i, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })); k.takeChair(0.8, 7.4, Math.PI, 1, k.DECK); k.seat(); k.drop(); out.sat = P.sit.phase;
     k.give('rope 6', 1); frame(40); t.getHaul().way = -1; /* it lies straight across: neither end is ahead */ out.seated = watched(() => pulls(2)); out.stillSat = P.sit.phase;
@@ -146,6 +149,7 @@ try {
     'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'],
     'turns round': ['3L 4R', '5L 4R', '5L 6R', '5L 4R', '3L 4R'], 'looks aside': ['3L 4R', '3L 4R', '3L 2R'],
     'walks off': ['0R', '1L 0R', '1L 2R', '3L 2R'], 'stays there': ['0R', '0R', '0R', '0R'],
+    straight: ['0R', '1L 0R', '1L 2R'], aside: ['0R', '1L 0R', '1L 2R'], across: ['0R', '0R', '0R'],
     'backwards 7': ['0R', '1L 0R', '1L 2R', '3L 2R', '3L 4R', '5L 4R'], 'backwards 5': ['1L 2R', '1L 2R', '1L 0R', '1L 0R', '1L 2R', '3L 2R'],
     'by hand, back': ['3L 4R', '5L 4R', '5L 6R', '7L 6R'], 'by hand, on': ['3L 4R', '3L 4R', '3L 2R', '1L 2R'] }, 'which way it hauls');
   assert.ok(!out.caught[0].to, 'caught: it slips');
