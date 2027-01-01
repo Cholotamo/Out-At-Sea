@@ -90,6 +90,11 @@ try {
     deck(); segs[5].body.setBodyType(1, true); { const h2 = t.holdList()[0], z = P.z; frame(60, (i) => { P.z = z - 0.5 * (i + 1) / 60; }); void h2; } out.caught = pulls(1); segs[5].body.setBodyType(0, true);
     // Pulled in and pushed off fast: thrown, not passed on.
     deck(); look(Math.PI, 0.2); k.pinch(125, 160, true); k.pinch(-140, 90); let thrown = 0; const from = { ...at(6) }; frame(60, () => { thrown = Math.max(thrown, Math.hypot(at(6).x - from.x, at(6).z - from.z)); }); out.thrown = { who: who(), far: thrown };
+    // Which way: only what is overboard or ahead is still to come. `n` pieces outside, the rest aboard behind the player; `i` is taken, and pulled at twice.
+    out.way = {}; const way = (name, n, i, down, turn) => { rail(0, down); drop();
+      segs.forEach((s, j) => (j < n ? window.haul.put(j, 4.35, 2.9 - (n - 1 - j) * 0.6, 1, { x: 0, y: 0, z: 1, w: 0 }) : window.haul.put(j, 4.05 - 0.6 * (j - n), 3.2, 1, { x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 })));
+      take(i, 1); look(-Math.PI / 2, down, 20); if (turn) { look(Math.PI / 2, -0.3, 40); frame(30); } const l = [who()]; for (let j = 0; j < 2; j++) { k.pinch(150, 400); frame(70); l.push(who()); } out.way[name] = l; };
+    way('end, leaning', 1, 0, -1); way('end, upright', 1, 0, -0.35); way('near the end', 2, 1, -1); way('the middle', 4, 3, -1); way('turned to it', 1, 0, -0.35, true);
     // Seated.
     deck(); drop(); segs.forEach((s, i) => window.haul.put(i, -2.4, 1.75, 9.4 - 0.55 * i, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })); k.takeChair(0.8, 7.4, Math.PI, 1, k.DECK); k.seat(); k.drop(); out.sat = P.sit.phase;
     k.give('rope 6', 1); frame(40); t.getHaul().way = -1; /* it lies straight across: neither end is ahead */ out.seated = watched(() => pulls(2)); out.stillSat = P.sit.phase;
@@ -124,6 +129,8 @@ try {
   assert.deepEqual(out.other, ['6R', '5L 6R', '5L', '5L 4R'], 'the hip lets go: the other hand has it'); assert.deepEqual(out.own, ['6R', '5L 6R', '6R']);
   assert.deepEqual(out.over, [0, null]);
   assert.ok(!out.thrown.who && out.thrown.far > 0.8, 'thrown');
+  assert.deepEqual(out.way, { 'end, leaning': ['0R', '0R', '0R'], 'end, upright': ['0R', '0R', '0R'], 'near the end': ['1R', '0L 1R', '0L'],
+    'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'] }, 'which way it hauls');
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, ['3L 4R', '3L 2R', '1L 2R', '1L 0R', '0R']);

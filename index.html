@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.57.0</div>
+      <div class="version" id="version">v0.57.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14262,6 +14262,8 @@ three/build/three.module.js:
   var HAUL = {
     from: 0.6,
     // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
+    ahead: 0.4,
+    // m ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard always is
     out: 0.9,
     // how far out the other hand has it as its pull begins
     // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
@@ -14341,14 +14343,16 @@ three/build/three.module.js:
     return true;
   }
   function wayAhead(hold) {
-    var all = hold.prop.whole, i2 = all.indexOf(hold.prop), sum = [0, 0], n2 = [0, 0], eye = eyePos();
-    all.forEach(function(part2, k) {
-      if (k === i2) return;
-      var at2 = part2.body.translation(), side2 = k > i2 ? 1 : 0;
-      sum[side2] -= (at2.x - eye.x) * Math.sin(player.yaw) + (at2.z - eye.z) * Math.cos(player.yaw);
-      n2[side2]++;
-    });
-    return !n2[0] || n2[1] && sum[1] / n2[1] > sum[0] / n2[0] ? 1 : -1;
+    var all = hold.prop.whole, i2 = all.indexOf(hold.prop);
+    function ahead(parts2) {
+      return parts2.reduce(function(sum, part2) {
+        var at2 = boatWorldToLocalPoint(part2.body.translation()), by = (player.x - at2.x) * Math.sin(player.yaw) + (player.z - at2.z) * Math.cos(player.yaw);
+        return sum + (insideBulwark(at2.x, at2.z) < 0 ? Math.max(1, by) : by);
+      }, 0) / parts2.length;
+    }
+    var back2 = ahead(all.slice(0, i2)), on2 = ahead(all.slice(i2 + 1));
+    if (on2 > HAUL.ahead && !(back2 >= on2)) return 1;
+    return back2 > HAUL.ahead ? -1 : 0;
   }
   var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
   function tighten(fist, hold, at2) {
@@ -14433,7 +14437,7 @@ three/build/three.module.js:
   }
   function nextOf(hold) {
     var all = hold.prop.whole;
-    return all[all.indexOf(hold.prop) + handState.haul.way];
+    return handState.haul.way && all[all.indexOf(hold.prop) + handState.haul.way];
   }
   function eyeTo(prop) {
     return eyePos().distanceTo(prop.body.translation());

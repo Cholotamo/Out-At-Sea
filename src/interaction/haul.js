@@ -9,7 +9,7 @@
  * On the hold: `pulled`, the player has pulled since it was taken; `tookOn`, hauling gave it to the hand; `along`, when (ms) that hand took it by itself:
  * it holds that up as anything else, until the player pulls with it; `offered`, the other hand has had its chance at the next piece; `turn`, the
  * gesture that last pulled it; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, decided at the
- * first pull and kept until it is let go altogether; `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
+ * first pull and kept until it is let go altogether, or 0: to neither (`wayAhead()`); `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
  * now going on, how far it has spread with the hand at the hip already; `wheelAt`, `wheel`: the last scroll, and which one it was.
  */
 
@@ -67,16 +67,18 @@ export function pullsNow(hold, to, source, now) {
   }
   return true;
 }
-/** To the end that lies further ahead of the player, on the whole. */
+/** To the end that is still to come: overboard, or on the whole further ahead of the player's feet. 0 if neither is: what is behind has been hauled. */
 function wayAhead(hold) {
-  var all = hold.prop.whole, i = all.indexOf(hold.prop), sum = [0, 0], n = [0, 0], eye = eyePos();
-  all.forEach(function (part, k) {
-    if (k === i) return;
-    var at = part.body.translation(), side = k > i ? 1 : 0;
-    sum[side] -= (at.x - eye.x) * Math.sin(player.yaw) + (at.z - eye.z) * Math.cos(player.yaw);
-    n[side]++;
-  });
-  return !n[0] || n[1] && sum[1] / n[1] > sum[0] / n[0] ? 1 : -1;
+  var all = hold.prop.whole, i = all.indexOf(hold.prop);
+  function ahead(parts) {
+    return parts.reduce(function (sum, part) {
+      var at = boatWorldToLocalPoint(part.body.translation()), by = (player.x - at.x) * Math.sin(player.yaw) + (player.z - at.z) * Math.cos(player.yaw);
+      return sum + (insideBulwark(at.x, at.z) < 0 ? Math.max(1, by) : by);
+    }, 0) / parts.length;   // none: NaN, which is never more
+  }
+  var back = ahead(all.slice(0, i)), on = ahead(all.slice(i + 1));
+  if (on > HAUL.ahead && !(back >= on)) return 1;
+  return back > HAUL.ahead ? -1 : 0;
 }
 
 /* ----- The hand leads ----- */
@@ -162,7 +164,8 @@ function otherOn(hold) {
   var other = handState.hands[-hold.handSide];
   return other && sameThing(other.prop, hold.prop) ? other : null;
 }
-function nextOf(hold) { var all = hold.prop.whole; return all[all.indexOf(hold.prop) + handState.haul.way]; }
+/** None at the end of the rope, nor if there is none to come. */
+function nextOf(hold) { var all = hold.prop.whole; return handState.haul.way && all[all.indexOf(hold.prop) + handState.haul.way]; }
 function eyeTo(prop) { return eyePos().distanceTo(prop.body.translation()); }
 /** What the other hand took by itself it lets go again. */
 function letAlongGo(hold) {
