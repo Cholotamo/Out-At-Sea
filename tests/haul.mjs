@@ -95,6 +95,13 @@ try {
       segs.forEach((s, j) => (j < n ? window.haul.put(j, 4.35, 2.9 - (n - 1 - j) * 0.6, 1, { x: 0, y: 0, z: 1, w: 0 }) : window.haul.put(j, 4.05 - 0.6 * (j - n), 3.2, 1, { x: 0, y: 0, z: -Math.SQRT1_2, w: Math.SQRT1_2 })));
       take(i, 1); look(-Math.PI / 2, down, 20); if (turn) { look(Math.PI / 2, -0.3, 40); frame(30); } const l = [who()]; for (let j = 0; j < 2; j++) { k.pinch(150, 400); frame(70); l.push(who()); } out.way[name] = l; };
     way('end, leaning', 1, 0, -1); way('end, upright', 1, 0, -0.35); way('near the end', 2, 1, -1); way('the middle', 4, 3, -1); way('turned to it', 1, 0, -0.35, true);
+    // In the middle of a haul: turned round and back, a look aside, and a hold taken by hand on either side.
+    const mid = (name, f) => { rail(0, -0.35); take(4, 1); frame(30); const l = [], note = () => { frame(60); l.push(who()); }, pull = () => { k.pinch(150, 400); note(); }; pull(); f(pull, note); out.way[name] = l; };
+    const face = (yaw) => { look(yaw, -0.35, 40); };
+    mid('turns round', (pull, note) => { face(Math.PI / 2); note(); pull(); face(-Math.PI / 2); note(); pull(); });
+    mid('looks aside', (pull, note) => { face(0); note(); face(-Math.PI / 2); pull(); });
+    const by = (i) => (pull, note) => { t.releaseGrab(false, t.holdList().find((x) => x.handSide < 0)); frame(5); take(i, -1); note(); pull(); pull(); };
+    mid('by hand, back', by(5)); mid('by hand, on', by(3));
     // Seated.
     deck(); drop(); segs.forEach((s, i) => window.haul.put(i, -2.4, 1.75, 9.4 - 0.55 * i, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })); k.takeChair(0.8, 7.4, Math.PI, 1, k.DECK); k.seat(); k.drop(); out.sat = P.sit.phase;
     k.give('rope 6', 1); frame(40); t.getHaul().way = -1; /* it lies straight across: neither end is ahead */ out.seated = watched(() => pulls(2)); out.stillSat = P.sit.phase;
@@ -130,7 +137,9 @@ try {
   assert.deepEqual(out.over, [0, null]);
   assert.ok(!out.thrown.who && out.thrown.far > 0.8, 'thrown');
   assert.deepEqual(out.way, { 'end, leaning': ['0R', '0R', '0R'], 'end, upright': ['0R', '0R', '0R'], 'near the end': ['1R', '0L 1R', '0L'],
-    'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'] }, 'which way it hauls');
+    'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'],
+    'turns round': ['3L 4R', '5L 4R', '5L 6R', '5L 4R', '3L 4R'], 'looks aside': ['3L 4R', '3L 4R', '3L 2R'],
+    'by hand, back': ['3L 4R', '5L 4R', '5L 6R', '7L 6R'], 'by hand, on': ['3L 4R', '3L 4R', '3L 2R', '1L 2R'] }, 'which way it hauls');
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, ['3L 4R', '3L 2R', '1L 2R', '1L 0R', '0R']);

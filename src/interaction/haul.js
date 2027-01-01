@@ -7,9 +7,10 @@
  * over from the hand's own force while it hauls, `updateHaul()` runs once per frame, and the figure's arm asks `haulIn()` and `tookOn`.
  *
  * On the hold: `pulled`, the player has pulled since it was taken; `tookOn`, hauling gave it to the hand; `along`, when (ms) that hand took it by itself:
- * it holds that up as anything else, until the player pulls with it; `offered`, the other hand has had its chance at the next piece; `turn`, the
- * gesture that last pulled it; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, decided at the
- * first pull and kept until it is let go altogether, or 0: to neither (`wayAhead()`); `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
+ * it holds that up as anything else, until the player pulls with it; `seen`, `chosen` (ms), taken by hand
+ * in the middle of a haul; `offered`, the other hand has had its chance at the next piece; `turn`, the
+ * gesture that last pulled it; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, or 0: to neither
+ * (`wayAhead()`, `mindWay()`); `faced`, the player's yaw when that was settled, null while nothing is hauled; `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
  * now going on, how far it has spread with the hand at the hip already; `wheelAt`, `wheel`: the last scroll, and which one it was.
  */
 
@@ -18,7 +19,7 @@ import { GRAB_REACH, PHYS_DT, PINCH_K } from "../config/interaction.js";
 import { HAUL } from "../config/haul.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
-import { clamp01, smooth } from "../lib/maths.js";
+import { clamp01, smooth, wrap } from "../lib/maths.js";
 import { quatOf } from "../lib/pose.js";
 import { GROUPS_ROPE, GROUPS_ROPE_HAULED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
@@ -55,7 +56,7 @@ export function pullsNow(hold, to, source, now) {
   if (haul.turn !== turn) { haul.turn = turn; haul.spread = 0; }
   if (by > 0) {
     hold.pulled = true;
-    if (!haul.way) haul.way = wayAhead(hold);
+    if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead));
   }
   if (to > min + HAUL.away) letAlongGo(hold);
   if (hold.depthTarget > min + 0.001) hold.turn = turn;
@@ -67,18 +68,43 @@ export function pullsNow(hold, to, source, now) {
   }
   return true;
 }
-/** To the end that is still to come: overboard, or on the whole further ahead of the player's feet. 0 if neither is: what is behind has been hauled. */
-function wayAhead(hold) {
+/** To the end that is still to come: on the whole further ahead of the player's feet, and overboard counts for more; else overboard anywhere. 0 if
+ * neither is: what is behind has been hauled. `least`: m ahead that counts. */
+function wayAhead(hold, least) {
   var all = hold.prop.whole, i = all.indexOf(hold.prop);
-  function ahead(parts) {
+  function ahead(parts, behind) {
     return parts.reduce(function (sum, part) {
       var at = boatWorldToLocalPoint(part.body.translation()), by = (player.x - at.x) * Math.sin(player.yaw) + (player.z - at.z) * Math.cos(player.yaw);
-      return sum + (insideBulwark(at.x, at.z) < 0 ? Math.max(1, by) : by);
+      return sum + (insideBulwark(at.x, at.z) < 0 && by > -behind ? Math.max(1, by) : by);
     }, 0) / parts.length;   // none: NaN, which is never more
   }
-  var back = ahead(all.slice(0, i)), on = ahead(all.slice(i + 1));
-  if (on > HAUL.ahead && !(back >= on)) return 1;
-  return back > HAUL.ahead ? -1 : 0;
+  function pick(behind) {
+    var back = ahead(all.slice(0, i), behind), on = ahead(all.slice(i + 1), behind);
+    if (on > least && !(back >= on)) return 1;
+    return back > least ? -1 : 0;
+  }
+  return pick(HAUL.beside) || pick(Infinity);
+}
+/** Which way it goes from here on, and how the player stood when that was settled. */
+function settleWay(way) { handState.haul.way = way; handState.haul.faced = player.yaw; }
+/** While it goes on, the player may turn round to what lies there, or take hold on the other side by hand. */
+function mindWay(hold, now) {
+  var haul = handState.haul, other = otherOn(hold), fresh = !hold.seen;
+  hold.seen = true;
+  if (haul.faced === null) return;
+  if (fresh && !hold.tookOn && other) {
+    var all = hold.prop.whole;
+    settleWay(Math.sign(all.indexOf(hold.prop) - all.indexOf(other.prop)) || haul.way);
+    hold.chosen = now;
+  } else if (handState.activeHand === hold.handSide && Math.abs(wrap(player.yaw - haul.faced)) > HAUL.turned) {
+    var way = wayAhead(hold, HAUL.before);
+    if (way && way !== haul.way) { settleWay(way); letAlongGo(hold); }   // and it takes the one on that side
+  }
+  // Pulling with what was taken by hand is the next pull: the hand at the hip has done its part.
+  if (hold.chosen && hold.pulled && other && other.firm && other.firm.full && now > hold.chosen + HAUL.reach * 1000) {
+    hold.chosen = 0;
+    releaseGrab(false, other);
+  }
 }
 
 /* ----- The hand leads ----- */
@@ -221,8 +247,10 @@ export function updateHaul(now) {
   }
   [-1, 1].forEach(function (side) { if (fists[side].hold && handState.hands[side] !== fists[side].hold) loosen(fists[side]); });
   var held = holdList().filter(function (h) { return h.prop.tuning.hauled; });
-  if (!held.length && !haul.again) haul.way = 0;
+  if (!held.length && !haul.again) { haul.way = 0; haul.faced = null; }
+  held.forEach(function (hold) { if (handState.hands[hold.handSide] === hold) mindWay(hold, now); });
   held.forEach(function (hold) {
+    if (handState.hands[hold.handSide] !== hold) return;
     var other = otherOn(hold);
     if (hold.along) {
       if (!other || handState.activeHand === hold.handSide) sendOut(hold);   // the player's own now

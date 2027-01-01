@@ -5,7 +5,10 @@
 
 export var HAUL = {
   from: 0.6,           // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
-  ahead: 0.4,          // m ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard always is
+  ahead: 0.4,          // m ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard is too,
+  beside: 0.3,         // before anything else unless it is more than so many m behind them
+  before: 0.1,         // the same once they have turned round to it: the heap at the feet will do
+  turned: 1.75,        // rad the player has to turn round for the haul to go the other way
   out: 0.9,            // how far out the other hand has it as its pull begins
   // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
   // first is gone in about `settle` s, longer from more than `far` m.

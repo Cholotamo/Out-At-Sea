@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.57.1</div>
+      <div class="version" id="version">v0.58.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9794,7 +9794,7 @@ three/build/three.module.js:
     pocketScaleLastT: 0,
     pocketRetrieveGuardUntil: 0,
     grabCooldownUntil: 0,
-    haul: { way: 0, again: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
+    haul: { way: 0, faced: null, again: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
     wheelDepthGuardUntil: 0
   };
   function holdMinDepth(prop) {
@@ -14263,7 +14263,13 @@ three/build/three.module.js:
     from: 0.6,
     // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
     ahead: 0.4,
-    // m ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard always is
+    // m ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard is too,
+    beside: 0.3,
+    // before anything else unless it is more than so many m behind them
+    before: 0.1,
+    // the same once they have turned round to it: the heap at the feet will do
+    turned: 1.75,
+    // rad the player has to turn round for the haul to go the other way
     out: 0.9,
     // how far out the other hand has it as its pull begins
     // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
@@ -14330,7 +14336,7 @@ three/build/three.module.js:
     }
     if (by > 0) {
       hold.pulled = true;
-      if (!haul.way) haul.way = wayAhead(hold);
+      if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead));
     }
     if (to > min + HAUL.away) letAlongGo(hold);
     if (hold.depthTarget > min + 1e-3) hold.turn = turn2;
@@ -14342,17 +14348,44 @@ three/build/three.module.js:
     }
     return true;
   }
-  function wayAhead(hold) {
+  function wayAhead(hold, least) {
     var all = hold.prop.whole, i2 = all.indexOf(hold.prop);
-    function ahead(parts2) {
+    function ahead(parts2, behind) {
       return parts2.reduce(function(sum, part2) {
         var at2 = boatWorldToLocalPoint(part2.body.translation()), by = (player.x - at2.x) * Math.sin(player.yaw) + (player.z - at2.z) * Math.cos(player.yaw);
-        return sum + (insideBulwark(at2.x, at2.z) < 0 ? Math.max(1, by) : by);
+        return sum + (insideBulwark(at2.x, at2.z) < 0 && by > -behind ? Math.max(1, by) : by);
       }, 0) / parts2.length;
     }
-    var back2 = ahead(all.slice(0, i2)), on2 = ahead(all.slice(i2 + 1));
-    if (on2 > HAUL.ahead && !(back2 >= on2)) return 1;
-    return back2 > HAUL.ahead ? -1 : 0;
+    function pick(behind) {
+      var back2 = ahead(all.slice(0, i2), behind), on2 = ahead(all.slice(i2 + 1), behind);
+      if (on2 > least && !(back2 >= on2)) return 1;
+      return back2 > least ? -1 : 0;
+    }
+    return pick(HAUL.beside) || pick(Infinity);
+  }
+  function settleWay(way) {
+    handState.haul.way = way;
+    handState.haul.faced = player.yaw;
+  }
+  function mindWay(hold, now) {
+    var haul = handState.haul, other2 = otherOn(hold), fresh2 = !hold.seen;
+    hold.seen = true;
+    if (haul.faced === null) return;
+    if (fresh2 && !hold.tookOn && other2) {
+      var all = hold.prop.whole;
+      settleWay(Math.sign(all.indexOf(hold.prop) - all.indexOf(other2.prop)) || haul.way);
+      hold.chosen = now;
+    } else if (handState.activeHand === hold.handSide && Math.abs(wrap$1(player.yaw - haul.faced)) > HAUL.turned) {
+      var way = wayAhead(hold, HAUL.before);
+      if (way && way !== haul.way) {
+        settleWay(way);
+        letAlongGo(hold);
+      }
+    }
+    if (hold.chosen && hold.pulled && other2 && other2.firm && other2.firm.full && now > hold.chosen + HAUL.reach * 1e3) {
+      hold.chosen = 0;
+      releaseGrab(false, other2);
+    }
   }
   var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
   function tighten(fist, hold, at2) {
@@ -14494,8 +14527,15 @@ three/build/three.module.js:
     var held = holdList().filter(function(h) {
       return h.prop.tuning.hauled;
     });
-    if (!held.length && !haul.again) haul.way = 0;
+    if (!held.length && !haul.again) {
+      haul.way = 0;
+      haul.faced = null;
+    }
     held.forEach(function(hold) {
+      if (handState.hands[hold.handSide] === hold) mindWay(hold, now);
+    });
+    held.forEach(function(hold) {
+      if (handState.hands[hold.handSide] !== hold) return;
       var other2 = otherOn(hold);
       if (hold.along) {
         if (!other2 || handState.activeHand === hold.handSide) sendOut(hold);

@@ -80,9 +80,12 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **If the hand at the hip lets go** some other way (tapped, slipped), what the other took is from then on held as anything else.
 - **Before that** (v0.56) the hands changed by themselves at the end of a pull, with the first letting go at once, later a third of a second after. It never
   looked right: the pull had no end one could see, and the hand at the hip was gone as soon as it got there.
-- **Ahead** is the side of the rope that is overboard, or lies further in front of the player's feet, at the first pull, until it is let go of
-  altogether. Decided anew at each pull it could take what was just hauled in. If neither side is, as with the end over the rail and the rest on deck behind
-  the player, there is no next segment: what is aboard already is not hauled back out (the user, v0.57.1). To haul that, turn to it.
+- **Ahead** is the side of the rope that lies further in front of the player's feet, or is overboard. If neither side is, as with the end over the rail
+  and the rest on deck behind the player, there is no next segment: what is aboard already is not hauled back out (the user, v0.57.1).
+- **The player can change it in the middle of a haul** (v0.58.0) in two ways. Turning round, by 100 degrees, to where rope lies: the free hand lets go and
+  takes the segment on that side, so the new way shows before the next spread. Or taking hold by hand, on either side: that is the way from then on, and as
+  that hand pulls, the one at the hip lets go. Less than a clear turn changes nothing, or a look at the heap at the feet would haul it back.
+  Turned down: the segment nearest the middle of the view, which small movements would flip.
 - **With the other hand busy** the next spread makes the same hand let go, take hold again a quarter of a second later and pull; some runs back meanwhile: the
   price of one hand.
 - **One spread is one pull.** The rest of it does nothing: the next pull needs a new one. On a PC the wheel has to rest for a quarter of a second.
