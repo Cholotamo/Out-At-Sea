@@ -100,8 +100,14 @@ try {
     const face = (yaw) => { look(yaw, -0.35, 40); };
     mid('turns round', (pull, note) => { face(Math.PI / 2); note(); pull(); face(-Math.PI / 2); note(); pull(); });
     mid('looks aside', (pull, note) => { face(0); note(); face(-Math.PI / 2); pull(); });
-    const by = (i) => (pull, note) => { t.releaseGrab(false, t.holdList().find((x) => x.handSide < 0)); frame(5); take(i, -1); note(); pull(); pull(); };
+    const by = (i) => (pull, note) => { t.releaseGrab(false, t.holdList().find((x) => x.handSide < 0)); if (i > 4) { const e = t.eyePos(); look(-0.1, Math.atan2(at(i).y - e.y, Math.hypot(at(i).x - e.x, at(i).z - e.z)), 40); } /* to see it */ take(i, -1); note(); pull(); pull(); };
     mid('by hand, back', by(5)); mid('by hand, on', by(3));
+    // To the end on deck, the last piece pushed out, off with it and towards the rope again: less of a turn than the other way takes. On the spot nothing changes.
+    for (const off of [true, false]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < 7; i++) pull(); l.push(who()); k.pinch(-90, 900); frame(40);
+      if (off) { look(1.5 * Math.PI, -0.3, 40); k.stick(0, 1); k.run(2600); k.stick(0, 0); look(Math.PI / 2, -0.3, 40); frame(20); out.off = +P.x.toFixed(1); } for (let i = 0; i < 3; i++) { pull(); l.push(who()); } out.way[off ? 'walks off' : 'stays there'] = l; }
+    // Walking backwards, never turning, till the rope lies ahead: with the end in hand, and with one piece still to come.
+    for (const n of [7, 5]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < n; i++) pull(); l.push(who()); k.stick(0, -1); k.run(1500); k.stick(0, 0); frame(40); l.push(who());
+      for (let i = 0; i < 4; i++) { pull(); l.push(who()); } out.way['backwards ' + n] = l; }
     // Seated.
     deck(); drop(); segs.forEach((s, i) => window.haul.put(i, -2.4, 1.75, 9.4 - 0.55 * i, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 })); k.takeChair(0.8, 7.4, Math.PI, 1, k.DECK); k.seat(); k.drop(); out.sat = P.sit.phase;
     k.give('rope 6', 1); frame(40); t.getHaul().way = -1; /* it lies straight across: neither end is ahead */ out.seated = watched(() => pulls(2)); out.stillSat = P.sit.phase;
@@ -139,6 +145,8 @@ try {
   assert.deepEqual(out.way, { 'end, leaning': ['0R', '0R', '0R'], 'end, upright': ['0R', '0R', '0R'], 'near the end': ['1R', '0L 1R', '0L'],
     'the middle': ['3R', '2L 3R', '2L 1R'], 'turned to it': ['0R', '1L 0R', '1L 2R'],
     'turns round': ['3L 4R', '5L 4R', '5L 6R', '5L 4R', '3L 4R'], 'looks aside': ['3L 4R', '3L 4R', '3L 2R'],
+    'walks off': ['0R', '1L 0R', '1L 2R', '3L 2R'], 'stays there': ['0R', '0R', '0R', '0R'],
+    'backwards 7': ['0R', '1L 0R', '1L 2R', '3L 2R', '3L 4R', '5L 4R'], 'backwards 5': ['1L 2R', '1L 2R', '1L 0R', '1L 0R', '1L 2R', '3L 2R'],
     'by hand, back': ['3L 4R', '5L 4R', '5L 6R', '7L 6R'], 'by hand, on': ['3L 4R', '3L 4R', '3L 2R', '1L 2R'] }, 'which way it hauls');
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {

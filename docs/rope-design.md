@@ -82,9 +82,11 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
   looked right: the pull had no end one could see, and the hand at the hip was gone as soon as it got there.
 - **Ahead** is the side of the rope that lies further in front of the player's feet, or is overboard. If neither side is, as with the end over the rail
   and the rest on deck behind the player, there is no next segment: what is aboard already is not hauled back out (the user, v0.57.1).
-- **The player can change it in the middle of a haul** (v0.58.0) in two ways. Turning round, by 100 degrees, to where rope lies: the free hand lets go and
+- **The player can change it in the middle of a haul** (v0.58.0) in three ways. Turning round, by 100 degrees, to where rope lies: the free hand lets go and
   takes the segment on that side, so the new way shows before the next spread. Or taking hold by hand, on either side: that is the way from then on, and as
-  that hand pulls, the one at the hip lets go. Less than a clear turn changes nothing, or a look at the heap at the feet would haul it back.
+  that hand pulls, the one at the hip lets go. Or walking, half
+  a metre from where they last pulled, until the rope on the other side is the one clearly further ahead: backwards from the heap will do, without any turn (the
+  user, v0.58.1). At the end of the rope, with nothing left to take on this side, it is enough that the rest lies well ahead, however that came about. On the spot, less than a clear turn changes nothing, or a look at the heap at the feet would haul it back.
   Turned down: the segment nearest the middle of the view, which small movements would flip.
 - **With the other hand busy** the next spread makes the same hand let go, take hold again a quarter of a second later and pull; some runs back meanwhile: the
   price of one hand.

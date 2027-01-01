@@ -10,7 +10,8 @@
  * it holds that up as anything else, until the player pulls with it; `seen`, `chosen` (ms), taken by hand
  * in the middle of a haul; `offered`, the other hand has had its chance at the next piece; `turn`, the
  * gesture that last pulled it; `firm`, see `firmly()`. In `handState.haul`: `way`, 1 or -1, to which end the pieces are still to come, or 0: to neither
- * (`wayAhead()`, `mindWay()`); `faced`, the player's yaw when that was settled, null while nothing is hauled; `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
+ * (`wayAhead()`, `mindWay()`); `faced`, the player's yaw when that was settled, null while nothing is hauled;
+ * `stood`: { x, z }, where they last pulled, or that was settled; `again`: { side, prop, mode, at, turn }, one hand on its way; `turn`, `spread` (m): of the gesture
  * now going on, how far it has spread with the hand at the hip already; `wheelAt`, `wheel`: the last scroll, and which one it was.
  */
 
@@ -56,7 +57,8 @@ export function pullsNow(hold, to, source, now) {
   if (haul.turn !== turn) { haul.turn = turn; haul.spread = 0; }
   if (by > 0) {
     hold.pulled = true;
-    if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead));
+    if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0));
+    haul.stood = { x: player.x, z: player.z };
   }
   if (to > min + HAUL.away) letAlongGo(hold);
   if (hold.depthTarget > min + 0.001) hold.turn = turn;
@@ -69,8 +71,9 @@ export function pullsNow(hold, to, source, now) {
   return true;
 }
 /** To the end that is still to come: on the whole further ahead of the player's feet, and overboard counts for more; else overboard anywhere. 0 if
- * neither is: what is behind has been hauled. `least`: m ahead that counts. */
-function wayAhead(hold, least) {
+ * neither is: what is behind has been hauled. `least`: m ahead that counts; `lead`: m by which
+ * the other side has to beat the one it goes to now. */
+function wayAhead(hold, least, lead) {
   var all = hold.prop.whole, i = all.indexOf(hold.prop);
   function ahead(parts, behind) {
     return parts.reduce(function (sum, part) {
@@ -80,13 +83,14 @@ function wayAhead(hold, least) {
   }
   function pick(behind) {
     var back = ahead(all.slice(0, i), behind), on = ahead(all.slice(i + 1), behind);
+    if (handState.haul.way > 0) on += lead; else if (handState.haul.way < 0) back += lead;
     if (on > least && !(back >= on)) return 1;
     return back > least ? -1 : 0;
   }
   return pick(HAUL.beside) || pick(Infinity);
 }
 /** Which way it goes from here on, and how the player stood when that was settled. */
-function settleWay(way) { handState.haul.way = way; handState.haul.faced = player.yaw; }
+function settleWay(way) { handState.haul.way = way; handState.haul.faced = player.yaw; handState.haul.stood = { x: player.x, z: player.z }; }
 /** While it goes on, the player may turn round to what lies there, or take hold on the other side by hand. */
 function mindWay(hold, now) {
   var haul = handState.haul, other = otherOn(hold), fresh = !hold.seen;
@@ -96,8 +100,10 @@ function mindWay(hold, now) {
     var all = hold.prop.whole;
     settleWay(Math.sign(all.indexOf(hold.prop) - all.indexOf(other.prop)) || haul.way);
     hold.chosen = now;
-  } else if (handState.activeHand === hold.handSide && Math.abs(wrap(player.yaw - haul.faced)) > HAUL.turned) {
-    var way = wayAhead(hold, HAUL.before);
+  } else if (handState.activeHand === hold.handSide) {
+    // A walk is as good as a turn: it may lead to where the rope lies ahead without one. At the end of the rope it only matters where that lies.
+    var turned = Math.abs(wrap(player.yaw - haul.faced)) > HAUL.turned, walked = Math.hypot(player.x - haul.stood.x, player.z - haul.stood.z) > HAUL.walked;
+    var way = turned || walked || !nextOf(hold) ? wayAhead(hold, turned ? HAUL.before : HAUL.ahead, turned ? 0 : HAUL.lead) : 0;
     if (way && way !== haul.way) { settleWay(way); letAlongGo(hold); }   // and it takes the one on that side
   }
   // Pulling with what was taken by hand is the next pull: the hand at the hip has done its part.
@@ -247,7 +253,7 @@ export function updateHaul(now) {
   }
   [-1, 1].forEach(function (side) { if (fists[side].hold && handState.hands[side] !== fists[side].hold) loosen(fists[side]); });
   var held = holdList().filter(function (h) { return h.prop.tuning.hauled; });
-  if (!held.length && !haul.again) { haul.way = 0; haul.faced = null; }
+  if (!held.length && !haul.again) { haul.way = 0; haul.faced = haul.stood = null; }
   held.forEach(function (hold) { if (handState.hands[hold.handSide] === hold) mindWay(hold, now); });
   held.forEach(function (hold) {
     if (handState.hands[hold.handSide] !== hold) return;
