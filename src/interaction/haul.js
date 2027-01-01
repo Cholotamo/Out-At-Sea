@@ -43,7 +43,7 @@ export function haulIn(hold) {
   return smooth((HAUL.from - hold.depth) / (HAUL.from - min));
 }
 /** Which gesture this is: the same thing for as long as the fingers stay down, or the wheel does not rest. */
-export function gestureOf(source, now) {
+function gestureOf(source, now) {
   var haul = handState.haul;
   if (source !== "wheel") return inputState.twoTouch;
   if (now - haul.wheelAt > HAUL.rest * 1000) haul.wheel++;
@@ -196,13 +196,13 @@ export function firmly(hold, place) {
 /* ----- Hand over hand ----- */
 
 /** The hold of the other hand, if that is on the same rope. */
-export function otherOn(hold) {
+function otherOn(hold) {
   var other = handState.hands[-hold.handSide];
   return other && sameThing(other.prop, hold.prop) ? other : null;
 }
 /** None at the end of the rope, nor if there is none to come. */
 function nextOf(hold) { var all = hold.prop.whole; return handState.haul.way && all[all.indexOf(hold.prop) + handState.haul.way]; }
-export function eyeTo(prop) { return eyePos().distanceTo(prop.body.translation()); }
+function eyeTo(prop) { return eyePos().distanceTo(prop.body.translation()); }
 /** What the other hand took by itself it lets go again. */
 function letAlongGo(hold) {
   var other = otherOn(hold);
@@ -210,7 +210,7 @@ function letAlongGo(hold) {
   if (other && other.along) releaseGrab(false, other);
 }
 /** Take hold of that piece where it is, if it can be reached; the hand then has it out in front. */
-export function takeOn(prop, side, mode) {
+function takeOn(prop, side, mode) {
   var t = prop.body.translation(), point = new THREE.Vector3(t.x, t.y, t.z), dist = eyeTo(prop);
   if (dist > GRAB_REACH) return null;
   var hold = grabProp({ prop: prop, point: point, dist: dist }, mode, side);

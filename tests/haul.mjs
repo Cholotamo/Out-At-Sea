@@ -7,12 +7,36 @@
 import assert from 'node:assert/strict';
 import { launchBrowser, openGame, installClock } from './kit.js';
 import { installKit } from './stressKit.js';
-import { setUp } from './ropeKit.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const built = pathToFileURL(process.env.GAME || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'index.html')).href;
 const browser = await launchBrowser(), errors = [];
+const setUp = () => {
+  const t = window.__littleTugTest, P = t.player, segs = t.props.filter((p) => /^rope /.test(p.name)), still = { x: 0, y: 0, z: 0 }, q = Math.SQRT1_2;
+  const at = (i) => segs[i].body.translation(), frame = (n = 1, each) => { for (let i = 0; i < n; i++) { window.testClock.frame(); if (each) each(i); } };
+  const put = (i, x, y, z, turn) => { const b = segs[i].body; b.setLinvel(still, true); b.setAngvel(still, true); b.setRotation(turn, true); b.setTranslation({ x, y, z }, true); };
+  const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
+  const who = () => t.holdList().map((h) => segs.indexOf(h.prop) + (h.handSide > 0 ? 'R' : 'L')).join(' ');
+  const look = (yaw, pitch, n = 30) => { const a = P.yaw, b = P.pitch; frame(n, (i) => { P.yaw = a + (yaw - a) * (i + 1) / n; P.pitch = b + (pitch - b) * (i + 1) / n; }); };
+  const take = (i, side) => { const p = new (t.eyePos().constructor)().copy(at(i)); t.grabProp({ prop: segs[i], point: p, dist: p.distanceTo(t.eyePos()) }, window.haulMode || 'touch', side); };
+  /** Along the port side of the aft deck, its near end at the player's feet, looking along it. */
+  const deck = () => {
+    drop(); frame(20);
+    segs.forEach((s, i) => (i < 7 ? put(i, -1.8, 1.71, 9 - 0.6 * i, { x: q, y: 0, z: 0, w: q }) : put(i, -1.5 + 0.6 * (i - 7), 1.71, 5.1, { x: 0, y: 0, z: q, w: q })));
+    Object.assign(P, { x: -1.8, z: 5, yaw: Math.PI, pitch: -0.5, vx: 0, vz: 0 }); frame(3); take(6, 1); look(Math.PI, -0.3); frame(40);
+  };
+  /** Over the starboard rail, five pieces outside with `load` kg at the end, the rest aboard; `down`: how far the look is down, which leans out. */
+  const rail = (load, down) => {
+    drop(); frame(20); Object.assign(P, { x: 3.43, z: 1, yaw: -Math.PI / 2, pitch: 0, vx: 0, vz: 0 }); look(-Math.PI / 2, down, 40); frame(60);
+    segs.forEach((s, i) => (i < 5 ? put(i, 4.35, 2.9 - (4 - i) * 0.6, 1, { x: 0, y: 0, z: 1, w: 0 }) : put(i, 4.05 - 0.6 * (i - 5), 3.2, 1, { x: 0, y: 0, z: -q, w: q })));
+    take(4, 1); look(-Math.PI / 2, down, 20);
+    const c = segs[0].colliders[0]; if (load) c.setMassProperties(load, still, { x: 0.1, y: 0.1, z: 0.1 }, { x: 0, y: 0, z: 0, w: 1 });
+    frame(60);
+  };
+  const light = () => segs[0].colliders[0].setMassProperties(segs[0].mass, still, { x: 0.018, y: 0.018, z: 0.018 }, { x: 0, y: 0, z: 0, w: 1 });
+  window.haul = { t, P, segs, at, frame, drop, who, look, take, put, deck, rail, light };
+};
 try {
   /** Each part on a page of its own, at the same time. */
   const part = async (name) => {
@@ -79,7 +103,7 @@ try {
     const by = (i) => (pull, note) => { t.releaseGrab(false, t.holdList().find((x) => x.handSide < 0)); if (i > 4) { const e = t.eyePos(); look(-0.1, Math.atan2(at(i).y - e.y, Math.hypot(at(i).x - e.x, at(i).z - e.z)), 40); } /* to see it */ take(i, -1); note(); pull(); pull(); };
     mid('by hand, back', by(5)); mid('by hand, on', by(3));
     // To the end on deck, the last piece pushed out, off with it and towards the rope again: less of a turn than the other way takes. On the spot nothing changes.
-    for (const off of [true, false]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < 7; i++) pull(); l.push(who()); k.pinch(-60, 900); /* right out would pay it out */ frame(40);
+    for (const off of [true, false]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < 7; i++) pull(); l.push(who()); k.pinch(-90, 900); frame(40);
       if (off) { look(1.5 * Math.PI, -0.3, 40); k.stick(0, 1); k.run(2600); k.stick(0, 0); look(Math.PI / 2, -0.3, 40); frame(20); out.off = +P.x.toFixed(1); } for (let i = 0; i < 3; i++) { pull(); l.push(who()); } out.way[off ? 'walks off' : 'stays there'] = l; }
     // Walking backwards, never turning, till the rope lies ahead: with the end in hand, and with one piece still to come.
     for (const n of [7, 5]) { deck(); const l = [], pull = () => { k.pinch(150, 400); frame(70); }; for (let i = 0; i < n; i++) pull(); l.push(who()); k.stick(0, -1); k.run(1500); k.stick(0, 0); frame(40); l.push(who());
@@ -131,7 +155,7 @@ try {
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, ['3L 4R', '3L 2R', '1L 2R', '1L 0R', '0R']);
-    if (r.back) assert.ok(/^[12]L 0R$/.test(r.back.who) && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
+    if (r.back) assert.ok(r.back.who === '0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
     assert.ok(r.row.reduce((a, p) => a + p.up, 0) > 2, how + ': it comes up'); assert.ok(r.through < 5, `${how}: through the side of the boat in ${r.through} frames`);
   }
   for (const [load, r] of Object.entries(out.one)) { assert.ok(r.wrench && r.row.reduce((a, p) => a + p.up, 0) > 2, `one hand, ${load} kg`); ok(r, 'one hand ' + load, ['-1L 4R', '-1L 3R', '-1L 2R', '-1L 1R', '-1L 0R']); }

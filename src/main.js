@@ -53,7 +53,6 @@ import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { mergeShadowCasters } from "./render/shadowCasters.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
 import { updateHaul } from "./interaction/haul.js";
-import { updatePayOut } from "./interaction/payOut.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
   initGrabReticles,
@@ -89,7 +88,6 @@ function animate() {
     updateHandDepth(dt);
     updatePocketAnims(now);
     updateHaul(now);
-    updatePayOut(now);
     updateHeldTargetVelocity(dt);
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();

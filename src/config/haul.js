@@ -29,17 +29,3 @@ export var HAUL = {
   again: 0.25,         // s for one hand alone to let go and take hold further on
   rest: 0.25           // s without scrolling makes the next scroll a new gesture
 };
-
-/** Paying out (`interaction/payOut.js`): the same in reverse. What is not here it has from HAUL. */
-export var PAY = {
-  meant: 0.04,         // m of a gesture that is a push or a pull; less is fingers touching or lifting
-  right: 0.78,         // pushed this far is right out
-  back: 0.15,          // m pulled in one gesture, a quarter of the stroke, and it is hauling again
-  loose: 0.55,         // m more rope between the hands than it is from hand to hip: less, and it pulls the waiting one away from there
-  within: 0.85,        // no nearer to the very end of a piece than this much of its half length
-  least: 0.1,          // m the rope has to lead ahead, on the whole
-  gives: 0.01,         // m per frame a hand gives way with the rope taut between the two
-  near: 0.42,          // and the one at the hip no further out than this
-  calm: 4, turns: 14,  // m/s and rad/s, the most of any piece meanwhile
-  waits: 0.6           // s a push asked for waits until the other hand is there
-};
