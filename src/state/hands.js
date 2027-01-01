@@ -14,6 +14,7 @@
  * @property {number} pocketRetrieveGuardUntil - Timestamp guard preventing immediate re-pocket
  * @property {number} grabCooldownUntil - Timestamp preventing immediate accidental re-grab
  * @property {{ way: number, faced: number|null, stood: any, again: any, turn: any, spread: number, wheelAt: number, wheel: number }} haul - Hauling hand over hand, see `interaction/haul.js`
+ * @property {any} pay - Paying a rope out hand over hand, see `interaction/payOut.js`
  * @property {number} wheelDepthGuardUntil - Timestamp guarding wheel depth after throw
  */
 
@@ -27,5 +28,6 @@ export var handState = {
   pocketRetrieveGuardUntil: 0,
   grabCooldownUntil: 0,
   haul: { way: 0, faced: null, stood: null, again: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
+  pay: { way: 0, faced: 0, stood: null, out: null, made: null, inner: null, since: 0, offered: false, due: null, again: null, turn: null, net: 0, most: 0, least: 0 },
   wheelDepthGuardUntil: 0
 };

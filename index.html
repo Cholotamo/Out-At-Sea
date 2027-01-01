@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.59.2</div>
+      <div class="version" id="version">v0.60.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -7144,6 +7144,8 @@ three/build/three.module.js:
   );
   var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
   var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
+  var GROUPS_ROPE_TAKEN = interactionGroups(GRP_ROPE, GRP_WORLD);
+  var GROUPS_ROPE_PASSES = interactionGroups(GRP_ROPE, 0);
   var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
   var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
   var GROUPS_CONSTRAINED = interactionGroups(
@@ -9795,6 +9797,7 @@ three/build/three.module.js:
     pocketRetrieveGuardUntil: 0,
     grabCooldownUntil: 0,
     haul: { way: 0, faced: null, stood: null, again: null, turn: null, spread: 0, wheelAt: 0, wheel: 0 },
+    pay: { way: 0, faced: 0, stood: null, out: null, made: null, inner: null, since: 0, offered: false, due: null, again: null, turn: null, net: 0, most: 0, least: 0 },
     wheelDepthGuardUntil: 0
   };
   function holdMinDepth(prop) {
@@ -13082,7 +13085,7 @@ three/build/three.module.js:
     };
     return true;
   }
-  function stop(figure) {
+  function stop$1(figure) {
     boatWorldToLocalPoint(_v$9.copy(figure.byName.pelvis.body.translation()), figure.gaveUp);
     goLimp(figure);
   }
@@ -13091,13 +13094,13 @@ three/build/three.module.js:
     var p = pelvis2.body.translation(), turns = figure.motion.turns;
     var ahead = 0.4, soon = floorAt(p.x + weight2.vx * ahead, p.y, p.z + weight2.vz * ahead, w.low);
     if (soon === Infinity && (!w.edge || floorAt(p.x, p.y, p.z, w.low) === Infinity)) {
-      stop(figure);
+      stop$1(figure);
       return;
     }
     boatLocalToWorldPoint(w.to, _to$2).sub(p).setY(0);
     var far = _to$2.length(), here2 = boatWorldToLocalPoint(_v$9.copy(p), _local);
     if ((far < 0.3 || !figure.stuck && Math.hypot(here2.x - w.from.x, here2.z - w.from.z) > 0.4) && free(p) && !onTop(p)) {
-      stop(figure);
+      stop$1(figure);
       figure.rolled = true;
       figure.rounds = figure.tried.length = 0;
       figure.lie = W2.catchBreath;
@@ -13112,7 +13115,7 @@ three/build/three.module.js:
       if (far < w.far - 0.12) w.far = far;
       else w.kick++;
       if (w.kick >= W2.kicks || w.all >= W2.most || overboard(figure)) {
-        stop(figure);
+        stop$1(figure);
         return;
       }
     }
@@ -13325,7 +13328,7 @@ three/build/three.module.js:
     var lineX = at2[1].x - at2[0].x, lineZ = at2[1].z - at2[0].z;
     var along2 = Math.max(0, Math.min(1, ((headX - at2[0].x) * lineX + (headZ - at2[0].z) * lineZ) / (lineX * lineX + lineZ * lineZ || 1)));
     past = Math.min(past, past + (Math.hypot(headX - at2[0].x - lineX * along2, headZ - at2[0].z - lineZ * along2) + 0.03 - past) * sure);
-    var legs = m.legs, calm = G.reach + FIGURE_MOTION.ease * sure, reach2 = calm + (FIGURE_MOTION.reach - calm) * legs;
+    var legs = m.legs, calm2 = G.reach + FIGURE_MOTION.ease * sure, reach2 = calm2 + (FIGURE_MOTION.reach - calm2) * legs;
     if (legs) {
       _v$7.copy(m.feet[0]).add(m.feet[1]).multiplyScalar(0.5).applyQuaternion(m.facing);
       var c = hips.translation(), l = figure.byName["left foot"].body.translation(), f2 = figure.byName["right foot"].body.translation();
@@ -14308,6 +14311,29 @@ three/build/three.module.js:
     rest: 0.25
     // s without scrolling makes the next scroll a new gesture
   };
+  var PAY = {
+    meant: 0.04,
+    // m of a gesture that is a push or a pull; less is fingers touching or lifting
+    right: 0.78,
+    // pushed this far is right out
+    back: 0.15,
+    // m pulled in one gesture, a quarter of the stroke, and it is hauling again
+    loose: 0.55,
+    // m more rope between the hands than it is from hand to hip: less, and it pulls the waiting one away from there
+    within: 0.85,
+    // no nearer to the very end of a piece than this much of its half length
+    least: 0.1,
+    // m the rope has to lead ahead, on the whole
+    gives: 0.01,
+    // m per frame a hand gives way with the rope taut between the two
+    near: 0.42,
+    // and the one at the hip no further out than this
+    calm: 4,
+    turns: 14,
+    // m/s and rad/s, the most of any piece meanwhile
+    waits: 0.6
+    // s a push asked for waits until the other hand is there
+  };
   function onHips(at2, out) {
     var hips = player.figure.pose.limbs.pelvis;
     return out.copy(at2).applyQuaternion(hips.turn).add(hips.at).add(playerFeetWorld());
@@ -14569,6 +14595,199 @@ three/build/three.module.js:
     var hold = takeOn(again.prop, again.side, again.mode) || takeOn(near, again.side, again.mode);
     if (hold) giveTurn(hold, turn2, turn2 && turn2 === inputState.twoTouch ? Math.max(0, turn2.lastDist - turn2.startDist) * PINCH_K : 0);
   }
+  function strokeNow(hold, to, source, now) {
+    if (!hold.prop.tuning.hauled) return true;
+    var pay = handState.pay, turn2 = gestureOf(source, now), by = hold.depthTarget - to;
+    if (pay.turn !== turn2) {
+      pay.turn = turn2;
+      pay.net = pay.most = pay.least = 0;
+    }
+    pay.net += by;
+    pay.most = Math.max(pay.most, pay.net);
+    pay.least = Math.min(pay.least, pay.net);
+    var pushed = by < 0 ? pay.most - pay.net : 0;
+    if (by > 0 && pay.net - pay.least > PAY.meant) pay.due = null;
+    if (pay.out === hold && pay.made !== turn2 && pushed > PAY.meant) {
+      pay.due = { turn: turn2, by: pushed, at: pay.due ? pay.due.at : now };
+      nextPush(now);
+      return false;
+    }
+    if (pay.out === hold && pay.net - pay.least > PAY.back) stop();
+    var moves = pullsNow(hold, to, source, now);
+    if (pay.out !== hold && pushed > PAY.meant && to >= PAY.right) isOut(hold, turn2);
+    return moves;
+  }
+  function isOut(hold, turn2) {
+    var pay = handState.pay;
+    pay.out = hold;
+    pay.made = turn2;
+    pay.offered = false;
+    hold.prop.colliders.forEach(function(c) {
+      if (c.collisionGroups() === GROUPS_ROPE_TAKEN) c.setCollisionGroups(GROUPS_ROPE);
+    });
+    if (!pay.way) settle$2(handState.haul.way || wayOut$1(hold));
+  }
+  function settle$2(way) {
+    var pay = handState.pay;
+    pay.way = way;
+    pay.faced = player.yaw;
+    pay.stood = { x: player.x, z: player.z };
+  }
+  function stop() {
+    var pay = handState.pay, inner = pay.inner;
+    pay.out = pay.inner = pay.due = null;
+    pay.way = 0;
+    if (inner && handState.hands[inner.handSide] === inner) releaseGrab(false, inner);
+  }
+  function wayOut$1(hold) {
+    var all = hold.prop.whole, i2 = all.indexOf(hold.prop), from = boatWorldToLocalPoint(heldGrabWorld(hold)), sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    function lead(parts2) {
+      var on3 = 0, across = 0, n2 = Math.max(1, parts2.length);
+      parts2.forEach(function(part2) {
+        var at2 = boatWorldToLocalPoint(part2.body.translation()), x = from.x - at2.x, z = from.z - at2.z, by = x * sin + z * cos;
+        on3 += insideBulwark(at2.x, at2.z) < 0 && by > -0.3 ? Math.max(1, by) : by;
+        across += x * cos - z * sin;
+      });
+      return { on: on3 / n2, across: across / n2 };
+    }
+    var fore = lead(all.slice(i2 + 1)), back2 = lead(all.slice(0, i2)), on2 = fore.on - back2.on;
+    return Math.abs(fore.across - back2.across) * HAUL.across > Math.abs(on2) || Math.abs(on2) < PAY.least ? 0 : Math.sign(on2);
+  }
+  function backOf(hold) {
+    var all = hold.prop.whole;
+    return handState.pay.way && all[all.indexOf(hold.prop) - handState.pay.way];
+  }
+  function atHip$1(hold) {
+    var all = hold.prop.whole, half = worldState.rope.half, long = half * 2, depth = hold.depth;
+    var hip = pocketMouth(-hold.handSide, new THREE.Vector3()), at2 = boatWorldToLocalPoint(hip);
+    if (insideBulwark(at2.x, at2.z) < HAUL.near) {
+      at2.y = Math.max(at2.y, railTopNear(at2.x, at2.z) + HAUL.over);
+      hip = boatLocalToWorldPoint(at2);
+    }
+    hold.depth = holdMaxDepth(hold.prop);
+    var far = handPlace(hold).distanceTo(hip) + PAY.loose;
+    hold.depth = depth;
+    var along2 = all.indexOf(hold.prop) * long - hold.local.y - handState.pay.way * far, i2 = Math.max(0, Math.min(all.length - 1, Math.round(along2 / long)));
+    return { prop: all[i2], y: Math.max(-half, Math.min(half, i2 * long - along2)) * PAY.within };
+  }
+  function takeInner(hold, now) {
+    var pay = handState.pay, at2 = atHip$1(hold), inner = at2.prop !== hold.prop && takeOn(at2.prop, -hold.handSide, hold.mode);
+    if (!inner) {
+      at2.y = pay.way * worldState.rope.half * PAY.within;
+      inner = takeOn(backOf(hold), -hold.handSide, hold.mode);
+    }
+    if (inner) inner.local.set(0, at2.y, 0);
+    handState.activeHand = hold.handSide;
+    if (!inner) return;
+    inner.depth = inner.depthTarget = holdMinDepth(inner.prop);
+    pushNothing(inner);
+    hold.depthTarget = holdMaxDepth(hold.prop);
+    hold.tookOn = true;
+    pay.inner = inner;
+    pay.since = now;
+    pay.offered = true;
+  }
+  function pushNothing(inner) {
+    inner.prop.colliders.forEach(function(c) {
+      var now = c.collisionGroups();
+      if (now === GROUPS_ROPE) c.setCollisionGroups(GROUPS_ROPE_TAKEN);
+      else if (now === GROUPS_ROPE_HAULED) c.setCollisionGroups(GROUPS_ROPE_PASSES);
+    });
+  }
+  function giveWay(hold, inner) {
+    var all = hold.prop.whole, a = all.indexOf(hold.prop), b = all.indexOf(inner.prop), half = worldState.rope.half, most = 0;
+    function end(part2, y) {
+      return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
+    }
+    for (var i2 = Math.min(a, b); i2 < Math.max(a, b); i2++) most = Math.max(most, end(all[i2], -half).distanceTo(end(all[i2 + 1], half)));
+    if (hold.firm) hold.firm.since = 0;
+    if (inner.firm) inner.firm.since = 0;
+    if (most < HAUL.ease) {
+      if (inner.depthTarget > holdMinDepth(inner.prop)) inner.depthTarget = clampDepth(inner.depthTarget - PAY.gives / 4, inner.prop);
+      else hold.depthTarget = clampDepth(hold.depthTarget + PAY.gives / 4, hold.prop);
+    } else if (hold.depthTarget > PAY.right) hold.depthTarget = Math.max(PAY.right, hold.depthTarget - PAY.gives);
+    else inner.depthTarget = Math.min(PAY.near, inner.depthTarget + PAY.gives);
+  }
+  function nextPush(now) {
+    var pay = handState.pay, due = pay.due, hold = pay.out, inner = pay.inner, back2 = backOf(hold), busy = handState.hands[-hold.handSide];
+    if (inner ? now < pay.since + HAUL.reach * 1e3 : back2 && !busy) {
+      if (now > due.at + PAY.waits * 1e3) pay.due = null;
+      return;
+    }
+    pay.due = null;
+    if (inner) {
+      releaseGrab(false, hold);
+      pay.inner = null;
+      carry$1(inner, due.turn, due.by);
+    } else if (back2 && !otherOn(hold)) {
+      releaseGrab(false, hold);
+      handState.activeHand = hold.handSide;
+      handState.wheelDepthGuardUntil = now + HAUL.again * 1e3;
+      pay.again = { side: hold.handSide, prop: back2, mode: hold.mode, at: now + HAUL.again * 1e3, turn: due.turn };
+    }
+  }
+  function carry$1(hold, turn2, by) {
+    var pay = handState.pay;
+    handState.activeHand = hold.handSide;
+    hold.pulled = true;
+    hold.turn = turn2;
+    if (turn2 && turn2 === inputState.twoTouch) turn2.holdRef = hold;
+    hold.depthTarget = clampDepth(hold.depthTarget + by, hold.prop);
+    hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
+    pay.out = null;
+    if (hold.depthTarget >= PAY.right) isOut(hold, turn2);
+  }
+  function calm() {
+    (worldState.rope.segments || []).forEach(function(part2) {
+      [["linvel", "setLinvel", PAY.calm], ["angvel", "setAngvel", PAY.turns]].forEach(function(of2) {
+        var v = part2.body[of2[0]](), much = Math.hypot(v.x, v.y, v.z) / of2[2];
+        if (much > 1) part2.body[of2[1]]({ x: v.x / much, y: v.y / much, z: v.z / much }, true);
+      });
+    });
+  }
+  function updatePayOut(now) {
+    var pay = handState.pay, again = pay.again, hold = pay.out, inner = pay.inner;
+    if (again && now >= again.at) {
+      pay.again = null;
+      if (!handState.hands[again.side]) {
+        var took = takeOn(again.prop, again.side, again.mode);
+        if (took) carry$1(took, again.turn, 0);
+      }
+    }
+    if (pay.way && (handState.hands[1] || handState.hands[-1])) calm();
+    if (inner && handState.hands[inner.handSide] !== inner) {
+      pay.inner = inner = null;
+    }
+    if (!hold || handState.hands[hold.handSide] !== hold) {
+      if (hold) {
+        pay.out = pay.inner = pay.due = null;
+        if (inner) handState.activeHand = inner.handSide;
+      }
+      if (!handState.hands[1] && !handState.hands[-1] && !pay.again) pay.way = 0;
+      return;
+    }
+    var turned2 = Math.abs(wrap$1(player.yaw - pay.faced)) > HAUL.turned, walked = pay.stood && Math.hypot(player.x - pay.stood.x, player.z - pay.stood.z) > HAUL.walked;
+    if (handState.activeHand === hold.handSide && (turned2 || walked || !backOf(hold))) {
+      var way = wayOut$1(hold), was = pay.way;
+      if (way && way !== was) {
+        if (inner) {
+          releaseGrab(false, inner);
+          pay.inner = inner = null;
+        }
+        pay.offered = false;
+      }
+      if (way) settle$2(way);
+    }
+    if (inner && eyeTo(inner.prop) > GRAB_REACH + HAUL.slack) {
+      releaseGrab(false, inner);
+      pay.inner = null;
+    } else if (!inner && (!pay.offered || pay.due) && backOf(hold) && handState.activeHand === hold.handSide && hold.depth > PAY.right - HAUL.there && !handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) takeInner(hold, now);
+    if (pay.inner) {
+      pushNothing(pay.inner);
+      giveWay(hold, pay.inner);
+    }
+    if (pay.due) nextPush(now);
+  }
   function evaluateThrowGesture(samples, minDepth, maxDepth) {
     if (!samples || samples.length < 3) return null;
     var minD = minDepth != null ? minDepth : DEPTH_MIN;
@@ -14756,7 +14975,7 @@ three/build/three.module.js:
     var now = nowOverride != null ? nowOverride : performance.now();
     var minD = holdMinDepth(hold.prop);
     var maxD = holdMaxDepth(hold.prop);
-    if (!pullsNow(hold, rawNext, source, now)) return false;
+    if (!strokeNow(hold, rawNext, source, now)) return false;
     var pocket = pullToPocket(hold, rawNext, source, now);
     if (pocket.to === null) return pocket.took;
     rawNext = pocket.to;
@@ -30566,6 +30785,7 @@ three/build/three.module.js:
       updateHandDepth(dt);
       updatePocketAnims(now);
       updateHaul(now);
+      updatePayOut(now);
       updateHeldTargetVelocity(dt);
       stepPhysics(dt, prevPlayerX, prevPlayerZ);
       syncBoatVisual();

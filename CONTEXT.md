@@ -321,12 +321,16 @@ _Avoid_: Attach, detach, connect
 Pulling a rope in by full pulls, with a change of hands between one and the next. With one hand free, that hand lets go and takes the rope again.
 _Avoid_: Reel, winch, hoist
 
+**Pay out**:
+Letting a rope out hand over hand, the way opposite to hauling: pushed right out, with a change of hands between one push and the next.
+_Avoid_: Lower, release, unwind
+
 **Full pull**:
 A held rope brought all the way to the hip, the rope itself and not only the hand. Anything less stays where it is.
 _Avoid_: Stroke, tug
 
 **Change of hands**:
-The hand at the hip lets go and the other, which has the rope further along, pulls. A new gesture of the player's begins it; it never happens by itself.
+The hand that has done its part lets go and the other, which has the rope further along, goes on. A new gesture of the player's begins it; it never happens by itself.
 _Avoid_: Swap, pass (which moves a held object across)
 
 ### Light

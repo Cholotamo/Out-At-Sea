@@ -31,6 +31,10 @@ export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
 export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
 /* A piece of it in the hand that hauls: it passes the rail as what is pocketed does. */
 export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
+/* On its way up to the free hand, to pay out: not through the boat, but from under a chair without taking that along. */
+export var GROUPS_ROPE_TAKEN = interactionGroups(GRP_ROPE, GRP_WORLD);
+/** The same while that hand passes the rail. */
+export var GROUPS_ROPE_PASSES = interactionGroups(GRP_ROPE, 0);
 /* Rolling rim disc on the bucket mouth: a prop member that
    only filters the boat/world, so on its side the bucket
    rolls on a smooth circular rim while other props, the

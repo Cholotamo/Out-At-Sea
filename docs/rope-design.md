@@ -102,9 +102,19 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 - **Pushed out again it goes as a thing from the pocket does,** low over the rail. What a hand lifts over it is raised until all of it is clear;
   the piece counted as a stiff 60 cm, the hand went up by the face and the shoulder rolled over after it (the user's video, v0.56.1). A rope
   bends: only the hand has to clear.
-- **Letting out hand over hand** is not there: a pull and a fast push is a throw. Built as the mirror of hauling (v0.59.0, v0.59.1; 6cf4a64, 58abbda) and taken
-  out again by the user: the rope "freaks out", and the push had to be tried over and over. That held in play although the tests passed, so do not
-  bring it back as it was. Ask the user before trying again.
+- **Paying out** (`interaction/payOut.js`, the user's design) is hauling in reverse. Pushed right out, the free hand goes to its hip, takes whatever rope is there and
+  waits; the next pinch is that hand's and the outer one lets go. One pinch is one push, about 1 m; fingers are lifted between, as in hauling.
+  - **The code of hauling is not to change for it** (the user). It borrows hauling's moves (`takeOn()`, `firmly()`, `pullsNow()`) and hauling knows nothing of it.
+  - **What you see is what counts:** is the free hand at the hip, the next pinch pays out. Only a clear pull, a quarter of the stroke, lets that hand go and hauls.
+    Fingers open a few px whenever they lift. v0.59.1 took 2 px of that for a pull and ignored the next pinch, in nearly every try: the user had "to keep
+    retrying" and had it taken out. The tests had pinched like a machine; they now tremble, drift and open again.
+  - **The side you face goes out,** and the free hand takes from the other. The rope counts as a straight line through the hand; lying across, nothing happens, as in
+    hauling. What hangs overboard counts as ahead. Once under way, turning round or walking changes it as it does for hauling.
+  - **A throw stays what it was** (the user missed it in v0.59.1): a fast push within half a second of a pull, also in the middle of a haul. A push after a push never throws.
+  - The rope between the hands has 55 cm to spare, and a hand gives way when it is taut; else the two pulled against each other and both slipped.
+  - What the free hand takes pushes nothing until it pays out (`pushNothing()`): it was forced through the seat of the chair they sat on, and tipped it.
+  - Every piece is slowed to 4 m/s once per frame meanwhile (`calm()`): dragged from the heap the loose end whipped. Over 168 strokes one went faster than 8 m/s,
+    at 9.8, and ten without it, up to 15; hauling has as many and as fast.
 - **On a PC a click takes the rope and another lets it go,** as with things from a pocket: with a button held down there is never a second hand. An
   object the rope is tied to stays in the hand the same way while the other hand has the rope, or it could not be untied.
 - **The load slows the hand:** how far the rope's joints are pulled open there tells how hard it pulls. 9 kg comes up as surely as nothing.
