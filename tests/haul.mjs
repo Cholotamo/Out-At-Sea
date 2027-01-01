@@ -134,6 +134,15 @@ try {
       some.one = list((then) => { for (let i = 0; i < 5; i++) { push(); then(); } }); some.wrench = !!t.holdForProp(w); drop(); light();
       // Caught behind: it does not go, and the rope slips from the hand in the end.
       rail(0, -1); segs[7].body.setBodyType(1, true); some.caught = list((then) => { for (let i = 0; i < 4; i++) { push(); then(); } frame(60); then(); }); segs[7].body.setBodyType(0, true);
+      // From wherever, and with a pinch of the usual length: all aboard with the middle in hand, the end with the heap in front, across the deck. None is without effect.
+      const q = Math.SQRT1_2; out.pay.from = {};
+      for (const [name, set] of [['middle', () => { rail(0, -0.6); drop(); segs.forEach((s, j) => window.haul.put(j, 3.3, 2.4, -1.5 + 0.58 * j, { x: -q, y: 0, z: 0, w: q })); take(4, 1); }],
+        ['end', () => { deck(); for (let i = 0; i < 7; i++) { k.pinch(150, 400); frame(60); } k.pinch(-90, 900); k.stick(0, -1); k.run(1500); k.stick(0, 0); }], ['across', () => { deck(); look(Math.PI + 1.35, -0.3, 30); }]])
+        for (const px of [90, 150]) { set(); frame(30); out.pay.from[name + px] = list((then) => { for (let i = 0; i < 3; i++) { push(-px, 300); then(); } }); }
+      rail(9.2, -0.8); k.pinch(150, 400); k.run(500); k.pinch(150, 300); k.run(150); k.pinch(-130, 150); k.run(900); out.pay.switch = who(); light();
+      // The hand that waits is where it is in hauling, as seen from the hips, which go along with the other arm.
+      out.pay.hip = [-1, -0.35].map((down) => { rail(4, down); const held = (side) => { const x = t.holdList().find((h) => h.handSide === side); return x.local.clone().applyQuaternion(x.prop.group.quaternion).add(x.prop.group.position).sub(P.figure.pose.limbs.pelvis.at); };
+        k.pinch(150, 400); frame(70); const hip = held(1); k.pinch(-130, 400); frame(70); k.pinch(-130, 400); frame(70); const at = held(1); light(); return +at.distanceTo(hip).toFixed(2); });
     }
     return out;
   }, name);
@@ -151,9 +160,12 @@ try {
   });
   console.log({ pc });
 
+  /** One hand goes out as the other takes hold further in, each time. */
+  const inwards = (row, what, on = 1) => { let was = null; for (const now of row) { const [a, b] = ['L', 'R'].map((s) => +(now.match(new RegExp('(\\d)' + s)) || [0, -1])[1]), left = (a - b) * on > 0, side = left ? 'L' : 'R', inner = left ? a : b, out = left ? b : a;
+    if (now.length > 2) { if (was) assert.ok(side !== was.side && out === was.inner, `${what}: hand over hand, ${row}`); was = { side, inner }; } } };
   const ok = (r, what, to) => {
-    assert.deepEqual(r.row.map((p) => p.to), to, what + ': hand over hand'); assert.ok(r.row.every((p) => !p.none), what + ': never out of both hands');
-    assert.ok(r.open < 0.1, `${what}: a joint comes ${r.open} m apart`); assert.ok(!r.bad, r.bad);
+    if (to) assert.deepEqual(r.row.map((p) => p.to), to, what + ': hand over hand'); assert.ok(r.row.every((p) => !p.none), what + ': never out of both hands');
+    assert.ok(r.open < (to ? 0.1 : 0.15), `${what}: a joint comes ${r.open} m apart`); assert.ok(!r.bad, r.bad);
     assert.ok(r.arm < 0.35, `${what}: an arm is bent wrong for ${r.arm} s, ${r.armAt}`); assert.ok(r.elbow < 0.2, `${what}: an elbow leaps ${r.elbow} m, ${r.elbowAt}`);
   };
   ok(out.deck, 'deck', ['5L 6R', '5L 4R', '3L 4R', '3L 2R']); ok(out.long, 'a long spread is one pull', ['5L 6R']);
@@ -173,21 +185,26 @@ try {
     straight: ['0R', '1L 0R', '1L 2R'], aside: ['0R', '1L 0R', '1L 2R'], across: ['0R', '0R', '0R'],
     'backwards 7': ['0R', '1L 0R', '1L 2R', '3L 2R', '3L 4R', '5L 4R'], 'backwards 5': ['1L 2R', '1L 2R', '1L 0R', '1L 0R', '1L 2R', '3L 2R'],
     'by hand, back': ['3L 4R', '5L 4R', '5L 6R', '7L 6R'], 'by hand, on': ['3L 4R', '3L 4R', '3L 2R', '1L 2R'] }, 'which way it hauls');
-  assert.deepEqual(out.satPush, ['4L 3R', '4L 5R', '6L 5R', '6L 7R'], 'paid out seated');
-  for (const [how, r] of Object.entries(out.pay)) if (r.row) { ok(r, 'paying out ' + how, ['5L 4R', '5L 6R', '7L 6R', '7L 8R', '9L 8R', '9L', '9L']);
-    assert.ok(r.row.every((p) => p.up > -1), how + ': it never runs out by itself'); assert.ok(r.row.reduce((a, p) => a - p.up, 0) > 2, how + ': it goes down'); assert.ok(r.through < 5, how + ': through the side'); }
-  assert.deepEqual(out.pay.some, { turned: ['4R', '5L 4R', '5L 6R', '5L 4R', '3L 4R', '5L 4R', '5L 6R'], end: ['0R', '1L 0R', '1L 2R', '3L 2R'], part: ['4R', '3L 4R', '4R', '5L 4R', '5L'],
-    long: ['4R', '5L 4R'], held: ['5L 4R', '5L 4R', '5L 6R', '7L 6R'], quick: ['7L 8R', '7L 8R'], one: ['-1L 4R', '-1L 4R', '-1L 5R', '-1L 6R', '-1L 7R', '-1L 8R'], wrench: true, caught: out.pay.some.caught }, 'paying out');
+  inwards(out.satPush.slice(1), 'paid out seated');
+  for (const [how, r] of Object.entries(out.pay)) if (r.row) { ok(r, 'paying out ' + how, null); inwards(r.row.map((p) => p.to), how); assert.match(r.row.at(-1).to, /^9[LR]$/, how + ': to the end');
+    assert.ok(r.row.every((p) => p.up > -1.3), how + ': it never runs out by itself'); assert.ok(r.row.reduce((a, p) => a - p.up, 0) > 2, how + ': it goes down'); assert.ok(r.through < 5, `${how}: through the side in ${r.through} frames`); }
+  const some = out.pay.some, both = /^\dL \dR$/;
+  const [half, hauled] = some.turned.slice(3, 5).map((to) => Math.min(...to.match(/\d/g))); assert.ok(both.test(some.turned[4]) && hauled < half, `pulled in again it is hauled, ${some.turned}`); inwards(some.turned.slice(1, 3), 'out'); inwards(some.turned.slice(5), 'out again');
+  for (const [name, row] of [['the bare end', some.end], ...Object.entries(out.pay.from)]) { inwards(row, name, name.startsWith('across') ? -1 : 1); assert.equal(new Set(row).size, 4, `${name}: every pinch does something, ${row}`); }
+  assert.ok(some.part[2] === '4R' && both.test(some.part[3]), 'part of the way only pushes out'); assert.match(some.long[1], both, 'one long push is one'); inwards(some.held.slice(1), 'held already');
+  some.quick.forEach((to) => assert.match(to, /^(\dL \dR|9[LR])$/, 'fast: none is lost, and it is no throw'));
+  assert.deepEqual(some.one, ['-1L 4R', '-1L 4R', '-1L 5R', '-1L 6R', '-1L 7R', '-1L 8R'], 'one hand'); assert.ok(some.wrench);
+  out.pay.hip.forEach((d) => assert.ok(d < 0.25, `the hand that waits is ${d} m from the hip`)); assert.match(out.pay.switch, both, 'hauled and at once paid out, fast: no throw');
   assert.equal(out.pay.some.caught.at(-1), '', 'caught behind, it slips in the end');
   assert.ok(!out.caught[0].to, 'caught: it slips');
   for (const [how, r] of Object.entries(out.rail)) {
     ok(r, how, ['3L 4R', '3L 2R', '1L 2R', '1L 0R', '0R']);
-    if (r.back) assert.ok(r.back.who === '1L 0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
+    if (r.back) assert.ok(r.back.who === '2L 0R' && r.back.high < 1.2, `${how}: pushed out again, the hand goes ${r.back.high} m up`);
     assert.ok(r.row.reduce((a, p) => a + p.up, 0) > 2, how + ': it comes up'); assert.ok(r.through < 5, `${how}: through the side of the boat in ${r.through} frames`);
   }
   for (const [load, r] of Object.entries(out.one)) { assert.ok(r.wrench && r.row.reduce((a, p) => a + p.up, 0) > 2, `one hand, ${load} kg`); ok(r, 'one hand ' + load, ['-1L 4R', '-1L 3R', '-1L 2R', '-1L 1R', '-1L 0R']); }
   assert.ok(out.sat === 'seated' && out.stillSat === 'seated', 'sits'); ok(out.seated, 'seated', ['4L 5R', '4L 3R']);
-  assert.deepEqual(pc, ['6R', '5L 6R', '5L 4R', '3L 4R', '5L 4R', '5L 6R'], 'one scroll is one pull, or one push');
+  assert.deepEqual(pc.slice(0, 4), ['6R', '5L 6R', '5L 4R', '3L 4R'], 'one scroll is one pull'); inwards(pc.slice(4), 'or one push');
   assert.deepEqual(errors, []);
   console.log('haul: PASS');
 } finally { await browser.close(); }

@@ -426,7 +426,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.59.0</div>
+      <div class="version" id="version">v0.59.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -7144,6 +7144,7 @@ three/build/three.module.js:
   );
   var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
   var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
+  var GROUPS_ROPE_TAKEN = interactionGroups(GRP_ROPE, GRP_WORLD);
   var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
   var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
   var GROUPS_CONSTRAINED = interactionGroups(
@@ -7952,15 +7953,15 @@ three/build/three.module.js:
       ]);
     }
     function fronts(faceX, out, z0, z1, cols, y0, y1, rows, mat, pullHigh) {
-      var gap = 0.035, dz = (z1 - z0 - gap) / cols, dy = (y1 - y0 - gap) / rows;
+      var gap2 = 0.035, dz = (z1 - z0 - gap2) / cols, dy = (y1 - y0 - gap2) / rows;
       function slab2(m, depth, ya2, yb2, za2, zb2) {
         var far = faceX + out * depth, near = faceX - out * 0.01;
         add(m, Math.min(near, far), Math.max(near, far), ya2, yb2, za2, zb2);
       }
       for (var i2 = 0; i2 < cols; i2++) {
         for (var j = 0; j < rows; j++) {
-          var za = z0 + gap + i2 * dz, zb = za + dz - gap;
-          var ya = y0 + gap + j * dy, yb = ya + dy - gap;
+          var za = z0 + gap2 + i2 * dz, zb = za + dz - gap2;
+          var ya = y0 + gap2 + j * dy, yb = ya + dy - gap2;
           var zc = (za + zb) / 2, yc = yb - 0.07;
           slab2(mat, 0.014, ya, yb, za, zb);
           slab2("brassMat", 0.04, yc - 0.014, yc + 0.014, zc - 0.05, zc + 0.05);
@@ -11029,8 +11030,8 @@ three/build/three.module.js:
     if (!m.connected && (!held || jointAngle(m.fixture) > cfg.fixtureMaxAngle)) return;
     var quat = quatOf(body), fixQuat = quatOf(m.fixture.body);
     var spot = pointOf(body, quat, cfg.spot);
-    var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
-    var dist = gap.length(), pull = m.connected ? cfg.hold : cfg.draw;
+    var gap2 = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
+    var dist = gap2.length(), pull = m.connected ? cfg.hold : cfg.draw;
     if (dist >= pull.range) {
       m.parted = m.connected && held;
       setConnected(m, false);
@@ -11050,7 +11051,7 @@ three/build/three.module.js:
     var com = body.worldCom(), lv = body.linvel(), av = body.angvel(), vb = boatPointVelocityWorld(spot);
     var arm2 = spot.clone().sub(new THREE.Vector3(com.x, com.y, com.z));
     var vel = new THREE.Vector3(av.x, av.y, av.z).cross(arm2).add(new THREE.Vector3(lv.x - vb.x, lv.y - vb.y, lv.z - vb.z));
-    var force2 = gap.multiplyScalar(pull.force * Math.min(1, dist / 0.02) / (dist || 1)).addScaledVector(vel, -40).clampLength(0, pull.force).multiplyScalar(fade);
+    var force2 = gap2.multiplyScalar(pull.force * Math.min(1, dist / 0.02) / (dist || 1)).addScaledVector(vel, -40).clampLength(0, pull.force).multiplyScalar(fade);
     var s2 = Math.sqrt(Math.max(1e-9, 1 - err.w * err.w));
     var torque = new THREE.Vector3(err.x, err.y, err.z).multiplyScalar(angle / s2 * pull.turn * 4).addScaledVector(new THREE.Vector3(av.x, av.y, av.z), -pull.turn * 0.4).clampLength(0, pull.turn).multiplyScalar(fade);
     if (!held && !prop.bodyPushContact) {
@@ -11108,7 +11109,7 @@ three/build/three.module.js:
     }
     if (!hold) return;
     var spot = pointOf(body, quatOf(body), cfg.spot);
-    var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
+    var gap2 = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap2.length();
     if (dist >= cfg.draw.range) {
       m.parted = false;
       return;
@@ -11120,7 +11121,7 @@ three/build/three.module.js:
       tell("sound", { name: "magnet", prop: m.prop, at: boatWorldToLocalPoint(body.translation()) });
       return;
     }
-    body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
+    body.addForceAtPoint(gap2.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
   }
   function updateRattle(m) {
     m.rattleIn = Math.max(0, m.rattleIn - PHYS_DT);
@@ -11208,15 +11209,15 @@ three/build/three.module.js:
     var magnet = magnetReach(prop);
     var cx = want.x + centre.x - grab.x - player.x;
     var cz = want.z + centre.z - grab.z - player.z;
-    var gap = Math.hypot(cx, cz);
-    if (gap < DRAG_BODY_GAP) {
-      if (gap < 0.05) {
+    var gap2 = Math.hypot(cx, cz);
+    if (gap2 < DRAG_BODY_GAP) {
+      if (gap2 < 0.05) {
         cx = centre.x - player.x;
         cz = centre.z - player.z;
       }
       var len = Math.hypot(cx, cz) || 1;
-      want.x += cx / len * (DRAG_BODY_GAP - gap);
-      want.z += cz / len * (DRAG_BODY_GAP - gap);
+      want.x += cx / len * (DRAG_BODY_GAP - gap2);
+      want.z += cz / len * (DRAG_BODY_GAP - gap2);
     }
     var ex = want.x - grab.x, ez = want.z - grab.z, dist = Math.hypot(ex, ez);
     if (dist > FREE_BREAK_DIST) return false;
@@ -14275,8 +14276,18 @@ three/build/three.module.js:
     lead: 0.4,
     turned: 1.75,
     // rad the player has to turn round for the haul to go the other way
+    right: 0.78,
+    // pushed this far is right out: the free hand takes hold at its hip
+    loose: 0.25,
+    // m more rope than it is from hand to hip; with 0.15 the hand that is out was pulled off at times
+    taut: 0.97,
+    // of the rope between the hands, as far as they go apart
+    gives: 1,
+    // m/s it gives way when that is too far
+    within: 0.85,
+    // no nearer to the very end of a piece than this much of its half length
     wait: 0.5,
-    // how far out the free hand has the piece behind, to pay it out
+    // one hand alone: how far out it has the piece behind
     out: 0.9,
     // how far out the other hand has it as its pull begins
     // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
@@ -14336,7 +14347,7 @@ three/build/three.module.js:
   }
   function pullsNow(hold, to, source, now) {
     if (!hold.prop.tuning.hauled) return true;
-    var haul = handState.haul, turn2 = gestureOf(source, now), by = hold.depthTarget - to, min = holdMinDepth(hold.prop), max = holdMaxDepth(hold.prop);
+    var haul = handState.haul, turn2 = gestureOf(source, now), by = hold.depthTarget - to, min = holdMinDepth(hold.prop);
     var other2 = otherOn(hold);
     if (haul.turn !== turn2) {
       haul.turn = turn2;
@@ -14348,8 +14359,8 @@ three/build/three.module.js:
       if (!haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0));
       haul.stood = { x: player.x, z: player.z };
     }
-    if (other2 && other2.along ? other2.behind ? to < max - HAUL.away : to > min + HAUL.away : to > min + HAUL.away && to < max - HAUL.away) letAlongGo(hold);
-    if (by < 0 && hold.depthTarget >= max - 1e-3 && hold.pushed && hold.turn !== turn2) {
+    if (other2 && other2.along ? other2.behind ? to < HAUL.right : to > min + HAUL.away : to > min + HAUL.away && to < HAUL.right) letAlongGo(hold);
+    if (by < 0 && hold.depthTarget >= HAUL.right && hold.pushed && hold.turn !== turn2 && (other2 || backOf(hold))) {
       haul.spread -= by;
       if (haul.spread > HAUL.away) nextPush(hold, turn2);
       return false;
@@ -14373,7 +14384,7 @@ three/build/three.module.js:
         on2 += insideBulwark(at2.x, at2.z) < 0 && by > -behind ? Math.max(1, by) : by;
         across += x * cos - z * sin;
       });
-      return Math.abs(across) * HAUL.across > on2 ? NaN : on2 / parts2.length;
+      return least > 0 && Math.abs(across) * HAUL.across > on2 ? NaN : on2 / parts2.length;
     }
     function pick(behind) {
       var back2 = ahead(all.slice(0, i2), behind), on2 = ahead(all.slice(i2 + 1), behind);
@@ -14397,7 +14408,7 @@ three/build/three.module.js:
       var all = hold.prop.whole;
       settleWay(Math.sign(all.indexOf(hold.prop) - all.indexOf(other2.prop)) || haul.way);
       hold.chosen = now;
-    } else if (handState.activeHand === hold.handSide) {
+    } else if (handState.activeHand === hold.handSide && !hold.pushed) {
       var turned2 = Math.abs(wrap$1(player.yaw - haul.faced)) > HAUL.turned, walked = Math.hypot(player.x - haul.stood.x, player.z - haul.stood.z) > HAUL.walked;
       var way = turned2 || walked || !nextOf(hold) ? wayAhead(hold, turned2 ? HAUL.before : HAUL.ahead, turned2 ? 0 : HAUL.lead) : 0;
       if (way && way !== haul.way) {
@@ -14410,7 +14421,7 @@ three/build/three.module.js:
       releaseGrab(false, other2);
     }
   }
-  var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
+  var fists = { "-1": { hold: null, body: null, joint: null, groups: GROUPS_ROPE }, "1": { hold: null, body: null, joint: null, groups: GROUPS_ROPE } };
   function tighten(fist, hold, at2) {
     var RAPIER = globalThis.RAPIER, world = physicsState.world, body = hold.prop.body;
     if (!fist.body) fist.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -14419,31 +14430,44 @@ three/build/three.module.js:
     fist.body.setTranslation(at2, true);
     fist.joint = world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, hold.local), fist.body, body, true);
   }
-  function pass(fist, yes) {
-    if (fist.passes === yes) return;
-    fist.passes = yes;
+  function pass(fist, groups) {
+    if (fist.groups === groups) return;
+    fist.groups = groups;
     fist.hold.prop.colliders.forEach(function(c) {
-      c.setCollisionGroups(yes ? GROUPS_ROPE_HAULED : GROUPS_ROPE);
+      c.setCollisionGroups(groups);
     });
   }
   function loosen(fist) {
     physicsState.world.removeImpulseJoint(fist.joint, true);
-    pass(fist, false);
+    pass(fist, GROUPS_ROPE);
     fist.hold.firm = null;
     fist.hold = null;
   }
   function strain(hold, fist) {
-    var all = hold.prop.whole, i2 = all.indexOf(hold.prop), half = worldState.rope.half, most = 0;
+    var i2 = hold.prop.whole.indexOf(hold.prop);
+    return Math.max(gap(hold.prop.whole, i2 - 1), gap(hold.prop.whole, i2), heldGrabWorld(hold).distanceTo(fist.body.translation()));
+  }
+  function gap(all, i2) {
+    var half = worldState.rope.half;
     function end(part2, y) {
       return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
     }
-    if (i2) most = end(all[i2 - 1], -half).distanceTo(end(hold.prop, half));
-    if (i2 < all.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all[i2 + 1], half)));
-    return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
+    return all[i2] && all[i2 + 1] ? end(all[i2], -half).distanceTo(end(all[i2 + 1], half)) : 0;
+  }
+  function gapTo(hold, other2) {
+    var all = hold.prop.whole, a = all.indexOf(hold.prop), b = all.indexOf(other2.prop), most = 0;
+    for (var i2 = Math.min(a, b); i2 < Math.max(a, b); i2++) most = Math.max(most, gap(all, i2));
+    return most;
+  }
+  function hipOf(side2) {
+    var hip = pocketMouth(side2, new THREE.Vector3()), at2 = boatWorldToLocalPoint(hip);
+    if (insideBulwark(at2.x, at2.z) >= HAUL.near) return hip;
+    at2.y = Math.max(at2.y, railTopNear(at2.x, at2.z) + HAUL.over);
+    return boatLocalToWorldPoint(at2);
   }
   function firmly(hold, place2) {
     if (!hold.prop.tuning.hauled) return false;
-    if (hold.along) return false;
+    if (hold.along && !hold.behind) return false;
     var fist = fists[hold.handSide], want = hold.pays ? 0 : haulIn(hold), f2 = hold.firm, H2 = HAUL, up = new THREE.Vector3(0, 1, 0);
     if (!f2 && !hold.tookOn && !(hold.pulled && want > 0.01)) return false;
     if (f2 && !hold.tookOn && want < 0.01 && f2.in < 0.02 && (hold.outboard || !player.peek.by)) {
@@ -14451,24 +14475,22 @@ three/build/three.module.js:
       hold.pulled = false;
       return false;
     }
-    var hip = pocketMouth(hold.handSide, new THREE.Vector3()), at2 = boatWorldToLocalPoint(hip);
-    if (insideBulwark(at2.x, at2.z) < H2.near) {
-      at2.y = Math.max(at2.y, railTopNear(at2.x, at2.z) + H2.over);
-      hip = boatLocalToWorldPoint(at2);
-    }
+    var hip = hipOf(hold.handSide), at2;
+    var other2 = hold.along && otherOn(hold), out = other2 && handPlace(other2).sub(playerFeetWorld());
     if (!f2) {
       var from = heldGrabWorld(hold), off2 = from.clone().sub(place2);
-      f2 = hold.firm = { in: 0, speed: 0, w: 1, since: 0, tau: H2.settle * Math.max(1, off2.length() / H2.far), off: off2.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false };
+      f2 = hold.firm = { in: 0, speed: 0, w: 1, since: 0, give: 0, grace: 0, tau: H2.settle * Math.max(1, off2.length() / H2.far), off: off2.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false };
       tighten(fist, hold, from);
     }
     var open2 = strain(hold, fist), ease = clamp01((H2.stop - open2) / (H2.stop - H2.ease));
     hold.pull += (1 - ease - hold.pull) * 0.12;
-    f2.since = ease < 0.05 ? f2.since + PHYS_DT : 0;
-    if (open2 > H2.slip || f2.since > H2.slipAfter) {
+    f2.since = ease < 0.05 && !hold.along ? f2.since + PHYS_DT : 0;
+    f2.grace = hold.along ? H2.reach : f2.grace - PHYS_DT;
+    if (f2.grace <= 0 && (open2 > H2.slip || f2.since > H2.slipAfter)) {
       releaseGrab(false, hold);
       return true;
     }
-    pass(fist, !f2.full);
+    pass(fist, f2.full ? GROUPS_ROPE : hold.behind ? GROUPS_ROPE_TAKEN : GROUPS_ROPE_HAULED);
     f2.speed += (H2.follow * H2.follow * (want - f2.in) - 2 * H2.follow * f2.speed) * PHYS_DT;
     f2.in = clamp01(f2.in + f2.speed * PHYS_DT);
     f2.w *= Math.exp(-PHYS_DT / f2.tau);
@@ -14481,6 +14503,11 @@ three/build/three.module.js:
     }
     var feet = playerFeetWorld();
     place2.sub(feet);
+    if (other2) {
+      f2.give = Math.max(0, f2.give + (gapTo(hold, other2) > H2.ease ? H2.gives : -1 / 4) * PHYS_DT);
+      place2 = place2.sub(out).clampLength(0, Math.max(0.1, ropeTo(hold, other2) * H2.taut - f2.give)).add(out);
+      ease = Math.max(ease, 0.5);
+    }
     f2.at.add(_step.subVectors(place2, f2.at).clampLength(0, H2.fast * ease * PHYS_DT));
     f2.full = f2.in > H2.full && f2.at.distanceTo(place2) < H2.there;
     fist.body.setNextKinematicTranslation(feet.add(f2.at));
@@ -14494,6 +14521,22 @@ three/build/three.module.js:
   function nextOf(hold) {
     var all = hold.prop.whole;
     return handState.haul.way && all[all.indexOf(hold.prop) + handState.haul.way];
+  }
+  function ropeTo(hold, other2) {
+    return Math.abs(alongRope(hold) - alongRope(other2));
+  }
+  function alongRope(hold) {
+    return hold.prop.whole.indexOf(hold.prop) * worldState.rope.half * 2 - hold.local.y;
+  }
+  function atHip$1(hold) {
+    var all = hold.prop.whole, half = worldState.rope.half, long = half * 2, way = handState.haul.way;
+    var depth = hold.depth;
+    hold.depth = holdMaxDepth(hold.prop);
+    var far = handPlace(hold).distanceTo(hipOf(-hold.handSide)) + HAUL.loose;
+    hold.depth = depth;
+    var along2 = alongRope(hold) - way * far, i2 = Math.max(0, Math.min(all.length - 1, Math.round(along2 / long)));
+    var y = Math.max(-half, Math.min(half, i2 * long - along2)) * HAUL.within, prop = all[i2];
+    return prop === hold.prop ? null : { prop, y };
   }
   function backOf(hold) {
     var all = hold.prop.whole;
@@ -14538,14 +14581,22 @@ three/build/three.module.js:
       giveTurn(other2, turn2, haul.spread);
     } else if (next2) letGoFor(hold, next2, turn2, false);
   }
+  function outside(part2) {
+    var at2 = boatWorldToLocalPoint(part2.body.translation());
+    return insideBulwark(at2.x, at2.z) < 0;
+  }
   function startPush(hold) {
     var all = hold.prop.whole, i2 = all.indexOf(hold.prop);
     hold.pushed = true;
     hold.offered = false;
-    if (!handState.haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0) || (i2 === 0 ? -1 : i2 === all.length - 1 ? 1 : 0));
+    if (hold.tookOn) hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
+    if ((i2 === 0 || i2 === all.length - 1) && !all.some(function(part2) {
+      return part2 !== hold.prop && outside(part2);
+    })) settleWay(i2 ? 1 : -1);
+    else if (!handState.haul.way) settleWay(wayAhead(hold, HAUL.ahead, 0) || wayAhead(hold, -Infinity, 0) || 1);
   }
   function payOut(hold, turn2, by) {
-    hold.tookOn = hold.pushed = hold.pays = true;
+    hold.tookOn = hold.pushed = true;
     hold.along = 0;
     hold.behind = hold.offered = false;
     hold.depthSamples = [{ t: performance.now(), d: hold.depthTarget, src: "grab" }];
@@ -14566,12 +14617,19 @@ three/build/three.module.js:
     handState.wheelDepthGuardUntil = now + HAUL.again * 1e3;
     handState.haul.again = { side: hold.handSide, prop, mode: hold.mode, at: now + HAUL.again * 1e3, turn: turn2, out };
   }
-  function takeAlong(hold, prop, behind) {
-    var took = prop && takeOn(prop, -hold.handSide, hold.mode);
+  function takeAlong(hold, behind) {
+    var next2 = nextOf(hold), at2 = behind && backOf(hold) && atHip$1(hold);
+    var took = behind ? at2 && takeOn(at2.prop, -hold.handSide, hold.mode) || backOf(hold) && takeOn(backOf(hold), -hold.handSide, hold.mode) : next2 && takeOn(next2, -hold.handSide, hold.mode);
     if (!took) return;
     took.along = performance.now();
+    if (at2 && took.prop === at2.prop) took.local.set(0, at2.y, 0);
     took.behind = behind;
-    if (behind) took.depthTarget = clampDepth(HAUL.wait, prop);
+    if (behind) {
+      took.depth = took.depthTarget = holdMinDepth(took.prop);
+      hold.depthTarget = holdMaxDepth(hold.prop);
+      hold.tookOn = true;
+    }
+    hold.depthSamples = [{ t: took.along, d: hold.depthTarget, src: "grab" }];
     hold.offered = true;
     handState.activeHand = hold.handSide;
   }
@@ -14602,8 +14660,8 @@ three/build/three.module.js:
       } else if (hold.along) {
         if (!other2 || handState.activeHand === hold.handSide) sendOut(hold);
         else if (eyeTo(hold.prop) > GRAB_REACH + HAUL.slack) letAlongGo(other2);
-      } else if (handState.activeHand === hold.handSide && hold.pulled && !hold.offered && hold.firm && hold.firm.in > HAUL.nearly && hold.depthTarget <= holdMinDepth(hold.prop) + 1e-3 && free) takeAlong(hold, nextOf(hold), false);
-      else if (handState.activeHand === hold.handSide && hold.pushed && !hold.offered && free && hold.depthTarget >= holdMaxDepth(hold.prop) - 1e-3 && hold.depth > hold.depthTarget - HAUL.there) takeAlong(hold, backOf(hold), true);
+      } else if (handState.activeHand === hold.handSide && hold.pulled && !hold.offered && hold.firm && hold.firm.in > HAUL.nearly && hold.depthTarget <= holdMinDepth(hold.prop) + 1e-3 && free) takeAlong(hold, false);
+      else if (handState.activeHand === hold.handSide && hold.pushed && !hold.offered && free && hold.depthTarget >= HAUL.right && hold.depth > HAUL.right - HAUL.there) takeAlong(hold, true);
     });
   }
   function takeAgain(again) {
@@ -14615,6 +14673,7 @@ three/build/three.module.js:
     if (!hold) return;
     if (!again.out) return giveTurn(hold, turn2, Math.max(0, by));
     hold.depthTarget = clampDepth(HAUL.wait, hold.prop);
+    hold.pays = true;
     payOut(hold, turn2, Math.max(0, -by));
   }
   function evaluateThrowGesture(samples, minDepth, maxDepth) {
@@ -16162,9 +16221,9 @@ three/build/three.module.js:
     var dx = px - cx, dz = pz - cz;
     var dist = Math.hypot(dx, dz);
     var minDist = RADIUS$1 + (item.playerBlocker ? item.playerBlocker.radius : 0.045);
-    var gap = dist - minDist;
+    var gap2 = dist - minDist;
     var maxMargin = Math.max(cfg.contactMargin, cfg.blockMargin);
-    if (gap > maxMargin) return;
+    if (gap2 > maxMargin) return;
     var nx, nz;
     if (dist > 1e-6) {
       nx = dx / dist;
@@ -16184,7 +16243,7 @@ three/build/three.module.js:
     var omega = jointOmega(item);
     var limits = item.joint.limits;
     var activeMag = 0;
-    if (gap <= cfg.contactMargin) {
+    if (gap2 <= cfg.contactMargin) {
       var intended = -(player.vx * nx + player.vz * nz);
       if (intended > cfg.minIntent) {
         var vDoorAway = omega * signedLever;
@@ -16205,7 +16264,7 @@ three/build/three.module.js:
       }
     }
     var passiveMag = 0;
-    if (gap <= cfg.blockMargin) {
+    if (gap2 <= cfg.blockMargin) {
       var vDoorInto = -omega * signedLever;
       var vPlayerAway = Math.max(0, player.vx * nx + player.vz * nz);
       var vRelInto = vDoorInto - vPlayerAway;
@@ -16218,7 +16277,7 @@ three/build/three.module.js:
         );
         passiveMag += brakeMag;
       }
-      if (gap <= cfg.holdMargin) {
+      if (gap2 <= cfg.holdMargin) {
         var detent = item.detentTorque || 0;
         var detentInto = -detent * pushSign;
         if (detentInto > 0) {
@@ -24267,14 +24326,14 @@ three/build/three.module.js:
       [-0.075, 0.194, 0.132, 0.118]
     ], 10, { square: 0.85 });
     var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 8e-3], [0.36, 0.068, 0.066, 0.07, 0, 4e-3]], 7);
-    var inside2 = [], top = [], outside = [], n2 = 8;
+    var inside2 = [], top = [], outside2 = [], n2 = 8;
     for (var j = 0; j <= n2; j++) {
       var u = j / n2, b = (u - 0.5) * 2 * 2.55, open2 = Math.max(0, Math.abs(b) - 1.5), s2 = Math.sin(b), c = Math.cos(b);
       inside2.push([s2 * 0.085, 0.385 - open2 * 0.035, c * 0.078 - open2 * 0.012, u, 1]);
       top.push([s2 * (0.108 + open2 * 0.02), 0.47 - open2 * 0.028, c * 0.098 + 4e-3 - open2 * 0.012, u, 0.45]);
-      outside.push([s2 * (0.14 + open2 * 0.05), 0.405 - open2 * 0.062, c * 0.118 + 4e-3 - open2 * 0.02, u, 0]);
+      outside2.push([s2 * (0.14 + open2 * 0.05), 0.405 - open2 * 0.062, c * 0.118 + 4e-3 - open2 * 0.02, u, 0]);
     }
-    return [body, neck, sheet("jacket", COLLAR, [top, outside], true), sheet("jacket", COLLAR, [top, inside2], true)];
+    return [body, neck, sheet("jacket", COLLAR, [top, outside2], true), sheet("jacket", COLLAR, [top, inside2], true)];
   }
   function pelvis() {
     return [
