@@ -1,7 +1,7 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built; drawing
-water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it;
+the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -204,7 +204,7 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
 
 ## Drawing water
 
-- **Let the bucket float, then jerk the rope to tip it:** its rim goes under and it fills as it already does. One or two jerks should do. Nothing fills by itself.
+- **It works as it is:** the user gets water into the bucket on the rope without more being built (v0.64.2). Tipping a floating one by jerking the rope, as planned at first, is dropped. Nothing fills by itself.
 - **The rope does not bring it over the rail.** Hauled up it hangs outside, and the free hand lifts it over by the handle.
 
 ## Overboard
@@ -229,9 +229,8 @@ Each step a version of its own, to try on the phone.
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
-4. **Drawing water** is next: tipping it with a jerk, filling.
-5. **The coil.** From then on the rope starts coiled.
-6. **Sounds and stress cases.**
+4. **The coil** is next. From then on the rope starts coiled.
+5. **Sounds and stress cases.**
 
 ## Turned down
 
