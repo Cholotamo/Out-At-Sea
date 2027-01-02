@@ -19,7 +19,7 @@ grep -A6 '@module' src/physics/*.js
 
 | Folder | What is in it |
 | --- | --- |
-| `main.js`, `startFlow.js`, `testHook.js`, `perfReadout.js` | Boot and frame loop; the start menu; `?test=1`; `?perf=1` |
+| `main.js`, `startFlow.js`, `testHook.js`, `perfReadout.js`, `pinchRecorder.js` | Boot and frame loop; the start menu; `?test=1`; `?perf=1`; `?pinches=1` |
 | `lib/` | Bridges to the vendored Three.js (r186) and Rapier; small sums (`maths.js`, `pose.js`) |
 | `config/` | Sizes, places and tuning, one file per subject. No behaviour |
 | `state/` | All mutable state shared between modules, on plain exported objects: `runtimeState`, `sceneState`, `boatState`, `player`, `worldState`, `physicsState`, `handState`, `inputState`, `audioState`. Fields are described there |

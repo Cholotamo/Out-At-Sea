@@ -58,6 +58,9 @@ quicker (even with reduced motion on, which otherwise keeps the sea flat), or `?
 readout: frames per second, longest frame, the game's own work per frame, draw
 calls and shadow quality.
 
+`?pinches=1` records pinches with the rope in the hand: after each one it says at the top of the screen whether it paid the rope out, and if not, why. Tap
+MISSED after one that should have; COPY or SAVE gives all of them as text. Nothing is sent anywhere by itself.
+
 ## Development
 
 Source modules live under `src/` and compile into the single self-contained

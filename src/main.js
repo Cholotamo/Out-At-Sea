@@ -72,6 +72,7 @@ import { initAudioSystem, updateAudio } from "./audio/index.js";
 import { buildRope } from "./world/rope.js";
 import { updateRopeSkin } from "./render/ropeSkin.js";
 import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
+import { initPinchRecorder, updatePinchRecorder } from "./pinchRecorder.js";
 import { installTestHook } from "./testHook.js";
 
 /* ================= Main loop ================= */
@@ -90,6 +91,7 @@ function animate() {
     updatePocketAnims(now);
     updateHaul(now);
     updatePayOut(now);
+    updatePinchRecorder(now, frameMs);
     updateHeldTargetVelocity(dt);
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
     syncBoatVisual();
@@ -181,6 +183,7 @@ function boot() {
 
   bindResize();
   initPerfReadout();
+  initPinchRecorder();
   installTestHook();
 
   // Place the camera and shadow silhouette for the very first frame.

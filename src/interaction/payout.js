@@ -8,7 +8,8 @@
  * On the hold: `pushed`, the player has pushed since it was taken or last pulled; `pushTurn`, the gesture that last did; `fed`, when (ms) that hand took it by
  * itself, 0 once it is the player's own; `fedOn`, the other hand has had its chance at the next piece; `paid`, paying out gave it to
  * the hand: the figure's has it right where it is (`player/figure/nearFace.js`). In `handState.payOut`: `turn`, `push` (m), of the
- * gesture now going on, how far it has pushed with the arm straight already.
+ * gesture now going on, how far it has pushed with the arm straight already; `notes`, null but for the pinch recorder (`pinchRecorder.js`, which puts them
+ * in words): what was made of each pinch, and why.
  */
 
 import { THREE } from "../lib/three.js";
@@ -27,6 +28,7 @@ import { heldGrabWorld } from "./handHelpers.js";
 import { handPlace } from "./handPlace.js";
 import { giveTurn, haulIn, otherOn, settleWay, wayAhead } from "./haul.js";
 
+function note(what) { if (handState.payOut.notes) handState.payOut.notes.push(what); }
 function straight(hold) { return hold.depthTarget > holdMaxDepth(hold.prop) - 0.001; }
 
 /** The player sends the hand to depth `to`, and hauling has no use for it. Is that for the hand? Not a new pinch with the arm straight: that is the next push. */
@@ -43,10 +45,10 @@ export function pushesNow(hold, to, now) {
   hold.fed = 0;
   if (!haul.way) settleWay(wayOut(hold));
   haul.stood = { x: player.x, z: player.z };
-  if (!straight(hold)) { hold.pushTurn = turn; return true; }
-  if (hold.pushTurn === turn) return true;
+  if (!straight(hold)) { hold.pushTurn = turn; note("pushes"); return true; }
+  if (hold.pushTurn === turn) { note("done"); return true; }
   pay.push += by;
-  if (pay.push > HAUL.away) nextPush(hold, turn, now);
+  if (pay.push > HAUL.away) nextPush(hold, turn, now); else note("small");
   return false;
 }
 /** To the end that goes out: the side ahead, as in hauling. With the very end in hand it is that, if all the rest lies behind. */
@@ -79,8 +81,10 @@ function letFedGo(hold) {
 /** A new pinch with the arm straight: that hand lets go and the other one pushes; or the other takes hold, if it has not yet. */
 function nextPush(hold, turn, now) {
   var other = otherOn(hold);
-  if (!other) { hold.pushTurn = turn; hold.fedOn = false; return; }
-  if (!isBack(other, hold) || now < (other.fed || 0) + HAUL.reach * 1000) return;   // not before that arm is really there
+  if (!other) { note("asks"); hold.pushTurn = turn; hold.fedOn = false; return; }
+  if (!isBack(other, hold)) { note("wrong side"); return; }
+  if (now < (other.fed || 0) + HAUL.reach * 1000) { note("arriving"); return; }   // not before that arm is really there
+  note("changes");
   releaseGrab(false, hold);
   giveTurn(other, turn, -handState.payOut.push);
   other.pushed = true;
@@ -97,20 +101,22 @@ export function updatePayOut(now) {
       else if (!isBack(hold, other)) letFedGo(other);   // they turned round: it takes the one on that side
       else findPlace(hold, other, now);
     } else if (handState.activeHand === hold.handSide && hold.pushed && !hold.fedOn && straight(hold)
-      && hold.depth > holdMaxDepth(hold.prop) - PAY_OUT.nearly && !handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) {
-      feed(hold, now);
+      && hold.depth > holdMaxDepth(hold.prop) - PAY_OUT.nearly) {
+      if (!handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) feed(hold, now);
+      else if (!other) note("busy");
     }
   });
 }
 /** The free hand takes the next piece at the same place along it as the other has its own: a piece's length of rope between them. */
 function feed(hold, now) {
   var next = nextBack(hold);
-  if (!next) return;
+  if (!next) { note(handState.haul.way ? "end" : "across"); return; }
   var along = Math.max(-PAY_OUT.grip, Math.min(PAY_OUT.grip, hold.local.y));
   var point = new THREE.Vector3(0, along, 0).applyQuaternion(quatOf(next.body)).add(next.body.translation()), dist = eyePos().distanceTo(point);
-  if (dist > GRAB_REACH) return;
+  if (dist > GRAB_REACH) { note("far"); return; }
   var took = grabProp({ prop: next, point: point, dist: dist }, hold.mode, -hold.handSide);
   if (!took) return;
+  note("takes");
   took.tookOn = true;   // led by the hand from the start, on the pocket's way
   took.fed = now;
   took.paid = true;
