@@ -15,7 +15,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap a held item: release that hand
 - Tap the chair while holding it: sit down on it, at the table if it stands close to it and faces it. Move the stick to stand up
 - Tap the lit lantern while holding it: put it out
-- Tap the rope while holding it: coil it up; tap the coil while holding it: make it loose. Not while an end is tied
+- Tap the rope while holding it: coil it up; tap the coil while holding it: make it loose. Not while an end is tied. Throw the coil: it goes out loose, and the hand keeps an end
 - Turn the stove's red wheel: grab its rim and go round with two fingers, anticlockwise to open. Then hold the lighter to the ring; closing the wheel puts the fire out
 - Spread / pinch: pull in / push out
 - Rope pulled right in: a free hand takes it further on. Spread again: that hand pulls and the first reaches ahead. Pinch: it goes out again, and with the arm straight a free hand takes the next piece; pinch again and that hand pushes. Turn round, or take hold on the other side, to haul the other way

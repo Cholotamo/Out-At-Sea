@@ -53,10 +53,11 @@ export function buildCoil(rope, mat) {
   var prop = registerProp("coiled " + R.name, g, new THREE.Vector3(R.lies.x, DECK_WORLD_Y + C.thick / 2, R.lies.z), 0.6, R.mass, [mat], {
     material: R.made, sound: R.sound, noDragSound: true,
     use: { ready: function () { return canLoosen(rope); }, run: function (hold) { loosen(rope, hold); } },
+    castOff: function (hold, v) { loosen(rope, hold, v); },
     comesBack: function (p) { return ropeComesBack(rope, p); }, startsClose: true, lostAfter: Infinity, staysInHand: true,
     heldByEnd: function (p) { return new THREE.Vector3(Math.sign(leadingPiece(p).x) * rim, 0, 0); },
-    hangs: true, handForceMul: 1, torqueMul: 0.05, throwMul: 1, walkLoad: 0.03, heldAngDamp: 8, restAngDamp: 1,
-    boundRadius: out + 0.03, releaseLinCap: 9, releaseAngCap: 9,
+    hangs: true, handForceMul: 1, torqueMul: 0.05, throwMul: C.cast.thrown, walkLoad: 0.03, heldAngDamp: 8, restAngDamp: 1,
+    boundRadius: out + 0.03, releaseLinCap: C.cast.most, releaseAngCap: 9,
     floppy: { at: [-C.piece, 0, C.piece], stiffness: C.stiffness, damping: C.damping, maxBend: C.maxBend, blend: 0.06 },
     // Open in the middle, as it is seen.
     colliders: [

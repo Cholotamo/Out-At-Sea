@@ -1,7 +1,7 @@
 /**
  * @module render/ropeRoll
  * What is seen while a rope runs into the hand and becomes a coil there, or out of it again (`rope.roll`, made in `physics/coil.js`; docs/rope-design.md, The coil); and how the coil hangs out longer in the
- * hand than it lies. `roll`: { into, since (ms), ends (where the loose rope lay, boat space; running out it is where it is), from (m along it, where the hand has it), hand (where that was then) }.
+ * hand than it lies. `roll`: { into, since (ms), time (s it takes), ends (where the loose rope lay, boat space; running out it is where it is), from (m along it, where the hand has it), hand (where that was then) }.
  */
 
 import { THREE } from "../lib/three.js";
@@ -17,7 +17,7 @@ var ALONG = 0.5;      // m: so near to the hand the rope goes along with it
 
 /** How much of it is in the hand, 0..1. */
 function inHand(rope) {
-  var t = Math.min(1, (performance.now() - rope.roll.since) / 1000 / rope.spec.coil.time);
+  var t = Math.min(1, (performance.now() - rope.roll.since) / 1000 / rope.roll.time);
   return rope.roll.into ? t * t * (3 - 2 * t) : (1 - t) * (1 - t);
 }
 function handOn(rope) {
@@ -51,7 +51,7 @@ export function sagCoil(rope) {
       var at = handOn(rope);
       if (at) coil.group.position.add(at.sub(heldRim(coil, C)));
     }
-    if (performance.now() - rope.roll.since >= C.time * 1000) {
+    if (performance.now() - rope.roll.since >= rope.roll.time * 1000) {
       rope.roll = null;
       geo.setDrawRange(0, Infinity);
       coil.group.visible = rope.coiled;

@@ -450,7 +450,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.65.0</div>
+      <div class="version" id="version">v0.66.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14532,6 +14532,11 @@ three/build/three.module.js:
     }
     hold.thrown = { dir, strength: gesture.strength };
     if (hold.pairPartner) hold.pairPartner.thrown = hold.thrown;
+    if (tuning.castOff) {
+      tuning.castOff(hold, new THREE.Vector3(vx - vBoat.x, vy - vBoat.y, vz - vBoat.z));
+      guardHands();
+      return true;
+    }
     releaseGrab(true, hold, true);
     body.wakeUp();
     setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });
@@ -14540,9 +14545,12 @@ three/build/three.module.js:
       part2.ccdEnabled = true;
     });
     prop.sleepTimer = 0;
+    guardHands();
+    return true;
+  }
+  function guardHands() {
     handState.grabCooldownUntil = performance.now() + 650;
     handState.wheelDepthGuardUntil = performance.now() + 500;
-    return true;
   }
   function keepWindup(hold, now2) {
     var last = hold.depthSamples[hold.depthSamples.length - 1];
@@ -17209,9 +17217,9 @@ three/build/three.module.js:
     snapshotProp(coil, true);
     takeAt(coil, at2, hold);
     handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
-    rope.roll = { into: true, since: performance.now(), ends, from: (rope.segments.indexOf(seg) + 0.5) * 2 * rope.half - hold.local.y, hand: boatWorldToLocalPoint(at2) };
+    rope.roll = { into: true, since: performance.now(), time: rope.spec.coil.time, ends, from: (rope.segments.indexOf(seg) + 0.5) * 2 * rope.half - hold.local.y, hand: boatWorldToLocalPoint(at2) };
   }
-  function loosen(rope, hold) {
+  function loosen(rope, hold, cast) {
     var at2 = heldGrabWorld(hold), coil = rope.coil, mid = new THREE.Vector3().copy(coil.pieces[1].body.translation()), v = boatPointVelocityWorld(at2), active = handState.activeHand;
     releaseGrab(false, hold);
     putInPlay(rope, false);
@@ -17222,6 +17230,15 @@ three/build/three.module.js:
     var aside = new THREE.Vector3(1, 0, 0).addScaledVector(way, -way.x);
     if (aside.length() < 0.1) aside.set(0, 0, 1).addScaledVector(way, -way.z);
     aside.normalize();
+    var n = rope.segments.length, C = rope.spec.coil, ahead = cast && cast.clone().normalize();
+    function goes(i) {
+      return new THREE.Vector3().copy(v).addScaledVector(cast || aside, cast ? Math.pow(i / n, C.cast.grows) : 0);
+    }
+    if (ahead) {
+      way.addScaledVector(ahead, -way.dot(ahead));
+      if (way.length() < 0.1) way.set(0, -1, 0).addScaledVector(ahead, ahead.y);
+      way.normalize();
+    }
     var end = at2.clone().addScaledVector(way, -rope.half), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
     rope.segments.forEach(function(seg, i) {
       dir.copy(way).multiplyScalar(i % 2 ? -1 : 1);
@@ -17229,14 +17246,15 @@ three/build/three.module.js:
       var body = seg.body, middle2 = end.clone().addScaledVector(dir, rope.half), q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().negate());
       body.setTranslation(middle2, true);
       body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
-      body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
-      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      var from = goes(i), to = goes(i + 1), turns = new THREE.Vector3().crossVectors(dir, to.clone().sub(from)).divideScalar(2 * rope.half);
+      body.setLinvel(from.lerp(to, 0.5), true);
+      body.setAngvel(turns, true);
       snapshotProp(seg, true);
       end.addScaledVector(dir, 2 * rope.half);
     });
     takeAt(rope.segments[0], at2, hold);
     handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
-    rope.roll = { into: false, since: performance.now(), from: rope.half };
+    rope.roll = { into: false, since: performance.now(), from: rope.half, time: cast ? C.cast.time : C.time };
   }
   function ropeComesBack(rope, prop) {
     var coiled = !!rope.coil && !!rope.spec.startsCoiled, its = propsOf(rope, coiled).indexOf(prop) >= 0, swaps = rope.coil && rope.coiled !== coiled;
@@ -31034,13 +31052,28 @@ three/build/three.module.js:
     // Coiled up (`world/coil.js`, `physics/coil.js`): without this a rope cannot be. A floppy ring, m: `turns` of it with their middle `r` from the ring's, in a bundle
     // `thick` across; in three pieces, `piece` from middle to middle, on springs. In the hand it hangs out longer and narrower, by `long` and `slim`, over `sags` s.
     // `time`: s for all of it to run into the hand or out again.
-    coil: { turns: 4, r: 0.172, thick: 0.11, sides: 10, piece: 0.15, stiffness: 60, damping: 7, maxBend: 1.3, long: 1.16, slim: 0.8, sags: 0.2, time: 0.5 }
+    coil: {
+      turns: 4,
+      r: 0.172,
+      thick: 0.11,
+      sides: 10,
+      piece: 0.15,
+      stiffness: 60,
+      damping: 7,
+      maxBend: 1.3,
+      long: 1.16,
+      slim: 0.8,
+      sags: 0.2,
+      time: 0.5,
+      // Thrown, it goes out loose and one end stays in the hand. How hard, as `throwMul` for other things; what goes how fast, from the hand (0) to the far end, as its place along the rope to the power of `grows`.
+      cast: { thrown: 1.75, most: 10, grows: 1, time: 0.2 }
+    }
   };
   var ROPES = [ROPE];
   var LEFT = 0.01;
   var ALONG = 0.5;
   function inHand(rope) {
-    var t = Math.min(1, (performance.now() - rope.roll.since) / 1e3 / rope.spec.coil.time);
+    var t = Math.min(1, (performance.now() - rope.roll.since) / 1e3 / rope.roll.time);
     return rope.roll.into ? t * t * (3 - 2 * t) : (1 - t) * (1 - t);
   }
   function handOn(rope) {
@@ -31076,7 +31109,7 @@ three/build/three.module.js:
         var at2 = handOn(rope);
         if (at2) coil.group.position.add(at2.sub(heldRim(coil, C)));
       }
-      if (performance.now() - rope.roll.since >= C.time * 1e3) {
+      if (performance.now() - rope.roll.since >= rope.roll.time * 1e3) {
         rope.roll = null;
         geo.setDrawRange(0, Infinity);
         coil.group.visible = rope.coiled;
@@ -31272,6 +31305,9 @@ three/build/three.module.js:
       }, run: function(hold) {
         loosen(rope, hold);
       } },
+      castOff: function(hold, v) {
+        loosen(rope, hold, v);
+      },
       comesBack: function(p) {
         return ropeComesBack(rope, p);
       },
@@ -31284,12 +31320,12 @@ three/build/three.module.js:
       hangs: true,
       handForceMul: 1,
       torqueMul: 0.05,
-      throwMul: 1,
+      throwMul: C.cast.thrown,
       walkLoad: 0.03,
       heldAngDamp: 8,
       restAngDamp: 1,
       boundRadius: out + 0.03,
-      releaseLinCap: 9,
+      releaseLinCap: C.cast.most,
       releaseAngCap: 9,
       floppy: { at: [-C.piece, 0, C.piece], stiffness: C.stiffness, damping: C.damping, maxBend: C.maxBend, blend: 0.06 },
       // Open in the middle, as it is seen.

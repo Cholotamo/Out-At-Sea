@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it; the coil (v0.65.0) is built;
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it; the coil (v0.65.0) and its throw (v0.66.0) are built;
 the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
@@ -59,6 +59,8 @@ Agreed anew with the user 2027-01-02, and built (v0.65.0), `npm run test:coil`. 
 - **It runs into the hand in half a second, and the coil grows turn by turn;** the other way the same. An instant swap was turned down. Only what is seen takes that long: it slips past whatever is in the way, so that it cannot jam.
 - **A ring of four turns, 45 cm across** (over a bundle wrapped round its middle). Flat on the deck; in the hand it hangs by its rim, longer and narrower. Floppy like the pillow, and it lands without a bounce.
 - **Held and carried as anything else is,** in one hand. A pinch moves it, without hauling, and it is not drawn to a tying place: first loosen it. Not pocketed.
+- **Thrown, all of it goes out loose and the hand keeps an end** (the user; v0.66.0). The gesture is that of any throw. It turns loose as it leaves the hand, the far end fastest, and stretches out nearly straight, about 5 m, the way they look;
+  a soft throw goes less far. The hand keeps the end after that as it would any held rope. There is no way to throw the coil whole: a double tap drops it as a coil. The loose rope's throw stays as it was: it leaves the hand.
 - **The rope starts coiled,** and comes back so.
 - **How:** two things, of which one is in the world at a time, as with the kettle's lid: the segments, or one floppy prop (`src/world/coil.js`). `src/physics/coil.js` swaps them, `src/render/ropeRoll.js` shows it. A rope has a coil if its row has `coil`.
 
@@ -254,7 +256,7 @@ Each step a version of its own, to try on the phone.
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
-4. **The coil: built,** `npm run test:coil`. Throwing it with one end kept is next (agreed 2027-01-02).
+4. **The coil: built,** `npm run test:coil`. Thrown with one end kept: built (v0.66.0).
 5. **Sounds and stress cases.**
 
 ## Turned down

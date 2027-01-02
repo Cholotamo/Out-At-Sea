@@ -290,6 +290,7 @@ export function throwHeld(gesture, hold) {
   // from, both hands at once.
   hold.thrown = { dir: dir, strength: gesture.strength };   // the figure's arm follows it
   if (hold.pairPartner) hold.pairPartner.thrown = hold.thrown;
+  if (tuning.castOff) { tuning.castOff(hold, new THREE.Vector3(vx - vBoat.x, vy - vBoat.y, vz - vBoat.z)); guardHands(); return true; }   // it does not leave the hand whole
   releaseGrab(true, hold, true);
   body.wakeUp();
   setMotion(prop, { x: vx, y: vy, z: vz }, { x: ax, y: ay, z: az });
@@ -298,10 +299,13 @@ export function throwHeld(gesture, hold) {
     part.ccdEnabled = true;
   });
   prop.sleepTimer = 0;
-  // The same pinch/scroll motion must not instantly re-grab.
-  handState.grabCooldownUntil = performance.now() + 650;
-    handState.wheelDepthGuardUntil = performance.now() + 500;
+  guardHands();
   return true;
+}
+/** The same pinch/scroll motion must not instantly re-grab. */
+function guardHands() {
+  handState.grabCooldownUntil = performance.now() + 650;
+  handState.wheelDepthGuardUntil = performance.now() + 500;
 }
 
 /** Pulling on at the hip, or into the pocket, is holding the windup of a throw and no pause; unless it was one already. */

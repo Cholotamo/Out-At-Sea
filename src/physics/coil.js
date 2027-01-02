@@ -1,7 +1,7 @@
 /**
  * @module physics/coil
  * A rope is loose, its segments, or coiled up, one floppy prop (`world/coil.js`); only the one of the two that it is now is among `worldState.props`. A tap on it in the hand makes
- * it the other (docs/rope-design.md, The coil). At once as far as the physics goes, past whatever is in the way; what is seen of it takes a moment (`render/ropeRoll.js`).
+ * it the other, and thrown it goes out loose with one end kept (docs/rope-design.md, The coil). At once as far as the physics goes, past whatever is in the way; what is seen of it takes a moment (`render/ropeRoll.js`).
  * Whatever is in the hand, hold and all, is then in the same place in the same hand. With an end tied it is not to be coiled.
  */
 
@@ -80,11 +80,11 @@ export function coilUp(rope, hold) {
   snapshotProp(coil, true);
   takeAt(coil, at, hold);
   handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
-  rope.roll = { into: true, since: performance.now(), ends: ends, from: (rope.segments.indexOf(seg) + 0.5) * 2 * rope.half - hold.local.y, hand: boatWorldToLocalPoint(at) };
+  rope.roll = { into: true, since: performance.now(), time: rope.spec.coil.time, ends: ends, from: (rope.segments.indexOf(seg) + 0.5) * 2 * rope.half - hold.local.y, hand: boatWorldToLocalPoint(at) };
 }
 
-/** Its first end into the hand, the rest of it in folds right there, which fall open. */
-export function loosen(rope, hold) {
+/** Its first end into the hand, the rest of it in folds right there, which fall open. `cast`, m/s: or thrown out that way, the far end that fast and the rest less the nearer it is to the hand, so that it stretches out. */
+export function loosen(rope, hold, cast) {
   var at = heldGrabWorld(hold), coil = rope.coil, mid = new THREE.Vector3().copy(coil.pieces[1].body.translation()), v = boatPointVelocityWorld(at), active = handState.activeHand;
   releaseGrab(false, hold);
   putInPlay(rope, false);
@@ -95,21 +95,26 @@ export function loosen(rope, hold) {
   var aside = new THREE.Vector3(1, 0, 0).addScaledVector(way, -way.x);
   if (aside.length() < 0.1) aside.set(0, 0, 1).addScaledVector(way, -way.z);
   aside.normalize();
+  var n = rope.segments.length, C = rope.spec.coil, ahead = cast && cast.clone().normalize();
+  // How fast the joint after so many segments goes.
+  function goes(i) { return new THREE.Vector3().copy(v).addScaledVector(cast || aside, cast ? Math.pow(i / n, C.cast.grows) : 0); }
+  if (ahead) { way.addScaledVector(ahead, -way.dot(ahead)); if (way.length() < 0.1) way.set(0, -1, 0).addScaledVector(ahead, ahead.y); way.normalize(); }
   var end = at.clone().addScaledVector(way, -rope.half), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
   rope.segments.forEach(function (seg, i) {
     dir.copy(way).multiplyScalar(i % 2 ? -1 : 1);
-    if (i) dir.addScaledVector(aside.applyAxisAngle(way, 2.4), 0.2).normalize();   // each fold opens another way, or they would all lie in one line
+    if (i) dir.addScaledVector(aside.applyAxisAngle(way, 2.4), 0.2).normalize();   // each fold opens another way, or they would all lie in one line; and none further ahead, or the last would begin inside a wall
     var body = seg.body, middle = end.clone().addScaledVector(dir, rope.half), q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().negate());
     body.setTranslation(middle, true);
     body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
-    body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
-    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    var from = goes(i), to = goes(i + 1), turns = new THREE.Vector3().crossVectors(dir, to.clone().sub(from)).divideScalar(2 * rope.half);
+    body.setLinvel(from.lerp(to, 0.5), true);
+    body.setAngvel(turns, true);
     snapshotProp(seg, true);
     end.addScaledVector(dir, 2 * rope.half);
   });
   takeAt(rope.segments[0], at, hold);
   handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
-  rope.roll = { into: false, since: performance.now(), from: rope.half };
+  rope.roll = { into: false, since: performance.now(), from: rope.half, time: cast ? C.cast.time : C.time };
 }
 
 /** `comesBack` of both: it comes back coiled or loose, whichever it is to start as. True if that is all there is to do for `prop`. */

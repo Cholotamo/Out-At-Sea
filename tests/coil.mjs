@@ -1,7 +1,7 @@
 /**
  * The rope coiled up (docs/rope-design.md, The coil). It starts coiled, lies flat and hangs from the hand. One tap on it in the hand makes it loose with an end in that hand, where the hand was; one
  * tap anywhere on the loose rope in the hand coils it up in that hand, another hand on it lets go, and what else that one has it keeps. A double tap lets go and changes neither. Tied to the boat or
- * the bucket, the tap does nothing. In tight places nothing of it ends up in the deck, the side or a wall, and its joints hold. A pinch moves the coil, without hauling, and no tying place draws it. Lost overboard, coiled
+ * the bucket, the tap does nothing. Thrown, it goes out loose and straight and the hand keeps its end. In tight places nothing of it ends up in the deck, the side or a wall, and its joints hold. A pinch moves the coil, without hauling, and no tying place draws it. Lost overboard, coiled
  * or loose, it comes back coiled. What is seen of it has no gaps or leaps.
  */
 import assert from 'node:assert/strict';
@@ -85,6 +85,22 @@ const scenes = {
     }
     return out;
   },
+  thrown: () => {
+    const { t, k, frame, drop, names, has, coilIn, gap, parts, handAt, P } = window.coil, out = {};
+    const fling = (from, how) => {
+      coilIn(...from); const yaw = P.yaw; how(t.holdList()[0]); const o = { now: names(), loose: has(false), far: 0, worst: 0, off: 0, kept: true };
+      frame(240, () => { const e = k.eyes(), l = parts().pop(), h = t.holdList()[0]; if (h) o.off = Math.max(o.off, handAt(h).distanceTo(t.handAim(h))); else o.kept = false;
+        const d = Math.hypot(l.x - e.x, l.z - e.z); if (d > o.far) { o.far = d; o.aside = Math.abs(k.wrap(Math.atan2(-(l.x - e.x), -(l.z - e.z)) - yaw)) * d; } o.worst = Math.max(o.worst, gap()); });
+      const e = k.eyes(), p = parts(), l = p[p.length - 1]; o.end = Math.hypot(l.x - e.x, l.z - e.z); o.low = Math.min(...p.map((q) => q.y)); o.then = names(); return o;
+    };
+    const aft = [1, -1.2, 4.9, Math.PI, 0], by = (strength) => (h) => t.throwHeld({ strength }, h);
+    const pinch = () => { k.pinch(220, 350, true); k.pinch(-300, 110); };
+    out.hard = fling(aft, by(1)); out.soft = fling(aft, by(0.1)); out.pinch = fling(aft, pinch); out.left = fling([-1, 1.2, 4.9, Math.PI, 0], pinch); out.sea = fling([1, 3.4, 1, -Math.PI / 2, 0.1], by(1)); out.wall = fling([1, 0.8, 4.9, 0, 0], by(1)); out.through = Math.min(...[-1.6, 0.8, 1.4, 2].map((x) => { coilIn(1, x, 4.9, 0, 0, 0.9); by(1)(t.holdList()[0]); frame(150); return Math.min(...parts().map((p) => p.z)); })); out.down = fling([1, -1.2, 4.9, Math.PI, -1.1], by(1));
+    // Thrown, it can be coiled up again; the loose rope thrown leaves the hand, as it always did.
+    coilIn(...aft); by(1)(t.holdList()[0]); frame(120); t.setActiveHand(1); window.game.key('f', true); frame(1); window.game.key('f', false); frame(40); out.again = [names(), has(true)];
+    coilIn(1); window.coil.use(); frame(60); by(0.6)(t.holdList()[0]); frame(5); out.looseThrown = names();
+    return out;
+  },
   sea: () => {
     const { t, k, rope, segs, coil, frame, drop, has, coilIn, use, V, parts } = window.coil, out = {}, still = { x: 0, y: 0, z: 0 };
     drop(); coil.pieces.forEach((p, i) => p.body.setTranslation({ x: 6 + i * 0.15, y: 0.5, z: 2 }, true)); let n = 0; frame(3600, () => { if (coil.body.translation().y < 1.2 || !n) n += 1; }); out.coil = [has(true), parts()[1].y > 1.6, n];
@@ -140,6 +156,12 @@ try {
   }
   if (got.tied) { const d = got.tied; want(d.notCoiled === 'coiled ropeR', 'the coil is not drawn to a bollard'); for (const n of ['bollard 4', 'bucket handle']) want(d[n].tied && d[n].stays && d[n].middle && d[n].back, `tied to the ${n}, a tap does nothing ${JSON.stringify(d[n])}`); want(d.near < -0.1 && d.pinched === 'coiled ropeR' && !d.pocket, `a pinch only moves it ${d.near} ${d.pinched}`); }
   if (got.tight) for (const [n, o] of Object.entries(got.tight)) { want(o.loose && o.coiled && o.held && o.coilHeld === 'coiled ropeR', `${n}: back and forth ${JSON.stringify(o)}`); want(o.worst < 0.12 && o.fast < 9, `${n}: its joints hold, and nothing is flung ${o.worst} ${o.fast}`); if (!/rail/.test(n)) want(o.low > (/cabin$/.test(n) && /^in/.test(n) ? 1.3 : 1.66) && o.coilLow > (/^in/.test(n) ? 1.3 : 1.68), `${n}: not in the deck ${o.low} ${o.coilLow}`); }
+  if (got.thrown) { const w = got.thrown;
+    for (const n of ['hard', 'soft', 'pinch', 'left', 'sea', 'wall', 'down']) { const o = w[n], hand = n === 'left' ? 'rope 1L' : 'rope 1R'; want(o.now === hand && o.loose && o.kept && o.then === hand, `thrown ${n}: loose, with its end kept ${JSON.stringify(o)}`); want(o.worst < 0.1 && o.off < 0.6, `thrown ${n}: its joints and the grip hold ${o.worst} ${o.off}`); if (n !== 'sea') want(o.low > 1.68, `thrown ${n}: not in the deck ${o.low}`); }
+    for (const n of ['hard', 'pinch', 'left']) want(w[n].far > 5 && w[n].aside < 1 && w[n].end > 4.5, `thrown ${n}: stretched out the way they look ${JSON.stringify(w[n])}`);
+    want(w.through > 3.55, `thrown at the cabin it does not go through its wall ${w.through}`);
+    want(w.soft.far < w.hard.far - 0.4, `thrown softly it goes less far ${w.soft.far} ${w.hard.far}`); want(w.sea.far > 5.5 && w.sea.low < 1, `thrown over the rail ${w.sea.far}`);
+    want(w.again[0] === 'coiled ropeR' && w.again[1] && w.looseThrown === '', `coiled again, and the loose rope's throw as before ${w.again} ${w.looseThrown}`); }
   if (got.sea) { const s = got.sea; want(s.coil[0] && s.coil[1] && s.coil[2] > 60, `lost coiled, back coiled ${s.coil}`); want(s.inSea && s.loose.every(Boolean), `lost loose, back coiled ${s.loose}`); want(s.bounce < 0.05, `no bounce ${s.bounce}`); want(s.bend > 0.3, `flops over an edge ${s.bend}`); }
   if (got.arm) for (const s of ['1', '-1']) { const o = got.arm[s]; want(!o.lost && !o.bad.length && o.arm < 0.2 && o.leap < 0.2, `carried in the ${s > 0 ? 'right' : 'left'} hand ${JSON.stringify(o)}`); }
   if (got.seen) for (const [n, o] of Object.entries(got.seen)) want(!o.bad && o.all && o.leap < 0.75 && o.frames > 50, `${n}: seen whole ${JSON.stringify(o)}`);
