@@ -117,6 +117,8 @@ try {
       const e = t.eyePos(), d = t.lookDir(), k = y ? 0.6 : (e.y - S.playerFigure.position.y - 0.05) / -d.y, at = e.clone().addScaledVector(d, k);
       wrench.body.setTranslation(at, true); wrench.body.setLinvel({ x: 0, y: 0, z: 0 }, true); wrench.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       wrench.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      // Seen there as well, or the next frame draws it half way from wherever it was, and the hand reaches for that.
+      [wrench.prevPos, wrench.currPos].forEach((q) => q.copy(at)); [wrench.prevQuat, wrench.currQuat].forEach((q) => q.identity());
       return t.grabProp({ prop: wrench, point: at, dist: k }, 'touch', 1);
     };
     const head = () => F.pose.limbs.head.at.y, A = out.act = {};
