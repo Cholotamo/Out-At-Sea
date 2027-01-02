@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10) and hauling (v0.58.2) are built, and the user likes both; paying out (v0.61.0) is built, to be tried; tying, drawing
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying, drawing
 water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
