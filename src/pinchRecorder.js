@@ -10,6 +10,7 @@ import { TWO_TOUCH_PINCH_PX } from "./config/interaction.js";
 import { OVER_HAND } from "./config/handOverHand.js";
 import { boatWorldToLocalPoint } from "./physics/boatPhysics.js";
 import { holdMaxDepth, holdMinDepth } from "./interaction/holds.js";
+import { makeRecorderPanel } from "./recorderPanel.js";
 import { handState } from "./state/hands.js";
 import { inputState } from "./state/input.js";
 import { player } from "./state/player.js";
@@ -17,7 +18,7 @@ import { runtimeState } from "./state/runtime.js";
 import { worldState } from "./state/world.js";
 
 var KEEP = 80, AFTER_MS = 700, TOGETHER_MS = 300, MARK_MS = 6000;
-var panel = null, line = null, text = null;
+var panel = null;
 var fingers = {}, count = 0, names = 0, now = null, done = [], recent = [], fps = 60, lastEnd = 0;
 
 /* ================= What happens ================= */
@@ -72,7 +73,7 @@ function lookAtGesture() {
   if (two.mode && now.modes[now.modes.length - 1] !== two.mode) now.modes.push(two.mode);
 }
 function onPointer(e) {
-  if (e.pointerType !== "touch" || !runtimeState.started || panel.contains(e.target)) return;
+  if (e.pointerType !== "touch" || !runtimeState.started || panel.el.contains(e.target)) return;
   var t = performance.now(), kind = { pointerdown: "d", pointermove: "m", pointerup: "u", pointercancel: "c" }[e.type], f = fingers[e.pointerId];
   if (kind !== "d" && !f) return;
   if (kind === "d") {
@@ -159,8 +160,7 @@ function finish() {
   if (g.ok !== null) show(g);
 }
 function show(g) {
-  line.textContent = "#" + g.no + (g.ok ? " YES " : " NO ") + g.say + (g.missed ? " [MISSED]" : "");
-  line.className = g.ok ? "yes" : "no";
+  panel.say("#" + g.no + (g.ok ? " YES " : " NO ") + g.say + (g.missed ? " [MISSED]" : ""), g.ok ? "yes" : "no");
 }
 function report() {
   function at(t, from) { var d = Math.round(t - from); return (d < 0 ? "" : "+") + d; }
@@ -195,37 +195,10 @@ function missed() {
   last.missed = true;
   show(last);
 }
-function fill() { if (now && now.end) finish(); text.value = report(); return text.value; }
-function copy() {
-  var all = fill();
-  function byHand() { text.hidden = false; text.focus(); text.select(); line.textContent = document.execCommand("copy") ? "Copied. Paste it in the chat." : "Hold on the text below to copy it"; }
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(function () { line.textContent = "Copied. Paste it in the chat."; }, byHand); else byHand();
-}
-function save() {
-  var file = new File([fill()], "pinches.txt", { type: "text/plain" });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () {}); return; }
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
-}
+function all() { if (now && now.end) finish(); return report(); }
 export function initPinchRecorder() {
   if (!/[?&]pinches=1/.test(window.location.search)) return;
-  panel = document.createElement("div");
-  panel.id = "pinchRecorder";
-  line = document.createElement("p");
-  line.textContent = "Recording pinches";
-  panel.appendChild(line);
-  [["MISSED", missed], ["COPY", copy], ["SAVE", save]].forEach(function (b) {
-    var el = document.createElement("button");
-    el.type = "button"; el.textContent = b[0];
-    el.addEventListener("click", b[1]);
-    panel.appendChild(el);
-  });
-  text = document.createElement("textarea");
-  text.readOnly = true; text.hidden = true;
-  text.addEventListener("blur", function () { text.hidden = true; });
-  panel.appendChild(text);
-  document.body.appendChild(panel);
+  panel = makeRecorderPanel({ id: "pinchRecorder", start: "Recording pinches", file: "pinches.txt", report: all, missed: missed });
   handState.overHand.notes = [];
   // Before the game itself hears of them, so that what it made of a gesture can still be seen as the fingers lift.
   ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (type) { window.addEventListener(type, onPointer, true); });

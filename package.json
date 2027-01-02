@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.64.0",
+  "version": "0.64.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -41,6 +41,7 @@
     "test:lantern": "node tests/lantern.mjs",
     "test:shadows": "node tests/shadows.mjs",
     "test:stress": "node tests/stress.mjs",
+    "test:knots": "node tests/knotRecorder.mjs",
     "test:recorder": "node tests/pinchRecorder.mjs",
     "test:touch": "node tests/touchGestures.mjs",
     "test:joystick": "node tests/joystickArea.mjs",

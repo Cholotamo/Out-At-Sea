@@ -73,6 +73,7 @@ import { buildTyingPlaces } from "./world/knots.js";
 import { updateRopeSkins } from "./render/ropeSkin.js";
 import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { initPinchRecorder, updatePinchRecorder } from "./pinchRecorder.js";
+import { initKnotRecorder, updateKnotRecorder } from "./knotRecorder.js";
 import { installTestHook } from "./testHook.js";
 
 /* ================= Main loop ================= */
@@ -104,6 +105,7 @@ function animate() {
     updatePlayerFigure(dt);
     aimBodyView(dt);
     updateGrabCue();
+    updateKnotRecorder(now);
     if (!runtimeState.reducedMotion) {
       sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
       sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
@@ -184,6 +186,7 @@ function boot() {
   bindResize();
   initPerfReadout();
   initPinchRecorder();
+  initKnotRecorder();
   installTestHook();
 
   // Place the camera and shadow silhouette for the very first frame.

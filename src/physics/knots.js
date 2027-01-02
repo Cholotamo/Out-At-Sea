@@ -49,10 +49,13 @@ function nearestPlace(hold) {
   });
   return best;
 }
+/** For the knot recorder (`knotRecorder.js`, which puts it in words): what was made of the end in that hand, and why. */
+function note(hold, why, place, amount, gap) { if (handState.knotting) handState.knotting.push({ hold: hold, why: why, place: place, amount: amount, gap: gap }); }
 /** Each step, as the hand is about to act on the end it holds: near its place, the hand gives way to it. One that leads, or that took it by itself, does not tie. */
 listen("carry", function (ask) {
   var hold = ask.hold, prop = hold.prop, end = endOf(prop), A = KNOT.aim;
-  if (!end || ask.done) return;
+  if (!end) return;
+  if (ask.done) { note(hold, "leads"); return; }
   var place = prop.tiedTo, off;
   // What is loose hangs from the hand, and is not where the hand should go; only a pull that is to undo it shows.
   if (place && place.prop) { if (place.pulled) ask.place.addScaledVector(eyePos().sub(ask.place).normalize(), place.pulled); return; }
@@ -60,8 +63,9 @@ listen("carry", function (ask) {
   else {
     var near = nearestPlace(hold);
     if (!near) return;
-    if (near.off > A.gone) { hold.wasAway = true; return; }
-    if (!hold.wasAway || hold.led || hold.taken || hold.depthTarget <= holdMinDepth(prop) + 0.001) return;
+    if (near.off > A.gone) { hold.wasAway = true; note(hold, "off", near.place); return; }
+    var not = !hold.wasAway ? "picked" : hold.led ? "leads" : hold.taken ? "taken" : hold.depthTarget <= holdMinDepth(prop) + 0.001 ? "close" : null;
+    if (not) { note(hold, not, near.place); return; }
     place = near.place; off = near.off;
   }
   var amount = 1 - smooth((off - A.full) / (A.gone - A.full));
@@ -76,6 +80,7 @@ listen("carry", function (ask) {
   prop.body.addForce(goal.sub(prop.body.translation()).multiplyScalar(KNOT.lift.stiff).clampLength(0, KNOT.lift.most).multiplyScalar(amount), true);
   if (!place.prop) passBollards(prop, true);
   var tip = tipOf(prop, end).applyQuaternion(quatOf(prop.body)), to = tip.clone().add(prop.body.translation()), gap = at.clone().sub(to);
+  note(hold, amount > KNOT.drawn ? "comes" : "weak", place, amount, gap.length());
   if (gap.length() < KNOT.ties && amount > KNOT.drawn) { tie(place, prop, end); return; }
   var v = prop.body.linvel(), w = prop.body.angvel(), b = placeVelocity(place, to), vel = new THREE.Vector3(w.x, w.y, w.z).cross(tip).add(v).sub(b);
   // Pointing right away from it, it may turn round either way.

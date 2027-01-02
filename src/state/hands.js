@@ -18,6 +18,7 @@
  *   pulled or pushed, or that was settled. Of the gesture now going on: `turn`, which one it is; `past` (m), how far it has gone on with the hand there already; `wheelAt`, `wheel`: the last scroll, and which one it was.
  *   `began`: { turn, hold }, that gesture, and the hand it was for at first.
  *   `at`: when (ms) the place of a hand that waits was last seen to. `notes`: null but for the pinch recorder, { by, what } for all that was made of a gesture
+ * @property {any} knotting - Null but for the knot recorder (`knotRecorder.js`): { hold, why, place, amount, gap }, what tying made of the end in hand in each step since the last frame
  * @property {number} wheelDepthGuardUntil - Timestamp guarding wheel depth after throw
  */
 
@@ -31,5 +32,6 @@ export var handState = {
   pocketRetrieveGuardUntil: 0,
   grabCooldownUntil: 0,
   overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, began: { turn: null, hold: null }, at: 0, notes: null },
+  knotting: null,
   wheelDepthGuardUntil: 0
 };

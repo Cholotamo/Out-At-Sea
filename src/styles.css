@@ -243,20 +243,29 @@ body.reading #stage { cursor: default; }
 }
 
 /* Opt-in audio mix tuner (?audioDebug=1 only; element absent in normal play). */
-/* ?pinches=1: only its buttons take a touch, the rest lets it through to the game. */
-#pinchRecorder {
+/* ?pinches=1 and ?knots=1 (recorderPanel.js): only its buttons take a touch, the rest lets it through to the game. */
+#recorders {
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 6px);
   width: min(94vw, 460px); text-align: center; pointer-events: none; font: 12px/1.35 monospace; color: #fff;
 }
-#pinchRecorder p { margin: 0 0 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.7); }
-#pinchRecorder p.yes { background: rgba(10, 90, 40, 0.85); }
-#pinchRecorder p.no { background: rgba(140, 30, 20, 0.85); }
-#pinchRecorder button {
+#recorders p { margin: 0 0 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.7); }
+#recorders p.yes { background: rgba(10, 90, 40, 0.85); }
+#recorders p.no { background: rgba(140, 30, 20, 0.85); }
+#recorders button {
   pointer-events: auto; touch-action: manipulation; margin: 0 4px; padding: 9px 14px; font: inherit; color: #fff;
   background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 255, 255, 0.5);
 }
-#pinchRecorder textarea { pointer-events: auto; display: block; width: 100%; height: 40vh; margin-top: 6px; font-size: 11px; }
-#pinchRecorder textarea[hidden] { display: none; }
+#recorders textarea { pointer-events: auto; display: block; width: 100%; height: 40vh; margin-top: 6px; font-size: 11px; }
+#recorders textarea[hidden] { display: none; }
+#recorders > div + div { margin-top: 6px; }
+/* ?knots=1: the nearest tying place, and where the hand is aimed. */
+.knotMark { position: fixed; z-index: 5; pointer-events: none; transform: translate(-50%, -50%); border-radius: 50%; color: #c8ccca; font: 11px/1 monospace; }
+.knotMark[hidden] { display: none; }
+.knotMark.no { color: #ff9a2e; }
+.knotMark.yes { color: #5be07f; }
+#knotRing { border: 2px solid currentColor; }
+#knotRing span { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); padding: 2px 4px; white-space: nowrap; background: rgba(0, 0, 0, 0.7); }
+#knotDot { width: 10px; height: 10px; background: currentColor; border: 1px solid #000; }
 
 #audioDebug {
   position: fixed; z-index: 40;

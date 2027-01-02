@@ -90,7 +90,7 @@ A test steps the game's own loop, never parts of a frame: `tests/kit.js`.
 | --- | --- |
 | Player's body, arms, pocket, camera | `arms`, `body`, `eyes`, `edge`, `postures`, `stress`, `pocket`, `bodyview`, `character` |
 | Holding, grab modes, throwing | `manip`, `carry`, `pocket`, `postures` |
-| Touch, joystick, menu | `touch`, `joystick`, `recovery`, `menu`, `stress`, `recorder` (`?pinches=1`) |
+| Touch, joystick, menu | `touch`, `joystick`, `recovery`, `menu`, `stress`, `recorder` (`?pinches=1`), `knots` (`?knots=1`) |
 | An object | `floating` for a new one; the one named after it: `chair`, `pillow`, `small`, `lantern`, `lighter`, `oil`, `compass`, `drawers`, `door`, `stove`, `water` (tap, kettle), `vessels` (anything with water in it), `drinks` (tins, coffee, tea, drinking); `rope`, `haul`, `tying`, `taut`, `bucket` (on the rope), `payout`, `ropes` (another rope as data), `magnets` |
 | Reading, writing | `book`, `writing`, `lines` |
 | Sitting, peeking | `sit`, `peek`, `stress` |

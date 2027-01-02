@@ -63,6 +63,9 @@ calls and shadow quality.
 `?pinches=1` records pinches with the rope in the hand: after each one it says at the top of the screen whether it paid the rope out, and if not, why. Tap
 MISSED after one that should have; COPY or SAVE gives all of them as text. Nothing is sent anywhere by itself.
 
+`?knots=1` says at the top of the screen, while a rope is in the hand, why its end does not tie, and marks the nearest tying place: the dot, where the hand is aimed,
+has to be in the ring. Grey is aimed elsewhere, orange is something in the way, green is on its way or tied. Press MISSED when it should have tied; COPY and SAVE as above.
+
 ## Development
 
 Source modules live under `src/` and compile into the single self-contained

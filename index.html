@@ -252,20 +252,29 @@ body.reading #stage { cursor: default; }
 }
 
 /* Opt-in audio mix tuner (?audioDebug=1 only; element absent in normal play). */
-/* ?pinches=1: only its buttons take a touch, the rest lets it through to the game. */
-#pinchRecorder {
+/* ?pinches=1 and ?knots=1 (recorderPanel.js): only its buttons take a touch, the rest lets it through to the game. */
+#recorders {
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 6px);
   width: min(94vw, 460px); text-align: center; pointer-events: none; font: 12px/1.35 monospace; color: #fff;
 }
-#pinchRecorder p { margin: 0 0 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.7); }
-#pinchRecorder p.yes { background: rgba(10, 90, 40, 0.85); }
-#pinchRecorder p.no { background: rgba(140, 30, 20, 0.85); }
-#pinchRecorder button {
+#recorders p { margin: 0 0 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.7); }
+#recorders p.yes { background: rgba(10, 90, 40, 0.85); }
+#recorders p.no { background: rgba(140, 30, 20, 0.85); }
+#recorders button {
   pointer-events: auto; touch-action: manipulation; margin: 0 4px; padding: 9px 14px; font: inherit; color: #fff;
   background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 255, 255, 0.5);
 }
-#pinchRecorder textarea { pointer-events: auto; display: block; width: 100%; height: 40vh; margin-top: 6px; font-size: 11px; }
-#pinchRecorder textarea[hidden] { display: none; }
+#recorders textarea { pointer-events: auto; display: block; width: 100%; height: 40vh; margin-top: 6px; font-size: 11px; }
+#recorders textarea[hidden] { display: none; }
+#recorders > div + div { margin-top: 6px; }
+/* ?knots=1: the nearest tying place, and where the hand is aimed. */
+.knotMark { position: fixed; z-index: 5; pointer-events: none; transform: translate(-50%, -50%); border-radius: 50%; color: #c8ccca; font: 11px/1 monospace; }
+.knotMark[hidden] { display: none; }
+.knotMark.no { color: #ff9a2e; }
+.knotMark.yes { color: #5be07f; }
+#knotRing { border: 2px solid currentColor; }
+#knotRing span { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); padding: 2px 4px; white-space: nowrap; background: rgba(0, 0, 0, 0.7); }
+#knotDot { width: 10px; height: 10px; background: currentColor; border: 1px solid #000; }
 
 #audioDebug {
   position: fixed; z-index: 40;
@@ -441,7 +450,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.64.0</div>
+      <div class="version" id="version">v0.64.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5801,8 +5810,8 @@ three/build/three.module.js:
     return v.litres / v.shape.litres;
   }
   function scoopsIn(v) {
-    return Object.keys(v.powder).reduce(function(all, k) {
-      return all + v.powder[k];
+    return Object.keys(v.powder).reduce(function(all2, k) {
+      return all2 + v.powder[k];
     }, 0);
   }
   function levelIn(v) {
@@ -6552,7 +6561,7 @@ three/build/three.module.js:
     sceneState.shadowMatrix.multiplyMatrices(sceneState.shadowBiasMatrix, sceneState.shadowCam.projectionMatrix);
     sceneState.shadowMatrix.multiply(sceneState.shadowCam.matrixWorldInverse);
     sceneState.water.visible = false;
-    var ring = sceneState.modeCue.visible;
+    var ring2 = sceneState.modeCue.visible;
     sceneState.modeCue.visible = false;
     sceneState.playerFigure.visible = true;
     sceneState.scene.overrideMaterial = sceneState.shadowDepthMat;
@@ -6564,7 +6573,7 @@ three/build/three.module.js:
     sceneState.scene.overrideMaterial = null;
     sceneState.playerFigure.visible = false;
     sceneState.water.visible = true;
-    sceneState.modeCue.visible = ring;
+    sceneState.modeCue.visible = ring2;
     sceneState.renderer.setClearColor(12831684, 1);
   }
   function addCollider(cx, cz, w, d) {
@@ -6738,7 +6747,7 @@ three/build/three.module.js:
   function dyeRunning(material, v) {
     if (v.litres > 0) dye(material, STREAM_LOOK, v);
   }
-  function show$1(stream, on2, mouth2, fall, splash2) {
+  function show$2(stream, on2, mouth2, fall, splash2) {
     var now2 = runtimeState.elapsed, left = stream.left, last = left[left.length - 1];
     if (last && now2 < last.t) left.length = 0;
     if (on2) {
@@ -6802,7 +6811,7 @@ three/build/three.module.js:
       var d = drawn$1.get(row);
       if (!d) drawn$1.set(row, d = build$1(row.r));
       if (row.of) dyeRunning(d.thread.material, row.of);
-      show$1(d, row.on && (!row.prop || row.prop.group.visible), row.at(), row.fall, !row.to);
+      show$2(d, row.on && (!row.prop || row.prop.group.visible), row.at(), row.fall, !row.to);
     });
   }
   var player = {
@@ -7042,9 +7051,9 @@ three/build/three.module.js:
     if (!mesh.visible) return;
     dyeRunning(mesh.material, v);
     var out = v.rim.clone().applyQuaternion(v.prop.group.quaternion.clone().invert()).setY(0).normalize(), pos = mesh.geometry.attributes.position;
-    var line2 = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line2.length - 1, r = v.shape.stream;
+    var line = [[v.shape.r1 - 0.012, v.shape.rim - 4e-3]].concat(v.runs), last = line.length - 1, r = v.shape.stream;
     for (var k = 0; k <= STREAM.rings; k++) {
-      var p = line2[Math.min(k, last)], a = line2[Math.max(0, Math.min(k, last) - 1)], b = line2[Math.min(last, k + 1)];
+      var p = line[Math.min(k, last)], a = line[Math.max(0, Math.min(k, last) - 1)], b = line[Math.min(last, k + 1)];
       var along2 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nr = -(b[1] - a[1]) / along2, ny = (b[0] - a[0]) / along2;
       for (var i = 0; i < SIDES$2; i++) {
         var c = Math.cos(i / SIDES$2 * Math.PI * 2) * r * 0.7, s = Math.sin(i / SIDES$2 * Math.PI * 2) * r * 1.2;
@@ -7117,19 +7126,19 @@ three/build/three.module.js:
     return mesh;
   }
   function showHeap(v, heap) {
-    var all = scoopsIn(v), s = v.shape, up = worldUpIn(v);
-    heap.visible = all > 0.01 && up.y > 0.35;
+    var all2 = scoopsIn(v), s = v.shape, up = worldUpIn(v);
+    heap.visible = all2 > 0.01 && up.y > 0.35;
     if (!heap.visible) return;
-    var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all));
+    var color = heap.material.uniforms.uColor.value.setRGB(0, 0, 0), wet = v.litres > 0, r = s.r0 * Math.min(0.95, POWDER.heap * Math.sqrt(all2));
     KINDS.forEach(function(k) {
-      var share2 = v.powder[k.name] / all;
+      var share2 = v.powder[k.name] / all2;
       color.r += k.color.r * share2;
       color.g += k.color.g * share2;
       color.b += k.color.b * share2;
     });
     heap.position.set(0, wet ? levelIn(v) + 5e-4 : s.floor + 1e-3, 0);
     heap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), wet ? up : new THREE.Vector3(0, 1, 0));
-    heap.scale.set(r, POWDER.high * Math.min(2, all) * (wet ? 0.35 : 1), r);
+    heap.scale.set(r, POWDER.high * Math.min(2, all2) * (wet ? 0.35 : 1), r);
   }
   function updatePowder() {
     parts = parts || { grains: worldState.tins.map(buildGrains), heaps: worldState.vessels.map(buildHeap) };
@@ -7270,12 +7279,12 @@ three/build/three.module.js:
       g2.textAlign = "center";
       g2.textBaseline = "middle";
       g2.font = "700 13px Arial, sans-serif";
-      lines.forEach(function(line2, i) {
-        g2.fillText(line2, w / 2, h * (i + 0.75) / (lines.length + 0.5), w - 10);
+      lines.forEach(function(line, i) {
+        g2.fillText(line, w / 2, h * (i + 0.75) / (lines.length + 0.5), w - 10);
       });
     });
   }
-  function nameTexture(text2, sub) {
+  function nameTexture(text, sub) {
     return canvasTexture(256, 56, function(g2, w, h) {
       g2.fillStyle = "#20282a";
       g2.fillRect(0, 0, w, h);
@@ -7286,7 +7295,7 @@ three/build/three.module.js:
       g2.textAlign = "center";
       g2.textBaseline = "middle";
       g2.font = "700 25px Georgia, serif";
-      g2.fillText(text2, w / 2, sub ? h / 2 - 8 : h / 2);
+      g2.fillText(text, w / 2, sub ? h / 2 - 8 : h / 2);
       if (sub) {
         g2.font = "700 13px Georgia, serif";
         g2.fillText(sub, w / 2, h / 2 + 16);
@@ -7588,17 +7597,17 @@ three/build/three.module.js:
       var cols = 17, pos = [], uv = [], idx = [];
       var cutX = (CABIN_X + 0.01) / BOAT_SCALE;
       var cutFore = (CABIN_Z_FORE - 0.01) / BOAT_SCALE, cutAft = (CABIN_Z_AFT + 5e-3) / BOAT_SCALE;
-      var rows = worldState.HULL_STATIONS.map(function(st) {
+      var rows2 = worldState.HULL_STATIONS.map(function(st) {
         return { z: st.z, w: st.w };
       });
       [cutFore, cutAft].forEach(function(z) {
-        rows.push({ z, w: deckHalfWidth(z) });
+        rows2.push({ z, w: deckHalfWidth(z) });
       });
-      rows.push({ z: 7.27, w: 0.59 }, { z: 7.33, w: 0.06 });
-      rows.sort(function(a2, b2) {
+      rows2.push({ z: 7.27, w: 0.59 }, { z: 7.33, w: 0.06 });
+      rows2.sort(function(a2, b2) {
         return a2.z - b2.z;
       });
-      rows.forEach(function(st) {
+      rows2.forEach(function(st) {
         for (var j2 = 0; j2 < cols; j2++) {
           var t = -1 + 2 * j2 / (cols - 1);
           var x = t * (st.w - 0.04);
@@ -7614,8 +7623,8 @@ three/build/three.module.js:
         });
         idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
       }
-      for (var i = 0; i < rows.length - 1; i++) {
-        var ra = rows[i], rb = rows[i + 1];
+      for (var i = 0; i < rows2.length - 1; i++) {
+        var ra = rows2[i], rb = rows2[i + 1];
         var cut = ra.z >= cutFore && rb.z <= cutAft;
         for (var j = 0; j < cols - 1; j++) {
           var t0 = -1 + 2 * j / (cols - 1), t1 = -1 + 2 * (j + 1) / (cols - 1);
@@ -7973,14 +7982,14 @@ three/build/three.module.js:
         new THREE.Matrix4().makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
       ]);
     }
-    function fronts(faceX, out, z0, z1, cols, y0, y1, rows, mat, pullHigh) {
-      var gap = 0.035, dz = (z1 - z0 - gap) / cols, dy = (y1 - y0 - gap) / rows;
+    function fronts(faceX, out, z0, z1, cols, y0, y1, rows2, mat, pullHigh) {
+      var gap = 0.035, dz = (z1 - z0 - gap) / cols, dy = (y1 - y0 - gap) / rows2;
       function slab2(m, depth, ya2, yb2, za2, zb2) {
         var far = faceX + out * depth, near = faceX - out * 0.01;
         add(m, Math.min(near, far), Math.max(near, far), ya2, yb2, za2, zb2);
       }
       for (var i = 0; i < cols; i++) {
-        for (var j = 0; j < rows; j++) {
+        for (var j = 0; j < rows2; j++) {
           var za = z0 + gap + i * dz, zb = za + dz - gap;
           var ya = y0 + gap + j * dy, yb = ya + dy - gap;
           var zc = (za + zb) / 2, yc = yb - 0.07;
@@ -8505,7 +8514,7 @@ three/build/three.module.js:
       var plateTop = plateC.clone().addScaledVector(inboard, 0.02);
       plateTop.y = 1.74;
       tubeBetween(eye, plateTop, 0.02, sceneState.materials.brassMat);
-      var ring = part(
+      var ring2 = part(
         sceneState.boat,
         flatGeo(new THREE.TorusGeometry(0.042, 0.015, 6, 14)),
         sceneState.materials.brassMat,
@@ -8517,7 +8526,7 @@ three/build/three.module.js:
       horiz.y = 0;
       horiz.normalize();
       var ringNormal = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), horiz).normalize();
-      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ringNormal);
+      ring2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ringNormal);
       var wireDir = masthead.clone().sub(eye).normalize();
       tubeBetween(
         eye.clone().addScaledVector(wireDir, 0.06),
@@ -9700,8 +9709,8 @@ three/build/three.module.js:
     listeners[what].push(then);
   }
   function tell(what, details) {
-    var all = listeners[what];
-    for (var i = 0; i < all.length; i++) all[i](details);
+    var all2 = listeners[what];
+    for (var i = 0; i < all2.length; i++) all2[i](details);
   }
   var PHYS_DT = 1 / 60;
   var GRAB_REACH = 1.4;
@@ -9852,6 +9861,7 @@ three/build/three.module.js:
     pocketRetrieveGuardUntil: 0,
     grabCooldownUntil: 0,
     overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, began: { turn: null, hold: null }, at: 0, notes: null },
+    knotting: null,
     wheelDepthGuardUntil: 0
   };
   function holdMinDepth(prop) {
@@ -11085,8 +11095,8 @@ three/build/three.module.js:
     if (!held) m.parted = false;
     if (!m.connected && (!held || jointAngle(m.fixture) > cfg.fixtureMaxAngle)) return;
     var quat = quatOf(body), fixQuat = quatOf(m.fixture.body);
-    var spot = pointOf(body, quat, cfg.spot);
-    var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot);
+    var spot2 = pointOf(body, quat, cfg.spot);
+    var gap = pointOf(m.fixture.body, fixQuat, cfg.fixtureSpot).sub(spot2);
     var dist = gap.length(), pull = m.connected ? cfg.hold : cfg.draw;
     if (dist >= pull.range) {
       m.parted = m.connected && held;
@@ -11104,8 +11114,8 @@ three/build/three.module.js:
     var fade = 1 - dist / pull.range * (dist / pull.range);
     m.reach = fade;
     if (dist < MAGNET_CLICK_DIST && angle < MAGNET_CLICK_ANGLE) setConnected(m, true);
-    var com = body.worldCom(), lv = body.linvel(), av = body.angvel(), vb = boatPointVelocityWorld(spot);
-    var arm2 = spot.clone().sub(new THREE.Vector3(com.x, com.y, com.z));
+    var com = body.worldCom(), lv = body.linvel(), av = body.angvel(), vb = boatPointVelocityWorld(spot2);
+    var arm2 = spot2.clone().sub(new THREE.Vector3(com.x, com.y, com.z));
     var vel = new THREE.Vector3(av.x, av.y, av.z).cross(arm2).add(new THREE.Vector3(lv.x - vb.x, lv.y - vb.y, lv.z - vb.z));
     var force2 = gap.multiplyScalar(pull.force * Math.min(1, dist / 0.02) / (dist || 1)).addScaledVector(vel, -40).clampLength(0, pull.force).multiplyScalar(fade);
     var s = Math.sqrt(Math.max(1e-9, 1 - err.w * err.w));
@@ -11114,7 +11124,7 @@ three/build/three.module.js:
       body.resetForces(true);
       body.resetTorques(true);
     }
-    body.addForceAtPoint(force2, spot, true);
+    body.addForceAtPoint(force2, spot2, true);
     body.addTorque(torque, true);
   }
   function hangUp(prop) {
@@ -11164,8 +11174,8 @@ three/build/three.module.js:
       return;
     }
     if (!hold) return;
-    var spot = pointOf(body, quatOf(body), cfg.spot);
-    var gap = boatLocalToWorldPoint(cfg.hook).sub(spot), dist = gap.length();
+    var spot2 = pointOf(body, quatOf(body), cfg.spot);
+    var gap = boatLocalToWorldPoint(cfg.hook).sub(spot2), dist = gap.length();
     if (dist >= cfg.draw.range) {
       m.parted = false;
       return;
@@ -11177,7 +11187,7 @@ three/build/three.module.js:
       tell("sound", { name: "magnet", prop: m.prop, at: boatWorldToLocalPoint(body.translation()) });
       return;
     }
-    body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot, true);
+    body.addForceAtPoint(gap.multiplyScalar(cfg.draw.force * m.reach / dist), spot2, true);
   }
   function updateRattle(m) {
     m.rattleIn = Math.max(0, m.rattleIn - PHYS_DT);
@@ -12267,8 +12277,8 @@ three/build/three.module.js:
     var spin = busy ? 0 : Math.min(1, Math.abs(figure.spin / round.spin)) * Math.max(0, 1 - 2 * m.walk);
     m.turn += Math.max(-ease, Math.min(ease, spin - m.turn));
     m.legs = Math.min(1, (m.walk + m.turn) * M.legs);
-    var keep = m.walk > 0.05 ? Math.max(M.strain, Math.min(1.7, 1 + M.keep * trailing(figure, m))) : 1;
-    m.going += (keep - m.going) * PHYS_DT / 0.08;
+    var keep2 = m.walk > 0.05 ? Math.max(M.strain, Math.min(1.7, 1 + M.keep * trailing(figure, m))) : 1;
+    m.going += (keep2 - m.going) * PHYS_DT / 0.08;
     if (m.walk + m.turn > 0.01) {
       var walkRate = (0.75 + 0.25 * m.walk) * m.going / W2.time;
       var turnRate = Math.max(0.7, Math.abs(figure.spin / round.spin)) / round.time;
@@ -12554,11 +12564,11 @@ three/build/three.module.js:
     }
     return { loose, tip: {} };
   }
-  function feelHit(figure, spot, blow, vx, vz, at2) {
+  function feelHit(figure, spot2, blow, vx, vz, at2) {
     var H2 = FIGURE_HIT, hit = figure.hits, size = Math.min(1, blow / H2.full);
     if (blow < H2.felt || size <= hit.size) return;
     if (!hit.size) {
-      hit.where = spot;
+      hit.where = spot2;
       hit.done = 0;
       hit.push.set(vx, 0, vz);
       if (hit.push.length() < 0.5) hit.push.set(0, 0, 0);
@@ -12605,15 +12615,15 @@ three/build/three.module.js:
     prop.body.setAngvel({ x: v.x + axis2.x * speed, y: v.y + axis2.y * speed, z: v.z + axis2.z * speed }, true);
   }
   var _q$b = new THREE.Quaternion(), _v$b = new THREE.Vector3();
-  function hurt(figure, prop, by, at2, where, side2, force2, push) {
-    var P2 = FIGURE_PAIN, pain = figure.pain, much = force2 * P2[where] * (by.tuning && by.tuning.hurts || 1);
+  function hurt(figure, prop, by, at2, where2, side2, force2, push) {
+    var P2 = FIGURE_PAIN, pain = figure.pain, much = force2 * P2[where2] * (by.tuning && by.tuning.hurts || 1);
     var sore = pain.sores.find(function(s) {
       return s.by === by && pain.clock - s.seen < P2.same;
     });
     var before = sore ? sore.pain : 0;
     if (sore) sore.seen = pain.clock;
     if (much <= before || much < P2.felt) return 0;
-    if (sore && (sore.where !== where || sore.side !== side2)) {
+    if (sore && (sore.where !== where2 || sore.side !== side2)) {
       sore.ache -= sore.pain;
       sore.left = 0;
       sore.by = null;
@@ -12621,10 +12631,10 @@ three/build/three.module.js:
     }
     if (!sore) {
       var old = pain.sores.find(function(s) {
-        return s.where === where && s.side === side2;
+        return s.where === where2 && s.side === side2;
       });
       sore = {
-        where,
+        where: where2,
         side: side2,
         limb: null,
         at: new THREE.Vector3(),
@@ -12645,7 +12655,7 @@ three/build/three.module.js:
     sore.pain = much;
     sore.all = sore.left = Math.min(P2.longest, P2.shortest + (much - P2.felt) * P2.lasts);
     if (figure.braced && (push.x || push.z)) {
-      var more = (jolt(much) - jolt(before)) * (where === "head" ? P2.joltHead : 1);
+      var more = (jolt(much) - jolt(before)) * (where2 === "head" ? P2.joltHead : 1);
       pain.jolt.x = push.x;
       pain.jolt.z = push.z;
       pain.jolt.left += more;
@@ -12692,8 +12702,8 @@ three/build/three.module.js:
     _v$b.set(prop.preRelVx - v.x + deck.x, prop.preRelVy - v.y + deck.y, prop.preRelVz - v.z + deck.z);
     var speed = _v$b.length();
     if (speed <= F2.from) return;
-    var at2 = _v$b.multiplyScalar(0.5 / speed).add(c), spot = limbSpot(prop, at2), much = (speed - F2.from) * F2.hurts;
-    hurt(figure, prop, prop, new THREE.Vector3().copy(at2), spot[0], spot[1], much / FIGURE_PAIN[spot[0]], { x: 0, z: 0 });
+    var at2 = _v$b.multiplyScalar(0.5 / speed).add(c), spot2 = limbSpot(prop, at2), much = (speed - F2.from) * F2.hurts;
+    hurt(figure, prop, prop, new THREE.Vector3().copy(at2), spot2[0], spot2[1], much / FIGURE_PAIN[spot2[0]], { x: 0, z: 0 });
     if (kind === "head" && speed > FIGURE_LAND.outcold) {
       goLimp(figure, FIGURE_LAND.cold);
       pain.cold = FIGURE_LAND.cold;
@@ -13070,12 +13080,12 @@ three/build/three.module.js:
     return high > FIGURE_WRIGGLE.onTop && high < Infinity;
   }
   function overboard(figure) {
-    var out = 0, all = 0;
+    var out = 0, all2 = 0;
     figure.limbs.forEach(function(limb) {
-      all += limb.mass;
+      all2 += limb.mass;
       if (floorBelow(limb.body.translation(), 4) === Infinity) out += limb.mass;
     });
-    return out > all * FIGURE_WRIGGLE.overboard;
+    return out > all2 * FIGURE_WRIGGLE.overboard;
   }
   function awayFromDanger(p, low, out) {
     out.set(0, 0, 0);
@@ -13123,9 +13133,9 @@ three/build/three.module.js:
   function startWriggle(figure) {
     var p = figure.byName.pelvis.body.translation();
     if (figure.rounds >= FIGURE_WRIGGLE.rounds || overboard(figure)) return false;
-    var spot = findSpot(figure, p);
-    if (!spot) return false;
-    figure.tried.push(spot.angle);
+    var spot2 = findSpot(figure, p);
+    if (!spot2) return false;
+    figure.tried.push(spot2.angle);
     figure.rounds++;
     figure.wriggle = {
       t: 0,
@@ -13135,7 +13145,7 @@ three/build/three.module.js:
       far: Infinity,
       low: belowDeck(p),
       from: boatWorldToLocalPoint(_v$9.copy(p), new THREE.Vector3()),
-      to: boatWorldToLocalPoint(_v$9.set(spot.x, p.y, spot.z), new THREE.Vector3())
+      to: boatWorldToLocalPoint(_v$9.set(spot2.x, p.y, spot2.z), new THREE.Vector3())
     };
     return true;
   }
@@ -13697,9 +13707,9 @@ three/build/three.module.js:
     var brings = by ? by.mass * Math.hypot(vx, vy, vz) : Infinity;
     var foot2 = prop.limb.kind === "foot";
     if (up && !foot2) figure.blow = Math.min(figure.blow + blow, Math.max(figure.blow, brings * BOUNCE));
-    var much = 0, at2 = by && part2.body.translation(), spot = by && struck(figure, prop, at2);
+    var much = 0, at2 = by && part2.body.translation(), spot2 = by && struck(figure, prop, at2);
     if (by && Math.hypot(part2.preRelVx, part2.preRelVy, part2.preRelVz) > FIGURE_PAIN.moving) {
-      much = hurt(figure, prop, by, at2, spot[0], spot[1], Math.min(brings, 2 * (up && !foot2 ? figure.blow : blow)), flat(vx, vz));
+      much = hurt(figure, prop, by, at2, spot2[0], spot2[1], Math.min(brings, 2 * (up && !foot2 ? figure.blow : blow)), flat(vx, vz));
     }
     if (!up) {
       if (figure.wriggle && much) goLimp(figure);
@@ -13710,8 +13720,8 @@ three/build/three.module.js:
       goLimp(figure, B.daze);
     } else if (figure.rise) {
       if (much > FIGURE_PAIN.recoils) goLimp(figure);
-    } else if (figure.blow > B.knock || much > FIGURE_PAIN.fells || spot && spot[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
-    else if (by && !foot2) feelHit(figure, spot, Math.max(figure.blow, much), vx, vz, at2);
+    } else if (figure.blow > B.knock || much > FIGURE_PAIN.fells || spot2 && spot2[0] === "leg" && much > FIGURE_PAIN.fellsLeg) startFall(figure, vx, vz);
+    else if (by && !foot2) feelHit(figure, spot2, Math.max(figure.blow, much), vx, vz, at2);
   }
   function flat(x, z) {
     var far = Math.hypot(x, z);
@@ -16508,9 +16518,9 @@ three/build/three.module.js:
     return row.wheel;
   }
   function endOf$1(prop) {
-    var all = prop.whole;
-    if (!prop.tuning.ties || !all) return 0;
-    return prop === all[0] ? 1 : prop === all[all.length - 1] ? -1 : 0;
+    var all2 = prop.whole;
+    if (!prop.tuning.ties || !all2) return 0;
+    return prop === all2[0] ? 1 : prop === all2[all2.length - 1] ? -1 : 0;
   }
   function tipOf(prop, end) {
     return new THREE.Vector3(0, end * prop.tuning.ties.tip, 0);
@@ -16528,9 +16538,16 @@ three/build/three.module.js:
     });
     return best;
   }
+  function note$1(hold, why, place2, amount, gap) {
+    if (handState.knotting) handState.knotting.push({ hold, why, place: place2, amount, gap });
+  }
   listen("carry", function(ask) {
     var hold = ask.hold, prop = hold.prop, end = endOf$1(prop), A = KNOT.aim;
-    if (!end || ask.done) return;
+    if (!end) return;
+    if (ask.done) {
+      note$1(hold, "leads");
+      return;
+    }
     var place2 = prop.tiedTo, off2;
     if (place2 && place2.prop) {
       if (place2.pulled) ask.place.addScaledVector(eyePos().sub(ask.place).normalize(), place2.pulled);
@@ -16542,9 +16559,14 @@ three/build/three.module.js:
       if (!near) return;
       if (near.off > A.gone) {
         hold.wasAway = true;
+        note$1(hold, "off", near.place);
         return;
       }
-      if (!hold.wasAway || hold.led || hold.taken || hold.depthTarget <= holdMinDepth(prop) + 1e-3) return;
+      var not = !hold.wasAway ? "picked" : hold.led ? "leads" : hold.taken ? "taken" : hold.depthTarget <= holdMinDepth(prop) + 1e-3 ? "close" : null;
+      if (not) {
+        note$1(hold, not, near.place);
+        return;
+      }
       place2 = near.place;
       off2 = near.off;
     }
@@ -16559,6 +16581,7 @@ three/build/three.module.js:
     prop.body.addForce(goal.sub(prop.body.translation()).multiplyScalar(KNOT.lift.stiff).clampLength(0, KNOT.lift.most).multiplyScalar(amount), true);
     if (!place2.prop) passBollards(prop, true);
     var tip = tipOf(prop, end).applyQuaternion(quatOf(prop.body)), to = tip.clone().add(prop.body.translation()), gap = at2.clone().sub(to);
+    note$1(hold, amount > KNOT.drawn ? "comes" : "weak", place2, amount, gap.length());
     if (gap.length() < KNOT.ties && amount > KNOT.drawn) {
       tie(place2, prop, end);
       return;
@@ -16763,7 +16786,7 @@ three/build/three.module.js:
     return s.litres * (s.rim - s.floor) / (s.full - s.floor);
   }
   function solidPoints(prop, body) {
-    var points = [], all = 0, from = body.translation(), back2 = quatOf(body).clone().invert();
+    var points = [], all2 = 0, from = body.translation(), back2 = quatOf(body).clone().invert();
     prop.colliders.forEach(function(c) {
       if (c.parent().handle !== body.handle) return;
       var type = c.shapeType(), T = globalThis.RAPIER.ShapeType, half;
@@ -16776,7 +16799,7 @@ three/build/three.module.js:
         a[k] = half[k] / Math.sqrt(3);
         return a.applyQuaternion(turn2);
       });
-      all += volume;
+      all2 += volume;
       for (var i = 0; i < 8; i++) {
         var p = at2.clone();
         axes2.forEach(function(a, k) {
@@ -16786,7 +16809,7 @@ three/build/three.module.js:
       }
     });
     points.forEach(function(p) {
-      p.share /= all;
+      p.share /= all2;
     });
     return points;
   }
@@ -16835,7 +16858,7 @@ three/build/three.module.js:
     var k = known.get(body), q = quatOf(body), pos = body.translation(), mass = body.mass(), under2 = 0, push = 0, most = 0;
     middle$1.copy(body.worldCom());
     turning.set(0, 0, 0);
-    function lift2(points, all) {
+    function lift2(points, all2) {
       points.forEach(function(p) {
         at$1.copy(p.at).applyQuaternion(q).add(pos);
         var tall = 0;
@@ -16843,9 +16866,9 @@ three/build/three.module.js:
           tall += Math.abs(axis.copy(a).applyQuaternion(q).y);
         });
         var share3 = Math.max(0, Math.min(1, (water.height(at$1.x, at$1.z) - at$1.y) / (2 * tall) + 0.5));
-        var up2 = share3 * p.share * all * water.density * 9.81;
-        under2 += share3 * p.share * all;
-        most += p.share * all;
+        var up2 = share3 * p.share * all2 * water.density * 9.81;
+        under2 += share3 * p.share * all2;
+        most += p.share * all2;
         push += up2;
         turning.add(arm.copy(at$1).sub(middle$1).cross(force.set(0, up2, 0)));
       });
@@ -17174,18 +17197,18 @@ three/build/three.module.js:
     return PUDDLE.r * Math.sqrt(litres / PUDDLE.litres);
   }
   function spillOnto(from, litres, liquid) {
-    var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P2 = PUDDLE, all = worldState.puddles;
+    var hit = surface(from, { x: 0, y: -1, z: 0 }, 3), P2 = PUDDLE, all2 = worldState.puddles;
     if (!hit || hit.normal.y < 0.9) return;
     var at2 = boatWorldToLocalPoint({ x: from.x, y: from.y - hit.timeOfImpact, z: from.z });
     if (at2.x > SINK$1.x0 && at2.x < SINK$1.x1 && at2.z > SINK$1.z0 && at2.z < SINK$1.z1 && at2.y < COUNTER_TOP_Y + 0.01) return;
-    var p = all.find(function(q) {
+    var p = all2.find(function(q) {
       return q.wet > 0 && Math.abs(q.y - at2.y) < 0.02 && Math.hypot(q.x - at2.x, q.z - at2.z) < Math.max(P2.join, Math.min(P2.far, width(q.wet)));
     });
     if (!p) {
-      p = all.find(function(q) {
+      p = all2.find(function(q) {
         return q.wet <= 0;
       });
-      if (!p) p = all.reduce(function(a, b) {
+      if (!p) p = all2.reduce(function(a, b) {
         return b.wet < a.wet ? b : a;
       });
       var turn2 = Math.random() * 7;
@@ -17217,9 +17240,9 @@ three/build/three.module.js:
     if (dyeP + dyeQ <= 0) return;
     var share2 = p.wet / both;
     [0, 1, 2].forEach(function(i) {
-      var a = p.color[i] * dyeP, b = q.color[i] * dyeQ, all = a + b;
-      p.color[i] = a + (all * share2 - a) * k;
-      q.color[i] = b + (all * (1 - share2) - b) * k;
+      var a = p.color[i] * dyeP, b = q.color[i] * dyeQ, all2 = a + b;
+      p.color[i] = a + (all2 * share2 - a) * k;
+      q.color[i] = b + (all2 * (1 - share2) - b) * k;
     });
     var nowP = dyeP + ((dyeP + dyeQ) * share2 - dyeP) * k, nowQ = dyeP + dyeQ - nowP;
     p.color = p.color.map(function(c) {
@@ -17409,8 +17432,8 @@ three/build/three.module.js:
     return v.litres - litres < LEAST ? v.litres : litres;
   }
   function takeIn(v, litres, liquid) {
-    var all = v.litres + litres, room = v.shape.litres - v.litres;
-    if (all > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all;
+    var all2 = v.litres + litres, room = v.shape.litres - v.litres;
+    if (all2 > 0) v.heat = (v.heat * v.litres + liquid.heat * litres) / all2;
     mixInto(v, v.litres, litres, liquid);
     if (liquid.powder) POWDERS.forEach(function(k) {
       v.powder[k] += liquid.powder[k];
@@ -21259,9 +21282,9 @@ three/build/three.module.js:
   function firstPlace() {
     return { side: 0, line: 0, x: PAGE.margin, wish: null };
   }
-  function on(scribbles, side2, line2) {
+  function on(scribbles, side2, line) {
     return scribbles.filter(function(s) {
-      return s.side === side2 && s.line === line2;
+      return s.side === side2 && s.line === line;
     }).sort(function(a, b) {
       return a.x - b.x;
     });
@@ -21271,49 +21294,49 @@ three/build/three.module.js:
       return s.x === at2.x;
     })[0];
   }
-  function placesOn(scribbles, side2, line2) {
-    var x = PAGE.margin, all = [];
+  function placesOn(scribbles, side2, line) {
+    var x = PAGE.margin, all2 = [];
     function blanksTo(end) {
-      for (; x + CELL.blank <= end; x += CELL.blank) all.push(x);
+      for (; x + CELL.blank <= end; x += CELL.blank) all2.push(x);
     }
-    on(scribbles, side2, line2).forEach(function(s) {
+    on(scribbles, side2, line).forEach(function(s) {
       blanksTo(s.x);
-      all.push(s.x);
+      all2.push(s.x);
       x = Math.max(x, s.end + 1);
     });
     if (x <= CELL.most) {
-      all.push(x);
+      all2.push(x);
       x += CELL.blank;
     }
     blanksTo(CELL.most + CELL.blank);
-    return all;
+    return all2;
   }
-  function after(all, x) {
-    return all.filter(function(p) {
+  function after(all2, x) {
+    return all2.filter(function(p) {
       return p > x;
     })[0];
   }
-  function endOf(scribbles, side2, line2) {
-    var last = on(scribbles, side2, line2).pop(), all = placesOn(scribbles, side2, line2);
-    if (!last) return all[0];
-    var next2 = after(all, last.x);
+  function endOf(scribbles, side2, line) {
+    var last = on(scribbles, side2, line).pop(), all2 = placesOn(scribbles, side2, line);
+    if (!last) return all2[0];
+    var next2 = after(all2, last.x);
     return next2 === void 0 ? last.x : next2;
   }
   function placeAlong(scribbles, at2, by) {
-    var all = placesOn(scribbles, at2.side, at2.line), line2 = at2.side * CELL.lines + at2.line + by;
-    var next2 = by > 0 ? after(all, at2.x) : all.filter(function(x) {
+    var all2 = placesOn(scribbles, at2.side, at2.line), line = at2.side * CELL.lines + at2.line + by;
+    var next2 = by > 0 ? after(all2, at2.x) : all2.filter(function(x) {
       return x < at2.x;
     }).pop();
     if (next2 !== void 0) return { side: at2.side, line: at2.line, x: next2, wish: null };
-    if (line2 < 0 || line2 >= 2 * CELL.lines) return { side: at2.side, line: at2.line, x: at2.x, wish: null };
-    var side2 = line2 < CELL.lines ? 0 : 1;
-    line2 %= CELL.lines;
-    return { side: side2, line: line2, x: by > 0 ? placesOn(scribbles, side2, line2)[0] : endOf(scribbles, side2, line2), wish: null };
+    if (line < 0 || line >= 2 * CELL.lines) return { side: at2.side, line: at2.line, x: at2.x, wish: null };
+    var side2 = line < CELL.lines ? 0 : 1;
+    line %= CELL.lines;
+    return { side: side2, line, x: by > 0 ? placesOn(scribbles, side2, line)[0] : endOf(scribbles, side2, line), wish: null };
   }
   function placeDown(scribbles, at2, by) {
-    var line2 = at2.line + by, wish = at2.wish === null ? at2.x : at2.wish;
-    if (line2 < 0 || line2 >= CELL.lines) return at2;
-    return { side: at2.side, line: line2, wish, x: placesOn(scribbles, at2.side, line2).reduce(function(best, x) {
+    var line = at2.line + by, wish = at2.wish === null ? at2.x : at2.wish;
+    if (line < 0 || line >= CELL.lines) return at2;
+    return { side: at2.side, line, wish, x: placesOn(scribbles, at2.side, line).reduce(function(best, x) {
       return Math.abs(x - wish) < Math.abs(best - wish) ? x : best;
     }) };
   }
@@ -21368,7 +21391,7 @@ three/build/three.module.js:
   }
   function newLine(put) {
     var before = null, last = null;
-    function dot(x, y) {
+    function dot2(x, y) {
       if (last && last[0] === x && last[1] === y) return;
       var corner2 = before && Math.abs(x - before[0]) === 1 && Math.abs(y - before[1]) === 1;
       if (last && !corner2) {
@@ -21381,11 +21404,11 @@ three/build/three.module.js:
       to: function(px, py) {
         var x = Math.floor(px), y = Math.floor(py);
         if (!last) {
-          dot(x, y);
+          dot2(x, y);
           return;
         }
         var x0 = last[0], y0 = last[1], n = Math.max(Math.abs(x - x0), Math.abs(y - y0));
-        for (var i = 1; i <= n; i++) dot(Math.round(x0 + (x - x0) * i / n), Math.round(y0 + (y - y0) * i / n));
+        for (var i = 1; i <= n; i++) dot2(Math.round(x0 + (x - x0) * i / n), Math.round(y0 + (y - y0) * i / n));
       },
       end: function() {
         if (last) put(last[0], last[1]);
@@ -21617,9 +21640,9 @@ three/build/three.module.js:
     }
     g.clearRect(0, 0, w, h);
     g.fillStyle = "#e8e4d8";
-    lines.forEach(function(line2) {
-      line2.forEach(function(p, i) {
-        var q = line2[i - 1] || p, n = Math.max(1, Math.ceil(Math.hypot((p[0] - q[0]) * w, (p[1] - q[1]) * h)));
+    lines.forEach(function(line) {
+      line.forEach(function(p, i) {
+        var q = line[i - 1] || p, n = Math.max(1, Math.ceil(Math.hypot((p[0] - q[0]) * w, (p[1] - q[1]) * h)));
         for (var j = 0; j <= n; j++) {
           g.fillRect(Math.round((q[0] + (p[0] - q[0]) * j / n) * w) - 1, Math.round((q[1] + (p[1] - q[1]) * j / n) * h) - 1, 2, 2);
         }
@@ -22025,8 +22048,8 @@ three/build/three.module.js:
       if (turn$3.sheet) movePage(turn$3.sheet, x * PAGE_TURN.gain);
     } else if (slide && e.pointerId === slide.id) slidePen(e.clientX, e.clientY);
     else if (stroke && e.pointerId === stroke.id) {
-      var all = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-      (all.length ? all : [e]).forEach(function(c) {
+      var all2 = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      (all2.length ? all2 : [e]).forEach(function(c) {
         strokeOn(c.clientX, c.clientY, onBook(c.clientX, c.clientY));
       });
     }
@@ -22230,9 +22253,9 @@ three/build/three.module.js:
     var seen = book.lid > 0, air = book.turning.slice().sort(function(a, b) {
       return a.k - b.k;
     });
-    var marks = writingHold() ? [markOn(0), markOn(1)] : [];
+    var marks2 = writingHold() ? [markOn(0), markOn(1)] : [];
     function put(mesh, index) {
-      mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index], book.inked[index], index >> 1 === book.spread ? marks[index % 2] : null);
+      mesh.material.uniforms.uMap.value = pagePicture(index, book.pages[index], book.inked[index], index >> 1 === book.spread ? marks2[index % 2] : null);
     }
     book.flat.forEach(function(page, right) {
       page.visible = seen;
@@ -22509,7 +22532,7 @@ three/build/three.module.js:
     var rimMat = psxMaterial({ color: 3099243 });
     var insideMat = psxMaterial({ color: 13223608, side: THREE.BackSide });
     var g2 = new THREE.Group();
-    function ring(r, tube2, y) {
+    function ring2(r, tube2, y) {
       return [
         new THREE.TorusGeometry(r, tube2, 4, segs),
         new THREE.Matrix4().makeRotationX(Math.PI / 2).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / segs)).setPosition(0, y, 0)
@@ -22533,7 +22556,7 @@ three/build/three.module.js:
     );
     part(g2, flatGeo(new THREE.CircleGeometry(M.r * 0.9, segs)), enamelMat, 0, -h + 8e-3, 0).rotation.x = -Math.PI / 2;
     part(g2, mergeGeos([
-      ring(M.r, 45e-4, h - 3e-3),
+      ring2(M.r, 45e-4, h - 3e-3),
       [
         new THREE.TorusGeometry(0.03, 75e-4, 5, 8, Math.PI),
         new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-M.r + 3e-3, 0, 0)
@@ -23747,8 +23770,8 @@ three/build/three.module.js:
       new THREE.Vector3(1, 1, 1)
     )]]), brass, 0, 0, 0);
     g2.add(cap);
-    var spot = new THREE.Vector3(KETTLE_SPAWN.x, KETTLE_SPAWN.y, KETTLE_SPAWN.z);
-    var prop = registerProp("kettle", g2, spot, KETTLE_SPAWN.yaw, K.mass, [iron, wood, brass], {
+    var spot2 = new THREE.Vector3(KETTLE_SPAWN.x, KETTLE_SPAWN.y, KETTLE_SPAWN.z);
+    var prop = registerProp("kettle", g2, spot2, KETTLE_SPAWN.yaw, K.mass, [iron, wood, brass], {
       sound: "tin",
       pitch: 0.78,
       loudness: 1.15,
@@ -23807,7 +23830,7 @@ three/build/three.module.js:
     });
     var L = LID_PROP, off2 = new THREE.Group(), looseIron = psxMaterial({ color: 4804695 }), looseBrass = psxMaterial({ color: 11569733 });
     lidShape(off2, looseIron, looseBrass, 0);
-    var loose = registerProp("kettle lid", off2, spot.clone().add(new THREE.Vector3(0, half + 0.01, 0)), KETTLE_SPAWN.yaw, L.mass, [looseIron, looseBrass], {
+    var loose = registerProp("kettle lid", off2, spot2.clone().add(new THREE.Vector3(0, half + 0.01, 0)), KETTLE_SPAWN.yaw, L.mass, [looseIron, looseBrass], {
       sound: "tin",
       pitch: 1.1,
       startsClose: true,
@@ -24071,7 +24094,7 @@ three/build/three.module.js:
       return row;
     }));
   }
-  function sheet(slot, on2, rows, bothSides) {
+  function sheet(slot, on2, rows2, bothSides) {
     var points = [], uvs = [];
     function corner2(p) {
       points.push(p[0], p[1], p[2]);
@@ -24085,10 +24108,10 @@ three/build/three.module.js:
       [p, q, r].forEach(corner2);
       if (bothSides) [p, r, q].forEach(corner2);
     }
-    for (var i = 0; i + 1 < rows.length; i++) {
-      for (var j = 0; j + 1 < rows[i].length; j++) {
-        triangle(rows[i][j], rows[i + 1][j], rows[i][j + 1]);
-        triangle(rows[i][j + 1], rows[i + 1][j], rows[i + 1][j + 1]);
+    for (var i = 0; i + 1 < rows2.length; i++) {
+      for (var j = 0; j + 1 < rows2[i].length; j++) {
+        triangle(rows2[i][j], rows2[i + 1][j], rows2[i][j + 1]);
+        triangle(rows2[i][j + 1], rows2[i + 1][j], rows2[i + 1][j + 1]);
       }
     }
     return { slot, points, normals: shade(points), uvs: place$1(uvs, on2) };
@@ -24188,7 +24211,7 @@ three/build/three.module.js:
     return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
   }
   function hair() {
-    var rows = [], downs = [0, 0.14, 0.42, 0.74, 1, 1];
+    var rows2 = [], downs = [0, 0.14, 0.42, 0.74, 1, 1];
     downs.forEach(function(down, i) {
       var row = [], under2 = i === downs.length - 1;
       for (var j = 0; j <= ROUND; j++) {
@@ -24212,9 +24235,9 @@ three/build/three.module.js:
           down
         ]);
       }
-      rows.push(row);
+      rows2.push(row);
     });
-    return sheet("hair", HAIR, rows);
+    return sheet("hair", HAIR, rows2);
   }
   function chest() {
     var body = tube$1("jacket", BODY, [
@@ -24611,15 +24634,15 @@ three/build/three.module.js:
     outOfTrunk(arm2, at2);
   }
   function circle(arm2, hand, along2, out, slack, walls) {
-    var line2 = hand.clone().sub(arm2.at).normalize(), at2 = new V$8();
+    var line = hand.clone().sub(arm2.at).normalize(), at2 = new V$8();
     return {
-      line: line2,
+      line,
       square: function(way) {
-        return way.addScaledVector(line2, -way.dot(line2)).normalize();
+        return way.addScaledVector(line, -way.dot(line)).normalize();
       },
       /** How far beyond what is possible, or in a wall, with the elbow that way, turned `a` further round. */
       off: function(way, a) {
-        at2.copy(way).applyAxisAngle(line2, a).multiplyScalar(out).addScaledVector(line2, along2).add(arm2.at);
+        at2.copy(way).applyAxisAngle(line, a).multiplyScalar(out).addScaledVector(line, along2).add(arm2.at);
         return Math.max(0, beyondShoulder(shoulderRoll(arm2, at2, hand)) - (slack || 0)) + (walls ? 20 * inWall(at2) : 0) + PLAYER_FIGURE.trunkCounts * inBody(arm2, at2, hand);
       }
     };
@@ -24662,18 +24685,18 @@ three/build/three.module.js:
     way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turn2 * share2)));
     var past = turnBack(c, way);
     if (Math.abs(past) < most) way.applyAxisAngle(c.line, past);
-    var all = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
-    return Math.abs(all) > most ? way.copy(start).applyAxisAngle(c.line, Math.sign(all) * most) : way;
+    var all2 = Math.atan2(_u.crossVectors(start, way).dot(c.line), start.dot(way));
+    return Math.abs(all2) > most ? way.copy(start).applyAxisAngle(c.line, Math.sign(all2) * most) : way;
   }
   function makePossible(elbow, most, arm2, hand, slack) {
-    var way = elbow.clone().sub(arm2.at), line2 = hand.clone().sub(arm2.at).normalize(), along2 = way.dot(line2);
-    way.addScaledVector(line2, -along2);
+    var way = elbow.clone().sub(arm2.at), line = hand.clone().sub(arm2.at).normalize(), along2 = way.dot(line);
+    way.addScaledVector(line, -along2);
     var out = way.length();
     if (out < 1e-3) return elbow;
     var c = circle(arm2, hand, along2, out, slack);
     c.square(way);
     way.applyAxisAngle(c.line, Math.max(-most, Math.min(most, turnBack(c, way))));
-    return elbow.copy(arm2.at).addScaledVector(line2, along2).addScaledVector(way, out);
+    return elbow.copy(arm2.at).addScaledVector(line, along2).addScaledVector(way, out);
   }
   function hangs(arm2, hand, hanging, swinging) {
     var joint = hand.joint;
@@ -24988,16 +25011,16 @@ three/build/three.module.js:
     hand.from.copy(hand.at).sub(hand.shoulder).applyAxisAngle(UP$6, -player.yaw);
   }
   var _p$5 = new V$7();
-  function gripOf(spot, prop, feet, out) {
-    return heldPoint(prop, spot, out).sub(feet);
+  function gripOf(spot2, prop, feet, out) {
+    return heldPoint(prop, spot2, out).sub(feet);
   }
   function holdOf(side2) {
     var anim = handState.pocketAnims[side2];
     return handState.hands[side2] || anim && anim.hold || null;
   }
   function findGrips(hands, shoulder, feet, dt) {
-    var all = hands.all;
-    all.forEach(function(hand, i) {
+    var all2 = hands.all;
+    all2.forEach(function(hand, i) {
       var hold = holdOf(hand.side);
       hand.t += dt;
       hand.since += dt;
@@ -25012,7 +25035,7 @@ three/build/three.module.js:
       hand.hold = hold;
       hand.fromHip = false;
       if (!hold) return;
-      chooseSpot(hand, hold, hold.pairPartner && all[1 - i].hold === hold.pairPartner ? all[1 - i].spotOf : null);
+      chooseSpot(hand, hold, hold.pairPartner && all2[1 - i].hold === hold.pairPartner ? all2[1 - i].spotOf : null);
       gripOf(hand.spot, hold.prop, feet, hand.took).applyAxisAngle(UP$6, -player.yaw);
       hand.since = 0;
       var anim = handState.pocketAnims[hand.side];
@@ -25021,25 +25044,25 @@ three/build/three.module.js:
         gripOf(hand.spot, hold.prop, feet, _p$5).distanceTo(hand.at) * PLAYER_FIGURE.handPocketFar
       ));
     });
-    all.forEach(function(hand) {
+    all2.forEach(function(hand) {
       if (hand.hold) followSpot(hand, hand.hold);
       hand.grip = hand.hold ? gripOf(hand.spot, hand.hold.prop, feet, hand.grip || new V$7()) : null;
       var faceTo = hand.hold && hand.hold.prop.tuning.faceTo;
       hand.beside = faceTo ? gripOf(faceTo(_p$5), hand.hold.prop, feet, hand.beside || new V$7()).sub(hand.grip) : null;
     });
-    var r = all[0], l = all[1];
+    var r = all2[0], l = all2[1];
     if (r.hold && r.hold.pairPartner && r.hold.pairPartner === l.hold) {
       if (_p$5.copy(r.grip).sub(l.grip).dot(new V$7(Math.cos(player.yaw), 0, -Math.sin(player.yaw))) < -0.12) {
-        var spot = r.spot, grip2 = r.grip;
+        var spot2 = r.spot, grip2 = r.grip;
         r.spot = l.spot;
-        l.spot = spot;
+        l.spot = spot2;
         r.grip = l.grip;
         l.grip = grip2;
         changed(r);
         changed(l);
       }
     }
-    all.forEach(function(hand) {
+    all2.forEach(function(hand) {
       var pocketing = handState.pocketAnims[hand.side];
       if (pocketing) {
         hand.goal = null;
@@ -25208,9 +25231,9 @@ three/build/three.module.js:
     hand.grip.y += up;
   }
   function settleElbow(e, shoulder, hand, ease, sea, aside, hang, onto, dt) {
-    var line2 = hand.clone().sub(shoulder), d = line2.length(), firm = smooth(d / PEEK.elbowFirm);
-    var bend2 = ease.clone().addScaledVector(line2, -firm * ease.dot(line2) / Math.max(1e-4, d * d)).normalize();
-    var to = shoulder.clone().addScaledVector(line2, 0.5).addScaledVector(bend2, Math.sqrt(Math.max(4e-3, UPPER_ARM * FOREARM - d * d / 4)));
+    var line = hand.clone().sub(shoulder), d = line.length(), firm = smooth(d / PEEK.elbowFirm);
+    var bend2 = ease.clone().addScaledVector(line, -firm * ease.dot(line) / Math.max(1e-4, d * d)).normalize();
+    var to = shoulder.clone().addScaledVector(line, 0.5).addScaledVector(bend2, Math.sqrt(Math.max(4e-3, UPPER_ARM * FOREARM - d * d / 4)));
     to.addScaledVector(sea, Math.min(0, _p$4.copy(hand).sub(to).dot(sea) - PEEK.elbowInside));
     if (hang) {
       var down = shoulder.clone().addScaledVector(aside, PEEK.overAside);
@@ -25230,9 +25253,9 @@ three/build/three.module.js:
   }
   var V$5 = THREE.Vector3;
   var _p$3 = new V$5(), _q$2 = new THREE.Quaternion();
-  function skin(rows) {
+  function skin(rows2) {
     var points = [];
-    rows.forEach(function(row) {
+    rows2.forEach(function(row) {
       for (var i = -3; i <= 3; i++) {
         var a = i * Math.PI / 6;
         points.push(new V$5(row[1] * Math.sign(a) * Math.pow(Math.abs(Math.sin(a)), 0.85), row[0], -row[2] * Math.pow(Math.max(0, Math.cos(a)), 0.85)));
@@ -25250,7 +25273,7 @@ three/build/three.module.js:
   function clearOfRail(limbs) {
     var need = { up: 0, back: 0, out: null };
     if (insideBulwark(player.x, player.z) > 1) return need;
-    var near = nearest();
+    var near = nearest$1();
     need.out = boatLocalToWorldDir({ x: near.nx, y: 0, z: near.nz });
     var high = smooth(railHigh(near.s));
     var over = smooth(player.peek.by * 2.5) * (1 - high), _at2 = new V$5();
@@ -25275,7 +25298,7 @@ three/build/three.module.js:
     need.back = Math.min(need.back, PLAYER_FIGURE.railBack);
     return need;
   }
-  function nearest() {
+  function nearest$1() {
     var best = null, least = Infinity;
     for (var i = 0; i < 16; i++) {
       var a = i * Math.PI / 8, s = bulwarkAlong(player.x, player.z, Math.sin(a), Math.cos(a)), at2 = bulwarkAt(s);
@@ -27570,9 +27593,9 @@ three/build/three.module.js:
         layerMul: opts.layerMul * (layer.mul || 1) * (prop.tuning.loudness || 1),
         label: isSoft ? layer.label + "(soft)" : as.label
       });
-      var ring = layer.ring;
-      if (ring && !opts.plain && onMetal && strength >= ring.from) {
-        playImpactGroup(ring.clip, strength * ring.strength, spatial, { layerMul: opts.layerMul * ring.mul, label: ring.label });
+      var ring2 = layer.ring;
+      if (ring2 && !opts.plain && onMetal && strength >= ring2.from) {
+        playImpactGroup(ring2.clip, strength * ring2.strength, spatial, { layerMul: opts.layerMul * ring2.mul, label: ring2.label });
       }
     });
     return played;
@@ -27728,9 +27751,9 @@ three/build/three.module.js:
     playSound(e.name, e);
   });
   var swings = /* @__PURE__ */ new Map(), spills = /* @__PURE__ */ new Map(), scoops = /* @__PURE__ */ new Map();
-  function of(all, key, fresh2) {
-    if (!all.has(key)) all.set(key, fresh2);
-    return all.get(key);
+  function of(all2, key, fresh2) {
+    if (!all2.has(key)) all2.set(key, fresh2);
+    return all2.get(key);
   }
   listen("swung", function(e) {
     if (!e.vessel.shape.sloshes) return;
@@ -28432,8 +28455,8 @@ three/build/three.module.js:
       smoothParam(audioState.buses.worldContinuousBus.gain, busGain, ctx.currentTime);
     }
     var activeLabels = [];
-    function drive(voice, clip, sound, spatial, label, highpass) {
-      if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, highpass)) activeLabels.push(label);
+    function drive(voice, clip, sound, spatial, label2, highpass) {
+      if (driveVoice(voice, clip, sound.gain, sound.rate, spatial, dt, highpass)) activeLabels.push(label2);
     }
     worldState.props.forEach(function(prop) {
       var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound], spatial = placeOf(prop);
@@ -28775,11 +28798,11 @@ three/build/three.module.js:
     });
   }
   function handleCopy() {
-    var text2 = formatTuningJson();
-    if (_copyInput) _copyInput.value = text2;
+    var text = formatTuningJson();
+    if (_copyInput) _copyInput.value = text;
     if (_copyWrap) _copyWrap.hidden = false;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-      navigator.clipboard.writeText(text2).then(function() {
+      navigator.clipboard.writeText(text).then(function() {
         if (_copyBtn) {
           _copyBtn.textContent = "COPIED";
           setTimeout(function() {
@@ -29645,11 +29668,11 @@ three/build/three.module.js:
     });
   }
   function tethers(hold) {
-    var all = hold.prop.whole, last = all ? all.length - 1 : 0, out = [];
+    var all2 = hold.prop.whole, last = all2 ? all2.length - 1 : 0, out = [];
     if (!last || !hold.prop.tuning.ties || hold.prop.tiedTo) return out;
-    var i = all.indexOf(hold.prop), half = hold.prop.tuning.ties.tip;
+    var i = all2.indexOf(hold.prop), half = hold.prop.tuning.ties.tip;
     [0, last].forEach(function(e) {
-      var place2 = all[e].tiedTo, load2 = place2 && place2.prop;
+      var place2 = all2[e].tiedTo, load2 = place2 && place2.prop;
       if (!place2 || load2 && holdForProp(load2)) return;
       out.push({ at: placePoint(place2), load: !!load2, long: (load2 ? -0.6 : 0) + Math.abs(i - e) * 2 * half + half - (e ? -1 : 1) * hold.local.y - TETHER.spare, i, end: e ? 1 : -1 });
     });
@@ -29662,12 +29685,12 @@ three/build/three.module.js:
     return !physicsState.world.castRay(new globalThis.RAPIER.Ray(at2.clone().addScaledVector(way, TETHER.near), way), long, true, void 0, GROUPS_SIGHT);
   }
   function pulledOpen(hold, tether) {
-    var all = hold.prop.whole, half = hold.prop.tuning.ties.tip, most = 0;
+    var all2 = hold.prop.whole, half = hold.prop.tuning.ties.tip, most = 0;
     function end(part2, y) {
       return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
     }
-    for (var i = tether.i; i !== (tether.end > 0 ? all.length - 1 : 0); i += tether.end) {
-      most = Math.max(most, end(all[i], -tether.end * half).distanceTo(end(all[i + tether.end], tether.end * half)));
+    for (var i = tether.i; i !== (tether.end > 0 ? all2.length - 1 : 0); i += tether.end) {
+      most = Math.max(most, end(all2[i], -tether.end * half).distanceTo(end(all2[i + tether.end], tether.end * half)));
     }
     return most;
   }
@@ -29763,12 +29786,12 @@ three/build/three.module.js:
     fist.hold = null;
   }
   function strain(hold, fist) {
-    var all = hold.prop.whole, i = all.indexOf(hold.prop), half = hold.prop.tuning.hauled.piece / 2, most = 0;
+    var all2 = hold.prop.whole, i = all2.indexOf(hold.prop), half = hold.prop.tuning.hauled.piece / 2, most = 0;
     function end(part2, y) {
       return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
     }
-    if (i) most = end(all[i - 1], -half).distanceTo(end(hold.prop, half));
-    if (i < all.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all[i + 1], half)));
+    if (i) most = end(all2[i - 1], -half).distanceTo(end(hold.prop, half));
+    if (i < all2.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all2[i + 1], half)));
     return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
   }
   function tooFar(hold, place2) {
@@ -29833,14 +29856,14 @@ three/build/three.module.js:
     return other2 && sameThing(other2.prop, hold.prop) ? other2 : null;
   }
   function pieceOn(hold, way) {
-    var all = hold.prop.whole, i = all.indexOf(hold.prop), last = way > 0 ? all.length - 1 : 0;
+    var all2 = hold.prop.whole, i = all2.indexOf(hold.prop), last = way > 0 ? all2.length - 1 : 0;
     if (!way || i === last) return null;
     var jump = Math.max(1, Math.round(OVER_HAND.span / hold.prop.tuning.hauled.piece));
-    return all[way > 0 ? Math.min(last, i + jump) : Math.max(last, i - jump)];
+    return all2[way > 0 ? Math.min(last, i + jump) : Math.max(last, i - jump)];
   }
   function piecesFrom(other2, hold) {
-    var all = hold.prop.whole;
-    return all.indexOf(hold.prop) - all.indexOf(other2.prop);
+    var all2 = hold.prop.whole;
+    return all2.indexOf(hold.prop) - all2.indexOf(other2.prop);
   }
   function pointOn(prop, along2) {
     return new THREE.Vector3(0, along2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
@@ -29855,13 +29878,13 @@ three/build/three.module.js:
     return { on: on2, across };
   }
   function wayAhead(hold, least, lead) {
-    var all = hold.prop.whole, i = all.indexOf(hold.prop);
+    var all2 = hold.prop.whole, i = all2.indexOf(hold.prop);
     function ahead(parts2, behind) {
       var at2 = lies(parts2, behind);
       return Math.abs(at2.across) * OVER_HAND.across > at2.on ? NaN : at2.on / parts2.length;
     }
     function pick(behind) {
-      var back2 = ahead(all.slice(0, i), behind), on2 = ahead(all.slice(i + 1), behind);
+      var back2 = ahead(all2.slice(0, i), behind), on2 = ahead(all2.slice(i + 1), behind);
       if (handState.overHand.way > 0) on2 += lead;
       else if (handState.overHand.way < 0) back2 += lead;
       if (on2 > least && !(back2 >= on2)) return 1;
@@ -30019,12 +30042,12 @@ three/build/three.module.js:
     return depth > holdMaxDepth(hold.prop) - PAY_OUT.slack;
   }
   function wayOut(hold, least) {
-    var all = hold.prop.whole, i = all.indexOf(hold.prop);
-    if (i && i < all.length - 1) return wayAhead(hold, OVER_HAND.ahead, 0);
-    var at2 = lies(all.filter(function(part2) {
+    var all2 = hold.prop.whole, i = all2.indexOf(hold.prop);
+    if (i && i < all2.length - 1) return wayAhead(hold, OVER_HAND.ahead, 0);
+    var at2 = lies(all2.filter(function(part2) {
       return part2 !== hold.prop;
     }), -Infinity);
-    var behind = -at2.on / (all.length - 1) > least && Math.abs(at2.across) * OVER_HAND.across <= -at2.on;
+    var behind = -at2.on / (all2.length - 1) > least && Math.abs(at2.across) * OVER_HAND.across <= -at2.on;
     return behind ? i ? 1 : -1 : wayAhead(hold, OVER_HAND.ahead, 0);
   }
   function lookRound(hold, now2) {
@@ -30291,7 +30314,7 @@ three/build/three.module.js:
   function drawModeCue(radius) {
     if (radius === cueDrawnR) return;
     cueDrawnR = radius;
-    var line2 = Math.sqrt(radius / CUE_R), bar = 0.035 * line2, thick = 0.02 * line2;
+    var line = Math.sqrt(radius / CUE_R), bar = 0.035 * line, thick = 0.02 * line;
     function fill2(mode, shapes) {
       var g2 = sceneState.modeCueParts[mode];
       g2.children.slice().forEach(function(m) {
@@ -30310,7 +30333,7 @@ three/build/three.module.js:
     function box2(w, h) {
       return new THREE.BoxGeometry(w, h, thick);
     }
-    fill2("rotate", [{ geo: new THREE.TorusGeometry(radius, 0.018 * line2, 6, 28) }]);
+    fill2("rotate", [{ geo: new THREE.TorusGeometry(radius, 0.018 * line, 6, 28) }]);
     var side2 = radius * 2 + bar;
     fill2("window", [
       { geo: box2(side2, bar), y: radius },
@@ -30904,7 +30927,7 @@ three/build/three.module.js:
       side.applyQuaternion(turn.setFromUnitVectors(level, next));
       along.copy(next);
     }
-    fill$1(skin2, n, k);
+    fill(skin2, n, k);
   }
   function weight(ROPE2, points, i) {
     return i % 2 ? points[i].distanceTo(points[i + 1]) / (2 * ROPE2.round) : 1;
@@ -30915,7 +30938,7 @@ three/build/three.module.js:
     v.normalize();
     return true;
   }
-  function fill$1(skin2, n, k) {
+  function fill(skin2, n, k) {
     var geo = skin2.mesh.geometry, points = skin2.points, rings = skin2.rings, attr = geo.attributes.position, out = attr.array, at2 = 0;
     function put(p) {
       out[at2++] = p.x;
@@ -31109,9 +31132,71 @@ three/build/three.module.js:
     box.textContent = Math.round(frames * 1e3 / since) + " fps   longest " + Math.round(longest) + " ms\nwork " + (work / frames).toFixed(1) + " ms   draws " + Math.round(calls / frames) + "\nshadows " + (SHADOW_QUALITY.length - sceneState.shadowQuality) + " of " + SHADOW_QUALITY.length;
     since = frames = longest = work = calls = 0;
   }
-  var KEEP = 80, AFTER_MS = 700, TOGETHER_MS = 300, MARK_MS = 6e3;
-  var panel = null, line = null, text = null;
-  var fingers = {}, count = 0, names = 0, now = null, done = [], recent = [], fps = 60, lastEnd = 0;
+  function makeRecorderPanel(o) {
+    var el2 = document.createElement("div"), line = document.createElement("p"), text = document.createElement("textarea"), all2 = document.getElementById("recorders");
+    function say(words2, kind) {
+      line.textContent = words2;
+      line.className = kind || "";
+    }
+    function fill2() {
+      text.value = o.report();
+      return text.value;
+    }
+    function copy() {
+      var words2 = fill2();
+      function byHand() {
+        text.hidden = false;
+        text.focus();
+        text.select();
+        line.textContent = document.execCommand("copy") ? "Copied. Paste it in the chat." : "Hold on the text below to copy it";
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words2).then(function() {
+        line.textContent = "Copied. Paste it in the chat.";
+      }, byHand);
+      else byHand();
+    }
+    function save() {
+      var file = new File([fill2()], o.file, { type: "text/plain" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function() {
+        });
+        return;
+      }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(function() {
+        URL.revokeObjectURL(a.href);
+      }, 1e4);
+    }
+    if (!all2) {
+      all2 = document.createElement("div");
+      all2.id = "recorders";
+      document.body.appendChild(all2);
+    }
+    el2.id = o.id;
+    el2.appendChild(line);
+    [["MISSED", o.missed], ["COPY", copy], ["SAVE", save]].forEach(function(b) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = b[0];
+      button.addEventListener("click", b[1]);
+      el2.appendChild(button);
+    });
+    text.readOnly = true;
+    text.hidden = true;
+    text.addEventListener("blur", function() {
+      text.hidden = true;
+    });
+    el2.appendChild(text);
+    all2.appendChild(el2);
+    say(o.start);
+    return { el: el2, say };
+  }
+  var KEEP$1 = 80, AFTER_MS = 700, TOGETHER_MS = 300, MARK_MS = 6e3;
+  var panel$1 = null;
+  var fingers = {}, count = 0, names = 0, now$1 = null, done = [], recent = [], fps = 60, lastEnd = 0;
   function isRope(hold) {
     return !!hold && !!hold.prop.tuning.hauled;
   }
@@ -31142,7 +31227,7 @@ three/build/three.module.js:
       }).join(" ");
     }).join(" / ");
     var held = handState.hands[handState.activeHand];
-    now = {
+    now$1 = {
       no: (done.length ? done[done.length - 1].no : 0) + 1,
       t,
       gap: lastEnd ? (t - lastEnd) / 1e3 : 0,
@@ -31176,20 +31261,20 @@ three/build/three.module.js:
   }
   function measure() {
     var ids = Object.keys(fingers);
-    now.most = Math.max(now.most, ids.length);
+    now$1.most = Math.max(now$1.most, ids.length);
     ids.forEach(function(a, i) {
       ids.slice(i + 1).forEach(function(b) {
-        var d = Math.hypot(fingers[a].x - fingers[b].x, fingers[a].y - fingers[b].y), p = now.pairs[a + " " + b];
-        if (!p) p = now.pairs[a + " " + b] = { from: d, least: d, most: d, fingers: [fingers[a], fingers[b]] };
+        var d = Math.hypot(fingers[a].x - fingers[b].x, fingers[a].y - fingers[b].y), p = now$1.pairs[a + " " + b];
+        if (!p) p = now$1.pairs[a + " " + b] = { from: d, least: d, most: d, fingers: [fingers[a], fingers[b]] };
         p.least = Math.min(p.least, d);
         p.most = Math.max(p.most, d);
-        if (p.from - p.least > now.closed) {
-          now.closed = p.from - p.least;
-          now.pair = p;
+        if (p.from - p.least > now$1.closed) {
+          now$1.closed = p.from - p.least;
+          now$1.pair = p;
         }
-        if (p.most - p.from > now.opened) {
-          now.opened = p.most - p.from;
-          now.pair = now.pair || p;
+        if (p.most - p.from > now$1.opened) {
+          now$1.opened = p.most - p.from;
+          now$1.pair = now$1.pair || p;
         }
       });
     });
@@ -31197,11 +31282,11 @@ three/build/three.module.js:
   function lookAtGesture() {
     var two = inputState.twoTouch;
     if (!two) return;
-    now.formed = true;
-    if (two.mode && now.modes[now.modes.length - 1] !== two.mode) now.modes.push(two.mode);
+    now$1.formed = true;
+    if (two.mode && now$1.modes[now$1.modes.length - 1] !== two.mode) now$1.modes.push(two.mode);
   }
   function onPointer(e) {
-    if (e.pointerType !== "touch" || !runtimeState.started || panel.contains(e.target)) return;
+    if (e.pointerType !== "touch" || !runtimeState.started || panel$1.el.contains(e.target)) return;
     var t = performance.now(), kind = { pointerdown: "d", pointermove: "m", pointerup: "u", pointercancel: "c" }[e.type], f2 = fingers[e.pointerId];
     if (kind !== "d" && !f2) return;
     if (kind === "d") {
@@ -31214,58 +31299,58 @@ three/build/three.module.js:
     recent.push(r);
     while (recent.length && t - recent[0].t > MARK_MS) recent.shift();
     if (kind === "d" && count > 1) {
-      if (now && now.end) finish();
-      if (!now) begin(t);
-      else now.raw.push(r);
-    } else if (now) now.raw.push(r);
-    if (now && !now.end && count > 1) {
+      if (now$1 && now$1.end) finish();
+      if (!now$1) begin(t);
+      else now$1.raw.push(r);
+    } else if (now$1) now$1.raw.push(r);
+    if (now$1 && !now$1.end && count > 1) {
       measure();
       if (kind !== "d") lookAtGesture();
     }
     if (kind === "u" || kind === "c") {
       delete fingers[e.pointerId];
       count--;
-      if (now && !now.end && count < 2) {
-        now.end = lastEnd = t;
-        now.cancelled = kind === "c";
+      if (now$1 && !now$1.end && count < 2) {
+        now$1.end = lastEnd = t;
+        now$1.cancelled = kind === "c";
       }
     }
   }
   function forgetFingers() {
     fingers = {};
     count = 0;
-    if (now && !now.end) {
-      now.end = lastEnd = performance.now();
-      now.cancelled = true;
+    if (now$1 && !now$1.end) {
+      now$1.end = lastEnd = performance.now();
+      now$1.cancelled = true;
     }
   }
   function updatePinchRecorder(t, frameMs) {
-    if (!panel) return;
+    if (!panel$1) return;
     fps += (1e3 / Math.max(1, frameMs) - fps) * 0.05;
     var notes = handState.overHand.notes;
-    if (now) {
+    if (now$1) {
       lookAtGesture();
       notes.forEach(function(made) {
         var n = made.what;
-        if (made.by === "payout" && (!now.notes.length || now.notes[now.notes.length - 1].n !== n)) now.notes.push({ t, n });
+        if (made.by === "payout" && (!now$1.notes.length || now$1.notes[now$1.notes.length - 1].n !== n)) now$1.notes.push({ t, n });
       });
       [-1, 1].forEach(function(s2) {
         var h = handState.hands[s2];
-        if (isRope(h) && now.seen.indexOf(h) < 0) now.seen.push(h);
+        if (isRope(h) && now$1.seen.indexOf(h) < 0) now$1.seen.push(h);
       });
-      now.thrown = now.seen.some(function(h) {
+      now$1.thrown = now$1.seen.some(function(h) {
         return !!h.thrown;
       });
       var s = handsNow();
-      if (s !== now.last) {
-        now.last = s;
-        now.frames.push({ t, s, ms: frameMs });
+      if (s !== now$1.last) {
+        now$1.last = s;
+        now$1.frames.push({ t, s, ms: frameMs });
       }
-      if (now.end && t - now.end > AFTER_MS) finish();
+      if (now$1.end && t - now$1.end > AFTER_MS) finish();
     }
     notes.length = 0;
   }
-  var WHY = {
+  var WHY$1 = {
     across: "the rope lies across you or in a heap, so there is no side to let out",
     end: "that was the end of the rope",
     taut: "the rope is tied, and taut",
@@ -31295,26 +31380,25 @@ three/build/three.module.js:
     var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked2 = ["across", "end", "taut", "far", "busy"].filter(has)[0];
     if (has("goes") || has("changes")) {
       var h = handState.hands[handState.activeHand], out = isRope(h) ? Math.round(100 * (h.depthTarget - holdMinDepth(h.prop)) / (holdMaxDepth(h.prop) - holdMinDepth(h.prop))) : 0;
-      return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g2.out) + "%") + (has("takes") ? ", free hand took hold" : blocked2 ? "; no next hand: " + WHY[blocked2] : "") + left };
+      return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g2.out) + "%") + (has("takes") ? ", free hand took hold" : blocked2 ? "; no next hand: " + WHY$1[blocked2] : "") + left };
     }
     if (has("takes")) return { ok: true, say: "the arm was straight already: the free hand took hold, the next pinch pushes" + left };
     var why = blocked2 || ["arriving", "wrong side", "small", "done"].filter(has)[0];
-    return { ok: false, say: (why ? WHY[why] : "the rope did not answer, no reason given") + left };
+    return { ok: false, say: (why ? WHY$1[why] : "the rope did not answer, no reason given") + left };
   }
   function finish() {
-    var g2 = now, o = outcome(g2);
-    now = null;
+    var g2 = now$1, o = outcome(g2);
+    now$1 = null;
     g2.ok = o.ok;
     g2.say = o.say;
     done.push(g2);
-    if (done.length > KEEP) done.shift();
-    if (g2.ok !== null) show(g2);
+    if (done.length > KEEP$1) done.shift();
+    if (g2.ok !== null) show$1(g2);
   }
-  function show(g2) {
-    line.textContent = "#" + g2.no + (g2.ok ? " YES " : " NO ") + g2.say + (g2.missed ? " [MISSED]" : "");
-    line.className = g2.ok ? "yes" : "no";
+  function show$1(g2) {
+    panel$1.say("#" + g2.no + (g2.ok ? " YES " : " NO ") + g2.say + (g2.missed ? " [MISSED]" : ""), g2.ok ? "yes" : "no");
   }
-  function report() {
+  function report$1() {
     function at2(t, from) {
       var d = Math.round(t - from);
       return (d < 0 ? "" : "+") + d;
@@ -31356,8 +31440,8 @@ three/build/three.module.js:
       return i % 6 === 0 || i === frames2.length - 1;
     });
   }
-  function missed() {
-    if (now && now.end) finish();
+  function missed$1() {
+    if (now$1 && now$1.end) finish();
     var t = performance.now(), last = done.filter(function(g2) {
       return g2.ok !== null;
     }).pop();
@@ -31366,63 +31450,15 @@ three/build/three.module.js:
       done.push(last);
     }
     last.missed = true;
-    show(last);
+    show$1(last);
   }
-  function fill() {
-    if (now && now.end) finish();
-    text.value = report();
-    return text.value;
-  }
-  function copy() {
-    var all = fill();
-    function byHand() {
-      text.hidden = false;
-      text.focus();
-      text.select();
-      line.textContent = document.execCommand("copy") ? "Copied. Paste it in the chat." : "Hold on the text below to copy it";
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(all).then(function() {
-      line.textContent = "Copied. Paste it in the chat.";
-    }, byHand);
-    else byHand();
-  }
-  function save() {
-    var file = new File([fill()], "pinches.txt", { type: "text/plain" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file] }).catch(function() {
-      });
-      return;
-    }
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(file);
-    a.download = file.name;
-    a.click();
-    setTimeout(function() {
-      URL.revokeObjectURL(a.href);
-    }, 1e4);
+  function all() {
+    if (now$1 && now$1.end) finish();
+    return report$1();
   }
   function initPinchRecorder() {
     if (!/[?&]pinches=1/.test(window.location.search)) return;
-    panel = document.createElement("div");
-    panel.id = "pinchRecorder";
-    line = document.createElement("p");
-    line.textContent = "Recording pinches";
-    panel.appendChild(line);
-    [["MISSED", missed], ["COPY", copy], ["SAVE", save]].forEach(function(b) {
-      var el2 = document.createElement("button");
-      el2.type = "button";
-      el2.textContent = b[0];
-      el2.addEventListener("click", b[1]);
-      panel.appendChild(el2);
-    });
-    text = document.createElement("textarea");
-    text.readOnly = true;
-    text.hidden = true;
-    text.addEventListener("blur", function() {
-      text.hidden = true;
-    });
-    panel.appendChild(text);
-    document.body.appendChild(panel);
+    panel$1 = makeRecorderPanel({ id: "pinchRecorder", start: "Recording pinches", file: "pinches.txt", report: all, missed: missed$1 });
     handState.overHand.notes = [];
     ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function(type) {
       window.addEventListener(type, onPointer, true);
@@ -31431,6 +31467,239 @@ three/build/three.module.js:
     document.addEventListener("visibilitychange", function() {
       if (document.hidden) forgetFingers();
     });
+  }
+  var KEEP = 400, LOOK_BACK_MS = 6e3, WORTH_MS = 300, SHOWN_MS = 5e3, STUCK_MS = 700;
+  var panel = null, ring = null, dot = null, label = null;
+  var rows = [], marks = 0, quietUntil = 0;
+  function aimed(hold, place2) {
+    var at2 = placePoint(place2), look = lookDir(), off2 = handAim(hold).sub(at2), along2 = off2.dot(look), eyes = eyePos().distanceTo(at2), over = Math.max(0, eyes - KNOT.aim.reach);
+    var left = KNOT.aim.gone - over, deep = KNOT.aim.deep * along2;
+    return { at: at2, aside: off2.addScaledVector(look, -along2), along: along2, eyes, over, room: left > Math.abs(deep) ? Math.sqrt(left * left - deep * deep) : 0 };
+  }
+  function nearest(hold, onlyAside) {
+    var best = null;
+    worldState.tyingPlaces.forEach(function(place2) {
+      var a = aimed(hold, place2), off2 = onlyAside ? a.aside.length() + (a.eyes > 4 ? a.eyes : 0) : Math.hypot(a.aside.length(), KNOT.aim.deep * a.along) + a.over;
+      if (!best || off2 < best.off) best = { place: place2, off: off2, a };
+    });
+    return best;
+  }
+  function touches(prop) {
+    var names2 = [], world = physicsState.world;
+    prop.colliders.forEach(function(own) {
+      world.contactPairsWith(own, function(other2) {
+        var met = false, body = other2.parent();
+        world.contactPair(own, other2, function(m) {
+          met = met || m.numContacts() > 0;
+        });
+        if (!met) return;
+        var it = allInteractables().filter(function(p) {
+          return p.body && body && p.body.handle === body.handle;
+        })[0], name = it ? it.name : "the boat";
+        if (names2.indexOf(name) < 0) names2.push(name);
+      });
+    });
+    return names2;
+  }
+  function now() {
+    function fromEnd(h) {
+      var i = h.prop.whole.indexOf(h.prop);
+      return Math.min(i, h.prop.whole.length - 1 - i);
+    }
+    var held = holdList().filter(function(h) {
+      return h.prop.whole && h.prop.tuning.ties;
+    }).sort(function(a, b) {
+      return fromEnd(a) - fromEnd(b) || (a.handSide === handState.activeHand ? -1 : 1);
+    }), hold = held[0];
+    if (!hold) return null;
+    var said = handState.knotting.filter(function(n) {
+      return n.hold === hold;
+    }).pop(), near = nearest(hold), place2 = hold.prop.tiedTo || said && said.place || near.place;
+    var why = fromEnd(hold) ? "middle" : hold.prop.tiedTo ? "tied" : near.place.tied && near.off <= KNOT.aim.gone ? "full" : said ? said.why : "busy";
+    if (why === "full") place2 = near.place;
+    if (why === "off") place2 = nearest(hold, true).place;
+    return {
+      why,
+      place: place2,
+      hold,
+      piece: hold.prop.whole.indexOf(hold.prop),
+      fromEnd: fromEnd(hold),
+      a: aimed(hold, place2),
+      amount: said && said.amount || 0,
+      gap: said && said.gap != null ? said.gap : null,
+      pulled: place2.pulled || 0,
+      touch: why === "comes" || why === "weak" ? touches(hold.prop) : []
+    };
+  }
+  function cm(m) {
+    return Math.round(m * 100) + " cm";
+  }
+  var WHY = {
+    middle: function(n) {
+      return "only an end ties, and this is piece " + (n.fromEnd + 1) + " from the end: take the last one";
+    },
+    tied: function(n) {
+      return n.pulled > 0.01 ? "tied; this pull has undone " + Math.round(100 * n.pulled / KNOT.undo) + "%" : "tied";
+    },
+    full: function() {
+      return "there is a knot on it already";
+    },
+    busy: function() {
+      return "the hand is doing something else";
+    },
+    off: function(n) {
+      if (n.a.over > 0 && n.a.room < n.a.aside.length()) return "too far away, " + n.a.eyes.toFixed(2) + " m from your eyes; within " + KNOT.aim.reach + " is best" + (n.a.room ? "" : ", " + (KNOT.aim.reach + KNOT.aim.gone).toFixed(2) + " the most");
+      return "aimed " + cm(n.a.aside.length()) + " past it; it takes less than " + cm(n.a.room);
+    },
+    picked: function() {
+      return "you took hold, or untied it, right beside it: aim away from it once, then back";
+    },
+    leads: function() {
+      return "that hand is pulled in and goes along with the rope: push it out again";
+    },
+    taken: function() {
+      return "that hand took this piece by itself: let go, and take it yourself";
+    },
+    close: function() {
+      return "the hand is right in at your body: push it out a little";
+    },
+    weak: function(n) {
+      return "only just aimed at it, drawn " + Math.round(100 * n.amount) + "%: aim nearer to it" + (n.touch.length ? "; the end touches " + n.touch.join(", ") : "");
+    },
+    comes: function(n) {
+      return "on its way, " + cm(n.gap) + " to go" + (n.stuck ? ", and no nearer" + (n.touch.length ? "; the end touches " + n.touch.join(", ") : "") : "");
+    }
+  };
+  function words(n) {
+    return (n.why === "middle" || n.why === "busy" ? "" : n.place.spec.name + ": ") + WHY[n.why](n);
+  }
+  function kindOf(n) {
+    return n.why === "tied" || n.why === "comes" && !n.stuck ? "yes" : n.why === "off" || n.why === "middle" ? "" : "no";
+  }
+  function keep(t, n) {
+    var last = rows[rows.length - 1], aside = n.a.aside.length(), same = last && last.why === n.why && last.place === n.place.spec.name && last.hold === n.hold && t - last.end < 300;
+    if (!same) {
+      last = { t, why: n.why, place: n.place.spec.name, hold: n.hold, piece: n.piece, least: aside, room: n.a.room, gap: n.gap, nearer: t, from: n.hold.depth, amount: 0, touch: [], was: where() };
+      rows.push(last);
+      if (rows.length > KEEP) rows.shift();
+    }
+    if (aside < last.least) {
+      last.least = aside;
+      last.room = n.a.room;
+    }
+    if (n.gap != null && !(n.gap > last.gap - 0.01)) {
+      last.gap = n.gap;
+      last.nearer = t;
+    }
+    last.end = t;
+    last.eyes = n.a.eyes;
+    last.to = n.hold.depth;
+    last.wants = n.hold.depthTarget;
+    last.along = n.a.along;
+    last.amount = Math.max(last.amount, n.amount);
+    n.touch.forEach(function(x) {
+      if (last.touch.indexOf(x) < 0) last.touch.push(x);
+    });
+    n.stuck = n.why === "comes" && t - last.nearer > STUCK_MS;
+    last.stuck = last.stuck || n.stuck;
+    last.say = words(n);
+  }
+  function updateKnotRecorder(t) {
+    if (!panel) return;
+    var n = runtimeState.started ? now() : null;
+    handState.knotting.length = 0;
+    if (n) keep(t, n);
+    show(n);
+    if (t < quietUntil) return;
+    if (n) panel.say(words(n), kindOf(n));
+    else panel.say("No rope in hand");
+  }
+  function show(n) {
+    var on2 = !!n && n.why !== "middle" && n.why !== "busy" && n.a.eyes < 4, cam = sceneState.camera, w = window.innerWidth, h = window.innerHeight;
+    function seen(p) {
+      var v = p.clone().project(cam);
+      on2 = on2 && v.z < 1 && v.z > -1;
+      return { x: (v.x * 0.5 + 0.5) * w, y: (0.5 - v.y * 0.5) * h };
+    }
+    if (on2) {
+      var at2 = seen(n.a.at), aim = seen(n.a.at.clone().add(n.a.aside)), across = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
+      var edge = seen(n.a.at.clone().addScaledVector(across, n.a.room)), r = Math.max(4, Math.hypot(edge.x - at2.x, edge.y - at2.y)), kind = kindOf(n);
+      ring.style.left = dot.style.left = at2.x + "px";
+      ring.style.top = at2.y + "px";
+      ring.style.width = ring.style.height = 2 * r + "px";
+      dot.style.left = aim.x + "px";
+      dot.style.top = aim.y + "px";
+      ring.className = dot.className = "knotMark " + kind;
+      label.textContent = n.place.spec.name;
+    }
+    ring.hidden = dot.hidden = !on2;
+  }
+  function spot(p) {
+    var q = boatWorldToLocalPoint(new THREE.Vector3().copy(p));
+    return [q.x, q.y, q.z].map(function(v) {
+      return v.toFixed(2);
+    }).join(",");
+  }
+  function where() {
+    return "x " + player.x.toFixed(2) + " z " + player.z.toFixed(2) + " yaw " + player.yaw.toFixed(2) + " pitch " + player.pitch.toFixed(2) + " sit " + (player.sit.phase || "-") + " peek " + player.peek.by.toFixed(2);
+  }
+  function everything() {
+    return worldState.ropes.map(function(rope) {
+      return "  rope " + rope.segments.map(function(p) {
+        return spot(p.body.translation());
+      }).join(" ");
+    }).concat(worldState.tyingPlaces.filter(function(p) {
+      return p.prop || p.tied;
+    }).map(function(p) {
+      return "  " + p.spec.name + " " + spot(placePoint(p)) + (p.tied ? " tied to " + p.tied.name : "");
+    })).join("\n");
+  }
+  function missed() {
+    var t = performance.now(), kept = rows.filter(function(r) {
+      return !r.mark && t - r.end < LOOK_BACK_MS;
+    }), hold = kept.length ? kept[kept.length - 1].hold : null;
+    function long(r) {
+      return r.end - Math.max(r.t, t - LOOK_BACK_MS);
+    }
+    var last = kept.filter(function(r) {
+      return r.hold === hold;
+    }), there = last.filter(function(r) {
+      return r.why !== "off" && long(r) >= WORTH_MS;
+    });
+    var most = (there.length ? there : last).slice().sort(there.length ? function(a, b) {
+      return long(b) - long(a);
+    } : function(a, b) {
+      return a.least - a.room - (b.least - b.room);
+    })[0];
+    var say = !most ? "no rope in hand in the last " + LOOK_BACK_MS / 1e3 + " s" : most.why === "off" ? most.place + ": never aimed there, nearest " + cm(most.least) + " past it, and " + most.eyes.toFixed(2) + " m from your eyes" : (most.why === "middle" || most.why === "busy" ? "" : most.place + ": ") + most.say.replace(most.place + ": ", "");
+    rows.push({ mark: ++marks, t, end: t, say, was: where(), all: everything() });
+    panel.say("MISSED " + marks + ". " + say, "no");
+    quietUntil = t + SHOWN_MS;
+  }
+  function report() {
+    var version = document.getElementById("version"), t0 = rows.length ? rows[0].t : 0;
+    function s(t) {
+      return ((t - t0) / 1e3).toFixed(1);
+    }
+    quietUntil = performance.now() + SHOWN_MS;
+    return ["KNOTS " + (version ? version.textContent : "") + "  screen " + window.innerWidth + "x" + window.innerHeight + " @" + window.devicePixelRatio, "marked missed " + marks + ". Times in s, lengths in m."].concat(rows.map(function(r) {
+      if (r.mark) return "\n[MISSED " + r.mark + "] " + s(r.t) + " " + r.say + "\n  " + r.was + "\n" + r.all + "\n";
+      return s(r.t) + "-" + s(r.end) + " " + r.why + (r.stuck ? " STUCK" : "") + " | " + r.place + " | piece " + r.piece + (r.hold.handSide > 0 ? " R" : " L") + " | aside " + r.least.toFixed(2) + " of " + r.room.toFixed(2) + ", along " + r.along.toFixed(2) + ", eyes " + r.eyes.toFixed(2) + " | hand " + r.from.toFixed(2) + ">" + r.to.toFixed(2) + " wants " + r.wants.toFixed(2) + (r.amount ? " | drawn " + r.amount.toFixed(2) : "") + (r.gap != null ? " gap " + r.gap.toFixed(3) : "") + (r.touch.length ? " touches " + r.touch.join("+") : "") + " | " + r.was;
+    })).join("\n");
+  }
+  function initKnotRecorder() {
+    if (!/[?&]knots=1/.test(window.location.search)) return;
+    panel = makeRecorderPanel({ id: "knotRecorder", start: "No rope in hand", file: "knots.txt", report, missed });
+    ring = document.createElement("div");
+    dot = document.createElement("div");
+    label = document.createElement("span");
+    ring.id = "knotRing";
+    dot.id = "knotDot";
+    ring.hidden = dot.hidden = true;
+    ring.appendChild(label);
+    document.body.appendChild(ring);
+    document.body.appendChild(dot);
+    handState.knotting = [];
   }
   function installTestHook() {
     if (/[?&]test=1/.test(window.location.search)) {
@@ -31656,6 +31925,7 @@ three/build/three.module.js:
       updatePlayerFigure(dt);
       aimBodyView(dt);
       updateGrabCue();
+      updateKnotRecorder(now2);
       if (!runtimeState.reducedMotion) {
         sceneState.flagGroup.rotation.y = Math.sin(runtimeState.elapsed * 2.2) * 0.18;
         sceneState.flagGroup.rotation.z = Math.sin(runtimeState.elapsed * 3.1) * 0.04;
@@ -31731,6 +32001,7 @@ three/build/three.module.js:
     bindResize();
     initPerfReadout();
     initPinchRecorder();
+    initKnotRecorder();
     installTestHook();
     syncCameraAndShadow();
     updatePlayerFigure(0);
