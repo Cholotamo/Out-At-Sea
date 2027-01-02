@@ -67,6 +67,10 @@ Coffee and tea, all found on v0.50.2 (2026-12-30) and tested by `npm run test:dr
 | S36 A mug put in the full bucket and pulled out | Comes out empty | Fixed, v0.52.0: full (`npm run test:vessels`) |
 | S37 A mug in a bucket that is itself afloat | Would have filled from the sea through the bucket | Stays dry (`npm run test:floating`), v0.54.0 |
 | S38 Pocketing right by the cabin door in rough waves | - | Left (found with v0.54.14): the roll carries you to the wall, which keeps a wrench from the hip, so nothing happens until you step off |
+| S39 Sitting down with the coiled rope in the other hand | Only the short tug: the coil in your own hand counted as in the way | Fixed, v0.67.1 (`npm run test:coil`) |
+| S40 Tapping the rope again while it still runs in or out | The next tap lets go of it | Fixed, v0.67.1: it stays in the hand |
+| S41 The coil and the loose rope, otherwise | Fine, measured on v0.67.0 | |
+| S42 The rope tied | Fine, measured on v0.67.1 | |
 
 S1 to S24: "found" and "measured" below tell how it was on v0.32.0.
 
@@ -289,3 +293,25 @@ S1 to S24: "found" and "measured" below tell how it was on v0.32.0.
   right beside the eyes and barely over the cap, so it is not taken up and across (`overTheRail()`). Leaning out slowly it does
   go over, but looking right down it is then above the view, at the end of the arm.
 - **Left** (agreed 2026-12-29): benign. If it ever matters: keep a held-up thing before the face, above the cap, not out over the rail.
+
+### S39. Sit down with the coiled rope in the other hand
+- **Setup:** coil in the left hand, chair before you in the right.
+- **Do:** tap the chair; stand up again. Also loosen the coil or throw it while seated.
+- **Fluid:** you sit down, and the left hand keeps what it has throughout.
+- **Found** (v0.67.0): never sat, at three places out of three. Anything of 2.5 kg or more near the chair counted as in the way, even in your own hand; the coil
+  is the first thing that heavy you can carry in one hand. Now what is held comes along.
+
+### S40. Tap the rope again while it still runs in or out
+- **Do:** tap it every third of a second.
+- **Fluid:** a tap while it runs does nothing, or it changes again. It stays in the hand.
+- **Found** (v0.67.0): as the rope did not answer, that tap counted as one on nothing, and the one after it as a double tap, which lets go.
+
+### S41. The coil and the loose rope, otherwise
+- **Do:** carried, loosened, thrown and coiled up leaning right out over the rail; coiled up hanging in the sea, and lying under the crate; in and out of the pocket; thrown at the cabin door from close by;
+  let go, or the phone rings, halfway; a minute of rough waves lying on deck; four runs of 110 actions at random.
+- **Measured:** fine. Never in the world twice or not at all, never in the deck, and no joint open. The crate stays where it is as the rope goes from under it.
+
+### S42. The rope tied
+- **Do:** sit down with its end in the other hand, and haul on it seated; a full bucket on it over the rail, its other end on a ring, a minute of rough waves, then haul; throw the free end, and the bucket while it is tied;
+  through the cabin door, and shut the door on it; the bucket or the rope put back in its place; four runs of 110 actions at random.
+- **Measured:** fine. No knot is lost or doubled, and no joint opens by more than 19 cm, for a moment. Taut, the rope slips from the hand; the door stops against the rope.

@@ -9,7 +9,7 @@
  */
 
 import { THREE } from "../lib/three.js";
-import { sameThing } from "../interaction/holds.js";
+import { holdForProp, sameThing } from "../interaction/holds.js";
 import { quatOf } from "../lib/pose.js";
 import { wrap } from "../lib/maths.js";
 import { CABIN_FLOOR_Y, stepSurfaceY } from "../config/cabin.js";
@@ -59,7 +59,7 @@ function fits(prop, pose, atTable, legs) {
     if (stepSurfaceY(p.x, p.z) !== level || fixedAt(p.x, p.z, atTable)) return false;
   }
   return !worldState.props.some(function (other) {
-    if (!other.body || other.pocketedSide || sameThing(other, prop) || other.mass < P.heavy) return false;
+    if (!other.body || other.pocketedSide || sameThing(other, prop) || other.mass < P.heavy || holdForProp(other)) return false;   // what is in a hand comes along
     var o = seatPose(other), dx = o.x - pose.x, dz = o.z - pose.z, r = 0.8 * (other.boundRadius || 0.2);
     var ahead = dx * Math.sin(pose.yaw) + dz * Math.cos(pose.yaw), aside = dx * Math.cos(pose.yaw) - dz * Math.sin(pose.yaw);
     var h = o.y - level;

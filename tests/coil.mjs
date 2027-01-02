@@ -139,7 +139,13 @@ const scenes = {
       if (walk) k.stick(0, 0); k.cancelAll();
     }
     return out;
-  }
+  },
+  /* S39, S40 in docs/stress-cases.md. */
+  stress: () => {
+    const { t, P, k, rope, coil, drop, names, coilIn, spotOf, handAt } = window.coil, out = {};
+    coilIn(-1, 0.8, 7, 0); k.takeChair(0.8, 7.4, Math.PI, 1, k.DECK); k.seat(); out.sat = [P.sit.phase, names()]; k.stick(0, -1); k.run(1200); k.stick(0, 0); k.run(900); out.up = [P.sit.phase, names()]; drop();
+    coilIn(1); for (let i = 0; i < 3; i++) { const h = t.holdList()[0]; if (h) k.tap(spotOf(handAt(h))); k.run(350); } k.run(900); out.taps = [names(), rope.coiled, rope.roll]; void coil; return out;
+  },
 };
 try {
   const only = process.argv[2], got = {};
@@ -165,5 +171,9 @@ try {
   if (got.sea) { const s = got.sea; want(s.coil[0] && s.coil[1] && s.coil[2] > 60, `lost coiled, back coiled ${s.coil}`); want(s.inSea && s.loose.every(Boolean), `lost loose, back coiled ${s.loose}`); want(s.bounce < 0.05, `no bounce ${s.bounce}`); want(s.bend > 0.3, `flops over an edge ${s.bend}`); }
   if (got.arm) for (const s of ['1', '-1']) { const o = got.arm[s]; want(!o.lost && !o.bad.length && o.arm < 0.2 && o.leap < 0.2, `carried in the ${s > 0 ? 'right' : 'left'} hand ${JSON.stringify(o)}`); }
   if (got.seen) for (const [n, o] of Object.entries(got.seen)) want(!o.bad && o.all && o.leap < 0.75 && o.frames > 50, `${n}: seen whole ${JSON.stringify(o)}`);
+  if (got.stress) {
+    assert.deepEqual([got.stress.sat[0], got.stress.up[0]], ['seated', ''], 'the coil in the other hand is not in the way of sitting down'); assert.ok(/coil/.test(got.stress.sat[1]) && /coil/.test(got.stress.up[1]), 'and stays in it');
+    assert.ok(got.stress.taps[0] && !got.stress.taps[2], `tapped again while it runs in or out, it stays in the hand ${JSON.stringify(got.stress.taps)}`);
+  }
   assert.deepEqual(flaws, []); assert.deepEqual(errors, []); console.log('coil: PASS');
 } finally { await browser.close(); }

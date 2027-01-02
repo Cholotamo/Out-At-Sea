@@ -450,7 +450,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.67.0</div>
+      <div class="version" id="version">v0.67.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -15766,7 +15766,7 @@ three/build/three.module.js:
       if (stepSurfaceY(p.x, p.z) !== level || fixedAt(p.x, p.z, atTable2)) return false;
     }
     return !worldState.props.some(function(other2) {
-      if (!other2.body || other2.pocketedSide || sameThing(other2, prop) || other2.mass < SIT.heavy) return false;
+      if (!other2.body || other2.pocketedSide || sameThing(other2, prop) || other2.mass < SIT.heavy || holdForProp(other2)) return false;
       var o = seatPose(other2), dx = o.x - pose2.x, dz = o.z - pose2.z, r = 0.8 * (other2.boundRadius || 0.2);
       var ahead = dx * Math.sin(pose2.yaw) + dz * Math.cos(pose2.yaw), aside = dx * Math.cos(pose2.yaw) - dz * Math.sin(pose2.yaw);
       var h = o.y - level;
@@ -17193,12 +17193,14 @@ three/build/three.module.js:
       return seg.tiedTo;
     });
   }
-  function canCoil(rope) {
-    return !rope.coiled && !rope.roll && !isTiedAnywhere(rope);
-  }
-  function canLoosen(rope) {
-    return rope.coiled && !rope.roll;
-  }
+  var TAP_ROPE = {
+    ready: function(rope) {
+      return !!rope.roll || rope.coiled || !isTiedAnywhere(rope);
+    },
+    run: function(rope, hold) {
+      if (!rope.roll) (rope.coiled ? loosen : coilUp)(rope, hold);
+    }
+  };
   function coilUp(rope, hold) {
     var coil = rope.coil, at2 = heldGrabWorld(hold), seg = hold.prop, v = boatPointVelocityWorld(at2), active = handState.activeHand;
     var ends = rope.segments.map(function(s) {
@@ -31382,9 +31384,9 @@ three/build/three.module.js:
       material: R.made,
       sound: R.sound,
       use: { ready: function() {
-        return canLoosen(rope);
+        return TAP_ROPE.ready(rope);
       }, run: function(hold) {
-        loosen(rope, hold);
+        TAP_ROPE.run(rope, hold);
       } },
       castOff: function(hold, v) {
         loosen(rope, hold, v);
@@ -31477,9 +31479,9 @@ three/build/three.module.js:
         colliderFriction: R.friction,
         colliderRestitution: 0,
         use: R.coil && { ready: function() {
-          return canCoil(rope);
+          return TAP_ROPE.ready(rope);
         }, run: function(hold) {
-          coilUp(rope, hold);
+          TAP_ROPE.run(rope, hold);
         } },
         comesBack: function(prop2) {
           return ropeComesBack(rope, prop2);

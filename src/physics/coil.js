@@ -58,11 +58,14 @@ function takeAt(prop, point, from) {
 }
 
 function isTiedAnywhere(rope) { return rope.segments.some(function (seg) { return seg.tiedTo; }); }
-export function canCoil(rope) { return !rope.coiled && !rope.roll && !isTiedAnywhere(rope); }
-export function canLoosen(rope) { return rope.coiled && !rope.roll; }
+/** What a tap on it in a hand does. While it still runs in or out it is for the rope too, and does nothing: as a tap on nothing, the next one would make it a double tap, that lets go. */
+export var TAP_ROPE = {
+  ready: function (rope) { return !!rope.roll || rope.coiled || !isTiedAnywhere(rope); },
+  run: function (rope, hold) { if (!rope.roll) (rope.coiled ? loosen : coilUp)(rope, hold); }
+};
 
 /** All of it into that hand; another hand on it lets go. */
-export function coilUp(rope, hold) {
+function coilUp(rope, hold) {
   var coil = rope.coil, at = heldGrabWorld(hold), seg = hold.prop, v = boatPointVelocityWorld(at), active = handState.activeHand;
   var ends = rope.segments.map(function (s) { return boatWorldToLocalPoint(pointOn(s, rope.half)); });
   ends.push(boatWorldToLocalPoint(pointOn(rope.segments[rope.segments.length - 1], -rope.half)));

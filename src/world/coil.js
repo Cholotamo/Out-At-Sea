@@ -7,7 +7,7 @@
 import { THREE } from "../lib/three.js";
 import { DECK_WORLD_Y } from "../config/boat.js";
 import { attachSkin, leadingPiece } from "../physics/floppy.js";
-import { canLoosen, loosen, ropeComesBack } from "../physics/coil.js";
+import { loosen, ropeComesBack, TAP_ROPE } from "../physics/coil.js";
 import { flatGeo } from "../render/ps1Material.js";
 import { part } from "./buildHelpers.js";
 import { registerProp } from "./props.js";
@@ -52,7 +52,7 @@ export function buildCoil(rope, mat) {
   function bar(piece, half, x, z, share) { return { piece: piece, half: half, at: { x: x, y: 0, z: z }, massFrac: share }; }
   var prop = registerProp("coiled " + R.name, g, new THREE.Vector3(R.lies.x, DECK_WORLD_Y + C.thick / 2, R.lies.z), 0.6, R.mass, [mat], {
     material: R.made, sound: R.sound,
-    use: { ready: function () { return canLoosen(rope); }, run: function (hold) { loosen(rope, hold); } },
+    use: { ready: function () { return TAP_ROPE.ready(rope); }, run: function (hold) { TAP_ROPE.run(rope, hold); } },
     castOff: function (hold, v) { loosen(rope, hold, v); },
     comesBack: function (p) { return ropeComesBack(rope, p); }, startsClose: true, lostAfter: Infinity, staysInHand: true,
     heldByEnd: function (p) { return new THREE.Vector3(Math.sign(leadingPiece(p).x) * rim, 0, 0); },

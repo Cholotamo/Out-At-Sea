@@ -260,7 +260,7 @@ Each step a version of its own, to try on the phone.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
 4. **The coil: built,** `npm run test:coil`. Thrown with one end kept: built (v0.66.0).
-5. **Sounds: built,** `npm run test:ropesounds`. **Stress cases** are next.
+5. **Sounds: built,** `npm run test:ropesounds`. **Stress cases: played,** S39 to S42 in `docs/stress-cases.md`.
 
 ## Turned down
 

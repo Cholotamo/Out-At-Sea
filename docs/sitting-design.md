@@ -25,7 +25,7 @@ One fluid motion of about 2 s, not a chain of separate steps:
   where the chair was put, clear of the corners.
 - **Pushed right in under the table** counts too: it is pulled out first, which takes a little longer.
 - **In the open** otherwise, also when that side of the table is blocked: only a small tug and settle, about 10 cm.
-- **In the way:** small things are nudged aside. If something heavy or fixed leaves no room, nothing starts but a
+- **In the way:** small things are nudged aside. What is in your hands or pockets comes along, however heavy. If something heavy or fixed leaves no room, nothing starts but a
   short tug and a knock.
 
 ## Cancelling

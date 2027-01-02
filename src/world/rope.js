@@ -13,7 +13,7 @@ import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { skinOf, skinRows } from "../render/ropeSkin.js";
-import { canCoil, coilUp, ropeComesBack } from "../physics/coil.js";
+import { ropeComesBack, TAP_ROPE } from "../physics/coil.js";
 import { buildCoil } from "./coil.js";
 import { registerProp } from "./props.js";
 
@@ -50,7 +50,7 @@ function buildRope(R) {
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },
       colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
       colliderFriction: R.friction, colliderRestitution: 0,
-      use: R.coil && { ready: function () { return canCoil(rope); }, run: function (hold) { coilUp(rope, hold); } }, comesBack: function (prop) { return ropeComesBack(rope, prop); },
+      use: R.coil && { ready: function () { return TAP_ROPE.ready(rope); }, run: function (hold) { TAP_ROPE.run(rope, hold); } }, comesBack: function (prop) { return ropeComesBack(rope, prop); },
       startsClose: true, lostAfter: Infinity     // lost only once all of it has sunk
     });
     prop.restLinDamp = R.damp;
