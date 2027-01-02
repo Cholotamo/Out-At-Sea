@@ -1,13 +1,13 @@
 /**
  * @module pinchRecorder
  * For finding out on a phone why a pinch did not pay the rope out (`?pinches=1`), absent in normal play. Every time two fingers are down together it notes
- * where they went, what the game took that for, what the hands had, and what paying out itself says it did with it (`handState.payOut.notes`). A line at
+ * where they went, what the game took that for, what the hands had, and what paying out itself says it did with it (`handState.overHand.notes`). A line at
  * the top says the outcome in words; MISSED marks one that should have worked. COPY and SAVE give all of it as text, with enough in it to play the
  * same touches again in a test. It only looks on, and nothing leaves the phone by itself.
  */
 
 import { TWO_TOUCH_PINCH_PX } from "./config/interaction.js";
-import { HAUL } from "./config/haul.js";
+import { OVER_HAND } from "./config/handOverHand.js";
 import { boatWorldToLocalPoint } from "./physics/boatPhysics.js";
 import { holdMaxDepth, holdMinDepth } from "./interaction/holds.js";
 import { handState } from "./state/hands.js";
@@ -31,15 +31,17 @@ function handNow(side) {
   if (!h) return side > 0 ? "R-" : "L-";
   var what = isRope(h) ? "rope" + h.prop.whole.indexOf(h.prop) : h.prop.name;
   return (side > 0 ? "R:" : "L:") + what + "@" + h.depth.toFixed(2) + ">" + h.depthTarget.toFixed(2) +
-    (h.fed ? " waits" : "") + (h.along ? " along" : "") + (h.firm ? " in" + h.firm.in.toFixed(2) : "") + (h.pushed ? " pushed" : "") + (h.fedOn ? " fedOn" : "");
+    (h.taken ? h.taken.by === "haul" ? " along" : " waits" : "") + (h.led ? " in" + h.led.in.toFixed(2) : "") + (h.pushed ? " pushed" : "") + (h.offered ? " offered " + h.offered : "");
 }
-function handsNow() { return (handState.activeHand > 0 ? "R" : "L") + " active | " + handNow(-1) + " | " + handNow(1) + " | way " + handState.haul.way; }
+function handsNow() { return (handState.activeHand > 0 ? "R" : "L") + " active | " + handNow(-1) + " | " + handNow(1) + " | way " + handState.overHand.way; }
 
 function begin(t) {
-  var at = worldState.rope ? worldState.props.filter(function (p) { return p.tuning.hauled; }).map(function (p) {
-    var q = boatWorldToLocalPoint(p.body.translation());
-    return [q.x, q.y, q.z].map(function (v) { return v.toFixed(2); }).join(",");
-  }).join(" ") : "";
+  var at = worldState.ropes.map(function (rope) {
+    return rope.segments.map(function (p) {
+      var q = boatWorldToLocalPoint(p.body.translation());
+      return [q.x, q.y, q.z].map(function (v) { return v.toFixed(2); }).join(",");
+    }).join(" ");
+  }).join(" / ");
   var held = handState.hands[handState.activeHand];
   now = { no: (done.length ? done[done.length - 1].no : 0) + 1, t: t, gap: lastEnd ? (t - lastEnd) / 1000 : 0, end: 0, missed: false,
     active: handState.activeHand, rope: isRope(held), held: held ? held.prop.name : "", ropes: ropeHolds(), most: 0, seen: [], modes: [], formed: false, thrown: false,
@@ -47,7 +49,7 @@ function begin(t) {
     out: held ? (held.depthTarget - holdMinDepth(held.prop)) / (holdMaxDepth(held.prop) - holdMinDepth(held.prop)) : 0,
     place: "x " + player.x.toFixed(2) + " z " + player.z.toFixed(2) + " yaw " + player.yaw.toFixed(2) + " pitch " + player.pitch.toFixed(2) +
       " sit " + (player.sit.phase || "-") + " peek " + player.peek.by.toFixed(2), rope10: at };
-  handState.payOut.notes.length = 0;
+  handState.overHand.notes.length = 0;
 }
 /** Every two fingers that are down: how much nearer together they have come. */
 function measure() {
@@ -101,10 +103,10 @@ function forgetFingers() {   // as the game does (input/touchRecovery.js)
 export function updatePinchRecorder(t, frameMs) {
   if (!panel) return;
   fps += (1000 / Math.max(1, frameMs) - fps) * 0.05;
-  var notes = handState.payOut.notes;
+  var notes = handState.overHand.notes;
   if (now) {
     lookAtGesture();
-    notes.forEach(function (n) { if (!now.notes.length || now.notes[now.notes.length - 1].n !== n) now.notes.push({ t: t, n: n }); });
+    notes.forEach(function (made) { var n = made.what; if (made.by === "payout" && (!now.notes.length || now.notes[now.notes.length - 1].n !== n)) now.notes.push({ t: t, n: n }); });
     [-1, 1].forEach(function (s) { var h = handState.hands[s]; if (isRope(h) && now.seen.indexOf(h) < 0) now.seen.push(h); });
     now.thrown = now.seen.some(function (h) { return !!h.thrown; });
     var s = handsNow();
@@ -138,7 +140,7 @@ function outcome(g) {
   if (g.modes.indexOf("pinch") < 0) return { ok: false, say: g.modes.length ? "taken for dragging with two fingers, not for a pinch" : "the fingers came only " + px + " px together; it takes " + TWO_TOUCH_PINCH_PX };
   if (!g.rope) return { ok: false, say: "it went to your " + sideName(g.active) + " hand, which " + (g.held ? "holds " + g.held : "is empty") + (g.ropes.length ? "; the rope is in the other" : "; no rope in hand") };
   var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked = ["across", "end", "far", "busy"].filter(has)[0];
-  if (has("pushes") || has("changes")) {
+  if (has("goes") || has("changes")) {
     var h = handState.hands[handState.activeHand], out = isRope(h) ? Math.round(100 * (h.depthTarget - holdMinDepth(h.prop)) / (holdMaxDepth(h.prop) - holdMinDepth(h.prop))) : 0;
     return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g.out) + "%") +
       (has("takes") ? ", free hand took hold" : blocked ? "; no next hand: " + WHY[blocked] : "") + left };
@@ -164,7 +166,7 @@ function report() {
   var version = document.getElementById("version");
   var head = ["PINCHES " + (version ? version.textContent : "") + "  screen " + window.innerWidth + "x" + window.innerHeight + " @" + window.devicePixelRatio + "  " + Math.round(fps) + " fps",
     "counted " + done.filter(function (g) { return g.ok === true; }).length + ", not " + done.filter(function (g) { return g.ok === false; }).length +
-    ", marked missed " + done.filter(function (g) { return g.missed; }).length + ". Times in ms from the second finger. Free hand arrives after " + HAUL.reach * 1000 + "."];
+    ", marked missed " + done.filter(function (g) { return g.missed; }).length + ". Times in ms from the second finger. Free hand arrives after " + OVER_HAND.reach * 1000 + "."];
   return head.concat(done.map(function (g) {
     var p = g.pair, out = ["", "#" + g.no + (g.missed ? " [MISSED]" : "") + (g.ok === null ? " - " : g.ok ? " YES " : " NO ") + g.say];
     if (g.mark) return out.concat("raw " + g.raw.map(function (r) { return at(r.t, g.t) + r.s; }).join(" ")).join("\n");
@@ -223,7 +225,7 @@ export function initPinchRecorder() {
   text.addEventListener("blur", function () { text.hidden = true; });
   panel.appendChild(text);
   document.body.appendChild(panel);
-  handState.payOut.notes = [];
+  handState.overHand.notes = [];
   // Before the game itself hears of them, so that what it made of a gesture can still be seen as the fingers lift.
   ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(function (type) { window.addEventListener(type, onPointer, true); });
   window.addEventListener("blur", forgetFingers);

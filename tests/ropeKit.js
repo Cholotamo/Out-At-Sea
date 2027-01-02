@@ -1,9 +1,9 @@
 /**
- * For haul.mjs and payout.mjs. In the page, `setUp` makes `window.haul`: the rope laid out at the player's feet or over the rail, who holds which
+ * For haul.mjs, payout.mjs and ropes.mjs (`window.haulWhich`: the name of another rope). In the page, `setUp` makes `window.haul`: the rope laid out at the player's feet or over the rail, who holds which
  * piece of it, and taking hold of one.
  */
 export const setUp = () => {
-  const t = window.__littleTugTest, P = t.player, segs = t.props.filter((p) => /^rope /.test(p.name)), still = { x: 0, y: 0, z: 0 }, q = Math.SQRT1_2;
+  const t = window.__littleTugTest, P = t.player, segs = t.props.filter((p) => p.name.startsWith((window.haulWhich || 'rope') + ' ')), still = { x: 0, y: 0, z: 0 }, q = Math.SQRT1_2;
   const at = (i) => segs[i].body.translation(), frame = (n = 1, each) => { for (let i = 0; i < n; i++) { window.testClock.frame(); if (each) each(i); } };
   const put = (i, x, y, z, turn) => { const b = segs[i].body; b.setLinvel(still, true); b.setAngvel(still, true); b.setRotation(turn, true); b.setTranslation({ x, y, z }, true); };
   const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));

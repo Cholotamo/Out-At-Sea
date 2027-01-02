@@ -1,9 +1,15 @@
 /**
  * @module config/rope
- * The rope (`world/rope.js`, `physics/rope.js`; docs/rope-design.md): a row of `segments` jointed end to end, metres and kilograms.
+ * The ropes (`world/rope.js`, `physics/rope.js`; docs/rope-design.md), each a row of `segments` jointed end to end, metres and kilograms. Another one, a fishing line or
+ * a lashing, is another row of `ROPES` and no code: `npm run test:ropes` adds one.
  */
 
-export var ROPE = {
+var ROPE = {
+  name: "rope",             // its segments are "rope 1" and on
+  map: "ropeTex", made: "hemp", sound: "rope",
+  hauled: true,             // hand over hand, in and out
+  // Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in.
+  lies: { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 },
   // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with
   // the length, `bend.stiff` against it, and `hand` against its weight.
   length: 6, segments: 10,
@@ -31,5 +37,4 @@ export var ROPE = {
   // turns a joint with some 1.8.
   rub: { by: 10, most: 0.6 }
 };
-/** Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in. */
-export var ROPE_SPAWN = { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 };
+export var ROPES = [ROPE];

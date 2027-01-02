@@ -32,7 +32,7 @@ import { inputState } from "../state/input.js";
 import { releaseGrab } from "../interaction/grab.js";
 import { gripPose, tipOver } from "../interaction/gripPose.js";
 import { noteAtHip } from "../interaction/pocket.js";
-import { firmly } from "../interaction/haul.js";
+import { tell } from "../state/events.js";
 import { easeTurning, followHead, heldUpBy } from "../interaction/heldUp.js";
 import { applyRotateTorque, clampOffsets } from "../interaction/clutch.js";
 import { handAim, handPlace, noteOverRail } from "../interaction/handPlace.js";
@@ -336,7 +336,9 @@ export function applyHandForce(hold) {
     .add(new THREE.Vector3(t.x, t.y, t.z));
   noteOverRail(hold);
   var target = handPlace(hold);
-  if (firmly(hold, target)) return;   // hauled: the hand leads and the rope follows
+  var carry = { hold: hold, place: target, done: false };
+  tell("carry", carry);
+  if (carry.done) return;
   updateDragHold(hold, target);
   if (isDragged(hold)) {
     if (!applyDragForce(hold, body, grabWorld, target, r)) {

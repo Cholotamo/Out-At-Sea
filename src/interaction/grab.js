@@ -214,6 +214,11 @@ export function makeHold(prop, local, mode, side, depth, quat, depthTarget) {
     pocketDepthGuardUntil: 0,
     beyond: false,     // near enough to hang down outside the rail in a peek, not only above it (player/peek.js)
     eyesThen: eyesMark(), awayTurn: awayTurn(),   // as it was taken: only a door, hatch or drawer goes by them
+    // Whoever brings things along the hand in a way of its own says so here (handOverHand.js, physics/handLead.js):
+    led: null,         // the hand leads it, and it bends after the hand; what there is to it, the one that leads says
+    atHip: 0,          // 0..1, how far to the hip it has been brought, in the hand
+    reachTime: 0,      // s the figure's arm takes to get to it; 0: as for anything taken
+    exact: false,      // the figure's hand is right on it, not before its own face
     outboard: false,   // carried out over the rail in a peek, and not back yet (player/peek.js)
     // { dir, strength } once this hand has thrown it: only for its shadow (player/figure/hands.js).
     thrown: null

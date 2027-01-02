@@ -1,24 +1,25 @@
 /**
  * @module world/rope
- * Builds the rope (docs/rope-design.md): `worldState.rope`. Each segment is an ordinary free prop, so that either hand can take any of them;
+ * Builds the ropes of `config/rope.js` (docs/rope-design.md): `worldState.ropes`. Each segment is an ordinary free prop, so that either hand can take any of them;
  * `prop.whole` lists them all. `physics/rope.js` joints them together. What is seen is one flat-sided
  * skin over all of them, bent where they meet; the segments themselves only have an unseen shape for a tap to find.
  */
 
 import { THREE } from "../lib/three.js";
 import { DECK_WORLD_Y, LAYER_NO_SHADOW } from "../config/boat.js";
-import { ROPE, ROPE_SPAWN } from "../config/rope.js";
+import { ROPES } from "../config/rope.js";
+import { GROUPS_ROPE } from "../state/physics.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
-import { SKIN_ROWS } from "../render/ropeSkin.js";
+import { skinOf, skinRows } from "../render/ropeSkin.js";
 import { registerProp } from "./props.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
 
 /** Where the ends of the segments lie at first, one more than there are segments. */
-function laidOut(step) {
-  var S = ROPE_SPAWN, points = [], angle = 0;
+function laidOut(ROPE, step) {
+  var S = ROPE.lies, points = [], angle = 0;
   for (var i = 0; i <= ROPE.segments; i++) {
     var r = S.r0 + (S.r1 - S.r0) * i / ROPE.segments;
     points.push(new THREE.Vector3(S.x + r * Math.cos(angle), DECK_WORLD_Y + ROPE.r, S.z + r * Math.sin(angle)));
@@ -27,19 +28,20 @@ function laidOut(step) {
   return points;
 }
 
-export function buildRope() {
-  var R = ROPE, n = R.segments, step = R.length / n, half = step / 2;
-  var mat = psxMaterial({ map: sceneState.textures.ropeTex }), unseen = new THREE.MeshBasicMaterial({ visible: false });
-  var points = laidOut(step), segments = [], tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step, 6);
+export function buildRopes() { ROPES.forEach(buildRope); }
+function buildRope(R) {
+  var n = R.segments, step = R.length / n, half = step / 2;
+  var mat = psxMaterial({ map: sceneState.textures[R.map] }), unseen = new THREE.MeshBasicMaterial({ visible: false });
+  var points = laidOut(R, step), segments = [], tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step, 6);
   for (var i = 0; i < n; i++) {
     var g = new THREE.Group(), mesh = new THREE.Mesh(tap, unseen);
     mesh.layers.set(LAYER_NO_SHADOW);
     g.add(mesh);
     // Its own +y points back to the segment before it.
     var along = points[i].clone().sub(points[i + 1]), middle = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
-    var prop = registerProp("rope " + (i + 1), g, middle, 0, R.mass / n, [mat], {
-      material: "hemp", sound: "rope", sharedThump: true, noDragSound: true,
-      group: "rope", staysInHand: true, hauled: true, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
+    var prop = registerProp(R.name + " " + (i + 1), g, middle, 0, R.mass / n, [mat], {
+      material: R.made, sound: R.sound, sharedThump: true, noDragSound: true,
+      groups: GROUPS_ROPE, staysInHand: true, hauled: R.hauled && { piece: step }, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
       grabAt: new THREE.Vector3(),
       heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, handForceMul: R.hand.force, throwMul: R.hand.thrown, torqueMul: 0.05,
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },
@@ -52,12 +54,12 @@ export function buildRope() {
     prop.whole = segments;
     segments.push(prop);
   }
-  worldState.rope = { segments: segments, half: half, hinges: [], skin: buildSkin(mat, step) };
+  worldState.ropes.push({ spec: R, segments: segments, half: half, hinges: [], skin: skinOf(R, buildSkin(R, mat, step)) });
 }
 
 /** Six flat sides, a ring either side of where two segments meet and a lid at either end. Every facet has corners of its own, so that it stays flat. */
-function buildSkin(mat, step) {
-  var n = SKIN_ROWS, k = ROPE.sides, uv = [], v0 = 0;
+function buildSkin(ROPE, mat, step) {
+  var n = skinRows(ROPE), k = ROPE.sides, uv = [], v0 = 0;
   for (var i = 0; i < n; i++) {
     var long = i % 2 ? 2 * ROPE.round : step - (i && i < n - 1 ? 2 : 1) * ROPE.round, v1 = v0 + long / (2 * Math.PI * ROPE.seenR);
     for (var s = 0; s < k; s++) {
@@ -73,7 +75,7 @@ function buildSkin(mat, step) {
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.boundingSphere = new THREE.Sphere();
   var mesh = new THREE.Mesh(geo, mat);
-  mesh.name = "rope";
+  mesh.name = ROPE.name;
   sceneState.scene.add(mesh);
   return mesh;
 }

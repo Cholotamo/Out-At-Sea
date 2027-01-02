@@ -28,9 +28,9 @@ async function ready(page, test) {
  * The game, started, on a calm sea and standing still until stepped. In the page `window.game` is what `installGame`
  * makes. `query`: more for the address; `calm`: false leaves the sea as the game starts it; `audio`: wait until every
  * sound is loaded; `mode`: how things are held, 'mouse' or 'touch'; `draw`: a frame is drawn too while `game.drawing`
- * is true. `errors` fills with whatever goes wrong on the page; several pages can share one.
+ * is true; `from`: another address than the built game's. `errors` fills with whatever goes wrong on the page; several pages can share one.
  */
-export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, calm = true, mode = 'mouse', errors = [], ...more } = {}) {
+export async function openGame(browser, { viewport = { width: 1280, height: 720 }, query = '', draw = false, audio = false, calm = true, mode = 'mouse', errors = [], from = built, ...more } = {}) {
   const context = await browser.newContext({ viewport, ...more });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message || String(e)));
@@ -38,7 +38,7 @@ export async function openGame(browser, { viewport = { width: 1280, height: 720 
   await page.addInitScript((d) => { window.testDraws = d; }, draw);
   await page.addInitScript(installClock);
   await page.addInitScript(() => { window.testClock.t = 1000; window.testClock.on = true; });
-  await page.goto(built + '?test=1' + query);
+  await page.goto(from + '?test=1' + query);
   await ready(page, () => window.__littleTugTest && window.__littleTugTest.physicsReady());
   if (audio) {
     await page.click('#startBtn');

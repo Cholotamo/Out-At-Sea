@@ -45,7 +45,7 @@ grep -A6 '@module' src/physics/*.js
 
 1. `initRuntime()` (error listeners, Three.js check, disable color management, media flags)
 2. `initRenderer()`, `initPs1AndShadows()`, `initRetroPass()`, `initTexturesAndMaterials()`
-3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildDrawers()`, `buildStove()`, `buildProps()`, `buildTins()`, `buildPuddles()`, `buildFigure()`, `buildFenders()`
+3. `buildWaterAndHull()`, `buildSuperstructure()` (calls `buildDeckhouseAndCabin()`, `buildFurniture()`, `buildLightShafts()`), `buildFunnelAndRoofGear()`, `buildAftMast()`, `buildDeckGear()`, `buildInteractables()`, `buildDrawers()`, `buildStove()`, `buildProps()`, `buildTins()`, `buildPuddles()`, `buildRopes()`, `buildFigure()`, `buildFenders()`
 4. `buildPlayerFigure()`, `initModeCue()`, `initGrabReticles()`
 5. `buildGrabOccluders()` (**must** run after all boat geometry and props are added to `sceneState.boatRoot`), then `mergeShadowCasters()`
 6. `initPhysics()` (async Rapier WASM init -> `setupPhysics()`, creates `boatBody`, merged deck strips, prop/joint bodies, calls `initBoatPhysics()`)
@@ -57,7 +57,7 @@ grep -A6 '@module' src/physics/*.js
 ## Per-frame loop (`animate()`)
 
 1. Clamp `dt <= 0.05`, `watchFrameTime()` (shadow quality steps down while frames are slow), advance `runtimeState.elapsed`
-2. `updatePlayer(dt)`, `updateHandDepth(dt)`, `updatePocketAnims(now)`, `updateHaul(now)`, `updatePayOut(now)`, `updateHeldTargetVelocity(dt)`
+2. `updatePlayer(dt)`, `updateHandDepth(dt)`, `updatePocketAnims(now)`, `updateHandOverHand(now)`, `updateHeldTargetVelocity(dt)`
 3. `stepPhysics()`: fixed 60 Hz, at most 3 substeps, each with buoyancy, water forces, `world.step()`, impacts and slams
 4. `syncBoatVisual()`, then `syncCameraAndShadow()` (eye height, and 35% of the boat's roll and pitch)
 5. `updateAudio(dt)`
@@ -101,9 +101,9 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Sink, tap, kettle; heat, steam | `config/water.js`, `world/sink.js`, `world/kettle.js`, `physics/water.js`, `physics/heat.js`, `render/water.js`, `render/puffs.js` | galley-design |
 | Kettle's lid; kettle over the mug | `physics/kettleLid.js`; `physics/kettlePour.js`, `physics/overVessel.js` (geometry shared with the tins) | galley-design |
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/hollow.js` (its geometry), `physics/liquids.js`, `physics/streams.js` (all that falls), `render/streams.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
-| Hauling hand over hand | `config/haul.js`, `interaction/haul.js` | rope-design |
-| Paying out hand over hand | `config/payout.js`, `interaction/payout.js` | rope-design |
-| Rope: segments, joints, hands on it, its skin | `config/rope.js`, `world/rope.js`, `physics/rope.js`, `render/ropeSkin.js` | rope-design |
+| Hauling and paying out, hand over hand | `config/handOverHand.js`, `interaction/handOverHand.js`, where they differ `interaction/haul.js`, `interaction/payout.js`; `interaction/ropeInHands.js` | rope-design |
+| Hand that leads what it holds to the hip | `physics/handLead.js` | rope-design |
+| Ropes, each a row of data: segments, joints, hands on it, its skin | `config/rope.js`, `world/rope.js`, `physics/rope.js`, `render/ropeSkin.js` | rope-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |
 | Compass; held up before the eyes; drinking | `config/compass.js`, `physics/compass.js`; `interaction/heldUp.js`, `physics/drinking.js` | drawers-design, galley-design |

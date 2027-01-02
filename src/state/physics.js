@@ -27,7 +27,7 @@ export var GROUPS_PROP = interactionGroups(GRP_PROP,
   GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
 export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
   GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
-/* The rope meets all but itself and the player, held or not (`group: "rope"` in the tuning of its segments). */
+/* The rope meets all but itself and the player, held or not (`groups` in the tuning of its segments: anything may name its own). */
 export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
 /* A piece of it in the hand that hauls: it passes the rail as what is pocketed does. */
 export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);

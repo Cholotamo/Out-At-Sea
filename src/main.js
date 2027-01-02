@@ -52,8 +52,7 @@ import { updateLighterFlame } from "./render/lighterFlame.js";
 import { initPhysics, stepPhysics, syncPropMeshes } from "./physics/world.js";
 import { mergeShadowCasters } from "./render/shadowCasters.js";
 import { buildGrabOccluders } from "./interaction/grab.js";
-import { updateHaul } from "./interaction/haul.js";
-import { updatePayOut } from "./interaction/payout.js";
+import { updateHandOverHand } from "./interaction/handOverHand.js";
 import { poseActivePocketAnims, updatePocketAnims } from "./interaction/pocket.js";
 import {
   initGrabReticles,
@@ -69,8 +68,8 @@ import { initPointerEvents } from "./input/pointerEvents.js";
 import { initJoystick } from "./input/joystick.js";
 import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
-import { buildRope } from "./world/rope.js";
-import { updateRopeSkin } from "./render/ropeSkin.js";
+import { buildRopes } from "./world/rope.js";
+import { updateRopeSkins } from "./render/ropeSkin.js";
 import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { initPinchRecorder, updatePinchRecorder } from "./pinchRecorder.js";
 import { installTestHook } from "./testHook.js";
@@ -89,8 +88,7 @@ function animate() {
     updatePlayer(dt);
     updateHandDepth(dt);
     updatePocketAnims(now);
-    updateHaul(now);
-    updatePayOut(now);
+    updateHandOverHand(now);
     updatePinchRecorder(now, frameMs);
     updateHeldTargetVelocity(dt);
     stepPhysics(dt, prevPlayerX, prevPlayerZ);
@@ -99,7 +97,7 @@ function animate() {
     updateAudio(dt);
     poseActivePocketAnims();
     syncPropMeshes();
-    updateRopeSkin();
+    updateRopeSkins();
     updateReading(dt);
     updatePen(dt);
     updatePlayerFigure(dt);
@@ -159,7 +157,7 @@ function boot() {
   buildKettle();
   buildTins();
   buildPuddles();
-  buildRope();
+  buildRopes();
   buildFigure();
   buildFenders();
 

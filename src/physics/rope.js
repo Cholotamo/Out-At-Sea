@@ -1,22 +1,22 @@
 /**
  * @module physics/rope
- * The rope as it moves: its segments (`world/rope.js`) jointed end to end, springing back when all but folded shut and rubbing at their joints.
+ * Ropes as they move, each of `worldState.ropes` by its own row of `config/rope.js`: the segments (`world/rope.js`) jointed end to end, springing back when all but folded shut and rubbing at their joints.
  * All else, the hand, a throw, floating, sinking, letting go, is as for any loose thing. Settings: `config/rope.js`.
  */
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
-import { ROPE } from "../config/rope.js";
 import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 
 var MIDDLE = { x: 0, y: 0, z: 0 };
-var fold = new THREE.Vector3(), axes = [], after = [], share = [];
-for (var n = 0; n < ROPE.segments; n++) [axes, after].forEach(function (row) { row.push(new THREE.Vector3()); });
+var fold = new THREE.Vector3(), axes = [], after = [], share = [];   // as many as the longest has segments
 
 /** Once, as its bodies have just been made and lie as they start. */
-export function initRope() {
-  var RAPIER = globalThis.RAPIER, rope = worldState.rope, half = rope.half;
+export function initRopes() { worldState.ropes.forEach(initRope); }
+function initRope(rope) {
+  var RAPIER = globalThis.RAPIER, ROPE = rope.spec, half = rope.half;
+  while (axes.length < rope.segments.length) { axes.push(new THREE.Vector3()); after.push(new THREE.Vector3()); }
   rope.segments.forEach(function (seg, i) {
     seg.body.setAdditionalSolverIterations(ROPE.rounds);
     seg.body.setSoftCcdPrediction(ROPE.ahead);
@@ -28,8 +28,7 @@ export function initRope() {
 }
 
 /** Each step, wherever it folds too sharply. What sleeps is left asleep. */
-function unfold(segs) {
-  var B = ROPE.bend;
+function unfold(segs, B) {
   for (var i = 0; i < segs.length; i++) {
     axes[i].set(0, 1, 0).applyQuaternion(segs[i].currQuat);
     if (!i || segs[i].body.isSleeping()) continue;
@@ -46,11 +45,11 @@ function unfold(segs) {
 }
 
 /**
- * Neighbours take on each other's turning, by no more than `ROPE.rub.most`: dry, as in a real rope, not as if in syrup, so that its weight
+ * Neighbours take on each other's turning, by no more than `rub.most`: dry, as in a real rope, not as if in syrup, so that its weight
  * folds it freely as it falls, and yet it does not whirl or sway for long. Solved for the whole row at once, by what it will be after the
  * step and not what it was before, so that no amount of it can shake (Thomas's way through a matrix with three diagonals).
  */
-function rub(segs) {
+function rub(segs, ROPE) {
   var n = segs.length, k = ROPE.rub.by, most = ROPE.rub.most * PHYS_DT;
   if (segs[0].body.isSleeping()) return;
   for (var i = 0; i < n; i++) {
@@ -69,8 +68,9 @@ function rub(segs) {
 }
 
 /** Once per substep. */
-export function stepRope() {
-  var segs = worldState.rope.segments;
-  unfold(segs);
-  rub(segs);
+export function stepRopes() {
+  worldState.ropes.forEach(function (rope) {
+    unfold(rope.segments, rope.spec.bend);
+    rub(rope.segments, rope.spec);
+  });
 }

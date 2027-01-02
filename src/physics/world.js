@@ -66,7 +66,6 @@ import {
   GROUPS_PROP,
   GROUPS_PROP_HELD,
   GROUPS_PROP_RIM,
-  GROUPS_ROPE,
   GROUPS_WORLD,
   physicsState
 } from "../state/physics.js";
@@ -92,7 +91,7 @@ import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
-import { initRope, stepRope } from "./rope.js";
+import { initRopes, stepRopes } from "./rope.js";
 import { stepFire } from "./fire.js";
 import { floatProp, leaveSea, lostAtSea, measure } from "./floating.js";
 import { stepPour } from "./pour.js";
@@ -113,12 +112,12 @@ var _amUpLocal = new THREE.Vector3();
 var _amLocalPt = new THREE.Vector3();
 
 export function restCollisionGroups(prop) {
-  if (prop.tuning && prop.tuning.group === "rope") return GROUPS_ROPE;
+  if (prop.tuning && prop.tuning.groups) return prop.tuning.groups;
   return prop.kind !== "constrained" ? GROUPS_PROP : prop.fixture.clears === "always" ? GROUPS_DRAWER : GROUPS_CONSTRAINED;
 }
 
 /** The same while a hand has it: then the player is not in its way. */
-export function heldCollisionGroups(prop) { return prop.tuning && prop.tuning.group === "rope" ? GROUPS_ROPE : GROUPS_PROP_HELD; }
+export function heldCollisionGroups(prop) { return prop.tuning && prop.tuning.groups || GROUPS_PROP_HELD; }
 
 function addStaticCuboid(hx, hy, hz, x, y, z, yaw, friction, material) {
   var desc = globalThis.RAPIER.ColliderDesc.cuboid(hx, hy, hz)
@@ -444,7 +443,7 @@ function setupPhysics() {
     snapshotProp(item, true);
   });
   initFigure();
-  initRope();
+  initRopes();
   initMagnets();
   initBoatPhysics();
   tell("afloat");
@@ -780,7 +779,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       });
       holdList().forEach(applyHandForce);
-      stepRope();
+      stepRopes();
       worldState.constrainedInteractables.forEach(applyJointForces);
       worldState.constrainedInteractables.forEach(applyJointThrow);
       // Soft body push, after joint forces (which reset

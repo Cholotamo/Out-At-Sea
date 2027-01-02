@@ -66,10 +66,25 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 - One knot to a tying place. Not to be tied: the two ends to each other, round the rail, or the middle of the rope.
 - Untying by an event may come later.
 
+## How it is put together
+
+Asked for by the user (2027-01-02, v0.62.3): the rope is to know nothing of hands, pocket and body, nothing is to stand in both hauling and paying out, and another rope is
+to be data.
+
+- **A rope is a row of `ROPES`** in `src/config/rope.js`: a fishing line or a lashing is another one, and no code. How much goes in or out at a time is 60 cm, in however many
+  pieces that is. `npm run test:ropes` adds a line of 20 thin pieces and plays with it.
+- **Hauling and paying out are one thing in two directions,** `src/interaction/handOverHand.js`: whose turn it is, when the free hand takes hold, when it lets go. `haul.js` and `payout.js`
+  say only where they differ. What both ask of the rope, which side lies ahead above all, is in `ropeInHands.js`.
+- **The hand leads and the rope follows** in `src/physics/handLead.js`, for whatever brings a rope along.
+- **The rest of the game does not know of any of it.** A hand sent to another depth tells `sent`, and one about to act on what it holds tells `carry` (`src/state/events.js`). The figure looks at fields
+  that any hold has: `atHip`, `reachTime`, `exact`.
+- **Still to do before some of it can be built:** something tied to a rope, as a bucket, is not data yet, for there are no knots. And hauling keeps one way for the player, not one for
+  each rope: with a different rope in either hand both go by that.
+
 ## Hauling
 
-Built, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/haul.js`. Asked for by the user: the least intrusive way, with no
-say in other systems. Anything in pieces with `tuning.hauled` could use it; the rest of the game only makes the few calls named in that file.
+Built, `npm run test:haul`; `src/interaction/haul.js`, settings in `src/config/handOverHand.js`. Asked for by the user: the least intrusive way, with no
+say in other systems.
 
 - **A full pull goes to the hip, by the way into the pocket,** in every posture, but the rope stays in the hand, solid and with its weight. The old
   pull stopped short of that and mostly took up slack: 3 cm at the far end. Now each brings in about one segment, 60 cm.
@@ -96,7 +111,7 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
   hand is free; then it takes the next segment. Before that the same hand let go and took hold again.
 - **One spread is one pull.** The rest of it does nothing: the next pull needs a new one. On a PC the wheel has to rest for a quarter of a second.
 - **Half a pull stays where it is** and can be pushed out again. At the end of the rope there is no next segment, and the hand keeps the end.
-- **The hand leads and the rope follows** (`firmly()`). At first only the place it went to was the pocket's, and the hand trailed after whatever the
+- **The hand leads and the rope follows** (`src/physics/handLead.js`). At first only the place it went to was the pocket's, and the hand trailed after whatever the
   rope did: up, then across, catching on the rail, never quite at the hip. The user, leaning over the rail in third person: "it looks rough". Now
   the hand makes the pocket's one smooth stroke, and the piece in it, jointed to the hand, passes the rail as a pocketed thing does. The rest of
   the rope still meets the rail.
@@ -113,7 +128,7 @@ say in other systems. Anything in pieces with `tuning.hauled` could use it; the 
 
 ## Paying out
 
-Built, `npm run test:payout`; `src/interaction/payout.js`, settings in `src/config/payout.js`. Asked for by the user (2027-01-01) as the opposite of hauling, which was not to
+Built, `npm run test:payout`; `src/interaction/payout.js`, settings in `src/config/handOverHand.js`. Asked for by the user (2027-01-01) as the opposite of hauling, which was not to
 change for it, nor was throwing. It uses hauling's push and its way ahead as they are.
 
 - **One pinch is one push:** the rope goes out from the hip by the pocket's way until the arm is straight. Half a push stays where it is, and the next pinch goes on with it.
