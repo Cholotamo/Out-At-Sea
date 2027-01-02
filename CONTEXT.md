@@ -306,7 +306,7 @@ A rope rolled up on itself. Only a rope with neither end tied can be rolled up.
 _Avoid_: Bundle, spool
 
 **Knot**:
-What joins a rope end to a tying place, seen as a loop of rope round it. It holds with nobody holding anything.
+What joins a rope end to a tying place: a thing of its own, there only while they are tied, that takes none of the rope's length. It never gives way, and holds with nobody holding anything.
 _Avoid_: Attachment, link, magnet (that only draws the end there)
 
 **Tying place**:
