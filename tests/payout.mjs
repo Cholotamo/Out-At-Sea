@@ -73,6 +73,13 @@ async function part(name) {
       out.same = [[0, 0.5], [0.8, 0.5], [1.57, 0.5], [2.2, 0], [3.14, 0]].map(([a, off]) => [() => push(), () => pull()].map((f) => row(4, a, () => { f(); return t.getHaul().way; }, off)));
       // Turned right round with an arm out: the hand that waits takes the other side. A look aside changes nothing.
       deck(); const l = [push(), push()]; look(0, -0.3, 40); frame(70); l.push(who(), push()); out.round = l;
+      // All of it paid out, and turned round, on the spot, walking off or at the rail: that end goes out there, to the other end, and round again. Across: nothing.
+      const round = (scene, by, walk, rest = 1500) => { scene(); for (let i = 0; i < 7; i++) push(150, 400, 700); const l = [who()]; look(P.yaw + by, -0.3); if (walk) { k.stick(0, 1); k.run(900); k.stick(0, 0); } k.run(rest); l.push(who()); return l; };
+      const all = round(deck, Math.PI); for (let i = 0; i < 9; i++) push(150, 400, 700); all.push(who()); look(P.yaw + Math.PI, -0.3); k.run(1500); all.push(who(), push()); out.again = all;
+      out.off = [...round(deck, Math.PI, true), push()]; out.rail = [...round(() => rail(0, -0.35), Math.PI), push()]; out.aside90 = [...round(deck, Math.PI / 2), push()];
+      const soon = round(deck, Math.PI, false, 50); push(150, 300, 200); push(150, 300, 1500); push(); k.run(1500); out.soon = [soon[0], t.holdList().length, t.getHaul().way];
+      // In the middle of it too the hands keep it, turned round and left so.
+      out.keep = [1, 2, 3].map((n) => { deck(); for (let i = 0; i < n; i++) push(150, 400, 700); look(P.yaw + Math.PI, -0.3); k.run(4000); return who(); });
       rail(0, -0.35); const m = [push()]; look(0, -0.35, 40); frame(30); m.push(who()); look(-Math.PI / 2, -0.35, 40); frame(40); m.push(push()); out.aside = m;
     }
     return out;
@@ -112,6 +119,8 @@ try {
   assert.deepEqual(s.middle, ['4R', '5L 4R', '5L 6R', '7L 6R']); assert.deepEqual(s.turned, ['4R', '3L 4R', '3L 2R', '1L 2R'], 'the side they face goes out');
   assert.equal(new Set(s.same.flat()).size, 2); s.same.forEach(([a, b]) => assert.equal(a, b, 'the same side as in hauling'));
   assert.deepEqual(s.round, ['7L 6R', '7L 8R', '7L 6R', '5L 6R'], 'turned right round'); assert.deepEqual(s.aside, ['5L 4R', '5L 4R', '5L 6R'], 'a look aside');
+  assert.deepEqual(s.again, ['9L', '9L 8R', '0R', '1L 0R', '1L 2R'], 'turned round at the end, twice'); assert.deepEqual(s.off, ['9L', '9L 8R', '7L 8R'], 'walking off'); assert.deepEqual(s.rail, ['9L', '9L 8R', '7L 8R'], 'from the rail');
+  assert.deepEqual(s.aside90, ['9L', '9L', '9L'], 'across'); assert.deepEqual(s.soon, ['9L', 2, 1], 'pinched while still turning'); assert.deepEqual(s.keep, ['5L 6R', '7L 6R', '7L 8R'], 'turned round in the middle and left so');
   assert.deepEqual(pc, ['7L 6R', '7L 8R', '9L 8R'], 'one scroll is one push');
   assert.deepEqual(errors, []);
   console.log('payout: PASS');

@@ -441,7 +441,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.62.1</div>
+      <div class="version" id="version">v0.62.2</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14576,6 +14576,9 @@ three/build/three.module.js:
     // straight from hand to hand, of the 60 cm of rope: taut, both hands would pull at it until it slips
     taut: 0.6,
     // hand to hand, and the one that waits gives way to the rope
+    there: 0.15,
+    round: 1.5,
+    // after a turn that arm comes round first, to so near its place or for so many s, and then the free hand takes hold
     step: 0.01,
     // how finely the free hand's place on the pocket's way is looked for
     grip: 0.25
@@ -14607,7 +14610,8 @@ three/build/three.module.js:
     }
     hold.pushed = true;
     hold.fed = 0;
-    if (!haul.way) settleWay(wayOut$1(hold));
+    if (!haul.way) settleWay(wayOut$1(hold, HAUL.ahead));
+    else lookRound(hold, now2);
     haul.stood = { x: player.x, z: player.z };
     if (!isOut(hold, hold.depthTarget)) {
       hold.pushTurn = turn2;
@@ -14623,9 +14627,9 @@ three/build/three.module.js:
     else note("small");
     return false;
   }
-  function wayOut$1(hold) {
-    var all = hold.prop.whole, i2 = all.indexOf(hold.prop), way = wayAhead(hold, HAUL.ahead, 0);
-    if (way || i2 && i2 < all.length - 1) return way;
+  function wayOut$1(hold, least) {
+    var all = hold.prop.whole, i2 = all.indexOf(hold.prop);
+    if (i2 && i2 < all.length - 1) return wayAhead(hold, HAUL.ahead, 0);
     var on2 = 0, across = 0, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     all.forEach(function(part2) {
       if (part2 === hold.prop) return;
@@ -14633,8 +14637,17 @@ three/build/three.module.js:
       on2 += x * sin + z * cos;
       across += x * cos - z * sin;
     });
-    var behind = -on2 / (all.length - 1) > HAUL.ahead && Math.abs(across) * HAUL.across <= -on2;
-    return !behind ? 0 : i2 ? 1 : -1;
+    var behind = -on2 / (all.length - 1) > least && Math.abs(across) * HAUL.across <= -on2;
+    return behind ? i2 ? 1 : -1 : wayAhead(hold, HAUL.ahead, 0);
+  }
+  function lookRound(hold, now2) {
+    var haul = handState.haul;
+    if (!haul.way || nextBack(hold)) return;
+    var way = wayOut$1(hold, Math.abs(wrap$1(player.yaw - haul.faced)) > HAUL.turned ? HAUL.before : HAUL.ahead);
+    if (!way || way === haul.way) return;
+    settleWay(way);
+    hold.fedOn = false;
+    hold.turned = now2;
   }
   function nextBack(hold) {
     var all = hold.prop.whole, way = handState.haul.way;
@@ -14673,23 +14686,30 @@ three/build/three.module.js:
     other2.fed = 0;
   }
   function updatePayOut(now2) {
+    var led = handState.hands[handState.activeHand];
+    if (led && led.prop.tuning.hauled && led.pushed) lookRound(led, now2);
     holdList().forEach(function(hold) {
       if (!hold.prop.tuning.hauled || handState.hands[hold.handSide] !== hold) return;
       var other2 = otherOn(hold);
       if (hold.fed) {
         if (!other2 || handState.activeHand === hold.handSide) hold.fed = 0;
-        else if (!isBack(hold, other2)) letFedGo(other2);
-        else findPlace(hold, other2, now2);
-      } else if (handState.activeHand === hold.handSide && hold.pushed && !hold.fedOn && straight(hold) && hold.depth > holdMaxDepth(hold.prop) - PAY_OUT.nearly) {
+        else if (!isBack(hold, other2)) {
+          letFedGo(other2);
+          other2.turned = now2;
+        } else findPlace(hold, other2, now2);
+      } else if (handState.activeHand === hold.handSide && hold.pushed && !hold.fedOn && (hold.turned ? isOut(hold, hold.depthTarget) && hasComeRound(hold, now2) : straight(hold)) && hold.depth > holdMaxDepth(hold.prop) - PAY_OUT.nearly) {
         if (!handState.hands[-hold.handSide] && !handState.pocketAnims[-hold.handSide]) feed(hold, now2);
         else if (!other2) note("busy");
       }
     });
   }
+  function hasComeRound(hold, now2) {
+    return now2 > hold.turned + PAY_OUT.round * 1e3 || heldGrabWorld(hold).distanceTo(handPlace(hold)) < PAY_OUT.there;
+  }
   function feed(hold, now2) {
     var next2 = nextBack(hold);
     if (!next2) {
-      note(handState.haul.way ? "end" : "across");
+      note(wayOut$1(hold, HAUL.ahead) ? "end" : "across");
       return;
     }
     var along2 = Math.max(-0.25, Math.min(PAY_OUT.grip, hold.local.y));
@@ -14707,6 +14727,7 @@ three/build/three.module.js:
     findPlace(took, hold, now2);
     took.depth = took.depthTarget;
     hold.fedOn = true;
+    hold.turned = 0;
     handState.activeHand = hold.handSide;
   }
   function giveWay(hold, to, from, now2) {

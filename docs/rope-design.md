@@ -127,6 +127,10 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
   only straightened it again: on the user's phone more than half of their pinches did nothing (recorded with `?pinches=1`).
 - **If the arm is out already,** as on taking the rope, the first pinch only brings the other hand.
 - **The side ahead goes out,** as hauling sees it; across, nothing. The very end in hand goes out too if all the rest lies behind: the way to begin over the rail.
+- **Turned round at the end, that end goes out the other way** (the user, v0.62.2), by the same rule, whether the rest lies on deck or hangs overboard. Paying out used to go on
+  asking for the side it had gone to, and said it was the end of the rope.
+- **After any turn the outer arm comes round first, and then the free hand takes hold.** Taking hold at once, it went to the hip while the other was still on its way to the front,
+  and between them the rope slipped.
 - **A spread hauls,** at any time: the outer hand pulls, the one that waits lets go.
 - **Leaning out, a push throws a loop of rope up to 60 cm above the eyes.** It did before; the user: leave it.
 
