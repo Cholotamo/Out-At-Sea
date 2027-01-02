@@ -57,6 +57,7 @@ export var HAULING = {
   wants: function (hold) { return hold.pulled && hold.led && hold.led.in > HAUL.nearly && atHip(hold); },
   none: function () { return "end"; },
   along: function () { return 0; },
+  waitsAt: function (then) { return clampDepth(HAUL.out, then.prop); },
   took: sendOut,
   own: function (hold) { sendOut(hold); hold.leads = true; },
   lost: function (hold) { return eyePos().distanceTo(hold.prop.body.translation()) > GRAB_REACH + HAUL.slack; },

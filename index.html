@@ -441,7 +441,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.63.0</div>
+      <div class="version" id="version">v0.63.1</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -7164,6 +7164,7 @@ three/build/three.module.js:
   );
   var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED);
   var GROUPS_ROPE_TIED = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+  var GROUPS_SIGHT = interactionGroups(GRP_ROPE, GRP_WORLD);
   var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
   var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD | GRP_POST);
   var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
@@ -9106,6 +9107,7 @@ three/build/three.module.js:
     // m from the place, and the end meets a bollard again
   };
   var KNOT_ROPE = { r: 0.026, sides: 6, lap: 0.09, cross: 0.022, sleeve: 0.018, turns: 3 };
+  var TETHER = { spare: 0.02, near: 0.08, worth: 0.05, step: 0.01, open: 0.012, after: 0.5, slows: 0.1, off: 0.45, slipAfter: 1, gone: 0.9 };
   function defineConstrained(name, kind, group, cfg) {
     var fixture = FIXTURES[kind];
     var item = {
@@ -9844,7 +9846,7 @@ three/build/three.module.js:
     pocketScaleLastT: 0,
     pocketRetrieveGuardUntil: 0,
     grabCooldownUntil: 0,
-    overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, at: 0, notes: null },
+    overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, began: { turn: null, hold: null }, at: 0, notes: null },
     wheelDepthGuardUntil: 0
   };
   function holdMinDepth(prop) {
@@ -14499,6 +14501,7 @@ three/build/three.module.js:
     var sent = { hold, to: rawNext, source, now: now2, used: false };
     tell("sent", sent);
     if (sent.used) return false;
+    rawNext = sent.to;
     var pocket = pullToPocket(hold, rawNext, source, now2);
     if (pocket.to === null) return pocket.took;
     rawNext = pocket.to;
@@ -16540,12 +16543,14 @@ three/build/three.module.js:
     if (gone.prop.tiedTo) untie(gone.prop.tiedTo);
   });
   listen("sent", function(ask) {
-    var place2 = ask.hold.prop.tiedTo;
-    if (!place2) return;
+    var place2 = ask.hold.prop.tiedTo, row = handState.overHand;
+    if (!endOf$1(ask.hold.prop) && !ask.hold.prop.tuning.hauled) return;
     var by = ask.hold.depthTarget - ask.to, turn2 = gestureOf(ask.source, ask.now);
+    if (row.began.turn !== turn2 || !turn2) row.began = { turn: turn2, hold: ask.hold };
+    if (!place2) return;
     if (by <= 0 && !place2.pulled) return;
     ask.used = true;
-    if (turn2 === place2.turn && turn2) return;
+    if (turn2 === place2.turn && turn2 || row.began.hold !== ask.hold) return;
     if (place2.by !== turn2) {
       place2.by = turn2;
       place2.pulled = 0;
@@ -20621,7 +20626,7 @@ three/build/three.module.js:
     var middle2 = out.multiplyScalar(B.wickR + B.waitOut * off2).setY(B.wickUp + B.waitUp * off2).add(place2.mid).addScaledVector(y, -0.022);
     return { middle: middle2.applyQuaternion(lampQuat).add(body.translation()), quat };
   }
-  function placeFor(lighter2, hold) {
+  function placeFor$1(lighter2, hold) {
     function off2(place2) {
       return handOff(lighter2.prop, pointOn$1(bodyOf(place2), place2.seen), hold, placePose(lighter2, place2).middle);
     }
@@ -20634,7 +20639,7 @@ three/build/three.module.js:
     var prop = lighter2.prop;
     var hold = holdForProp(prop), tip = prop.tip;
     var inHand2 = !!hold && !pocketHas(prop) && !prop.inWater;
-    var place2 = inHand2 ? placeFor(lighter2, hold) : lighter2.at || worldState.wicks[0], B = place2.lean, lit = place2.of.lit;
+    var place2 = inHand2 ? placeFor$1(lighter2, hold) : lighter2.at || worldState.wicks[0], B = place2.lean, lit = place2.of.lit;
     var pose2 = inHand2 && placePose(lighter2, place2);
     if (place2 !== lighter2.at) {
       lighter2.at = place2;
@@ -29571,12 +29576,85 @@ three/build/three.module.js:
       root2.add(block2);
     });
   }
+  function tethers(hold) {
+    var all = hold.prop.whole, last = all ? all.length - 1 : 0, out = [];
+    if (!last || !hold.prop.tuning.ties || hold.prop.tiedTo) return out;
+    var i = all.indexOf(hold.prop), half = hold.prop.tuning.ties.tip;
+    [0, last].forEach(function(e) {
+      if (!all[e].tiedTo) return;
+      out.push({ at: boatLocalToWorldPoint(all[e].tiedTo.at), long: Math.abs(i - e) * 2 * half + half - (e ? -1 : 1) * hold.local.y - TETHER.spare, i, end: e ? 1 : -1 });
+    });
+    return out;
+  }
+  function straightTo(at2, place2) {
+    var way = place2.clone().sub(at2), long = way.length() - 2 * TETHER.near;
+    if (long <= 0) return true;
+    way.normalize();
+    return !physicsState.world.castRay(new globalThis.RAPIER.Ray(at2.clone().addScaledVector(way, TETHER.near), way), long, true, void 0, GROUPS_SIGHT);
+  }
+  function pulledOpen(hold, tether) {
+    var all = hold.prop.whole, half = hold.prop.tuning.ties.tip, most = 0;
+    function end(part2, y) {
+      return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
+    }
+    for (var i = tether.i; i !== (tether.end > 0 ? all.length - 1 : 0); i += tether.end) {
+      most = Math.max(most, end(all[i], -tether.end * half).distanceTo(end(all[i + tether.end], tether.end * half)));
+    }
+    return most;
+  }
+  function wayTo(knot, place2) {
+    var a = boatWorldToLocalPoint(knot), b = boatWorldToLocalPoint(place2), from = knot;
+    function inside2(u) {
+      return insideBulwark(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u);
+    }
+    if (inside2(0) > 0 !== inside2(1) > 0) {
+      var lo = 0, hi = 1, first = inside2(0) > 0;
+      for (var i = 0; i < 12; i++) {
+        var mid = (lo + hi) / 2;
+        if (inside2(mid) > 0 === first) lo = mid;
+        else hi = mid;
+      }
+      var at2 = a.clone().lerp(b, lo), top = railTopNear(at2.x, at2.z);
+      if (at2.y < top) {
+        at2.y = top;
+        from = boatLocalToWorldPoint(at2);
+      }
+    }
+    return { from, long: knot.distanceTo(from) + from.distanceTo(place2) };
+  }
+  function keepToReach(hold, place2) {
+    var most = 0;
+    tethers(hold).forEach(function(t) {
+      var way = wayTo(t.at, place2), over = way.long - t.long, left = place2.distanceTo(way.from) - over;
+      if (over <= 0) return;
+      if (left > 0) place2.sub(way.from).setLength(left).add(way.from);
+      most = Math.max(most, over);
+    });
+    return most;
+  }
   var _step = new THREE.Vector3();
   listen("carry", function(ask) {
     if (leads(ask.hold, ask.place)) ask.done = true;
   });
   function hipShare(hold) {
     return smooth((LEAD.from - hold.depth) / (LEAD.from - holdMinDepth(hold.prop)));
+  }
+  function hipPlace(side2) {
+    var hip = pocketMouth(side2, new THREE.Vector3()), at2 = boatWorldToLocalPoint(hip);
+    if (insideBulwark(at2.x, at2.z) < LEAD.near) {
+      at2.y = Math.max(at2.y, railTopNear(at2.x, at2.z) + LEAD.over);
+      hip = boatLocalToWorldPoint(at2);
+    }
+    return hip;
+  }
+  function overWood(place2) {
+    var at2 = boatWorldToLocalPoint(place2), inside2 = insideBulwark(at2.x, at2.z), over = smooth(1 - (Math.abs(inside2) - CAP_HALF) / 0.15);
+    if (!over) return place2;
+    at2.y = Math.max(at2.y, at2.y + (railTopNear(at2.x, at2.z) + LEAD.over - at2.y) * over);
+    return boatLocalToWorldPoint(at2);
+  }
+  function ledPlace(hold, place2) {
+    return overWood(place2.lerp(hipPlace(hold.handSide), hipShare(hold)));
   }
   function endLeads() {
     [-1, 1].forEach(function(side2) {
@@ -29617,6 +29695,16 @@ three/build/three.module.js:
     if (i < all.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all[i + 1], half)));
     return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
   }
+  function tooFar(hold, place2) {
+    var over = keepToReach(hold, place2.clone()), f2 = hold.led;
+    if (!over) {
+      f2.beyond = 0;
+      return false;
+    }
+    hold.pull = Math.max(hold.pull, clamp01(over / TETHER.slows));
+    f2.beyond = over > TETHER.off ? f2.beyond + PHYS_DT : 0;
+    return over > TETHER.gone || f2.beyond > TETHER.slipAfter;
+  }
   function leads(hold, place2) {
     if (!hold.prop.tuning.hauled) return false;
     var fist = fists[hold.handSide], want = hipShare(hold), f2 = hold.led, H2 = LEAD, up = new THREE.Vector3(0, 1, 0);
@@ -29626,14 +29714,10 @@ three/build/three.module.js:
       hold.pulled = false;
       return false;
     }
-    var hip = pocketMouth(hold.handSide, new THREE.Vector3()), at2 = boatWorldToLocalPoint(hip);
-    if (insideBulwark(at2.x, at2.z) < H2.near) {
-      at2.y = Math.max(at2.y, railTopNear(at2.x, at2.z) + H2.over);
-      hip = boatLocalToWorldPoint(at2);
-    }
+    var hip = hipPlace(hold.handSide);
     if (!f2) {
       var from = heldGrabWorld(hold), off2 = from.clone().sub(place2);
-      f2 = hold.led = { in: 0, speed: 0, w: 1, since: 0, tau: H2.settle * Math.max(1, off2.length() / H2.far), off: off2.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false };
+      f2 = hold.led = { in: 0, speed: 0, w: 1, since: 0, tau: H2.settle * Math.max(1, off2.length() / H2.far), off: off2.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false, beyond: 0 };
       tighten(fist, hold, from);
     }
     var open2 = strain(hold, fist), ease = clamp01((H2.stop - open2) / (H2.stop - H2.ease));
@@ -29648,17 +29732,18 @@ three/build/three.module.js:
     f2.in = clamp01(f2.in + f2.speed * PHYS_DT);
     f2.w *= Math.exp(-PHYS_DT / f2.tau);
     place2.lerp(hip, f2.in).addScaledVector(f2.off.clone().applyAxisAngle(up, player.yaw), f2.w * (1 - f2.in));
-    at2 = boatWorldToLocalPoint(place2);
-    var inside2 = insideBulwark(at2.x, at2.z), over = smooth(1 - (Math.abs(inside2) - CAP_HALF) / 0.15);
-    if (over) {
-      at2.y = Math.max(at2.y, at2.y + (railTopNear(at2.x, at2.z) + H2.over - at2.y) * over);
-      place2 = boatLocalToWorldPoint(at2);
+    place2 = overWood(place2);
+    if (tooFar(hold, place2)) {
+      releaseGrab(false, hold);
+      return true;
     }
     var feet = playerFeetWorld();
     place2.sub(feet);
     f2.at.add(_step.subVectors(place2, f2.at).clampLength(0, H2.fast * ease * PHYS_DT));
     f2.full = f2.in > H2.full && f2.at.distanceTo(place2) < H2.there;
-    fist.body.setNextKinematicTranslation(feet.add(f2.at));
+    var to = feet.clone().add(f2.at);
+    if (keepToReach(hold, to)) f2.at.subVectors(to, feet);
+    fist.body.setNextKinematicTranslation(to);
     hold.prop.body.wakeUp();
     return true;
   }
@@ -29715,6 +29800,57 @@ three/build/three.module.js:
   }
   function hasTurned() {
     return Math.abs(wrap$1(player.yaw - handState.overHand.faced)) > OVER_HAND.turned;
+  }
+  function placeAt(hold, depth, inward) {
+    var at2 = Object.create(hold);
+    at2.depth = clampDepth(depth, hold.prop);
+    var place2 = handPlace(at2);
+    return inward || hold.led || hold.leads || hold.pulled ? ledPlace(at2, place2) : place2;
+  }
+  function pullsRound(hold, k, place2) {
+    var other2 = otherOn(hold), nearer = other2 && piecesFrom(hold, other2) * k.end > 0;
+    return !nearer && pulledOpen(hold, k) > TETHER.open && !straightTo(wayTo(k.at, place2).from, place2);
+  }
+  function goesTo(hold, to) {
+    var knots = tethers(hold), from = hold.depthTarget, sign = Math.sign(to - from), inward = sign < 0;
+    if (!knots.length || !sign) return to;
+    var place2 = placeAt(hold, from, inward), end = clampDepth(to, hold.prop);
+    knots.forEach(function(k) {
+      k.was = wayTo(k.at, place2).long;
+      k.round = pullsRound(hold, k, place2);
+    });
+    for (var d = from; d !== end; ) {
+      var next2 = Math.abs(end - d) <= TETHER.step ? end : d + sign * TETHER.step;
+      place2 = placeAt(hold, next2, inward);
+      if (knots.some(function(k) {
+        var far = wayTo(k.at, place2).long, stop2 = far > k.was && (k.round || far > k.long);
+        k.was = far;
+        return stop2;
+      })) return d;
+      d = next2;
+    }
+    return to;
+  }
+  function hasRoom(hold, depth, sign) {
+    var knots = tethers(hold);
+    if (!knots.length) return true;
+    var at2 = Object.create(hold);
+    at2.depth = at2.depthTarget = depth;
+    var place2 = placeAt(at2, depth, sign < 0);
+    if (knots.some(function(k) {
+      return wayTo(k.at, place2).long > k.long;
+    })) return false;
+    return Math.abs(clampDepth(goesTo(at2, depth + sign), hold.prop) - depth) > TETHER.worth;
+  }
+  function easeOff(hold, now2, dt) {
+    if (!hold.sent || now2 > hold.sent.at + TETHER.after * 1e3) return;
+    var at2 = pointOn(hold.prop, hold.local.y);
+    if (!tethers(hold).some(function(k) {
+      return pullsRound(hold, k, at2);
+    })) return;
+    var back2 = hold.sent.sign > 0 ? Math.min(hold.depthTarget, hold.depth) : Math.max(hold.depthTarget, hold.depth);
+    hold.depthTarget = clampDepth(back2 - hold.sent.sign * dt * 0.3, hold.prop);
+    hold.sent.at = now2;
   }
   function letTakenGo(hold, job) {
     var other2 = otherOn(hold);
@@ -29786,6 +29922,9 @@ three/build/three.module.js:
     along: function() {
       return 0;
     },
+    waitsAt: function(then) {
+      return clampDepth(HAUL.out, then.prop);
+    },
     took: sendOut,
     own: function(hold) {
       sendOut(hold);
@@ -29833,6 +29972,12 @@ three/build/three.module.js:
     if (hold.led && hold.led.since && from.distanceTo(heldGrabWorld(hold)) > rope) leadOn(hold, to, dt);
   }
   function findPlace(hold, other2, now2) {
+    var found = placeFor(hold, other2, now2);
+    giveWay(hold, found.on, found.from, found.rope, now2);
+    hold.depthTarget = clampDepth(found.depth, hold.prop);
+    hold.depthSamples = [{ t: now2, d: hold.depthTarget, src: "grab" }];
+  }
+  function placeFor(hold, other2, now2) {
     var from = heldGrabWorld(other2), far = Object.create(other2), arriving2 = now2 < hold.taken.at + OVER_HAND.reach * 1e3, hip = pocketMouth(hold.handSide, new THREE.Vector3()), at2 = Object.create(hold), d = holdMinDepth(hold.prop), on2;
     var rope = Math.abs(piecesFrom(other2, hold)) * hold.prop.tuning.hauled.piece, most = rope - PAY_OUT.slacker;
     far.depth = other2.depthTarget;
@@ -29842,9 +29987,7 @@ three/build/three.module.js:
       on2 = handPlace(at2).lerp(hip, hipShare(at2));
       if (on2.distanceTo(from) < most && !(arriving2 && on2.distanceTo(far) > most)) break;
     }
-    giveWay(hold, on2, from, rope, now2);
-    hold.depthTarget = clampDepth(d, hold.prop);
-    hold.depthSamples = [{ t: now2, d: hold.depthTarget, src: "grab" }];
+    return { depth: d, on: on2, from, rope };
   }
   var PAYING_OUT = {
     name: "payout",
@@ -29883,6 +30026,10 @@ three/build/three.module.js:
       var most = hold.prop.tuning.hauled.piece / 2 - PAY_OUT.grip;
       return Math.max(-most, Math.min(most, hold.local.y));
     },
+    waitsAt: function(then, hold, now2) {
+      then.leads = true;
+      return clampDepth(placeFor(then, hold, now2).depth, then.prop);
+    },
     took: function(took, hold, now2) {
       took.leads = took.exact = true;
       findPlace(took, hold, now2);
@@ -29904,6 +30051,17 @@ three/build/three.module.js:
     var hold = ask.hold, row = handState.overHand;
     if (!hold.prop.tuning.hauled || ask.used) return;
     hold.arrivedIn = hold.arrivedIn || {};
+    var can = goesTo(hold, ask.to);
+    if (can !== ask.to) {
+      if (can === hold.depthTarget) {
+        ask.used = true;
+        gestureOf(ask.source, ask.now);
+        note(ask.to < can ? "haul" : "payout", "taut");
+        return;
+      }
+      ask.to = can;
+    }
+    hold.sent = { sign: Math.sign(ask.to - hold.depthTarget), at: ask.now };
     var turn2 = gestureOf(ask.source, ask.now), by = ask.to - hold.depthTarget;
     if (row.turn !== turn2) {
       row.turn = turn2;
@@ -29943,7 +30101,7 @@ three/build/three.module.js:
     return true;
   }
   function changeHands(job, hold, turn2, now2) {
-    var other2 = otherOn(hold), why = job.notYet(hold, other2, now2);
+    var other2 = otherOn(hold), why = job.notYet(hold, other2, now2) || (other2 && (other2.prop.tiedTo || !hasRoom(other2, other2.depthTarget, job.sign)) ? "taut" : "");
     note(job.name, why || (other2 ? "changes" : "asks"));
     if (why) return;
     if (!other2) {
@@ -29958,7 +30116,8 @@ three/build/three.module.js:
     other2.pulled = true;
     other2.arrivedIn = { haul: turn2, payout: turn2 };
     if (turn2 && turn2 === inputState.twoTouch) turn2.holdRef = other2;
-    other2.depthTarget = clampDepth(other2.depthTarget + job.sign * handState.overHand.past, other2.prop);
+    other2.depthTarget = clampDepth(goesTo(other2, other2.depthTarget + job.sign * handState.overHand.past), other2.prop);
+    other2.sent = { sign: job.sign, at: now2 };
     job.begin(other2, now2);
   }
   function updateHandOverHand(now2) {
@@ -29977,6 +30136,7 @@ three/build/three.module.js:
       });
     });
     ropeHolds$1().forEach(function(hold) {
+      easeOff(hold, now2, 1 / 60);
       hold.atHip = hipShare(hold);
     });
   }
@@ -30007,6 +30167,15 @@ three/build/three.module.js:
     var point2 = pointOn(next2, job.along(hold)), dist = eyePos().distanceTo(point2);
     if (dist > GRAB_REACH) {
       note(job.name, "far");
+      return;
+    }
+    var then = Object.create(hold), side2 = -hold.handSide;
+    then.prop = next2;
+    then.handSide = then.handBlend = side2;
+    then.led = null;
+    then.taken = { by: job.name, at: now2 };
+    if (!hasRoom(then, job.waitsAt(then, hold, now2), job.sign)) {
+      note(job.name, "taut");
       return;
     }
     var took = grabProp({ prop: next2, point: point2, dist }, hold.mode, -hold.handSide);
@@ -31013,6 +31182,7 @@ three/build/three.module.js:
   var WHY = {
     across: "the rope lies across you or in a heap, so there is no side to let out",
     end: "that was the end of the rope",
+    taut: "the rope is tied, and taut",
     far: "the next piece of rope is out of reach",
     busy: "your other hand is not free",
     "wrong side": "your other hand has the rope on the side that goes out",
@@ -31036,7 +31206,7 @@ three/build/three.module.js:
     if (!g2.formed) return { ok: false, say: stick ? "one finger came down on the joystick" : g2.reading ? "you were reading" : g2.most > 2 ? "a third finger was down" : "the game did not take these two fingers together" };
     if (g2.modes.indexOf("pinch") < 0) return { ok: false, say: g2.modes.length ? "taken for dragging with two fingers, not for a pinch" : "the fingers came only " + px + " px together; it takes " + TWO_TOUCH_PINCH_PX };
     if (!g2.rope) return { ok: false, say: "it went to your " + sideName(g2.active) + " hand, which " + (g2.held ? "holds " + g2.held : "is empty") + (g2.ropes.length ? "; the rope is in the other" : "; no rope in hand") };
-    var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked2 = ["across", "end", "far", "busy"].filter(has)[0];
+    var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked2 = ["across", "end", "taut", "far", "busy"].filter(has)[0];
     if (has("goes") || has("changes")) {
       var h = handState.hands[handState.activeHand], out = isRope(h) ? Math.round(100 * (h.depthTarget - holdMinDepth(h.prop)) / (holdMaxDepth(h.prop) - holdMinDepth(h.prop))) : 0;
       return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g2.out) + "%") + (has("takes") ? ", free hand took hold" : blocked2 ? "; no next hand: " + WHY[blocked2] : "") + left };

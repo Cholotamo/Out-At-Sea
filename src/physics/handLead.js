@@ -6,13 +6,15 @@
  * sets those and needs nothing here.
  *
  * It keeps `hold.led`, null while the hand does not lead: { in 0..1, speed, off (from that way, turned with the player), w (how much of that is left), at
- * (from the feet), since (s held back by the rope), full (at the hip, rope and all) }.
+ * (from the feet), since (s held back by the rope), beyond (s the player has been well out of reach of its knot), full (at the hip, rope and all) }.
  */
 
 import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { LEAD } from "../config/handOverHand.js";
+import { TETHER } from "../config/knots.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { keepToReach } from "./tether.js";
 import { CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { clamp01, smooth } from "../lib/maths.js";
 import { quatOf } from "../lib/pose.js";
@@ -32,6 +34,22 @@ listen("carry", function (ask) { if (leads(ask.hold, ask.place)) ask.done = true
 
 /** How far to the hip that depth brings it, 0..1. */
 export function hipShare(hold) { return smooth((LEAD.from - hold.depth) / (LEAD.from - holdMinDepth(hold.prop))); }
+
+/** The hip, or over the rail beside it. */
+function hipPlace(side) {
+  var hip = pocketMouth(side, new THREE.Vector3()), at = boatWorldToLocalPoint(hip);
+  if (insideBulwark(at.x, at.z) < LEAD.near) { at.y = Math.max(at.y, railTopNear(at.x, at.z) + LEAD.over); hip = boatLocalToWorldPoint(at); }
+  return hip;
+}
+/** Over the wood of the rail and not through it. */
+function overWood(place) {
+  var at = boatWorldToLocalPoint(place), inside = insideBulwark(at.x, at.z), over = smooth(1 - (Math.abs(inside) - CAP_HALF) / 0.15);
+  if (!over) return place;
+  at.y = Math.max(at.y, at.y + (railTopNear(at.x, at.z) + LEAD.over - at.y) * over);
+  return boatLocalToWorldPoint(at);
+}
+/** Where a hand that leads comes to rest at that depth, `place` being where it would be if it did not lead. */
+export function ledPlace(hold, place) { return overWood(place.lerp(hipPlace(hold.handSide), hipShare(hold))); }
 
 /** Once per frame: what is no longer in that hand it no longer leads. */
 export function endLeads() {
@@ -74,6 +92,14 @@ function strain(hold, fist) {
   if (i < all.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all[i + 1], half)));
   return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
 }
+/** Tied, the rope holds the player back as they go further off than it reaches, and slips from the hand in the end. */
+function tooFar(hold, place) {
+  var over = keepToReach(hold, place.clone()), f = hold.led;
+  if (!over) { f.beyond = 0; return false; }
+  hold.pull = Math.max(hold.pull, clamp01(over / TETHER.slows));
+  f.beyond = over > TETHER.off ? f.beyond + PHYS_DT : 0;
+  return over > TETHER.gone || f.beyond > TETHER.slipAfter;
+}
 /**
  * Pulled in, or taken over from the other hand, it is held firmly: the hand goes the pocket's way to the hip, and the rope with it, instead of
  * the hand trailing after whatever the rope does. `place`: where the hand would have it otherwise. True if so.
@@ -84,11 +110,10 @@ function leads(hold, place) {
   if (!f && !hold.leads && !(hold.pulled && want > 0.01)) return false;
   // Pushed out again it stays so until it is over the rail, or it would have to go higher halfway.
   if (f && !hold.leads && want < 0.01 && f.in < 0.02 && (hold.outboard || !player.peek.by)) { loosen(fist); hold.pulled = false; return false; }
-  var hip = pocketMouth(hold.handSide, new THREE.Vector3()), at = boatWorldToLocalPoint(hip);
-  if (insideBulwark(at.x, at.z) < H.near) { at.y = Math.max(at.y, railTopNear(at.x, at.z) + H.over); hip = boatLocalToWorldPoint(at); }
+  var hip = hipPlace(hold.handSide);
   if (!f) {
     var from = heldGrabWorld(hold), off = from.clone().sub(place);
-    f = hold.led = { in: 0, speed: 0, w: 1, since: 0, tau: H.settle * Math.max(1, off.length() / H.far), off: off.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false };
+    f = hold.led = { in: 0, speed: 0, w: 1, since: 0, tau: H.settle * Math.max(1, off.length() / H.far), off: off.applyAxisAngle(up, -player.yaw), at: from.clone().sub(playerFeetWorld()), full: false, beyond: 0 };
     tighten(fist, hold, from);
   }
   var open = strain(hold, fist), ease = clamp01((H.stop - open) / (H.stop - H.ease));
@@ -101,16 +126,16 @@ function leads(hold, place) {
   f.in = clamp01(f.in + f.speed * PHYS_DT);
   f.w *= Math.exp(-PHYS_DT / f.tau);
   place.lerp(hip, f.in).addScaledVector(f.off.clone().applyAxisAngle(up, player.yaw), f.w * (1 - f.in));
-  // Over the wood of the rail and not through it.
-  at = boatWorldToLocalPoint(place);
-  var inside = insideBulwark(at.x, at.z), over = smooth(1 - (Math.abs(inside) - CAP_HALF) / 0.15);
-  if (over) { at.y = Math.max(at.y, at.y + (railTopNear(at.x, at.z) + H.over - at.y) * over); place = boatLocalToWorldPoint(at); }
+  place = overWood(place);
+  if (tooFar(hold, place)) { releaseGrab(false, hold); return true; }
   // No faster than an arm, and slower the harder the rope pulls; walking comes on top of that.
   var feet = playerFeetWorld();
   place.sub(feet);
   f.at.add(_step.subVectors(place, f.at).clampLength(0, H.fast * ease * PHYS_DT));
   f.full = f.in > H.full && f.at.distanceTo(place) < H.there;
-  fist.body.setNextKinematicTranslation(feet.add(f.at));
+  var to = feet.clone().add(f.at);
+  if (keepToReach(hold, to)) f.at.subVectors(to, feet);   // a tied rope does not stretch after the hand
+  fist.body.setNextKinematicTranslation(to);
   hold.prop.body.wakeUp();
   return true;
 }

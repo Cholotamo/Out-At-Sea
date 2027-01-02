@@ -16,6 +16,7 @@
  * @property {any} overHand - Hauling and paying out (`interaction/handOverHand.js`), whichever is going on. `way`: 1 or -1, to which end of the rope the rest of it lies ahead: from
  *   there it is hauled, and to there paid out; 0, to neither, or none in hand. `faced`: the player's yaw when that was settled, null while none is in hand; `stood`: { x, z }, where they last
  *   pulled or pushed, or that was settled. Of the gesture now going on: `turn`, which one it is; `past` (m), how far it has gone on with the hand there already; `wheelAt`, `wheel`: the last scroll, and which one it was.
+ *   `began`: { turn, hold }, that gesture, and the hand it was for at first.
  *   `at`: when (ms) the place of a hand that waits was last seen to. `notes`: null but for the pinch recorder, { by, what } for all that was made of a gesture
  * @property {number} wheelDepthGuardUntil - Timestamp guarding wheel depth after throw
  */
@@ -29,6 +30,6 @@ export var handState = {
   pocketScaleLastT: 0,
   pocketRetrieveGuardUntil: 0,
   grabCooldownUntil: 0,
-  overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, at: 0, notes: null },
+  overHand: { way: 0, faced: null, stood: null, turn: null, past: 0, wheelAt: 0, wheel: 0, began: { turn: null, hold: null }, at: 0, notes: null },
   wheelDepthGuardUntil: 0
 };

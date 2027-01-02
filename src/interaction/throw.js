@@ -324,6 +324,7 @@ export function setHeldDepthTarget(rawNext, source, nowOverride, hold) {
   var sent = { hold: hold, to: rawNext, source: source, now: now, used: false };
   tell("sent", sent);
   if (sent.used) return false;
+  rawNext = sent.to;
   var pocket = pullToPocket(hold, rawNext, source, now);
   if (pocket.to === null) return pocket.took;
   rawNext = pocket.to;

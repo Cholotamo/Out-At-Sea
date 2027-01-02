@@ -7,12 +7,12 @@
  *
  * Where the two differ is in `haul.js` and `payout.js`, a job each: `sign`, which way the hand's depth goes; `way()`, to which end, 1, -1 or 0: neither;
  * `mind()`, once per frame, whether they turned to the other side; `arrived()`, all the way there; `keeps()`, sent there what the other hand
- * took stays; `begin()` and `leave()`, the player goes that way, or back from there; `notYet()`, why the hands do not change, or ""; `ask()`, there was no other
+ * took stays; `waitsAt()`, the depth at which a free hand that took the next piece would wait; `begin()` and `leave()`, the player goes that way, or back from there; `notYet()`, why the hands do not change, or ""; `ask()`, there was no other
  * hand to change to; `wants()`, time for the free hand to take the next piece; `along()`, where on it, and `none()`, why there is none; `took()`, it has; `own()`, the player
  * uses that hand now; `lost()`, it has to let go; `wait()`, where it is meanwhile.
  *
  * On the hold: `taken`, null or { by: the job, at: ms }, that hand took it by itself and the player has not used it yet; `offered`, for which job the other
- * hand has had its chance at the next piece; `arrivedIn`, for each job the gesture in which it last was not there yet. For the rest of the game, which knows them from
+ * hand has had its chance at the next piece; `sent`, { sign, at: ms }, which way the player last sent it; `arrivedIn`, for each job the gesture in which it last was not there yet. For the rest of the game, which knows them from
  * `grab.js`: `atHip`, `reachTime`, `exact`. `handState.overHand` is described in `state/hands.js`.
  */
 
@@ -29,7 +29,7 @@ import { gestureOf } from "./gestures.js";
 import { grabProp, releaseGrab } from "./grab.js";
 import { HAULING } from "./haul.js";
 import { PAYING_OUT } from "./payout.js";
-import { letTakenGo, note, otherOn, pieceOn, pointOn, ropeHolds, settleWay } from "./ropeInHands.js";
+import { easeOff, goesTo, hasRoom, letTakenGo, note, otherOn, pieceOn, pointOn, ropeHolds, settleWay } from "./ropeInHands.js";
 
 var JOBS = [HAULING, PAYING_OUT];
 
@@ -39,6 +39,13 @@ listen("sent", function (ask) {
   var hold = ask.hold, row = handState.overHand;
   if (!hold.prop.tuning.hauled || ask.used) return;
   hold.arrivedIn = hold.arrivedIn || {};
+  // Taut, a tied rope has come to its end: the hand stops there, and all that would send it further does nothing.
+  var can = goesTo(hold, ask.to);
+  if (can !== ask.to) {
+    if (can === hold.depthTarget) { ask.used = true; gestureOf(ask.source, ask.now); note(ask.to < can ? "haul" : "payout", "taut"); return; }
+    ask.to = can;
+  }
+  hold.sent = { sign: Math.sign(ask.to - hold.depthTarget), at: ask.now };
   var turn = gestureOf(ask.source, ask.now), by = ask.to - hold.depthTarget;
   if (row.turn !== turn) { row.turn = turn; row.past = 0; }
   if (JOBS.some(function (job) { return usesUp(job, hold, ask.to, by * job.sign, turn, ask.now); })) ask.used = true;
@@ -65,7 +72,7 @@ function usesUp(job, hold, to, by, turn, now) {
 }
 /** That hand lets go and the other goes on, with the rest of this gesture and what there has been of it; or the other takes hold, if it has not yet. */
 function changeHands(job, hold, turn, now) {
-  var other = otherOn(hold), why = job.notYet(hold, other, now);
+  var other = otherOn(hold), why = job.notYet(hold, other, now) || (other && (other.prop.tiedTo || !hasRoom(other, other.depthTarget, job.sign)) ? "taut" : "");
   note(job.name, why || (other ? "changes" : "asks"));
   if (why) return;
   if (!other) { if (hold.offered === job.name) hold.offered = null; job.ask(hold, turn); return; }
@@ -76,7 +83,8 @@ function changeHands(job, hold, turn, now) {
   other.pulled = true;
   other.arrivedIn = { haul: turn, payout: turn };
   if (turn && turn === inputState.twoTouch) turn.holdRef = other;
-  other.depthTarget = clampDepth(other.depthTarget + job.sign * handState.overHand.past, other.prop);
+  other.depthTarget = clampDepth(goesTo(other, other.depthTarget + job.sign * handState.overHand.past), other.prop);
+  other.sent = { sign: job.sign, at: now };
   job.begin(other, now);
 }
 
@@ -90,7 +98,7 @@ export function updateHandOverHand(now) {
     eachHeld(function (hold) { job.mind(hold, now); });
     eachHeld(function (hold) { secondHand(job, hold, now); });
   });
-  ropeHolds().forEach(function (hold) { hold.atHip = hipShare(hold); });
+  ropeHolds().forEach(function (hold) { easeOff(hold, now, 1 / 60); hold.atHip = hipShare(hold); });
 }
 function eachHeld(then) { ropeHolds().forEach(function (hold) { if (handState.hands[hold.handSide] === hold) then(hold); }); }
 function secondHand(job, hold, now) {
@@ -110,6 +118,10 @@ function takeNext(job, hold, now) {
   if (!next || next.tiedTo) { note(job.name, next ? "end" : job.none(hold)); return; }
   var point = pointOn(next, job.along(hold)), dist = eyePos().distanceTo(point);
   if (dist > GRAB_REACH) { note(job.name, "far"); return; }
+  // Tied, and it could go no further with that piece than the hand that has the rope now.
+  var then = Object.create(hold), side = -hold.handSide;
+  then.prop = next; then.handSide = then.handBlend = side; then.led = null; then.taken = { by: job.name, at: now };
+  if (!hasRoom(then, job.waitsAt(then, hold, now), job.sign)) { note(job.name, "taut"); return; }
   var took = grabProp({ prop: next, point: point, dist: dist }, hold.mode, -hold.handSide);
   if (!took) return;
   note(job.name, "takes");

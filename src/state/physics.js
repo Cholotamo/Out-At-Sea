@@ -34,6 +34,8 @@ export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
 export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED);
 /* Its end while it is tied or about to be: it lies in among the posts. */
 export var GROUPS_ROPE_TIED = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+/* What a rope has to go round, for a ray along it: the boat, without its bollards. */
+export var GROUPS_SIGHT = interactionGroups(GRP_ROPE, GRP_WORLD);
 /* A piece of it in the hand that hauls: it passes the rail as what is pocketed does. */
 export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
 /* Rolling rim disc on the bucket mouth: a prop member that

@@ -57,7 +57,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Tying and untying
 
-Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`, not yet tried by the user; `src/physics/knots.js`, settings in `src/config/knots.js`. The bucket is next.
+Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`; `src/physics/knots.js`, settings in `src/config/knots.js`. The bucket is next.
 
 - **It must feel intentional** (the user): an end ties only while the hand has that end segment and is aimed at the place, from about 35 cm beside it. Not from the hip, not an end the free hand
   took by itself, not one just picked up beside a bollard or just untied: that hand has to be aimed elsewhere first.
@@ -75,6 +75,19 @@ Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.
   the edge. Grey, as black could not be seen on the bulwark.
 - **A tied end passes through the bollard's posts,** and through nothing else.
 - One knot to a tying place; both ends may be tied. Not to be tied: the two ends to each other, round the rail, or the middle of the rope.
+
+### The end of a tied rope
+
+Asked for by the user (2027-01-02), who saw a tied rope stretch and slip from the hand as it was paid out. `src/physics/tether.js`, `npm run test:taut`. For hauling and paying out alike:
+
+- **Taut between the hand and the knot is the end of the rope.** The push or pull stops there and the hand keeps its hold, wherever the arm is by then; the rope never looks stretched. More of
+  the same does nothing, and the other way goes as usual.
+- **The hands do not change if the next one could go no further either,** and the free hand does not take a piece that would leave it no room.
+- **Walking away from the knot** slows the player, and then the rope slips from the hand.
+- **Neither ever undoes the knot.** Only a pull that began with the hand on the tied end does; one that began as hauling and came to that hand does not.
+- **Only for a tied rope.** What is heavy or caught slips as it did, and an untied rope takes no part in any of this.
+- **How it knows:** by the length of rope to the knot, straight or over the top of the rail, before the hand goes there, and not by how hard it pulls, which shows only once it is stretched. Round
+  anything else, as the corner of the cabin, it is known only by the pull, and the hand gives way a little.
 
 ## How it is put together
 

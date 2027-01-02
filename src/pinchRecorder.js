@@ -121,6 +121,7 @@ export function updatePinchRecorder(t, frameMs) {
 var WHY = {
   across: "the rope lies across you or in a heap, so there is no side to let out",
   end: "that was the end of the rope",
+  taut: "the rope is tied, and taut",
   far: "the next piece of rope is out of reach",
   busy: "your other hand is not free",
   "wrong side": "your other hand has the rope on the side that goes out",
@@ -139,7 +140,7 @@ function outcome(g) {
   if (!g.formed) return { ok: false, say: stick ? "one finger came down on the joystick" : g.reading ? "you were reading" : g.most > 2 ? "a third finger was down" : "the game did not take these two fingers together" };
   if (g.modes.indexOf("pinch") < 0) return { ok: false, say: g.modes.length ? "taken for dragging with two fingers, not for a pinch" : "the fingers came only " + px + " px together; it takes " + TWO_TOUCH_PINCH_PX };
   if (!g.rope) return { ok: false, say: "it went to your " + sideName(g.active) + " hand, which " + (g.held ? "holds " + g.held : "is empty") + (g.ropes.length ? "; the rope is in the other" : "; no rope in hand") };
-  var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked = ["across", "end", "far", "busy"].filter(has)[0];
+  var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked = ["across", "end", "taut", "far", "busy"].filter(has)[0];
   if (has("goes") || has("changes")) {
     var h = handState.hands[handState.activeHand], out = isRope(h) ? Math.round(100 * (h.depthTarget - holdMinDepth(h.prop)) / (holdMaxDepth(h.prop) - holdMinDepth(h.prop))) : 0;
     return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g.out) + "%") +

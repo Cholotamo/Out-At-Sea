@@ -17,6 +17,7 @@ import { eyePos, lookDir } from "../player/eyes.js";
 import { handAim } from "../interaction/handPlace.js";
 import { gestureOf } from "../interaction/gestures.js";
 import { holdForProp, holdMinDepth } from "../interaction/holds.js";
+import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { GROUPS_ROPE, GROUPS_ROPE_TIED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
@@ -106,12 +107,14 @@ listen("respawn", function (gone) { if (gone.prop.tiedTo) untie(gone.prop.tiedTo
 /* ----- Untying ----- */
 
 listen("sent", function (ask) {
-  var place = ask.hold.prop.tiedTo;
-  if (!place) return;
+  var place = ask.hold.prop.tiedTo, row = handState.overHand;
+  if (!endOf(ask.hold.prop) && !ask.hold.prop.tuning.hauled) return;
   var by = ask.hold.depthTarget - ask.to, turn = gestureOf(ask.source, ask.now);
+  if (row.began.turn !== turn || !turn) row.began = { turn: turn, hold: ask.hold };
+  if (!place) return;
   if (by <= 0 && !place.pulled) return;
   ask.used = true;
-  if (turn === place.turn && turn) return;
+  if (turn === place.turn && turn || row.began.hold !== ask.hold) return;   // nor one that began as hauling
   if (place.by !== turn) { place.by = turn; place.pulled = 0; }
   place.pulled = Math.max(0, place.pulled + by);
   place.pulledAt = ask.now;

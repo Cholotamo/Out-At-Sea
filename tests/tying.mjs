@@ -111,7 +111,7 @@ try {
   assert.ok(out.hipWas > 0.9 && !out.hip, 'not from the hip'); assert.ok(!out.middle, 'no other piece ties'); assert.ok(!out.past, 'not by walking past'); assert.ok(out.second, 'one knot to a place');
   assert.ok(out.small[0] && out.small[1] > 0.01 && out.forgotten === 0 && out.smallAgain, 'small spreads do not add up'); assert.ok(out.push, 'a push does not undo it'); assert.ok(out.looks, 'nor a look away');
   assert.ok(out.walks.tied && !out.walks.held && out.walks.slip > 30 && out.walks.far < 2.5, 'walking off, it slips from the hand, and stays tied');
-  assert.ok(out.hauled.tied && !out.hauled.end && out.hauled.most < 0.18, 'hauling does not undo it, nor take its end');
+  assert.ok(out.hauled.tied && !out.hauled.end && out.hauled.most < 0.06 && out.hauled.l.every(Boolean), 'hauling does not undo it, nor take its end');
   assert.ok(out.tap >= 6, `the knot is found by a tap: ${out.tap}`);
   assert.deepEqual(out.both.slice(0, 3), [true, true, true], 'both ends'); assert.ok(out.both[3] < 0.03); assert.ok(!out.back, 'put back: untied');
   assert.ok(load.tied && load.off < 0.03 && load.moved < 0.03 && load.most < 0.03 && load.outside, '9 kg over the rail hang still'); assert.ok(load.high < 0.75, 'and the rope lies on the rail, not above it');

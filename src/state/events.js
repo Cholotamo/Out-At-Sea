@@ -16,7 +16,7 @@
  * - `swung`: the water in a vessel swung back, or something went into it: { vessel, hard: how far it swung, 1 is 45 degrees }.
  * - `spilled`: some of it fell on the boat, this step: { vessel, litres, fall (m), at }.
  * - `scoop`: a tin begins to pour one: { tin }; where it lands is in the tin, for as long as it falls.
- * - `sent`: the player sends a hand to another depth: { hold, to, source, now, used }. Whoever makes something else of that gesture sets `used`, and the hand stays.
+ * - `sent`: the player sends a hand to another depth: { hold, to, source, now, used }. Whoever makes something else of that gesture sets `used`, and the hand stays; whoever stops it short changes `to`.
  * - `carry`: a hand is about to act on what it holds, each step: { hold, place: where it would have it, done }. Whoever moves it a way of its own sets `done`.
  * - `respawn`: { prop } is about to be put back where it starts. Whoever keeps something about it forgets it.
  */

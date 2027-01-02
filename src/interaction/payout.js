@@ -54,6 +54,12 @@ function giveWay(hold, to, from, rope, now) {
 }
 /** As far in on the pocket's way as the rope reaches from the other hand, where that is and, at first, where it is still going. */
 function findPlace(hold, other, now) {
+  var found = placeFor(hold, other, now);
+  giveWay(hold, found.on, found.from, found.rope, now);
+  hold.depthTarget = clampDepth(found.depth, hold.prop);
+  hold.depthSamples = [{ t: now, d: hold.depthTarget, src: "grab" }];
+}
+function placeFor(hold, other, now) {
   var from = heldGrabWorld(other), far = Object.create(other), arriving = now < hold.taken.at + OVER_HAND.reach * 1000, hip = pocketMouth(hold.handSide, new THREE.Vector3()), at = Object.create(hold), d = holdMinDepth(hold.prop), on;
   var rope = Math.abs(piecesFrom(other, hold)) * hold.prop.tuning.hauled.piece, most = rope - PAY_OUT.slacker;
   far.depth = other.depthTarget;
@@ -63,9 +69,7 @@ function findPlace(hold, other, now) {
     on = handPlace(at).lerp(hip, hipShare(at));
     if (on.distanceTo(from) < most && !(arriving && on.distanceTo(far) > most)) break;
   }
-  giveWay(hold, on, from, rope, now);
-  hold.depthTarget = clampDepth(d, hold.prop);
-  hold.depthSamples = [{ t: now, d: hold.depthTarget, src: "grab" }];
+  return { depth: d, on: on, from: from, rope: rope };
 }
 
 export var PAYING_OUT = {
@@ -90,6 +94,7 @@ export var PAYING_OUT = {
   none: function (hold) { return wayOut(hold, OVER_HAND.ahead) ? "end" : "across"; },
   // At the same place along it as the other has its own.
   along: function (hold) { var most = hold.prop.tuning.hauled.piece / 2 - PAY_OUT.grip; return Math.max(-most, Math.min(most, hold.local.y)); },
+  waitsAt: function (then, hold, now) { then.leads = true; return clampDepth(placeFor(then, hold, now).depth, then.prop); },
   took: function (took, hold, now) {
     took.leads = took.exact = true;   // from the start, on the pocket's way
     findPlace(took, hold, now);

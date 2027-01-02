@@ -39,3 +39,8 @@ export var KNOT = {
 };
 /** The rope of the knot itself, and how often round. */
 export var KNOT_ROPE = { r: 0.026, sides: 6, lap: 0.09, cross: 0.022, sleeve: 0.018, turns: 3 };
+
+/** Hauling and paying out with the rope tied (`physics/tether.js`): it is taut this much short of its length, and `near` either end nothing is in its way. Less than `worth` of a push or pull is
+ * none. Where it goes round something, it is taut with its joints `open` by this much, while the hand still moves or was sent on within the last `after` s. Led by a hand, and the player `off` past where it is
+ * taut for `slipAfter` s, or `gone`, it slips; from `slows` m the walk is as slow as it gets. m, s. */
+export var TETHER = { spare: 0.02, near: 0.08, worth: 0.05, step: 0.01, open: 0.012, after: 0.5, slows: 0.1, off: 0.45, slipAfter: 1, gone: 0.9 };
