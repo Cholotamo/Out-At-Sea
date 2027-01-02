@@ -25,6 +25,6 @@ export var HAUL = {
   nearly: 0.8,         // so much of the way in, the free hand reaches for the next piece
   slack: 0.3,          // m beyond a hand's reach before what it took is out of it again
   reach: 0.3,          // s the arm of the figure takes to get there; till then the hand at the hip does not let go
-  away: 0.04,          // m of a new spread that is a next pull, and of a push that lets go what the free hand took
+  away: 0.04,          // m of a new spread that is a next pull or push
   rest: 0.25           // s without scrolling makes the next scroll a new gesture
 };

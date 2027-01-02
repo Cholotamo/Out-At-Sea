@@ -39,7 +39,7 @@ try {
     return out;
   });
   const { all, ...says } = out; console.log(says); console.log(all.split('\n\n').slice(0, 3).join('\n\n'), '\n', all.length, 'characters');
-  const is = { took: /^YES the arm was straight already/, push: /^YES the next hand pushed, arm straight, free hand/, partly: /^YES .*not all the way: \d\d%/, early: /^NO too early/, few: /^NO the fingers came only 14 px/, drag: /^NO taken for dragging/,
+  const is = { took: /^YES the arm was straight already/, push: /^YES the next hand pushed, arm straight, free hand/, partly: /^YES .*, to \d\d% out/, early: /^NO too early/, few: /^NO the fingers came only 14 px/, drag: /^NO taken for dragging/,
     stick: /^NO one finger came down on the joystick/, spread: /^- /, walking: /^- /, 'the other': /^NO it went to your left hand, which holds wrench; the rope is in the other/,
     busy: /^NO your other hand is not free/, end: /^NO that was the end/, across: /^NO the rope lies across/, thrown: /^NO taken for a throw/, marked: /MISSED/, none: /no pinch seen.*MISSED/ };
   for (const [n, r] of Object.entries(is)) assert.match(says[n], r, n);

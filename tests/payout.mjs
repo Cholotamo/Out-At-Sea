@@ -44,6 +44,10 @@ async function part(name) {
       deck(); pull(); out.half = [push(50), +depth(1).toFixed(2), push(50), +depth(1).toFixed(2), push(50), push(50), +depth(-1).toFixed(2)];
       // The arm out already, as on taking it: that pinch only brings the other hand. One long pinch is one push.
       deck(); k.run(1000); out.taken = [who(), push(), push(340), push(340)];
+      // Fingers that lift spread a little, as on a phone: the next pinch is the next push all the same.
+      deck(); out.lifted = [3, 6, 10, 12].map((px) => { k.down('a', 120, 200); k.down('b', 300, 200); k.run(400, (u) => { k.move('a', 120 + 60 * u, 200); k.move('b', 300 - 60 * u, 200); }); k.run(50, (u) => k.move('b', 240 + px * u, 200)); k.up('a'); k.up('b'); k.run(800); return who(); });
+      // A quick push straight after hauling, and then a rest: both hands still have it.
+      out.rested = [[120, 200], [170, 350]].map(([px, ms]) => { deck(); for (let i = 0; i < 3; i++) pull(); return push(px, ms, 2500); });
       // Fast and slow, never thrown.
       out.never = [60, 100, 200].map((ms) => { deck(); push(); push(120, ms, 700); push(120, ms, 700); return who(); });
       out.quick = [300, 500].map((rest) => { deck(); push(); for (let i = 0; i < 4; i++) push(120, 350, rest); k.run(700); return who(); });
@@ -97,6 +101,8 @@ try {
   const p = out.pinches, s = out.side;
   assert.ok(p.half[0] === '6R' && p.half[1] < 0.75 && p.half[2] === '6R' && p.half[4] === '7L 6R' && p.half[5] === '7L' && p.half[6] < 0.85, 'half a push stays there, and the next pinch goes on with it');
   assert.deepEqual(p.taken, ['6R', '7L 6R', '7L 8R', '9L 8R'], 'the arm out already: the other hand first; a long pinch is one push');
+  assert.deepEqual(p.lifted, ['7L 6R', '7L 8R', '9L 8R', '9L'], 'fingers lifted unevenly');
+  assert.deepEqual(p.rested, ['5L 4R', '5L 4R'], 'a quick push and a rest');
   assert.deepEqual(p.never, ['9L 8R', '9L 8R', '9L 8R'], 'a pinch is never a throw'); assert.ok(p.thrown, 'pulled in and pushed off fast is');
   assert.deepEqual(p.quick, ['9L', '9L'], 'push after push'); assert.deepEqual(p.end, ['7L 6R', '7L 8R', '9L 8R', '9L', '9L', '9L'], 'the hand keeps the end');
   assert.deepEqual(p.back, ['7L 6R', '5L 6R', '5L 4R', '5L 6R', '7L 6R'], 'hauled and paid out in turn'); assert.equal(p.small, '6R', 'a spread ends the waiting');

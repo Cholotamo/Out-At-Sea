@@ -122,6 +122,9 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
   Turned down: taking hold 90 cm back, to be right at the hip, and a push that ends with the arm bent. The user: the pocket's arc exactly, made with care for every posture.
 - **The figure's hand is right on the rope there,** not before the face as with other things held that close: that took it 22 cm off the rope, and off the pocket's way.
 - **Too far in, both hands pull at the rope until it slips from them.** So the place is worked out beforehand, from where the other hand is going as well as from where it is.
+  If the rope gets taut all the same, the hand that waits gives way to it (v0.62.1): held back as in hauling, it stopped short of its place, and after a quick push the rope slipped.
+- **Out is within 8 cm of straight** (v0.62.1). Fingers that lift spread a little and draw the arm back by up to 3.5 cm. It had to be straight to the millimetre, so the next pinch
+  only straightened it again: on the user's phone more than half of their pinches did nothing (recorded with `?pinches=1`).
 - **If the arm is out already,** as on taking the rope, the first pinch only brings the other hand.
 - **The side ahead goes out,** as hauling sees it; across, nothing. The very end in hand goes out too if all the rest lies behind: the way to begin over the rail.
 - **A spread hauls,** at any time: the outer hand pulls, the one that waits lets go.

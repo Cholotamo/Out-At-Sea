@@ -140,7 +140,7 @@ function outcome(g) {
   var left = ropeHolds().length ? "" : "; then the rope slipped from your hands", blocked = ["across", "end", "far", "busy"].filter(has)[0];
   if (has("pushes") || has("changes")) {
     var h = handState.hands[handState.activeHand], out = isRope(h) ? Math.round(100 * (h.depthTarget - holdMinDepth(h.prop)) / (holdMaxDepth(h.prop) - holdMinDepth(h.prop))) : 0;
-    return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", but not all the way: " + out + "% out, " + px + " px") +
+    return { ok: !left, say: (has("changes") ? "the next hand pushed" : "pushed") + (out > 99 ? ", arm straight" : ", to " + out + "% out, " + px + " px") + (has("changes") ? "" : ", from " + Math.round(100 * g.out) + "%") +
       (has("takes") ? ", free hand took hold" : blocked ? "; no next hand: " + WHY[blocked] : "") + left };
   }
   if (has("takes")) return { ok: true, say: "the arm was straight already: the free hand took hold, the next pinch pushes" + left };
