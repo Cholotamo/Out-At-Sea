@@ -243,7 +243,7 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
 
 ## Sound
 
-Built (v0.67.0), `npm run test:ropesounds`. Not yet heard by the user.
+Built (v0.67.0), `npm run test:ropesounds`. Heard and approved by the user (2027-01-02), the rubbing as it is coiled included.
 
 - **It creaks under load,** when a heavy one comes on, is hauled or swings; an empty bucket never does. One rule for all of it: what hangs from the rope has to pull harder by 15 N than it did at its least
   (`src/audio/ropeSounds.js`). The heavier, the lower and louder. Hanging still it is as good as silent; trembling against the hull a full bucket creaks now and then.
