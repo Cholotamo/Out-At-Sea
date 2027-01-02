@@ -78,8 +78,23 @@ to be data.
 - **The hand leads and the rope follows** in `src/physics/handLead.js`, for whatever brings a rope along.
 - **The rest of the game does not know of any of it.** A hand sent to another depth tells `sent`, and one about to act on what it holds tells `carry` (`src/state/events.js`). The figure looks at fields
   that any hold has: `atHip`, `reachTime`, `exact`.
-- **Still to do before some of it can be built:** something tied to a rope, as a bucket, is not data yet, for there are no knots. And hauling keeps one way for the player, not one for
-  each rope: with a different rope in either hand both go by that.
+- **Still to do before some of it can be built:** something tied to a rope, as a bucket, is not data yet, for there are no knots.
+
+### To fix with the second rope: one way for all ropes
+
+Known from reading the code (v0.62.3), not yet seen in play nor fixed: it cannot happen while the game has one rope. The user asked for it to be written down (2027-01-02).
+
+- **What is wrong:** which way the rope goes is kept once, in `handState.overHand` (`way`, `faced`, `stood`), and forgotten only when neither hand has any rope. But `way` is a direction along
+  one rope, to its first or its last end, and says nothing about another.
+- **What the player would see:** with a rope in one hand and a line in the other, pull the rope in, let go of it and go on with the line. That starts with the rope's way, so the free hand may take the
+  piece on the wrong side, until the player turns round or walks half a metre.
+- **Wanted:** each rope keeps its own. Settled by the first pull or push on that rope, changed by turning, walking or taking hold as now, and forgotten when no hand has that rope any more, whatever
+  the other hand holds. With one rope nothing changes.
+- **How:** `way`, `faced` and `stood` move to the rope's record in `worldState.ropes`, which its pieces then have to lead to (now `prop.whole` is only the list of them). `settleWay()` and `hasTurned()`
+  take the hold, as `wayAhead()` does, and `updateHandOverHand()` forgets rope by rope. What belongs to the gesture stays in `handState.overHand`: `turn`, `past`, the wheel, `notes`; so does `at`, as
+  only one hand can be waiting. The pinch recorder and the tests (`getHaul().way`) read the way of the rope in the hand.
+- **Not enough:** to allow no hauling with two ropes in the hands. The fault comes after one is let go, so that would not cure it.
+- **To test,** in `npm run test:ropes`: the case above, with the two lying in opposite directions; each hauls and pays out by its own side. And the haul and payout suites unchanged.
 
 ## Hauling
 

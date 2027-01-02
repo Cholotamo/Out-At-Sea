@@ -23,6 +23,7 @@ No fault in the game. Each is worth undoing only when something new needs it.
 - `src/interaction/pocket.js` and `src/interaction/grab.js` need each other. The riskiest to touch for how it feels on the phone.
 - 34 files still import each other in a circle, 75 before (v0.54.12).
 - A new vessel, or a new thing to light, is data; a new tool still needs a step of its own ([special-interactions.md](special-interactions.md)).
+- Hauling keeps one way for all ropes. Before the game gets a second one: [rope-design.md](rope-design.md), To fix with the second rope.
 - Left so on purpose: the order of the physics steps is written out by hand in `src/physics/world.js`.
 
 ## Wet cloth (design only, agreed 2026-12-24)
