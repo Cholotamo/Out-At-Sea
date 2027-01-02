@@ -6,6 +6,7 @@
  *   - `dragging_metal_01..03.mp3` bucket sliding / skidding
  *   - `dragging_small_01..03.mp3` wrench (and future small/light props)
  *   - `dragging_fabric_01..03.mp3` any prop sliding on the mattress
+ *     (and a rope rubbing, higher)
  *   - `metal_rolling.mp3`         tipped bucket rolling on rim/base discs
  *   - `glass_rolling.mp3`         the oil bottle rolling, with soft tinks from `impacts.js`
  *   - `oil_pouring.mp3`           the oil bottle filling the lantern
@@ -93,6 +94,7 @@ import { audioState } from "../state/audio.js";
 import { player } from "../state/player.js";
 import { worldState } from "../state/world.js";
 import { playSound } from "./impacts.js";
+import { rubOf } from "./ropeSounds.js";
 import { buildDragBed, cutScrapes } from "./dragBed.js";
 import {
   bakeSeamlessLoopBuffer,
@@ -500,7 +502,9 @@ export function updateContinuous(dt) {
 
   // 1. Loose things: dragged, rolling, or over bedding, by their rows in config/propSounds.js.
   worldState.props.forEach(function (prop) {
-    var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound], spatial = placeOf(prop);
+    var am = prop.audioMotion, row = PROP_SOUNDS[prop.tuning.sound];
+    if (row.rub) return;
+    var spatial = placeOf(prop);
     var moves = am && am.contactActive && !prop.pocketedSide && !prop.inWater;
     var slideSpeed = moves ? am.slideSpeed : 0, rollSpeed = moves ? am.rollSpeed : 0;
 
@@ -522,6 +526,14 @@ export function updateContinuous(dt) {
       am.toTick = lerp(row.roll.tinks[0], row.roll.tinks[1], Math.random());
       playSound("glassRoll", { strength: 0.1 + 0.6 * turning.share, spatial: spatial });
     }
+  });
+
+  // All of a rope, or its coil, is one thing.
+  worldState.ropes.forEach(function (rope) {
+    var row = PROP_SOUNDS[rope.spec.sound].rub;
+    if (!row || !rope.segments[0].audioMotion) return;   // no bodies yet
+    var rub = rubOf(rope);
+    drive("rub:" + rope.spec.name, row.clip, swell(rub.speed, row), computeContinuousSpatial(rub.at.localX, rub.at.localZ, false, rub.at.localY), rope.spec.name + "Rub");
   });
 
   // 2. What moves on a joint, by its row in config/fixtures.js.

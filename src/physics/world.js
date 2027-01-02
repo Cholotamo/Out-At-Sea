@@ -385,6 +385,7 @@ function setupPhysics() {
     if (!prop.tuning.noDragSound) prop.audioMotion = {
       contactActive: false,
       onBedding: false,
+      liesOn: false,
       slideSpeed: 0,
       rollSpeed: 0,
       localX: prop.spawn.x,
@@ -629,6 +630,7 @@ function updateAudioMotion() {
     var baseRvz = lv.z - bptv.z;
 
     var contactActive = false;
+    var liesOn = false;   // on something, and not only against its side
     var onBedding = PROP_SOUNDS[prop.tuning.sound].surface === "bedding";
     var bestTSpeed = 0;
     var bestTvx = 0;
@@ -640,7 +642,7 @@ function updateAudioMotion() {
       world.contactPairsWith(col, function (otherCol) {
         if (!otherCol || otherCol.isSensor()) return;
         var otherMeta = physicsState.colliderMeta.get(otherCol.handle);
-        if (otherMeta && otherMeta.kind === "prop" && otherMeta.prop === prop) return;
+        if (otherMeta && otherMeta.kind === "prop" && sameThing(otherMeta.prop, prop)) return;
         world.contactPair(col, otherCol, function (manifold) {
           var numC = manifold.numContacts();
           var touching = false;
@@ -654,6 +656,7 @@ function updateAudioMotion() {
           contactActive = true;
           if (otherMeta && otherMeta.material === "bedding") onBedding = true;
           var n = manifold.normal();
+          if (Math.abs(n.y) > 0.5) liesOn = true;
           var rvx = baseRvx;
           var rvy = baseRvy;
           var rvz = baseRvz;
@@ -692,6 +695,7 @@ function updateAudioMotion() {
 
     am.contactActive = contactActive;
     am.onBedding = onBedding;
+    am.liesOn = liesOn;
     if (!contactActive) {
       am.slideSpeed = 0;
       am.rollSpeed = 0;

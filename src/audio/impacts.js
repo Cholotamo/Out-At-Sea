@@ -33,6 +33,10 @@ import glassTink03Url from "../assets/sounds/props/glass_tink_03.mp3";
 import windowTink01Url from "../assets/sounds/props/window_tink_01.mp3";
 import windowTink02Url from "../assets/sounds/props/window_tink_02.mp3";
 import windowTink03Url from "../assets/sounds/props/window_tink_03.mp3";
+import ropeCreak01Url from "../assets/sounds/props/rope_creak_01.mp3";
+import ropeCreak02Url from "../assets/sounds/props/rope_creak_02.mp3";
+import ropeCreak03Url from "../assets/sounds/props/rope_creak_03.mp3";
+import ropeCreak04Url from "../assets/sounds/props/rope_creak_04.mp3";
 import burnerCatchUrl from "../assets/sounds/galley/burner_catch.mp3";
 import lighterClick01Url from "../assets/sounds/props/lighter_click_01.mp3";
 import lighterClick02Url from "../assets/sounds/props/lighter_click_02.mp3";
@@ -103,6 +107,7 @@ import {
   IMPACT_WRENCH_TRIMS,
   LIGHTER_CLICK_GAIN,
   POWDER_GAIN,
+  ROPE_CREAK_GAIN,
   SLAM_COOLDOWN_MS,
   SLAM_DOOR_GAIN,
   SLAM_HATCH_GAIN,
@@ -185,6 +190,13 @@ var GROUPS = {
     trims: [1.0, 1.0, 1.0],
     gain: WINDOW_TINK_GAIN,
     counter: "window"
+  },
+  ropeCreak: {
+    keys: ["imp_rope_1", "imp_rope_2", "imp_rope_3", "imp_rope_4"],
+    urls: [ropeCreak01Url, ropeCreak02Url, ropeCreak03Url, ropeCreak04Url],
+    trims: [1.0, 1.0, 1.0, 1.0],
+    gain: ROPE_CREAK_GAIN,
+    counter: "ropeCreak"
   },
   thump: {
     keys: ["imp_thump_1", "imp_thump_2", "imp_thump_3"],

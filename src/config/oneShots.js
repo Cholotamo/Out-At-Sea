@@ -27,6 +27,7 @@ export var ONE_SHOTS = {
   // A rope drawn tight round something, and off it.
   knot: { clip: "thump", strength: 0.4, rate: 1.5 },
   unknot: { clip: "thump", strength: 0.25, rate: 1.8 },
+  ropeCreak: { clip: "ropeCreak" },
   glassRoll: { clip: "glass", mul: GLASS_ROLL_TICK_MUL },
   slosh: { clip: "slosh" },
   spill: { clip: "spill" },

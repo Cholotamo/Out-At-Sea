@@ -162,6 +162,7 @@ export var audioState = {
       burner: 0,
       glass: 0,
       window: 0,
+      ropeCreak: 0,
       doorSlam: 0,
       hatchSlam: 0,
       splashBig: 0,

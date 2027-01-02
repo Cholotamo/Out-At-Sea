@@ -95,7 +95,7 @@ A test steps the game's own loop, never parts of a frame: `tests/kit.js`.
 | Reading, writing | `book`, `writing`, `lines` |
 | Sitting, peeking | `sit`, `peek`, `stress` |
 | Boat, collisions, pushing | `boat`, `tunnel`, `push`, `cabin` |
-| Shadows, drawing, sound | `shadows`, `lantern`, `audio` |
+| Shadows, drawing, sound | `shadows`, `lantern`, `audio`, `ropesounds` |
 
 `test:figure` is parked with the NPC.
 

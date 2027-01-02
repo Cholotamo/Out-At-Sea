@@ -458,3 +458,12 @@ export function resetAudioTuning() {
   audioTuning.masterCutoffHz = AUDIO_MASTER_LOWPASS_HZ;
   audioTuning.cabinShutCutoffHz = CABIN_SHUT_CUTOFF_HZ;
 }
+
+/* ================= Ropes (`audio/ropeSounds.js`) =================
+   Creaking: the pull of what hangs from it, N, evened out over `smooth` s, has to climb by `climb`: an empty bucket pulls with 12, a full one
+   with some 80. At `heavy` it is as loud and as low as it gets, from `rate[0]` to `rate[1]`. A jerk counts up to `jerk` times the weight, so that an empty bucket never gets there. At
+   least `quiet` s from one to the next. Something else bears it, or no longer does, once it has touched that, or not, for `rests` s. */
+export var ROPE_CREAK = { climb: 15, heavy: 110, smooth: 0.2, jerk: 1.25, rests: 0.25, rate: [1.2, 0.92], quiet: [1.2, 2.6] };
+export var ROPE_CREAK_GAIN = 0.35;
+/** Rubbing, as cloth does but softer and higher. `coiling`: as if it slid so fast, m/s, while it runs into the hand or out. */
+export var ROPE_RUB = { gain: 0.6, rate: [1.1, 1.4], coiling: 1.3 };

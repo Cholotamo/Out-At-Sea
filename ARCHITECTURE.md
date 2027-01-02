@@ -135,7 +135,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Water sloshing, spills landing | `audio/splashes.js`, `physics/slosh.js` | sounds README |
 | Small sounds once (clicks, rattles, slosh) | `config/oneShots.js`, `playSound()` in `audio/impacts.js` | sounds README |
 | How each loose thing sounds | `config/propSounds.js` | sounds README |
-| Dragging, rolling, hinges, pouring, pen | `audio/continuous.js`, `audio/dragBed.js` | sounds README |
+| Dragging, rolling, hinges, pouring, pen; rope | `audio/continuous.js`, `dragBed.js`, `ropeSounds.js` | sounds README |
 | Footsteps, rustles, latches, pages | `audio/playerSounds.js` | sounds README |
 | Ambience, muffling, hull creaks | `audio/surroundings.js`, `audio/boatCreaks.js` | sounds README |
 | Gulls; events changing the ambient sounds | `audio/gulls.js`; `audio/ambienceCues.js`, `config/audio.js` (`GULL_*`, `AMBIENCE_*`) | ambience-design |

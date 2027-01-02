@@ -44,6 +44,7 @@ import {
   stopAllContinuousVoices,
   updateContinuous
 } from "./continuous.js";
+import { updateRopeCreaks } from "./ropeSounds.js";
 import { startPlayerSounds, updatePlayerSounds } from "./playerSounds.js";
 import { initAudioDebugPanel, updateAudioDebugPanel } from "./debugPanel.js";
 
@@ -92,6 +93,7 @@ export function updateAudio(dt) {
   updateGulls(dt);
   updateImpacts(dt);
   updateContinuous(dt);
+  updateRopeCreaks(dt);
   updateSplashes(dt);
   updateAudioDebugPanel();
 }
@@ -187,6 +189,7 @@ export function getAudioSnapshot() {
         burner: imp.counts.burner,
         glass: imp.counts.glass,
         window: imp.counts.window,
+        ropeCreak: imp.counts.ropeCreak,
         doorSlam: imp.counts.doorSlam,
         hatchSlam: imp.counts.hatchSlam,
         splashBig: imp.counts.splashBig,

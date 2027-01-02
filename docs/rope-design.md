@@ -1,7 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it; the coil (v0.65.0) and its throw (v0.66.0) are built;
-the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it; the coil (v0.65.0) and its throw (v0.66.0) are built, and its sounds (v0.67.0)** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -244,20 +243,24 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
 
 ## Sound
 
-- **Creak under load:** `rope_creak_01..04` in `src/assets/sounds/props/`, one at random, louder with the load, only when a heavy one comes on or swings.
-  An empty bucket does not creak. **As recorded it sounds like hauling a piano** (the user; it held a ferry): the bucket must sound a lot lighter, so
-  higher, shorter, thinner and quieter.
-- Rubbing: the fabric drag. Tying, untying, landing: impacts there are already, pitched.
+Built (v0.67.0), `npm run test:ropesounds`. Not yet heard by the user.
+
+- **It creaks under load,** when a heavy one comes on, is hauled or swings; an empty bucket never does. One rule for all of it: what hangs from the rope has to pull harder by 15 N than it did at its least
+  (`src/audio/ropeSounds.js`). The heavier, the lower and louder. Hanging still it is as good as silent; trembling against the hull a full bucket creaks now and then.
+- **As recorded it sounded like hauling a piano** (the user; it held a ferry): the bucket must sound a lot lighter. So only short pieces of it are left, half as high again, their lows taken out.
+- How far its joints stand open says nothing of the load: as much with an empty bucket as with a full one. Leaning against the hull does not count as set down, only lying on something does.
+- **It rubs while it is dragged,** over the deck or the rail: the fabric drag, softer and higher, with one voice for all of it. The same as it runs into the hand or out of it, coiled up or loosened.
+- Tying, untying, landing: the thumps there are already, pitched.
 
 ## Order of building
 
 Each step a version of its own, to try on the phone.
 
-1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
+1. **Loose rope: built,** `npm run test:rope`. 
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
 4. **The coil: built,** `npm run test:coil`. Thrown with one end kept: built (v0.66.0).
-5. **Sounds and stress cases.**
+5. **Sounds: built,** `npm run test:ropesounds`. **Stress cases** are next.
 
 ## Turned down
 

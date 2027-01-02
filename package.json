@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -53,6 +53,7 @@
     "test:tying": "node tests/tying.mjs",
     "test:bucket": "node tests/bucket.mjs",
     "test:tieables": "node tests/tieables.mjs",
+    "test:ropesounds": "node tests/ropeSounds.mjs",
     "test:coil": "node tests/coil.mjs",
     "test:taut": "node tests/taut.mjs",
     "test:ropes": "node tests/ropes.mjs",

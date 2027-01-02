@@ -51,7 +51,7 @@ export function buildCoil(rope, mat) {
   var skin = part(g, ringGeometry(R), mat, 0, 0, 0), side = { x: C.piece / 2, y: C.thick / 2, z: C.thick / 2 }, far = out - C.piece * 1.5;
   function bar(piece, half, x, z, share) { return { piece: piece, half: half, at: { x: x, y: 0, z: z }, massFrac: share }; }
   var prop = registerProp("coiled " + R.name, g, new THREE.Vector3(R.lies.x, DECK_WORLD_Y + C.thick / 2, R.lies.z), 0.6, R.mass, [mat], {
-    material: R.made, sound: R.sound, noDragSound: true,
+    material: R.made, sound: R.sound,
     use: { ready: function () { return canLoosen(rope); }, run: function (hold) { loosen(rope, hold); } },
     castOff: function (hold, v) { loosen(rope, hold, v); },
     comesBack: function (p) { return ropeComesBack(rope, p); }, startsClose: true, lostAfter: Infinity, staysInHand: true,

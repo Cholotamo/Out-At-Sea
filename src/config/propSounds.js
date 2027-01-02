@@ -10,6 +10,7 @@
  *   `below`, or also on any metal (`onMetal`). `ring`: metal hit with it rings along, from strength `from`. `open`: not dulled by a
  *   soft surface. Cloth has none: it thumps by its weight.
  * - `splash`: { clip, label, rate, mul } falling in the sea.
+ * - `rub`: a voice, of a rope: one for all of it, and its pieces have none of their own.
  * - `drag`, `roll`: voices (below), and `label`, how it is called in `?audioDebug=1` instead of by its name. Only what has a
  *   `rollRadius` rolls.
  *
@@ -23,7 +24,7 @@ import {
   DRAG_WOOD_GAIN, DRAG_WOOD_RATE_MAX, DRAG_WOOD_RATE_MIN, GLASS_ROLL_TICK_RAD, IMPACT_BOOK_KNOCK_MUL, IMPACT_BOOK_KNOCK_RATE,
   IMPACT_BOOK_MUL, IMPACT_BOOK_RATE, IMPACT_CHAIR_MUL, IMPACT_CHAIR_RATE, IMPACT_TIN_MUL, IMPACT_TIN_RATE, ROLL_GLASS_GAIN,
   ROLL_GLASS_RATE_MAX, ROLL_GLASS_RATE_MIN, ROLL_MAX_SPIN, ROLL_METAL_GAIN, ROLL_METAL_RATE_MAX, ROLL_METAL_RATE_MIN, ROLL_MIN_SPIN,
-  ROLL_TIN_MUL, ROLL_TIN_RATE_MUL, SPLASH_BUCKET_GAIN_MUL, SPLASH_BUCKET_RATE
+  ROLL_TIN_MUL, ROLL_TIN_RATE_MUL, ROPE_RUB, SPLASH_BUCKET_GAIN_MUL, SPLASH_BUCKET_RATE
 } from "./audio.js";
 
 function drag(clip, gain, rate, least, more) {
@@ -90,6 +91,6 @@ export var PROP_SOUNDS = {
     drag: drag("dragSmall", DRAG_SMALL_GAIN, SMALL, 0.18)
   },
   bedding: { surface: "bedding", splash: SMALL_SPLASH },
-  // Thumps by its weight, like cloth. Its own sounds are still to come (docs/rope-design.md).
-  rope: { surface: "bedding", splash: SMALL_SPLASH }
+  // Thumps by its weight, like cloth. It creaks, too: `audio/ropeSounds.js`.
+  rope: { surface: "bedding", splash: SMALL_SPLASH, rub: drag("dragFabric", DRAG_FABRIC_GAIN * ROPE_RUB.gain, ROPE_RUB.rate, 0.16) }
 };
