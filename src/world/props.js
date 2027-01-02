@@ -116,6 +116,7 @@ export function registerProp(name, group, spawn, spawnYaw, mass, cueMats, tuning
     bodyPushContact: false,
     dryMass: mass, afloatIn: null,
     overboardTimer: 0, sunkTimer: 0,
+    under: 0,   // how much of it is under water now, 0..1; `inWater` stays from its first touch for as long as it is overboard
     inWater: false,
     prevPos: spawn.clone(), currPos: spawn.clone(),
     prevQuat: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, spawnYaw, 0)),

@@ -22,7 +22,8 @@ import { inputState } from "../state/input.js";
 import { GROUPS_ROPE, GROUPS_ROPE_TIED, physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
 import { listen, tell } from "../state/events.js";
-import { boatLocalToWorldPoint, boatPointVelocityWorld } from "./boatPhysics.js";
+import { boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { placePoint, placeVelocity } from "./chain.js";
 
 /** Which end of its rope a segment is: 1 the first, its tip at its own +y, -1 the last, 0 neither. */
 function endOf(prop) {
@@ -43,7 +44,7 @@ function nearestPlace(hold) {
   var best = null;
   worldState.tyingPlaces.forEach(function (place) {
     if (place.tied) return;
-    var off = aimedOff(hold, boatLocalToWorldPoint(place.at));
+    var off = aimedOff(hold, placePoint(place));
     if (!best || off < best.off) best = { place: place, off: off };
   });
   return best;
@@ -53,7 +54,9 @@ listen("carry", function (ask) {
   var hold = ask.hold, prop = hold.prop, end = endOf(prop), A = KNOT.aim;
   if (!end || ask.done) return;
   var place = prop.tiedTo, off;
-  if (place) off = aimedOff(hold, boatLocalToWorldPoint(place.at));
+  // What is loose hangs from the hand, and is not where the hand should go; only a pull that is to undo it shows.
+  if (place && place.prop) { if (place.pulled) ask.place.addScaledVector(eyePos().sub(ask.place).normalize(), place.pulled); return; }
+  if (place) off = aimedOff(hold, placePoint(place));
   else {
     var near = nearestPlace(hold);
     if (!near) return;
@@ -63,18 +66,18 @@ listen("carry", function (ask) {
   }
   var amount = 1 - smooth((off - A.full) / (A.gone - A.full));
   if (amount <= 0) return;
-  var at = boatLocalToWorldPoint(place.at), from = eyePos().sub(at), level = Math.hypot(from.x, from.z);
-  from.y = Math.min(from.y, KNOT.rise * level);
+  var at = placePoint(place), from = eyePos().sub(at), level = Math.hypot(from.x, from.z);
+  if (!place.prop) from.y = Math.min(from.y, KNOT.rise * level);
   // The hand has the middle of the piece, so it stays that much short of the place; a pull draws it further off.
   var goal = at.clone().addScaledVector(from.normalize(), prop.tuning.ties.tip + place.pulled);
   ask.place.lerp(goal, amount);
   if (prop.tiedTo) return;
-  passBollards(prop.whole[prop.whole.indexOf(prop) + end], true);   // folded back beside it, the next one would keep it out
+  if (!place.prop) passBollards(prop.whole[prop.whole.indexOf(prop) + end], true);   // folded back beside it, the next one would keep it out
   prop.body.addForce(goal.sub(prop.body.translation()).multiplyScalar(KNOT.lift.stiff).clampLength(0, KNOT.lift.most).multiplyScalar(amount), true);
-  passBollards(prop, true);
+  if (!place.prop) passBollards(prop, true);
   var tip = tipOf(prop, end).applyQuaternion(quatOf(prop.body)), to = tip.clone().add(prop.body.translation()), gap = at.clone().sub(to);
   if (gap.length() < KNOT.ties && amount > KNOT.drawn) { tie(place, prop, end); return; }
-  var v = prop.body.linvel(), w = prop.body.angvel(), b = boatPointVelocityWorld(to), vel = new THREE.Vector3(w.x, w.y, w.z).cross(tip).add(v).sub(b);
+  var v = prop.body.linvel(), w = prop.body.angvel(), b = placeVelocity(place, to), vel = new THREE.Vector3(w.x, w.y, w.z).cross(tip).add(v).sub(b);
   // Pointing right away from it, it may turn round either way.
   var want = at.clone().sub(prop.body.translation()).normalize(), axis = tip.clone().normalize().cross(want), across = axis.length(), angle = Math.atan2(across, tip.dot(want) / prop.tuning.ties.tip);
   if (across < 0.01) axis.set(0, 1, 0).cross(want).normalize(); else axis.divideScalar(across);
@@ -83,15 +86,16 @@ listen("carry", function (ask) {
 });
 
 export function tie(place, prop, end) {
-  passBollards(prop, true);
+  if (!place.prop) passBollards(prop, true);
   place.tied = prop;
   place.end = end;
   place.pulled = 0;
   place.turn = inputState.twoTouch;   // the gesture going on does not undo it again
   prop.tiedTo = place;
-  place.joint = physicsState.world.createImpulseJoint(globalThis.RAPIER.JointData.spherical(place.at, tipOf(prop, end)), physicsState.boatBody, prop.body, true);
+  place.joint = physicsState.world.createImpulseJoint(globalThis.RAPIER.JointData.spherical(place.at, tipOf(prop, end)), place.prop ? place.prop.body : physicsState.boatBody, prop.body, true);
+  if (place.prop) place.joint.setContactsEnabled(false);   // it lies across the rim, and would shake
   place.mesh.visible = true;
-  tell("sound", { name: "knot", at: place.at });
+  tell("sound", { name: "knot", at: boatWorldToLocalPoint(placePoint(place)) });
 }
 export function untie(place) {
   var prop = place.tied, hold = prop && holdForProp(prop);
@@ -102,7 +106,7 @@ export function untie(place) {
   place.mesh.visible = false;
   if (hold) hold.wasAway = false;
 }
-listen("respawn", function (gone) { if (gone.prop.tiedTo) untie(gone.prop.tiedTo); });
+listen("respawn", function (gone) { worldState.tyingPlaces.forEach(function (place) { if (place.tied && (place.tied === gone.prop || place.prop === gone.prop)) untie(place); }); });
 
 /* ----- Untying ----- */
 
@@ -120,7 +124,7 @@ listen("sent", function (ask) {
   place.pulledAt = ask.now;
   if (place.pulled < KNOT.undo) return;
   untie(place);
-  tell("sound", { name: "unknot", at: place.at });
+  tell("sound", { name: "unknot", at: boatWorldToLocalPoint(placePoint(place)) });
 });
 
 /* ----- Each step ----- */
@@ -132,16 +136,24 @@ function passBollards(prop, yes) {
   prop.tuning.groups = groups;
   prop.colliders.forEach(function (c) { c.setCollisionGroups(groups); });
 }
+/** What hangs from a rope goes up no faster than a hand can pull it: a jerk would throw it up past its own rope, and it came down on its side. */
+function hangs(place) {
+  var prop = place.tied && place.prop;
+  if (!prop || prop.under || holdForProp(prop) || !place.tied.whole.some(function (part) { var h = holdForProp(part); return h && h.led; })) return;
+  var v = prop.body.linvel(), most = boatPointVelocityWorld(new THREE.Vector3().copy(prop.body.translation())).y + KNOT.rises;
+  if (v.y > most) prop.body.setLinvel({ x: v.x, y: most, z: v.z }, true);
+}
 /** Once per substep, after the hands. A pull that stopped is forgotten; an end that has come away meets the bollards again. */
 export function stepKnots() {
   worldState.tyingPlaces.forEach(function (place) {
     if (place.pulled && (!holdForProp(place.tied) || performance.now() > place.pulledAt + KNOT.forget * 1000)) place.pulled = Math.max(0, place.pulled - PHYS_DT * 0.5);
   });
+  worldState.tyingPlaces.forEach(hangs);
   worldState.ropes.forEach(function (rope) {
     rope.segments.forEach(function (prop) {
       if (prop.tuning.groups !== GROUPS_ROPE_TIED || prop.tiedTo) return;
       var at = prop.body.translation();
-      if (worldState.tyingPlaces.every(function (place) { return boatLocalToWorldPoint(place.at).distanceTo(at) > KNOT.clear; })) passBollards(prop, false);
+      if (worldState.tyingPlaces.every(function (place) { return place.prop || placePoint(place).distanceTo(at) > KNOT.clear; })) passBollards(prop, false);
     });
   });
 }

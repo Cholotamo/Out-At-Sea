@@ -5,6 +5,7 @@
  * made of (`config/floating.js`), and for a vessel from how much air is left in it. The water is the sea, or what stands in a wider vessel.
  */
 
+import { isSecuredAboard } from "./chain.js";
 import { THREE } from "../lib/three.js";
 import { deckHalfWidthWorld } from "../world/hullShape.js";
 import { heldAsWhole, holdForProp, pocketHas } from "../interaction/holds.js";
@@ -167,6 +168,7 @@ export function floatProp(prop) {
     if (inside && share && !was) tell("swung", { vessel: inside.vessel, hard: Math.min(DIP.heard, hard * DIP.plop) });
     if (share) dowse(prop, water);
   }
+  prop.under = share;
   if (!sea) { leaveSea(prop); return; }
   if (!prop.inWater) {
     if (!share && !inside) return;
@@ -176,7 +178,7 @@ export function floatProp(prop) {
   }
   prop.sunkTimer = share > 0.999 && !inside ? prop.sunkTimer + PHYS_DT : 0;
   // Something in several parts does not vanish from a hand that has hold of another one.
-  if (heldAsWhole(prop)) prop.overboardTimer = 0;
+  if (heldAsWhole(prop) || isSecuredAboard(prop)) prop.overboardTimer = 0;
   else prop.overboardTimer += PHYS_DT;
 }
 /** What goes out under water does (`douse` in its tuning). */
@@ -188,11 +190,12 @@ function dowse(prop, water) {
 /** Out of the water, or never in it. */
 export function leaveSea(prop) {
   prop.inWater = false;
+  prop.under = 0;
   prop.overboardTimer = prop.sunkTimer = 0;
 }
 /** Is it time for it to come back aboard? */
 export function lostAtSea(prop) {
-  if (!prop.inWater) return false;
+  if (!prop.inWater || isSecuredAboard(prop)) return false;
   if (prop.overboardTimer >= (prop.tuning.lostAfter || LOST.afloat)) return true;
-  return (prop.whole || [prop]).every(function (part) { return part.sunkTimer >= LOST.sunk; });
+  return (prop.whole || [prop]).every(function (part) { return Math.min(part.sunkTimer, part.overboardTimer) >= LOST.sunk; });
 }

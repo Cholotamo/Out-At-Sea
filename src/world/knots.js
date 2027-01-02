@@ -1,6 +1,6 @@
 /**
  * @module world/knots
- * The tying places of `config/knots.js`, as `worldState.tyingPlaces`: the iron rings inside the rail, and for each place its knot, a thing of its own that is
+ * The tying places of `config/knots.js`, as `worldState.tyingPlaces`: the iron rings inside the rail (that on the bucket is its handle, `world/props.js`), and for each place its knot, a thing of its own that is
  * only seen while something is tied there (`physics/knots.js`). The bollards are built with the rest of the deck gear.
  */
 
@@ -18,12 +18,16 @@ export function buildTyingPlaces() {
   TYING_PLACES.forEach(function (spec) {
     var at = new THREE.Vector3(spec.at.x, spec.at.y, spec.at.z);
     if (spec.look === "ring") buildRing(spec, at);
-    var knot = part(sceneState.boatWorldParts, spec.look === "ring" ? sleeve : posts, rope, at.x, at.y, at.z);
+    var prop = spec.on ? worldState.props.find(function (p) { return p.name === spec.on; }) : null;
+    var knot = part(prop ? prop.group : sceneState.boatWorldParts, spec.look === "posts" ? posts : sleeve, rope, at.x, at.y, at.z);
+    if (spec.look === "bar") knot.rotation.y = Math.PI / 2;
+    // On something loose, a tap on it takes that; only while it is there to be seen.
+    if (prop) { knot.userData.prop = prop; knot.raycast = function (ray, hits) { if (this.visible) THREE.Mesh.prototype.raycast.call(this, ray, hits); }; }
     knot.name = "knot";
     knot.visible = false;
     knot.userData.intangible = true;   // a hand finds it by what is tied there (`pickProp()`)
     knot.layers.set(LAYER_NO_SHADOW);
-    worldState.tyingPlaces.push({ spec: spec, at: at, mesh: knot, tied: null, end: 0, joint: null, pulled: 0, turn: null });
+    worldState.tyingPlaces.push({ spec: spec, at: at, prop: prop, mesh: knot, tied: null, end: 0, joint: null, pulled: 0, turn: null });
   });
 }
 

@@ -260,7 +260,8 @@ function setupPhysics() {
       var ax = sign * (a.w - 0.09) * BOAT_SCALE, az = a.z * BOAT_SCALE;
       var bx = sign * (b.w - 0.09) * BOAT_SCALE, bz = b.z * BOAT_SCALE;
       var top = ((a.deck + b.deck) / 2 + 0.69) * BOAT_SCALE;
-      var bottom = (DECK_Y - 0.05) * BOAT_SCALE;
+      // On down the side of the hull to the water: or what is hauled up swings in under the deck's edge and catches on it.
+      var bottom = Math.max(0, (a.keel + b.keel) / 2 * BOAT_SCALE);
       addStaticCuboid(0.085 * BOAT_SCALE, (top - bottom) / 2,
         Math.hypot(bx - ax, bz - az) / 2 + 0.08,
         (ax + bx) / 2, (top + bottom) / 2, (az + bz) / 2,

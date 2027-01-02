@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat is built (v0.63.0) and still to be tried; tying the bucket, drawing
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built; drawing
 water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
@@ -57,7 +57,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Tying and untying
 
-Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`; `src/physics/knots.js`, settings in `src/config/knots.js`. The bucket is next.
+Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`, **and the bucket (v0.64.0),** `npm run test:bucket`, not yet tried by the user; `src/physics/knots.js`, settings in `src/config/knots.js`.
 
 - **It must feel intentional** (the user): an end ties only while the hand has that end segment and is aimed at the place, from about 35 cm beside it. Not from the hip, not an end the free hand
   took by itself, not one just picked up beside a bollard or just untied: that hand has to be aimed elsewhere first.
@@ -69,8 +69,8 @@ Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.
   slips from the hand. A third of a full pull, 20 cm, and no waiting: 10 cm, as agreed at first, are 18 px of a spread, which fingers do by shifting. Less is forgotten.
 - **Hauling and paying out never take a tied end by themselves,** as the next pull would undo it.
 - **A knot never gives way by itself.** Untying by an event may come later.
-- **A tap on the knot** takes the rope end there; on the bucket it is to take the bucket.
-- **Tying places:** the four bollards, an iron ring inside the rail amidships on each side, and next the bucket's handle, in the middle, where the hand may hold it too. Each is data.
+- **A tap on the knot** takes the rope end there; on the bucket it takes the bucket.
+- **Tying places:** the four bollards, an iron ring inside the rail amidships on each side, and the bucket's handle, in the middle, where the hand may hold it too. Each is data.
 - **The rings are 57 cm below the top of the rail,** not right under the cap as agreed: the end segment is 60 cm and stiff, and tied higher it would stand up over the rail. So it bends right at
   the edge. Grey, as black could not be seen on the bulwark.
 - **A tied end passes through the bollard's posts,** and through nothing else.
@@ -89,6 +89,20 @@ Asked for by the user (2027-01-02), who saw a tied rope stretch and slip from th
 - **How it knows:** by the length of rope to the knot, straight or over the top of the rail, before the hand goes there, and not by how hard it pulls, which shows only once it is stretched. Round
   anything else, as the corner of the cabin, it is known only by the pull, and the hand gives way a little.
 
+### The bucket on the rope
+
+Built in v0.64.0, `npm run test:bucket`. What was found while building, and what came of it:
+
+- **Anything loose can have a tying place:** a row of `TYING_PLACES` with `on`. Only the bucket has one. What is loose comes along with the rope, so its knot is no end of the rope to a push or pull.
+- **With a rope on it the hand takes the bucket by its handle,** wherever it is tapped, as it does when there is water in it: by its side the rope turned it over.
+- **Hauled up it stops under the rail,** its handle some 55 cm below the top when standing upright. Further, its handle came up against the cap and it was turned on its side and emptied. Stopped like the end of a tied rope.
+- **It goes up no faster than 1.6 m/s.** A quick pull jerked it up past its own rope at 4.6, and it came down on its side: of 8 litres 0 to 2 came up, standing upright, and now 4.5.
+- **The side of the boat is solid down to the water** (v0.64.0). Before, there was nothing below the edge of the deck: what hung there swung in under it, caught on it on the way up and was flung off. Now 7 of 8 litres
+  come up when leaning out. The rope and all else overboard meet the side too.
+- **Some water is always lost:** most in the first pull out of the sea standing upright, and if it is dragged low over the rail instead of looking up with it.
+- **The full bucket does not clear the deck** in a hand that has the rope and looks level: it sags by its weight, and is dragged. Looking up lifts it.
+- **Turned down after trying:** letting the tied piece pass through the rail as the one in the hand does, and steadying the bucket by its water as in a hand. Neither kept more water in it.
+
 ## How it is put together
 
 Asked for by the user (2027-01-02, v0.62.3): the rope is to know nothing of hands, pocket and body, nothing is to stand in both hauling and paying out, and another rope is
@@ -101,7 +115,6 @@ to be data.
 - **The hand leads and the rope follows** in `src/physics/handLead.js`, for whatever brings a rope along.
 - **The rest of the game does not know of any of it.** A hand sent to another depth tells `sent`, and one about to act on what it holds tells `carry` (`src/state/events.js`). The figure looks at fields
   that any hold has: `atHip`, `reachTime`, `exact`.
-- **Still to do before some of it can be built:** something loose tied to a rope, as a bucket, is not data yet: tying places are on the boat only.
 
 ### To fix with the second rope: one way for all ropes
 
@@ -197,7 +210,7 @@ change for it, nor was throwing. It uses hauling's push and its way ahead as the
 - The rope and what is tied to it are one chain. Nothing on it is lost while any of it is held, tied to the boat or lying aboard. All of it in the
   sea, it comes back as anything does: each to its own place, untied, the rope coiled.
 - **Keep this loose: coming back by itself is to be taken out of the game later** (the user, 2026-12-31). The rope only answers whether something is
-  secured aboard; `lostAtSea()` in `src/physics/floating.js` asks it, and the rope hears `respawn` like anyone else. No timers and no way back of its own, and it must
+  secured aboard (`src/physics/chain.js`, built in v0.64.0); `lostAtSea()` in `src/physics/floating.js` asks it, and the rope hears `respawn` like anyone else. No timers and no way back of its own, and it must
   work as well for things that stay in the sea for good.
 
 ## Sound
@@ -213,8 +226,8 @@ Each step a version of its own, to try on the phone.
 
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
-3. **Tying to the boat: built,** `npm run test:tying`. **The bucket** is next, empty and full, on and over the rail; tied and afloat, it is not to come back as lost (Overboard).
-4. **Drawing water:** tipping, filling, over the rail, Overboard.
+3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
+4. **Drawing water** is next: tipping it with a jerk, filling.
 5. **The coil.** From then on the rope starts coiled.
 6. **Sounds and stress cases.**
 

@@ -103,6 +103,7 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Vessels: water in kettle, mug and bucket, spilling, puddles | `config/vessels.js`, `physics/vessels.js`, `physics/hollow.js` (its geometry), `physics/liquids.js`, `physics/streams.js` (all that falls), `render/streams.js`, `render/vesselWater.js`, `world/puddles.js` | galley-design |
 | Hauling and paying out, hand over hand | `config/handOverHand.js`, `interaction/handOverHand.js`, where they differ `interaction/haul.js`, `interaction/payout.js`; `interaction/ropeInHands.js` | rope-design |
 | Hand that leads what it holds to the hip | `physics/handLead.js` | rope-design |
+| What is tied to what, and so not lost overboard | `physics/chain.js` | rope-design |
 | Where a tied rope is taut | `physics/tether.js`, `interaction/ropeInHands.js` | rope-design |
 | Knots, and the bollards and rings a rope end ties to | `config/knots.js`, `world/knots.js`, `physics/knots.js` | rope-design |
 | Ropes, each a row of data: segments, joints, hands on it, its skin | `config/rope.js`, `world/rope.js`, `physics/rope.js`, `render/ropeSkin.js` | rope-design |

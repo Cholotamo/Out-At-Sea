@@ -86,7 +86,7 @@ function placeAt(hold, depth, inward) {
 /** Round something other than the rail, and pulling there: only so is it known to be taut. Not if the other hand has it nearer the knot, as then it is that one that pulls. */
 function pullsRound(hold, k, place) {
   var other = otherOn(hold), nearer = other && piecesFrom(hold, other) * k.end > 0;
-  return !nearer && pulledOpen(hold, k) > TETHER.open && !straightTo(wayTo(k.at, place).from, place);
+  return !k.load && !nearer && pulledOpen(hold, k) > TETHER.open && !straightTo(wayTo(k, place).from, place);
 }
 /**
  * How far to `to` a push or pull can send that hand before the rope is taut between it and a knot: that is the end of the rope, wherever the arm is by then. Nearer to the knot it
@@ -96,11 +96,11 @@ export function goesTo(hold, to) {
   var knots = tethers(hold), from = hold.depthTarget, sign = Math.sign(to - from), inward = sign < 0;
   if (!knots.length || !sign) return to;
   var place = placeAt(hold, from, inward), end = clampDepth(to, hold.prop);
-  knots.forEach(function (k) { k.was = wayTo(k.at, place).long; k.round = pullsRound(hold, k, place); });
+  knots.forEach(function (k) { k.was = wayTo(k, place).long; k.round = pullsRound(hold, k, place); });
   for (var d = from; d !== end; ) {
     var next = Math.abs(end - d) <= TETHER.step ? end : d + sign * TETHER.step;
     place = placeAt(hold, next, inward);
-    if (knots.some(function (k) { var far = wayTo(k.at, place).long, stop = far > k.was && (k.round || far > k.long); k.was = far; return stop; })) return d;
+    if (knots.some(function (k) { var far = wayTo(k, place).long, stop = far > k.was && (k.round || far > k.long); k.was = far; return stop; })) return d;
     d = next;
   }
   return to;
@@ -112,7 +112,7 @@ export function hasRoom(hold, depth, sign) {
   var at = Object.create(hold);
   at.depth = at.depthTarget = depth;
   var place = placeAt(at, depth, sign < 0);
-  if (knots.some(function (k) { return wayTo(k.at, place).long > k.long; })) return false;
+  if (knots.some(function (k) { return wayTo(k, place).long > k.long; })) return false;
   return Math.abs(clampDepth(goesTo(at, depth + sign), hold.prop) - depth) > TETHER.worth;
 }
 /** Where the rope goes round something it is only known to be taut as it pulls: then the hand goes back until it no longer does. Once per frame. */
