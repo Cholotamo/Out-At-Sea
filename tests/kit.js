@@ -146,6 +146,8 @@ export function installGame({ mode, calm }) {
   const drop = () => t.holdList().slice().forEach((h) => t.releaseGrab(false, h));
   const holds = (p) => t.holdsForProp(p).length;
 
+  // The rope starts coiled up. Most tests are of the loose one, and lay it out as it once did; that of the coil does not (`window.keepCoils`).
+  if (t.ropes && !window.keepCoils) t.ropes.forEach((r) => { if (r.coil) { r.spec.startsCoiled = false; t.respawnProp(r.segments[0]); } });
   window.game = { drawing: false, t, P, V, FLOOR: 1.33, DECK: 1.68, clock, prop, fixture, step, key, press, place, stand, lookAt, take, hand, pickAt, drop, holds };
   // Half a frame ahead, or rounding would now and then give a frame no physics step and the next one two.
   clock.t += 1000 / 120;

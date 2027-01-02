@@ -173,6 +173,8 @@ export function installKit() {
   const report = () => { const o = { lost: w.lost, eye: w.eye, eyeAt: w.eyeAt, leap: w.leap, leapAt: w.leapAt, arm: w.arm, armAt: w.armAt, elbow: w.elbow, elbowAt: w.elbowAt, bad: w.bad }; w = null; return o; };
 
   document.body.classList.add('touch');
+  // The loose rope, as in `kit.js`, for the pages that are not opened by it.
+  if (t.ropes && !window.keepCoils) t.ropes.forEach((r) => { if (r.spec.startsCoiled) { r.spec.startsCoiled = false; t.respawnProp(r.segments[0]); } });
   t.setSeaCalm(true); t.startPlay(true); run(500);
   window.kit = { t, P, V, S, arm, inChest, W, H, FLOOR, DECK, HALF, clock, prop, fixture, wrap, rel, watch, letGo, phase, run, on, down, move, up, cancelAll, tap, pairTap,
     hand, pinch, look, stick, spot, use, doubleTap, place, stand, give, drop, takeChair, seat, held, pocket, at, eyes, toEye, face, slide, report };

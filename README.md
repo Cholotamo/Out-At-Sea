@@ -15,6 +15,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Double-tap a held item: release that hand
 - Tap the chair while holding it: sit down on it, at the table if it stands close to it and faces it. Move the stick to stand up
 - Tap the lit lantern while holding it: put it out
+- Tap the rope while holding it: coil it up; tap the coil while holding it: make it loose. Not while an end is tied
 - Turn the stove's red wheel: grab its rim and go round with two fingers, anticlockwise to open. Then hold the lighter to the ring; closing the wheel puts the fire out
 - Spread / pinch: pull in / push out
 - Rope pulled right in: a free hand takes it further on. Spread again: that hand pulls and the first reaches ahead. Pinch: it goes out again, and with the arm straight a free hand takes the next piece; pinch again and that hand pushes. Turn round, or take hold on the other side, to haul the other way
@@ -37,14 +38,14 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Mouse: look
 - Hold click: grab, release to let go (click a thing taken from a pocket to let go of it).
   Rope scrolled right in: a free hand takes it further on; stop scrolling for a moment, then scroll again and that hand pulls. Scroll the other way to let it out, hand over hand in the same way
-  Rope stays in the hand: click it once to take it, again to let go, so that the other hand can take it further along
+  Rope, coiled or not, stays in the hand: click it once to take it, again to let go, so that the other hand can take it further along
   Rope end in the hand: look at a bollard, a ring or the bucket's handle to tie it; scroll it in to untie it
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
 - The notebook scrolled right in opens, and stays in the hand without the button: drag from beside it to turn pages, scroll up to shut it, down once more to pocket it. Keys do nothing meanwhile, unless the pen is in the other hand: scribble in the pad with the mouse, move the pen with the arrow keys or Space, and press Tab to draw on the page itself and back
 - Q / E: switch or select hand
 - T: change grab mode (window-wipe / table-wipe / rotate)
-- F: use the held item: sit down on the chair (walk to stand up), put the lantern out
+- F: use the held item: sit down on the chair (walk to stand up), put the lantern out, coil the rope up or loosen it
 - R + mouse: move the held item in its grab mode
 - M: mute / unmute audio
 

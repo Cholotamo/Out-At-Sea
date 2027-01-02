@@ -2,7 +2,7 @@
  * @module world/rope
  * Builds the ropes of `config/rope.js` (docs/rope-design.md): `worldState.ropes`. Each segment is an ordinary free prop, so that either hand can take any of them;
  * `prop.whole` lists them all. `physics/rope.js` joints them together. What is seen is one flat-sided
- * skin over all of them, bent where they meet; the segments themselves only have an unseen shape for a tap to find.
+ * skin over all of them, bent where they meet; the segments themselves only have an unseen shape for a tap to find. Coiled up it is another prop, `world/coil.js`.
  */
 
 import { THREE } from "../lib/three.js";
@@ -13,6 +13,8 @@ import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
 import { skinOf, skinRows } from "../render/ropeSkin.js";
+import { canCoil, coilUp, ropeComesBack } from "../physics/coil.js";
+import { buildCoil } from "./coil.js";
 import { registerProp } from "./props.js";
 
 var UP = new THREE.Vector3(0, 1, 0);
@@ -30,9 +32,10 @@ function laidOut(ROPE, step) {
 
 export function buildRopes() { ROPES.forEach(buildRope); }
 function buildRope(R) {
+  var rope = { spec: R, segments: [], half: R.length / R.segments / 2, hinges: [], skin: null, coil: null, coiled: false, roll: null };
   var n = R.segments, step = R.length / n, half = step / 2;
   var mat = psxMaterial({ map: sceneState.textures[R.map] }), unseen = new THREE.MeshBasicMaterial({ visible: false });
-  var points = laidOut(R, step), segments = [], tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step, 6);
+  var points = laidOut(R, step), segments = rope.segments, tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step, 6);
   for (var i = 0; i < n; i++) {
     var g = new THREE.Group(), mesh = new THREE.Mesh(tap, unseen);
     mesh.layers.set(LAYER_NO_SHADOW);
@@ -47,6 +50,7 @@ function buildRope(R) {
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },
       colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
       colliderFriction: R.friction, colliderRestitution: 0,
+      use: R.coil && { ready: function () { return canCoil(rope); }, run: function (hold) { coilUp(rope, hold); } }, comesBack: function (prop) { return ropeComesBack(rope, prop); },
       startsClose: true, lostAfter: Infinity     // lost only once all of it has sunk
     });
     prop.restLinDamp = R.damp;
@@ -54,7 +58,9 @@ function buildRope(R) {
     prop.whole = segments;
     segments.push(prop);
   }
-  worldState.ropes.push({ spec: R, segments: segments, half: half, hinges: [], skin: skinOf(R, buildSkin(R, mat, step)) });
+  rope.skin = skinOf(R, buildSkin(R, mat, step));
+  if (R.coil) rope.coil = buildCoil(rope, mat);
+  worldState.ropes.push(rope);
 }
 
 /** Six flat sides, a ring either side of where two segments meet and a lid at either end. Every facet has corners of its own, so that it stays flat. */

@@ -450,7 +450,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.64.3</div>
+      <div class="version" id="version">v0.65.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -14011,6 +14011,18 @@ three/build/three.module.js:
     });
     leadWith(prop, best);
   }
+  function leadWithEnd(prop, point2) {
+    var ends = [prop.pieces[0], prop.pieces[prop.pieces.length - 1]];
+    function far(piece) {
+      return new THREE.Vector3().copy(piece.body.translation()).distanceTo(point2);
+    }
+    leadWith(prop, far(ends[0]) <= far(ends[1]) ? ends[0] : ends[1]);
+  }
+  function leadingPiece(prop) {
+    return prop.pieces.find(function(piece) {
+      return piece.body === prop.body;
+    });
+  }
   function leadWithMiddle(prop) {
     if (prop.pieces) leadWith(prop, middlePiece(prop));
   }
@@ -14223,8 +14235,19 @@ three/build/three.module.js:
   }
   function usableAt(ndcX, ndcY) {
     var found = (handState.hands[-1] || handState.hands[1]) && pickAtTap(ndcX, ndcY);
-    var hold = found ? holdForProp(found.pick.prop) : null;
+    var hold = found ? holdForProp(found.pick.prop) || alongIt(found.pick.prop) : null;
     return canUse(hold) ? hold : null;
+  }
+  function alongIt(prop) {
+    if (!prop.tuning.oneSkin) return null;
+    function away(hold) {
+      return Math.abs(prop.whole.indexOf(hold.prop) - prop.whole.indexOf(prop));
+    }
+    return holdList().filter(function(h) {
+      return sameThing(h.prop, prop);
+    }).sort(function(a, b) {
+      return away(a) - away(b);
+    })[0] || null;
   }
   function grabPoint(item, local) {
     var t = item.body.translation();
@@ -15421,6 +15444,7 @@ three/build/three.module.js:
     var side2 = freeHandSide(preferredSide);
     if (side2 === null) return null;
     leadWithNearest(prop, pick.point);
+    if (prop.tuning.heldByEnd) leadWithEnd(prop, pick.point);
     var body = prop.body;
     partsOf(prop).forEach(function(part2) {
       part2.body.wakeUp();
@@ -15445,7 +15469,7 @@ three/build/three.module.js:
     var quat = quatOf(body);
     var invQ = quat.clone().invert();
     var local = pick.point.clone().sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-    var by = prop.tuning.grabAt || prop.carryAt || tiedAt(prop);
+    var by = prop.tuning.heldByEnd ? prop.tuning.heldByEnd(prop) : prop.tuning.grabAt || prop.carryAt || tiedAt(prop);
     if (by) {
       local.copy(by);
     } else if (prop.tuning.rim) {
@@ -16687,7 +16711,7 @@ three/build/three.module.js:
   }
   function endLeads() {
     [-1, 1].forEach(function(side2) {
-      if (fists[side2].hold && handState.hands[side2] !== fists[side2].hold) loosen(fists[side2]);
+      if (fists[side2].hold && handState.hands[side2] !== fists[side2].hold) loosen$1(fists[side2]);
     });
   }
   function leadOn(hold, to, dt) {
@@ -16700,14 +16724,14 @@ three/build/three.module.js:
   }
   function stopLeading(hold) {
     var fist = fists[hold.handSide];
-    if (fist.hold === hold) loosen(fist);
+    if (fist.hold === hold) loosen$1(fist);
     hold.leads = hold.pulled = false;
   }
   var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
   function tighten(fist, hold, at2) {
     var RAPIER = globalThis.RAPIER, world = physicsState.world, body = hold.prop.body;
     if (!fist.body) fist.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    if (fist.hold) loosen(fist);
+    if (fist.hold) loosen$1(fist);
     fist.hold = hold;
     fist.body.setTranslation(at2, true);
     fist.joint = world.createImpulseJoint(RAPIER.JointData.spherical({ x: 0, y: 0, z: 0 }, hold.local), fist.body, body, true);
@@ -16719,7 +16743,7 @@ three/build/three.module.js:
       c.setCollisionGroups(yes ? GROUPS_ROPE_HAULED : fist.hold.prop.tuning.groups);
     });
   }
-  function loosen(fist) {
+  function loosen$1(fist) {
     physicsState.world.removeImpulseJoint(fist.joint, true);
     pass(fist, false);
     fist.hold.led = null;
@@ -16746,7 +16770,7 @@ three/build/three.module.js:
     var fist = fists[hold.handSide], want = hipShare(hold), f2 = hold.led, H2 = LEAD, up = new THREE.Vector3(0, 1, 0);
     if (!f2 && !hold.leads && !(hold.pulled && want > 0.01)) return false;
     if (f2 && !hold.leads && want < 0.01 && f2.in < 0.02 && (hold.outboard || !player.peek.by)) {
-      loosen(fist);
+      loosen$1(fist);
       hold.pulled = false;
       return false;
     }
@@ -16887,65 +16911,6 @@ three/build/three.module.js:
   function stepTying() {
     worldState.tyingPlaces.forEach(function(place2) {
       if (place2.pulled && (!holdForProp(place2.tied) || performance.now() > place2.pulledAt + KNOT.forget * 1e3)) place2.pulled = Math.max(0, place2.pulled - PHYS_DT * 0.5);
-    });
-  }
-  var MIDDLE = { x: 0, y: 0, z: 0 };
-  var fold = new THREE.Vector3(), axes = [], after$1 = [], share$1 = [];
-  function initRopes() {
-    worldState.ropes.forEach(initRope);
-  }
-  function initRope(rope) {
-    var RAPIER = globalThis.RAPIER, ROPE2 = rope.spec, half = rope.half;
-    while (axes.length < rope.segments.length) {
-      axes.push(new THREE.Vector3());
-      after$1.push(new THREE.Vector3());
-    }
-    rope.segments.forEach(function(seg, i) {
-      seg.body.setAdditionalSolverIterations(ROPE2.rounds);
-      seg.body.setSoftCcdPrediction(ROPE2.ahead);
-      seg.colliders[0].setMassProperties(seg.mass, MIDDLE, { x: ROPE2.turn, y: ROPE2.turn, z: ROPE2.turn }, { x: 0, y: 0, z: 0, w: 1 });
-      if (!i) return;
-      var joint = RAPIER.JointData.spherical({ x: 0, y: -half, z: 0 }, { x: 0, y: half, z: 0 });
-      rope.hinges.push(physicsState.world.createImpulseJoint(joint, rope.segments[i - 1].body, seg.body, true));
-    });
-  }
-  function unfold(segs, B) {
-    for (var i = 0; i < segs.length; i++) {
-      axes[i].set(0, 1, 0).applyQuaternion(segs[i].currQuat);
-      if (!i || segs[i].body.isSleeping()) continue;
-      var cos = axes[i - 1].dot(axes[i]);
-      if (cos > Math.cos(B.from)) continue;
-      fold.crossVectors(axes[i - 1], axes[i]);
-      var a = segs[i - 1].body, b = segs[i].body, size = fold.length();
-      if (size < 1e-3) fold.set(1, 0, 0).cross(axes[i]).normalize();
-      else fold.divideScalar(size);
-      var va = a.angvel(), vb = b.angvel(), opening = (vb.x - va.x) * fold.x + (vb.y - va.y) * fold.y + (vb.z - va.z) * fold.z;
-      fold.multiplyScalar((B.stiff * (Math.acos(Math.max(-1, cos)) - B.from) + B.damp * opening) * PHYS_DT);
-      a.applyTorqueImpulse(fold, false);
-      b.applyTorqueImpulse(fold.negate(), false);
-    }
-  }
-  function rub(segs, ROPE2) {
-    var n = segs.length, k = ROPE2.rub.by, most = ROPE2.rub.most * PHYS_DT;
-    if (segs[0].body.isSleeping()) return;
-    for (var i = 0; i < n; i++) {
-      var w = segs[i].body.angvel(), into = 1 + (i ? k : 0) + (i < n - 1 ? k : 0) - (i ? k * share$1[i - 1] : 0);
-      share$1[i] = k / into;
-      after$1[i].set(w.x, w.y, w.z);
-      if (i) after$1[i].addScaledVector(after$1[i - 1], k);
-      after$1[i].divideScalar(into);
-    }
-    for (i = n - 2; i >= 0; i--) after$1[i].addScaledVector(after$1[i + 1], share$1[i]);
-    for (i = 1; i < n; i++) {
-      fold.subVectors(after$1[i], after$1[i - 1]).multiplyScalar(k * ROPE2.turn).clampLength(0, most);
-      segs[i - 1].body.applyTorqueImpulse(fold, false);
-      segs[i].body.applyTorqueImpulse(fold.negate(), false);
-    }
-  }
-  function stepRopes() {
-    worldState.ropes.forEach(function(rope) {
-      unfold(rope.segments, rope.spec.bend);
-      rub(rope.segments, rope.spec);
     });
   }
   function upOf(v) {
@@ -17169,6 +17134,182 @@ three/build/three.module.js:
     if (prop.overboardTimer >= (prop.tuning.lostAfter || LOST.afloat)) return true;
     return (prop.whole || [prop]).every(function(part2) {
       return Math.min(part2.sunkTimer, part2.overboardTimer) >= LOST.sunk;
+    });
+  }
+  function propsOf(rope, coiled) {
+    return coiled ? [rope.coil] : rope.segments;
+  }
+  function putInPlay(rope, coiled) {
+    var props = worldState.props;
+    rope.coiled = coiled;
+    rope.roll = null;
+    propsOf(rope, !coiled).forEach(function(prop) {
+      if (props.indexOf(prop) >= 0) props.splice(props.indexOf(prop), 1);
+      boatState.propPrevDeckVy.delete(prop);
+      partsOf(prop).forEach(function(part2) {
+        part2.body.setEnabled(false);
+      });
+      prop.group.visible = false;
+    });
+    propsOf(rope, coiled).forEach(function(prop) {
+      if (props.indexOf(prop) < 0) props.push(prop);
+      partsOf(prop).forEach(function(part2) {
+        part2.body.setEnabled(true);
+        part2.body.enableCcd(false);
+        part2.ccdEnabled = false;
+      });
+      prop.group.visible = true;
+      prop.sleepTimer = 0;
+      prop.hasPreVel = prop.releaseGrace = false;
+      leaveSea(prop);
+    });
+  }
+  function keepHand(from, to) {
+    to.depth = from.depth;
+    to.depthTarget = clampDepth(from.depthTarget, to.prop);
+    to.depthSamples = [{ t: performance.now(), d: to.depthTarget, src: "grab" }];
+    ["handBlend", "offsetLat", "offsetVert", "clutchMode", "outboard", "beyond"].forEach(function(k) {
+      to[k] = from[k];
+    });
+  }
+  function takeAt(prop, point2, from) {
+    var took = grabProp({ prop, point: point2, dist: point2.distanceTo(eyePos()) }, from.mode, from.handSide);
+    if (took) keepHand(from, took);
+    return took;
+  }
+  function isTiedAnywhere(rope) {
+    return rope.segments.some(function(seg) {
+      return seg.tiedTo;
+    });
+  }
+  function canCoil(rope) {
+    return !rope.coiled && !rope.roll && !isTiedAnywhere(rope);
+  }
+  function canLoosen(rope) {
+    return rope.coiled && !rope.roll;
+  }
+  function coilUp(rope, hold) {
+    var coil = rope.coil, at2 = heldGrabWorld(hold), seg = hold.prop, v = boatPointVelocityWorld(at2), active = handState.activeHand;
+    var ends = rope.segments.map(function(s) {
+      return boatWorldToLocalPoint(pointOn$1(s, rope.half));
+    });
+    ends.push(boatWorldToLocalPoint(pointOn$1(rope.segments[rope.segments.length - 1], -rope.half)));
+    holdList().forEach(function(h) {
+      if (h.prop.whole === seg.whole) releaseGrab(false, h);
+    });
+    putInPlay(rope, true);
+    var long = 2 * (rope.spec.coil.r + rope.spec.coil.thick / 2), to = eyePos().sub(at2).setY(0);
+    if (to.length() < 0.05) to.set(0, 0, 1);
+    to.normalize();
+    var below2 = physicsState.world.castRay(new globalThis.RAPIER.Ray(at2, { x: 0, y: -1, z: 0 }), long, true, void 0, GROUPS_SIGHT), steep = below2 ? Math.max(0, below2.timeOfImpact - 0.08) / long : 1;
+    var x = new THREE.Vector3(0, -steep, 0).addScaledVector(to, Math.sqrt(1 - steep * steep)), z = new THREE.Vector3(0, 1, 0).cross(to), y = new THREE.Vector3().crossVectors(z, x);
+    var turn2 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    setPose(coil, at2.clone().addScaledVector(x, rope.spec.coil.r), turn2);
+    setMotion(coil, v, boatState.angVel);
+    snapshotProp(coil, true);
+    takeAt(coil, at2, hold);
+    handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
+    rope.roll = { into: true, since: performance.now(), ends, from: (rope.segments.indexOf(seg) + 0.5) * 2 * rope.half - hold.local.y, hand: boatWorldToLocalPoint(at2) };
+  }
+  function loosen(rope, hold) {
+    var at2 = heldGrabWorld(hold), coil = rope.coil, mid = new THREE.Vector3().copy(coil.pieces[1].body.translation()), v = boatPointVelocityWorld(at2), active = handState.activeHand;
+    releaseGrab(false, hold);
+    putInPlay(rope, false);
+    coil.group.visible = true;
+    var way = mid.sub(at2);
+    if (way.length() < 0.05) way.set(0, -1, 0);
+    way.normalize();
+    var aside = new THREE.Vector3(1, 0, 0).addScaledVector(way, -way.x);
+    if (aside.length() < 0.1) aside.set(0, 0, 1).addScaledVector(way, -way.z);
+    aside.normalize();
+    var end = at2.clone().addScaledVector(way, -rope.half), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+    rope.segments.forEach(function(seg, i) {
+      dir.copy(way).multiplyScalar(i % 2 ? -1 : 1);
+      if (i) dir.addScaledVector(aside.applyAxisAngle(way, 2.4), 0.2).normalize();
+      var body = seg.body, middle2 = end.clone().addScaledVector(dir, rope.half), q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().negate());
+      body.setTranslation(middle2, true);
+      body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+      body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      snapshotProp(seg, true);
+      end.addScaledVector(dir, 2 * rope.half);
+    });
+    takeAt(rope.segments[0], at2, hold);
+    handState.activeHand = active === hold.handSide || !handState.hands[active] ? hold.handSide : active;
+    rope.roll = { into: false, since: performance.now(), from: rope.half };
+  }
+  function ropeComesBack(rope, prop) {
+    var coiled = !!rope.coil && !!rope.spec.startsCoiled, its = propsOf(rope, coiled).indexOf(prop) >= 0, swaps = rope.coil && rope.coiled !== coiled;
+    if (swaps) {
+      propsOf(rope, rope.coiled).forEach(function(p) {
+        tell("respawn", { prop: p });
+        if (holdForProp(p)) releaseGrab(false, holdForProp(p), true);
+      });
+      putInPlay(rope, coiled);
+    }
+    rope.roll = null;
+    if (!its && swaps) respawnProp(propsOf(rope, coiled)[0]);
+    return !its;
+  }
+  var MIDDLE = { x: 0, y: 0, z: 0 };
+  var fold = new THREE.Vector3(), axes = [], after$1 = [], share$1 = [];
+  function initRopes() {
+    worldState.ropes.forEach(initRope);
+  }
+  function initRope(rope) {
+    var RAPIER = globalThis.RAPIER, ROPE2 = rope.spec, half = rope.half;
+    while (axes.length < rope.segments.length) {
+      axes.push(new THREE.Vector3());
+      after$1.push(new THREE.Vector3());
+    }
+    rope.segments.forEach(function(seg, i) {
+      seg.body.setAdditionalSolverIterations(ROPE2.rounds);
+      seg.body.setSoftCcdPrediction(ROPE2.ahead);
+      seg.colliders[0].setMassProperties(seg.mass, MIDDLE, { x: ROPE2.turn, y: ROPE2.turn, z: ROPE2.turn }, { x: 0, y: 0, z: 0, w: 1 });
+      if (!i) return;
+      var joint = RAPIER.JointData.spherical({ x: 0, y: -half, z: 0 }, { x: 0, y: half, z: 0 });
+      rope.hinges.push(physicsState.world.createImpulseJoint(joint, rope.segments[i - 1].body, seg.body, true));
+    });
+    if (rope.coil) putInPlay(rope, !!ROPE2.startsCoiled);
+  }
+  function unfold(segs, B) {
+    for (var i = 0; i < segs.length; i++) {
+      axes[i].set(0, 1, 0).applyQuaternion(segs[i].currQuat);
+      if (!i || segs[i].body.isSleeping()) continue;
+      var cos = axes[i - 1].dot(axes[i]);
+      if (cos > Math.cos(B.from)) continue;
+      fold.crossVectors(axes[i - 1], axes[i]);
+      var a = segs[i - 1].body, b = segs[i].body, size = fold.length();
+      if (size < 1e-3) fold.set(1, 0, 0).cross(axes[i]).normalize();
+      else fold.divideScalar(size);
+      var va = a.angvel(), vb = b.angvel(), opening = (vb.x - va.x) * fold.x + (vb.y - va.y) * fold.y + (vb.z - va.z) * fold.z;
+      fold.multiplyScalar((B.stiff * (Math.acos(Math.max(-1, cos)) - B.from) + B.damp * opening) * PHYS_DT);
+      a.applyTorqueImpulse(fold, false);
+      b.applyTorqueImpulse(fold.negate(), false);
+    }
+  }
+  function rub(segs, ROPE2) {
+    var n = segs.length, k = ROPE2.rub.by, most = ROPE2.rub.most * PHYS_DT;
+    if (segs[0].body.isSleeping()) return;
+    for (var i = 0; i < n; i++) {
+      var w = segs[i].body.angvel(), into = 1 + (i ? k : 0) + (i < n - 1 ? k : 0) - (i ? k * share$1[i - 1] : 0);
+      share$1[i] = k / into;
+      after$1[i].set(w.x, w.y, w.z);
+      if (i) after$1[i].addScaledVector(after$1[i - 1], k);
+      after$1[i].divideScalar(into);
+    }
+    for (i = n - 2; i >= 0; i--) after$1[i].addScaledVector(after$1[i + 1], share$1[i]);
+    for (i = 1; i < n; i++) {
+      fold.subVectors(after$1[i], after$1[i - 1]).multiplyScalar(k * ROPE2.turn).clampLength(0, most);
+      segs[i - 1].body.applyTorqueImpulse(fold, false);
+      segs[i].body.applyTorqueImpulse(fold.negate(), false);
+    }
+  }
+  function stepRopes() {
+    worldState.ropes.forEach(function(rope) {
+      if (rope.coiled) return;
+      unfold(rope.segments, rope.spec.bend);
+      rub(rope.segments, rope.spec);
     });
   }
   var BOTTLE = { r: 0.034, h: 0.18, bodyH: 0.105, neckR: 0.0115, mass: 0.45 };
@@ -21709,19 +21850,19 @@ three/build/three.module.js:
     }
     return p.texture;
   }
-  var BOARD = 25e-4, ALONG = 10, UP$7 = 4;
+  var BOARD = 25e-4, ALONG$1 = 10, UP$7 = 4;
   var W = PAGE.w * LINE, H = PAGE.h * LINE;
   var SPINE_Z = -0.14 / 2;
   function slab(x, y, z, atY, atZ) {
     return [new THREE.BoxGeometry(x, y, z), new THREE.Matrix4().makeTranslation(0, atY, atZ)];
   }
   function pageNet(mirrored2) {
-    var geo = new THREE.BufferGeometry(), uv = [], index = [], n = (ALONG + 1) * (UP$7 + 1);
+    var geo = new THREE.BufferGeometry(), uv = [], index = [], n = (ALONG$1 + 1) * (UP$7 + 1);
     for (var j = 0; j <= UP$7; j++) {
-      for (var i = 0; i <= ALONG; i++) {
-        uv.push(mirrored2 ? 1 - i / ALONG : i / ALONG, j / UP$7);
-        if (i === ALONG || j === UP$7) continue;
-        var a = j * (ALONG + 1) + i, b = a + 1, c = a + ALONG + 1, d = c + 1;
+      for (var i = 0; i <= ALONG$1; i++) {
+        uv.push(mirrored2 ? 1 - i / ALONG$1 : i / ALONG$1, j / UP$7);
+        if (i === ALONG$1 || j === UP$7) continue;
+        var a = j * (ALONG$1 + 1) + i, b = a + 1, c = a + ALONG$1 + 1, d = c + 1;
         if (mirrored2) index.push(a, c, b, b, c, d);
         else index.push(a, b, c, b, d, c);
       }
@@ -21738,11 +21879,11 @@ three/build/three.module.js:
     for (var j = 0; j <= UP$7; j++) {
       var row = Math.max(0, Math.min(1, t + skew * (0.5 - j / UP$7) * over)), curl = bend2 * Math.sin(Math.PI * row);
       var y = 0, z = 0;
-      for (var i = 0; i <= ALONG; i++, k++) {
+      for (var i = 0; i <= ALONG$1; i++, k++) {
         if (i) {
-          var turn2 = Math.max(0, Math.min(Math.PI, Math.PI * row + curl * (2 * (i - 0.5) / ALONG - 1)));
-          y += Math.sin(turn2) * W / ALONG;
-          z += Math.cos(turn2) * W / ALONG;
+          var turn2 = Math.max(0, Math.min(Math.PI, Math.PI * row + curl * (2 * (i - 0.5) / ALONG$1 - 1)));
+          y += Math.sin(turn2) * W / ALONG$1;
+          z += Math.cos(turn2) * W / ALONG$1;
         }
         pos.setXYZ(k, (j / UP$7 - 0.5) * H, y * PAGE_TURN.height + above, z);
       }
@@ -21786,7 +21927,7 @@ three/build/three.module.js:
     var flat2 = [0, 1].map(function(right) {
       var page = pageMesh(!right), pos = page.geometry.attributes.position;
       for (var j = 0, k = 0; j <= UP$7; j++) {
-        for (var i = 0; i <= ALONG; i++, k++) pos.setXYZ(k, (j / UP$7 - 0.5) * H, 0, (right ? 1 : -1) * W * i / ALONG);
+        for (var i = 0; i <= ALONG$1; i++, k++) pos.setXYZ(k, (j / UP$7 - 0.5) * H, 0, (right ? 1 : -1) * W * i / ALONG$1);
       }
       page.geometry.computeVertexNormals();
       page.layers.set(LAYER_NO_SHADOW);
@@ -30444,21 +30585,21 @@ three/build/three.module.js:
       el2.className = "grabReticle on";
     });
   }
-  function inHand(prop) {
+  function inHand$1(prop) {
     return prop.tuning && prop.tuning.oneSkin ? heldAsWhole(prop) : !!holdForProp(prop);
   }
   function updateGrabCue() {
     var cueProp = null, centrePick = null;
     if (physicsState.ready && runtimeState.started && !reading() && freeHandSide(handState.activeHand)) {
       centrePick = itemFirst(pickProp(0, 0), 0, 0, runtimeState.lastInputTouch ? "touch" : "desktop");
-      if (centrePick && !inHand(centrePick.prop) && !(centrePick.prop.twoHanded && anyHeld())) {
+      if (centrePick && !inHand$1(centrePick.prop) && !(centrePick.prop.twoHanded && anyHeld())) {
         cueProp = centrePick.prop;
       }
       if (!cueProp && runtimeState.lastInputTouch) {
         var eye = eyePos(), dir = lookDir(), best = Infinity;
         var feetW = playerFeetWorld();
         allInteractables().forEach(function(prop) {
-          if (inHand(prop) || prop.pocketedSide) return;
+          if (inHand$1(prop) || prop.pocketedSide) return;
           if (prop.twoHanded && anyHeld()) return;
           var centre = interactableCenter(prop);
           var to = centre.clone().sub(eye);
@@ -30887,9 +31028,76 @@ three/build/three.module.js:
     // Two neighbours take so much off each other's turning in a step (`by`, against what they weigh), but with `most` N m at the most. With
     // none, all of it whirls and whips about once picked up; with no end to it, the rope comes down as if through syrup. Its own weight
     // turns a joint with some 1.8.
-    rub: { by: 10, most: 0.6 }
+    rub: { by: 10, most: 0.6 },
+    startsCoiled: true,
+    // and so it comes back from the sea
+    // Coiled up (`world/coil.js`, `physics/coil.js`): without this a rope cannot be. A floppy ring, m: `turns` of it with their middle `r` from the ring's, in a bundle
+    // `thick` across; in three pieces, `piece` from middle to middle, on springs. In the hand it hangs out longer and narrower, by `long` and `slim`, over `sags` s.
+    // `time`: s for all of it to run into the hand or out again.
+    coil: { turns: 4, r: 0.172, thick: 0.11, sides: 10, piece: 0.15, stiffness: 60, damping: 7, maxBend: 1.3, long: 1.16, slim: 0.8, sags: 0.2, time: 0.5 }
   };
   var ROPES = [ROPE];
+  var LEFT = 0.01;
+  var ALONG = 0.5;
+  function inHand(rope) {
+    var t = Math.min(1, (performance.now() - rope.roll.since) / 1e3 / rope.spec.coil.time);
+    return rope.roll.into ? t * t * (3 - 2 * t) : (1 - t) * (1 - t);
+  }
+  function handOn(rope) {
+    var hold = rope.roll.into ? holdForProp(rope.coil) : holdList().find(function(h) {
+      return h.prop.whole === rope.segments;
+    });
+    return hold ? heldGrabWorld(hold) : null;
+  }
+  function rollUp(rope, ends) {
+    var roll2 = rope.roll, step2 = 2 * rope.half, all2 = step2 * rope.segments.length, in_ = inHand(rope), most = Math.max(roll2.from, all2 - roll2.from) * in_, moved2 = null;
+    if (roll2.into) {
+      ends.forEach(function(p, i) {
+        p.copy(boatLocalToWorldPoint(roll2.ends[i]));
+      });
+      var now2 = handOn(rope) || new THREE.Vector3().copy(rope.coil.group.position);
+      moved2 = now2.clone().sub(boatLocalToWorldPoint(roll2.hand));
+    }
+    var path = ends.map(function(p) {
+      return p.clone();
+    });
+    ends.forEach(function(p, i) {
+      var far = i * step2 - roll2.from, left = Math.max(Math.abs(far) - most, Math.abs(far) * LEFT), at2 = Math.max(0, Math.min(all2, roll2.from + Math.sign(far) * left)) / step2, k = Math.min(path.length - 2, Math.floor(at2));
+      p.lerpVectors(path[k], path[k + 1], at2 - k);
+      if (moved2) p.addScaledVector(moved2, Math.exp(-left / ALONG));
+    });
+  }
+  function sagCoil(rope) {
+    var coil = rope.coil, C = rope.spec.coil, skin2 = coil.skin, geo = skin2.mesh.geometry, hold = holdForProp(coil), count2 = skin2.flat.length / 3;
+    if (rope.roll) {
+      var full = inHand(rope), row = 6 * rope.spec.sides;
+      geo.setDrawRange(0, Math.round(full * count2 / row) * row);
+      if (!rope.roll.into) {
+        var at2 = handOn(rope);
+        if (at2) coil.group.position.add(at2.sub(heldRim(coil, C)));
+      }
+      if (performance.now() - rope.roll.since >= C.time * 1e3) {
+        rope.roll = null;
+        geo.setDrawRange(0, Infinity);
+        coil.group.visible = rope.coiled;
+      }
+    }
+    if (!rope.coiled) return;
+    var end = hold ? Math.sign(leadingPiece(coil).x) : skin2.end || 1, was = skin2.sag || 0, sag = Math.max(0, Math.min(1, was + (hold ? 1 : -1) * PHYS_DT / C.sags));
+    skin2.end = end;
+    if (sag === was && skin2.shaped === end) return;
+    skin2.sag = sag;
+    skin2.shaped = end;
+    var held = end * (C.r + C.thick / 2), long = 1 + (C.long - 1) * sag, slim = 1 + (C.slim - 1) * sag;
+    for (var i = 0; i < skin2.flat.length; i += 3) {
+      skin2.rest[i] = held + (skin2.flat[i] - held) * long;
+      skin2.rest[i + 2] = skin2.flat[i + 2] * slim;
+    }
+    syncSkin(coil, Math.max(0, Math.min(1, physicsState.acc / PHYS_DT)));
+  }
+  function heldRim(coil, C) {
+    return new THREE.Vector3((coil.skin.end || 1) * (C.r - C.piece), 0, 0).applyQuaternion(coil.group.quaternion).add(coil.group.position);
+  }
   var EASE = 0.15, MOST = 0.04;
   var WIDEST = 1.6;
   var along = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3(), other = new THREE.Vector3(), bend = new THREE.Vector3(), corner = new THREE.Vector3(), turn = new THREE.Quaternion();
@@ -30909,7 +31117,11 @@ three/build/three.module.js:
     }) };
   }
   function updateRopeSkins() {
-    worldState.ropes.forEach(updateRopeSkin);
+    worldState.ropes.forEach(function(rope) {
+      if (rope.coil) sagCoil(rope);
+      rope.skin.mesh.visible = !rope.coiled || !!rope.roll;
+      if (rope.skin.mesh.visible) updateRopeSkin(rope);
+    });
   }
   function updateRopeSkin(rope) {
     var ROPE2 = rope.spec, skin2 = rope.skin, ends = skin2.ends, points = skin2.points, rings = skin2.rings, sides = skin2.sides, segs = rope.segments, n = segs.length, k = ROPE2.sides, v = new THREE.Vector3();
@@ -30922,6 +31134,7 @@ three/build/three.module.js:
       ends[i2 + 1].add(seg.group.position).sub(v);
     });
     for (var i = 1; i < n; i++) ends[i].multiplyScalar(0.5);
+    if (rope.roll) rollUp(rope, ends);
     var part2 = ROPE2.round / (2 * rope.half);
     for (i = 0; i < n; i++) {
       points[2 * i].lerpVectors(ends[i], ends[i + 1], i ? part2 : 0);
@@ -30996,6 +31209,109 @@ three/build/three.module.js:
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
   }
+  function wound(R, u) {
+    var C = R.coil, off2 = C.thick / 2 - R.seenR, turn2 = u * C.turns, k = Math.min(C.turns - 1, Math.floor(turn2)), a = turn2 * Math.PI * 2;
+    function place2(n) {
+      n = Math.min(C.turns - 1, n);
+      return [n % 4 === 0 || n % 4 === 3 ? 1 : -1, n % 4 < 2 ? -1 : 1];
+    }
+    var on2 = Math.max(0, (turn2 - k - 0.75) * 4), now2 = place2(k), then = place2(k + 1);
+    var r = C.r + off2 * (now2[0] + (then[0] - now2[0]) * on2) + 6e-3 * Math.sin(3 * a + k), y = off2 * (now2[1] + (then[1] - now2[1]) * on2);
+    return new THREE.Vector3(-r * Math.cos(a), y, r * Math.sin(a));
+  }
+  function ringGeometry(R) {
+    var C = R.coil, n = C.turns * C.sides, k = R.sides, points = [], rings = [], pos = [], uv = [], long = R.length / n / (2 * Math.PI * R.seenR);
+    for (var i = 0; i <= n; i++) points.push(wound(R, i / n));
+    for (i = 0; i <= n; i++) {
+      var along2 = points[Math.min(n, i + 1)].clone().sub(points[Math.max(0, i - 1)]).normalize(), up = new THREE.Vector3(0, 1, 0).addScaledVector(along2, -along2.y).normalize(), out = new THREE.Vector3().crossVectors(along2, up);
+      rings.push(Array.from({ length: k }, function(_, s2) {
+        var a = s2 / k * Math.PI * 2;
+        return points[i].clone().addScaledVector(out, Math.cos(a) * R.seenR).addScaledVector(up, Math.sin(a) * R.seenR);
+      }));
+    }
+    function put(p, u, v) {
+      pos.push(p.x, p.y, p.z);
+      uv.push(u, v);
+    }
+    for (i = 0; i < n; i++) for (var s = 0; s < k; s++) {
+      var t = (s + 1) % k, u0 = s / k, u1 = (s + 1) / k, v0 = i * long, v1 = v0 + long;
+      put(rings[i][s], u0, v0);
+      put(rings[i + 1][s], u0, v1);
+      put(rings[i + 1][t], u1, v1);
+      put(rings[i][s], u0, v0);
+      put(rings[i + 1][t], u1, v1);
+      put(rings[i][t], u1, v0);
+    }
+    for (s = 0; s < k; s++) {
+      put(points[0], 0.5, 0.5);
+      put(rings[0][s], 0, 0);
+      put(rings[0][(s + 1) % k], 1, 0);
+    }
+    for (s = 0; s < k; s++) {
+      put(points[n], 0.5, 0.5);
+      put(rings[n][(s + 1) % k], 1, 0);
+      put(rings[n][s], 0, 0);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    return flatGeo(geo);
+  }
+  function buildCoil(rope, mat) {
+    var R = rope.spec, C = R.coil, g2 = new THREE.Group(), out = C.r + C.thick / 2, rim = C.r - C.piece;
+    var skin2 = part(g2, ringGeometry(R), mat, 0, 0, 0), side2 = { x: C.piece / 2, y: C.thick / 2, z: C.thick / 2 }, far = out - C.piece * 1.5;
+    function bar(piece, half, x, z, share2) {
+      return { piece, half, at: { x, y: 0, z }, massFrac: share2 };
+    }
+    var prop = registerProp("coiled " + R.name, g2, new THREE.Vector3(R.lies.x, DECK_WORLD_Y + C.thick / 2, R.lies.z), 0.6, R.mass, [mat], {
+      material: R.made,
+      sound: R.sound,
+      noDragSound: true,
+      use: { ready: function() {
+        return canLoosen(rope);
+      }, run: function(hold) {
+        loosen(rope, hold);
+      } },
+      comesBack: function(p) {
+        return ropeComesBack(rope, p);
+      },
+      startsClose: true,
+      lostAfter: Infinity,
+      staysInHand: true,
+      heldByEnd: function(p) {
+        return new THREE.Vector3(Math.sign(leadingPiece(p).x) * rim, 0, 0);
+      },
+      hangs: true,
+      handForceMul: 1,
+      torqueMul: 0.05,
+      throwMul: 1,
+      walkLoad: 0.03,
+      heldAngDamp: 8,
+      restAngDamp: 1,
+      boundRadius: out + 0.03,
+      releaseLinCap: 9,
+      releaseAngCap: 9,
+      floppy: { at: [-C.piece, 0, C.piece], stiffness: C.stiffness, damping: C.damping, maxBend: C.maxBend, blend: 0.06 },
+      // Open in the middle, as it is seen.
+      colliders: [
+        bar(0, { x: far / 2, y: side2.y, z: out * 0.72 }, -C.piece / 2 - far / 2, 0, 1 / 3),
+        bar(1, side2, 0, C.r, 1 / 6),
+        bar(1, side2, 0, -C.r, 1 / 6),
+        bar(2, { x: far / 2, y: side2.y, z: out * 0.72 }, C.piece / 2 + far / 2, 0, 1 / 3)
+      ],
+      colliderFriction: 0.7,
+      colliderRestitution: 0,
+      pushHalf: { x: out - 0.02, y: C.thick / 2, z: out - 0.02 },
+      pushMu: 0.7,
+      pushGain: 8,
+      pushMaxForce: 60,
+      pushSpeedFactor: 0.75,
+      pushHeight: 0.05
+    });
+    attachSkin(prop, skin2);
+    prop.skin.flat = prop.skin.rest.slice();
+    return prop;
+  }
   var UP = new THREE.Vector3(0, 1, 0);
   function laidOut(ROPE2, step2) {
     var S2 = ROPE2.lies, points = [], angle = 0;
@@ -31010,9 +31326,10 @@ three/build/three.module.js:
     ROPES.forEach(buildRope);
   }
   function buildRope(R) {
+    var rope = { spec: R, segments: [], half: R.length / R.segments / 2, hinges: [], skin: null, coil: null, coiled: false, roll: null };
     var n = R.segments, step2 = R.length / n, half = step2 / 2;
     var mat = psxMaterial({ map: sceneState.textures[R.map] }), unseen2 = new THREE.MeshBasicMaterial({ visible: false });
-    var points = laidOut(R, step2), segments = [], tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step2, 6);
+    var points = laidOut(R, step2), segments = rope.segments, tap = new THREE.CylinderGeometry(R.tapR, R.tapR, step2, 6);
     for (var i = 0; i < n; i++) {
       var g2 = new THREE.Group(), mesh = new THREE.Mesh(tap, unseen2);
       mesh.layers.set(LAYER_NO_SHADOW);
@@ -31043,6 +31360,14 @@ three/build/three.module.js:
         colliders: [{ capsule: { r: R.r, hy: half - R.r }, at: { x: 0, y: 0, z: 0 }, massFrac: 1 }],
         colliderFriction: R.friction,
         colliderRestitution: 0,
+        use: R.coil && { ready: function() {
+          return canCoil(rope);
+        }, run: function(hold) {
+          coilUp(rope, hold);
+        } },
+        comesBack: function(prop2) {
+          return ropeComesBack(rope, prop2);
+        },
         startsClose: true,
         lostAfter: Infinity
         // lost only once all of it has sunk
@@ -31054,7 +31379,9 @@ three/build/three.module.js:
       prop.whole = segments;
       segments.push(prop);
     }
-    worldState.ropes.push({ spec: R, segments, half, hinges: [], skin: skinOf(R, buildSkin(R, mat, step2)) });
+    rope.skin = skinOf(R, buildSkin(R, mat, step2));
+    if (R.coil) rope.coil = buildCoil(rope, mat);
+    worldState.ropes.push(rope);
   }
   function buildSkin(ROPE2, mat, step2) {
     var n = skinRows(ROPE2), k = ROPE2.sides, uv = [], v0 = 0;
@@ -31842,6 +32169,7 @@ three/build/three.module.js:
         pickProp,
         playerFeetY,
         playerFeetWorld,
+        ropes: worldState.ropes,
         magnets: worldState.magnets,
         tyingPlaces: worldState.tyingPlaces,
         lantern: worldState.lantern,

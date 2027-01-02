@@ -61,6 +61,14 @@ export function leadWithNearest(prop, point) {
   });
   leadWith(prop, best);
 }
+/** Or the one at whichever end is nearer. */
+export function leadWithEnd(prop, point) {
+  var ends = [prop.pieces[0], prop.pieces[prop.pieces.length - 1]];
+  function far(piece) { return new THREE.Vector3().copy(piece.body.translation()).distanceTo(point); }
+  leadWith(prop, far(ends[0]) <= far(ends[1]) ? ends[0] : ends[1]);
+}
+/** Which of its pieces that is, of those its body belongs to now. */
+export function leadingPiece(prop) { return prop.pieces.find(function (piece) { return piece.body === prop.body; }); }
 export function leadWithMiddle(prop) {
   if (prop.pieces) leadWith(prop, middlePiece(prop));
 }

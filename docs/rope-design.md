@@ -1,7 +1,7 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it;
-the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat (v0.63.0) and to the bucket (v0.64.0) is built, and sea water can be drawn with it; the coil (v0.65.0) is built;
+the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
 drinking, stains, cleaning) is not decided yet; until then it acts like any other water.
@@ -49,11 +49,18 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## The coil
 
-- **Tapping the loose rope in the hand coils all of it into that hand** (Use, F on a keyboard), like a tape measure. It slips past whatever is in the
-  way, so that it cannot jam. With an end tied, the tap does nothing.
-- **Taking the coil takes all of it,** to carry, set down or throw. A short end sticks out: pulling that, or going away with it tied, unwinds
-  it, and the coil shrinks until it is gone. It never falls loose all at once.
-- Its coiled part needs next to no physics, which spares the phone.
+Agreed anew with the user 2027-01-02, and built (v0.65.0), `npm run test:coil`. Not yet tried by the user.
+
+- **Two states and one tap between them** (the user): a tap on the loose rope in the hand (Use, F on a keyboard) coils all of it into that hand, and a tap on the coil in the hand makes it loose. It replaces what was agreed on
+  2026-12-31: a short end that stuck out and was pulled to unwind it bit by bit. Paying out does that already.
+- **Anywhere along the rope will do,** as long as a hand has it: the hand nearest gets the coil, another one on the rope lets go. What a hand has of something else stays.
+- **With an end tied,** to the boat or the bucket, the tap does nothing.
+- **Made loose, an end is in the hand** (the segment before its tip), as that is what one ties, or puts over the rail. The rest falls open from there.
+- **It runs into the hand in half a second, and the coil grows turn by turn;** the other way the same. An instant swap was turned down. Only what is seen takes that long: it slips past whatever is in the way, so that it cannot jam.
+- **A ring of four turns, 45 cm across** (over a bundle wrapped round its middle). Flat on the deck; in the hand it hangs by its rim, longer and narrower. Floppy like the pillow, and it lands without a bounce.
+- **Held and carried as anything else is,** in one hand. A pinch moves it, without hauling, and it is not drawn to a tying place: first loosen it. Not pocketed.
+- **The rope starts coiled,** and comes back so.
+- **How:** two things, of which one is in the world at a time, as with the kettle's lid: the segments, or one floppy prop (`src/world/coil.js`). `src/physics/coil.js` swaps them, `src/render/ropeRoll.js` shows it. A rope has a coil if its row has `coil`.
 
 ## Tying and untying
 
@@ -247,12 +254,11 @@ Each step a version of its own, to try on the phone.
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
 3. **Tying to the boat: built,** `npm run test:tying`. **To the bucket: built,** `npm run test:bucket`.
-4. **The coil** is next. From then on the rope starts coiled.
+4. **The coil: built,** `npm run test:coil`. Throwing it with one end kept is next (agreed 2027-01-02).
 5. **Sounds and stress cases.**
 
 ## Turned down
 
 - A tap further along moving the slack hand there: no new grabbing.
-- The coil dropping loose all at once when tapped.
 - Rope passing through doors and loose things.
 - Marked places to grab it by.

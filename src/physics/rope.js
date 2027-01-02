@@ -8,6 +8,7 @@ import { THREE } from "../lib/three.js";
 import { PHYS_DT } from "../config/interaction.js";
 import { physicsState } from "../state/physics.js";
 import { worldState } from "../state/world.js";
+import { putInPlay } from "./coil.js";
 
 var MIDDLE = { x: 0, y: 0, z: 0 };
 var fold = new THREE.Vector3(), axes = [], after = [], share = [];   // as many as the longest has segments
@@ -25,6 +26,7 @@ function initRope(rope) {
     var joint = RAPIER.JointData.spherical({ x: 0, y: -half, z: 0 }, { x: 0, y: half, z: 0 });
     rope.hinges.push(physicsState.world.createImpulseJoint(joint, rope.segments[i - 1].body, seg.body, true));
   });
+  if (rope.coil) putInPlay(rope, !!ROPE.startsCoiled);
 }
 
 /** Each step, wherever it folds too sharply. What sleeps is left asleep. */
@@ -70,6 +72,7 @@ function rub(segs, ROPE) {
 /** Once per substep. */
 export function stepRopes() {
   worldState.ropes.forEach(function (rope) {
+    if (rope.coiled) return;
     unfold(rope.segments, rope.spec.bend);
     rub(rope.segments, rope.spec);
   });

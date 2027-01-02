@@ -43,7 +43,7 @@ import {
 } from "./handHelpers.js";
 import { aimAtPoint } from "./handPlace.js";
 import { backInHand } from "./pocket.js";
-import { leadWithMiddle, leadWithNearest, partsOf } from "../physics/floppy.js";
+import { leadWithMiddle, leadWithEnd, leadWithNearest, partsOf } from "../physics/floppy.js";
 import { dropPairTapCandidate } from "../input/touchGestures.js";
 
 export var raycaster = null;
@@ -251,6 +251,7 @@ export function grabProp(pick, mode, preferredSide) {
   var side = freeHandSide(preferredSide);
   if (side === null) return null;
   leadWithNearest(prop, pick.point);   // a floppy object is held by one of its pieces
+  if (prop.tuning.heldByEnd) leadWithEnd(prop, pick.point);
   var body = prop.body;
   partsOf(prop).forEach(function (part) {
     part.body.wakeUp();
@@ -286,9 +287,9 @@ export function grabProp(pick, mode, preferredSide) {
   var invQ = quat.clone().invert();
   var local = pick.point.clone()
     .sub(new THREE.Vector3(t.x, t.y, t.z)).applyQuaternion(invQ);
-  var by = prop.tuning.grabAt || prop.carryAt || tiedAt(prop);
+  var by = prop.tuning.heldByEnd ? prop.tuning.heldByEnd(prop) : prop.tuning.grabAt || prop.carryAt || tiedAt(prop);
   if (by) {
-    local.copy(by);   // the lantern, or a bucket with water in it or a rope on it: by the handle, wherever it was tapped
+    local.copy(by);   // the lantern, or a bucket with water in it or a rope on it: by the handle, wherever it was tapped; the coil by its rim
   } else if (prop.tuning.rim) {
     // A wheel: by its rim, whichever part of it was tapped.
     var fromHub = Math.hypot(local.y, local.z);

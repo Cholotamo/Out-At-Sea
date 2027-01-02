@@ -36,6 +36,11 @@ var ROPE = {
   // Two neighbours take so much off each other's turning in a step (`by`, against what they weigh), but with `most` N m at the most. With
   // none, all of it whirls and whips about once picked up; with no end to it, the rope comes down as if through syrup. Its own weight
   // turns a joint with some 1.8.
-  rub: { by: 10, most: 0.6 }
+  rub: { by: 10, most: 0.6 },
+  startsCoiled: true,       // and so it comes back from the sea
+  // Coiled up (`world/coil.js`, `physics/coil.js`): without this a rope cannot be. A floppy ring, m: `turns` of it with their middle `r` from the ring's, in a bundle
+  // `thick` across; in three pieces, `piece` from middle to middle, on springs. In the hand it hangs out longer and narrower, by `long` and `slim`, over `sags` s.
+  // `time`: s for all of it to run into the hand or out again.
+  coil: { turns: 4, r: 0.172, thick: 0.11, sides: 10, piece: 0.15, stiffness: 60, damping: 7, maxBend: 1.3, long: 1.16, slim: 0.8, sags: 0.2, time: 0.5 }
 };
 export var ROPES = [ROPE];

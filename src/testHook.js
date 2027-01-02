@@ -195,7 +195,7 @@ export function installTestHook() {
       tryGrabAt: tryGrabAt, itemFirst: itemFirst, pickProp: pickProp,
       playerFeetY: playerFeetY,
       playerFeetWorld: playerFeetWorld,
-      magnets: worldState.magnets, tyingPlaces: worldState.tyingPlaces,
+      ropes: worldState.ropes, magnets: worldState.magnets, tyingPlaces: worldState.tyingPlaces,
       lantern: worldState.lantern,
       lighter: worldState.lighter,
       stove: worldState.stove, tap: worldState.tap, kettle: worldState.kettle, puddles: worldState.puddles, vessels: worldState.vessels, setLitres: setLitres, streamOf: function (v) { return drawnStream(v.spill); }, tins: worldState.tins, drinks: worldState.drinks, spillOnto: spillOnto,

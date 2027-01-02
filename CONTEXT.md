@@ -302,8 +302,12 @@ Either of a rope's two last segments, the only ones that can be tied. The two ar
 _Avoid_: Tip, head, tail
 
 **Coil**:
-A rope rolled up on itself. Only a rope with neither end tied can be rolled up.
+A rope rolled up on itself, carried in one hand. Only a rope with neither end tied can be coiled up.
 _Avoid_: Bundle, spool
+
+**Coil up, loosen**:
+Making a loose rope in the hand a coil, and a coil in the hand a loose rope again, by use.
+_Avoid_: Roll, unwind, uncoil
 
 **Knot**:
 What joins a rope end to a tying place: a thing of its own, there only while they are tied, that takes none of the rope's length. It never gives way, and holds with nobody holding anything.
@@ -323,7 +327,7 @@ _Avoid_: Reel, winch, hoist
 
 **Pay out**:
 Letting a rope out by full pushes, with a change of hands between one and the next: the opposite of hauling. It takes both hands.
-_Avoid_: Feed, lower, release, unwind (which a coil does)
+_Avoid_: Feed, lower, release, unwind
 
 **Full pull**:
 A held rope brought all the way to the hip, the rope itself and not only the hand. Anything less stays where it is.

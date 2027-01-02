@@ -8,6 +8,7 @@
 
 import { THREE } from "../lib/three.js";
 import { worldState } from "../state/world.js";
+import { rollUp, sagCoil } from "./ropeRoll.js";
 
 var EASE = 0.15, MOST = 0.04;   // of the turn to its neighbour in a frame, and never more, rad
 var WIDEST = 1.6;
@@ -23,7 +24,13 @@ export function skinOf(ROPE, mesh) {
   return { mesh: mesh, ends: some(ROPE.segments + 1, place), points: some(n, place), sides: some(n, place), rings: some(n, function () { return some(ROPE.sides, place); }) };
 }
 
-export function updateRopeSkins() { worldState.ropes.forEach(updateRopeSkin); }
+export function updateRopeSkins() {
+  worldState.ropes.forEach(function (rope) {
+    if (rope.coil) sagCoil(rope);
+    rope.skin.mesh.visible = !rope.coiled || !!rope.roll;
+    if (rope.skin.mesh.visible) updateRopeSkin(rope);
+  });
+}
 function updateRopeSkin(rope) {
   var ROPE = rope.spec, skin = rope.skin, ends = skin.ends, points = skin.points, rings = skin.rings, sides = skin.sides, segs = rope.segments, n = segs.length, k = ROPE.sides, v = new THREE.Vector3();
   ends.forEach(function (p) { p.set(0, 0, 0); });
@@ -33,6 +40,7 @@ function updateRopeSkin(rope) {
     ends[i + 1].add(seg.group.position).sub(v);
   });
   for (var i = 1; i < n; i++) ends[i].multiplyScalar(0.5);
+  if (rope.roll) rollUp(rope, ends);
   var part = ROPE.round / (2 * rope.half);
   for (i = 0; i < n; i++) {
     points[2 * i].lerpVectors(ends[i], ends[i + 1], i ? part : 0);

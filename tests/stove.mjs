@@ -30,7 +30,8 @@ try {
     let boat = 0, moved = 0, wheelMoved = 0;
     step(1500, () => { boat = Math.max(boat, new V(0, 1, 0).applyQuaternion(t.boatState.quat).angleTo(new V(0, 1, 0))); moved = Math.max(moved, aboard().distanceTo(home)); wheelMoved = Math.max(wheelMoved, Math.abs(at())); });
     out.swell = { boat, moved, wheelMoved, mug: rides().distanceTo(set) };
-    t.setSeaCalm(true); t.respawnProp(mug); step(200);
+    // Calm from one frame to the next, the boat leaps, and the deck may pass what lies on it: a rope that hangs through it knocks on and on, and takes the room of the sounds counted below.
+    t.setSeaCalm(true); t.respawnProp(mug); t.ropes.forEach((rope) => t.respawnProp(rope.segments[0])); step(200);
 
     // 3. Nothing to hold but the wheel.
     stand(-0.75, 0.1);
