@@ -23,13 +23,14 @@ import { handState } from "../state/hands.js";
 import { inputState } from "../state/input.js";
 import { listen } from "../state/events.js";
 import { endLeads, hipShare } from "../physics/handLead.js";
+import { pointOn } from "../physics/pieces.js";
 import { eyePos } from "../player/eyes.js";
 import { clampDepth } from "./holds.js";
 import { gestureOf } from "./gestures.js";
 import { grabProp, releaseGrab } from "./grab.js";
 import { HAULING } from "./haul.js";
 import { PAYING_OUT } from "./payout.js";
-import { easeOff, goesTo, hasRoom, letTakenGo, note, otherOn, pieceOn, pointOn, ropeHolds, settleWay } from "./ropeInHands.js";
+import { easeOff, goesTo, hasRoom, letTakenGo, note, otherOn, pieceOn, ropeHolds, settleWay } from "./ropeInHands.js";
 
 var JOBS = [HAULING, PAYING_OUT];
 

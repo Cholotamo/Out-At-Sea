@@ -450,7 +450,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.64.2</div>
+      <div class="version" id="version">v0.64.3</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -9089,39 +9089,6 @@ three/build/three.module.js:
   var BOLLARDS = [[-1.15, -5.95], [1.15, -5.95], [-1.55, 5.6], [1.55, 5.6]];
   var BOLLARD = { post: 0.14 * BOAT_SCALE, round: 0.18, up: 0.5 };
   var RING = { z: 0.5, below: 0.57, out: 0.085, r: 0.066, thick: 0.014 };
-  var TYING_PLACES = BOLLARDS.map(function(b, i) {
-    return { name: "bollard " + (i + 1), look: "posts", at: { x: b[0] * BOAT_SCALE, y: DECK_Y * BOAT_SCALE + BOLLARD.up, z: b[1] * BOAT_SCALE } };
-  }).concat([-1, 1].map(function(side2) {
-    return { name: side2 < 0 ? "port ring" : "starboard ring", look: "ring", side: side2, at: { x: 0, y: DECK_WORLD_Y, z: RING.z } };
-  })).concat([
-    { name: "bucket handle", look: "bar", on: "bucket", at: { x: 0, y: 0.46, z: 0 } }
-    // its top, in the middle, so that it hangs straight
-  ]);
-  var KNOT = {
-    // The hand has to be aimed at the place, so near to it: all drawn there within `full`, not at all beyond `gone`. Too near or too far
-    // counts only `deep` of what aside does, or the hand would first have to be sent out to the right depth; further than `reach` from the eyes counts in full.
-    aim: { full: 0.2, gone: 0.35, deep: 0.12, reach: 1.65 },
-    rise: 0.45,
-    // on the boat the end comes in no steeper than this, up against level: under the bar of a bollard
-    pull: { stiff: 200, most: 25 },
-    // of the very end to the place, N per m, N, N per m/s
-    turn: { most: 2.5 },
-    // of the piece, to point its tip at the place: N m, N m per rad/s
-    lift: { stiff: 350, most: 60 },
-    // of its middle to where the hand has it, N per m and N, against the weight of the rope that hangs from it
-    ties: 0.06,
-    drawn: 0.5,
-    // it ties with the end this near, and the hand drawn there by this much
-    undo: 0.2,
-    // of a pull unties it, a third of a full one and 36 px of a spread: half that is soon done by fingers that only shift. Less is forgotten after `forget` s without more
-    forget: 0.4,
-    rises: 1.6,
-    // m/s, at the most, of something loose that is hauled up
-    clear: 0.5
-    // m from the place, and the end meets a bollard again
-  };
-  var KNOT_ROPE = { r: 0.026, sides: 6, lap: 0.09, cross: 0.022, sleeve: 0.018, turns: 3 };
-  var TETHER = { spare: 0.02, near: 0.08, worth: 0.05, step: 0.01, open: 0.012, after: 0.5, slows: 0.1, off: 0.45, slipAfter: 1, gone: 0.9 };
   function defineConstrained(name, kind, group, cfg) {
     var fixture = FIXTURES[kind];
     var item = {
@@ -9704,7 +9671,7 @@ three/build/three.module.js:
     var at2 = drawerAt(DRAWER_NAMES.indexOf(S2.drawer));
     return new THREE.Vector3(at2.x + DRAWER.front / 2 + DRAWER.depth / 2 + S2.x, at2.y + DRAWER_FLOOR + up + 1e-3, at2.z + S2.z);
   }
-  var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], swung: [], spilled: [], scoop: [], sent: [], carry: [], respawn: [] };
+  var listeners = { afloat: [], knock: [], landed: [], slam: [], splash: [], sound: [], page: [], swung: [], spilled: [], scoop: [], sent: [], carry: [], untied: [], respawn: [] };
   function listen(what, then) {
     listeners[what].push(then);
   }
@@ -14114,6 +14081,9 @@ three/build/three.module.js:
     attr.needsUpdate = true;
     prop.skin.mesh.geometry.computeVertexNormals();
   }
+  function bodyOf$1(place2) {
+    return place2.prop ? place2.prop.body : physicsState.boatBody;
+  }
   function placePoint(place2) {
     if (!place2.prop) return boatLocalToWorldPoint(place2.at);
     return place2.at.clone().applyQuaternion(quatOf(place2.prop.body)).add(place2.prop.body.translation());
@@ -14128,6 +14098,13 @@ three/build/three.module.js:
       return p.tied && p.prop === prop;
     });
     return place2 ? place2.at : null;
+  }
+  function knotsToTap() {
+    return worldState.tyingPlaces.filter(function(p) {
+      return p.tied && !p.prop;
+    }).map(function(p) {
+      return p.mesh;
+    });
   }
   function isTied(prop) {
     return worldState.tyingPlaces.some(function(place2) {
@@ -15308,13 +15285,7 @@ three/build/three.module.js:
       return p !== seat;
     }).map(function(p) {
       return p.group;
-    });
-    worldState.tyingPlaces.forEach(function(place2) {
-      if (place2.tied && !place2.prop) {
-        place2.mesh.userData.prop = place2.tied;
-        groups.push(place2.mesh);
-      }
-    });
+    }).concat(knotsToTap());
     var hits = raycaster.intersectObjects(groups, true);
     if (!hits.length) return null;
     var hit = hits[0];
@@ -16442,6 +16413,103 @@ three/build/three.module.js:
     );
     prop.bodyPushContact = true;
   }
+  function pointOn$1(prop, along2) {
+    return new THREE.Vector3(0, along2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
+  }
+  function endOf$1(prop) {
+    var all2 = prop.whole;
+    if (!prop.tuning.ties || !all2) return 0;
+    return prop === all2[0] ? 1 : prop === all2[all2.length - 1] ? -1 : 0;
+  }
+  function tipOf(prop, end) {
+    return new THREE.Vector3(0, end * prop.tuning.ties.tip, 0);
+  }
+  function openAt(before, after2, half) {
+    return pointOn$1(before, -half).distanceTo(pointOn$1(after2, half));
+  }
+  function heard(name, place2) {
+    tell("sound", { name, at: boatWorldToLocalPoint(placePoint(place2)) });
+  }
+  function tie(place2, prop, end) {
+    layAmong(place2, prop);
+    place2.tied = prop;
+    place2.end = end;
+    prop.tiedTo = place2;
+    place2.joint = physicsState.world.createImpulseJoint(globalThis.RAPIER.JointData.spherical(place2.at, tipOf(prop, end)), bodyOf$1(place2), prop.body, true);
+    if (place2.prop) place2.joint.setContactsEnabled(false);
+    place2.mesh.userData.prop = place2.prop || prop;
+    place2.mesh.visible = true;
+    heard("knot", place2);
+  }
+  function untie(place2, quietly) {
+    var prop = place2.tied;
+    if (!prop) return;
+    physicsState.world.removeImpulseJoint(place2.joint, true);
+    place2.joint = place2.tied = prop.tiedTo = null;
+    place2.mesh.visible = false;
+    tell("untied", { place: place2, prop });
+    if (!quietly) heard("unknot", place2);
+  }
+  listen("respawn", function(gone) {
+    worldState.tyingPlaces.forEach(function(place2) {
+      if (place2.tied === gone.prop || place2.prop === gone.prop) untie(place2, true);
+    });
+  });
+  var among = [];
+  function passPosts(prop, yes) {
+    var groups = yes ? prop.tuning.ties.among : prop.tuning.ties.groups;
+    if (prop.tuning.groups === groups) return;
+    prop.tuning.groups = groups;
+    prop.colliders.forEach(function(c) {
+      c.setCollisionGroups(groups);
+    });
+    if (yes) among.push(prop);
+    else among.splice(among.indexOf(prop), 1);
+  }
+  function layAmong(place2, prop) {
+    if (place2.spec.posts) passPosts(prop, true);
+  }
+  function stepKnots() {
+    among.slice().forEach(function(prop) {
+      if (prop.tiedTo) return;
+      var at2 = prop.body.translation();
+      if (worldState.tyingPlaces.every(function(place2) {
+        return !place2.spec.posts || placePoint(place2).distanceTo(at2) > place2.spec.posts;
+      })) passPosts(prop, false);
+    });
+  }
+  var TYING_PLACES = BOLLARDS.map(function(b, i) {
+    return { name: "bollard " + (i + 1), look: "posts", at: { x: b[0] * BOAT_SCALE, y: DECK_Y * BOAT_SCALE + BOLLARD.up, z: b[1] * BOAT_SCALE }, rise: 0.45, posts: 0.5 };
+  }).concat([
+    { name: "port ring", look: "ring", ring: -1, rise: 0.45 },
+    { name: "starboard ring", look: "ring", ring: 1, rise: 0.45 },
+    { name: "bucket handle", look: "bar", on: "bucket", at: { x: 0, y: 0.46, z: 0 } }
+    // its top, in the middle, so that it hangs straight
+  ]);
+  var LOOKS = {
+    posts: { apart: BOLLARD.post, round: BOLLARD.round },
+    ring: { thick: RING.thick },
+    bar: { thick: RING.thick, turned: Math.PI / 2 }
+  };
+  var KNOT = {
+    // The hand has to be aimed at the place, so near to it: all drawn there within `full`, not at all beyond `gone`. Too near or too far
+    // counts only `deep` of what aside does, or the hand would first have to be sent out to the right depth; further than `reach` from the eyes counts in full.
+    aim: { full: 0.2, gone: 0.35, deep: 0.12, reach: 1.65 },
+    pull: { stiff: 200, most: 25 },
+    // of the very end to the place, N per m, N, N per m/s
+    turn: { most: 2.5 },
+    // of the piece, to point its tip at the place: N m, N m per rad/s
+    lift: { stiff: 350, most: 60 },
+    // of its middle to where the hand has it, N per m and N, against the weight of the rope that hangs from it
+    ties: 0.06,
+    drawn: 0.5,
+    // it ties with the end this near, and the hand drawn there by this much
+    undo: 0.2,
+    // of a pull unties it, a third of a full one and 36 px of a spread: half that is soon done by fingers that only shift. Less is forgotten after `forget` s without more
+    forget: 0.4
+  };
+  var KNOT_ROPE = { r: 0.026, sides: 6, lap: 0.09, cross: 0.022, sleeve: 0.018, turns: 3 };
+  var TETHER = { spare: 0.02, near: 0.08, worth: 0.05, step: 0.01, open: 0.012, after: 0.5, slows: 0.1, off: 0.45, slipAfter: 1, gone: 0.9, rises: 1.6 };
   var OVER_HAND = {
     span: 0.6,
     // of rope from hand to hand, as near as its pieces allow: so much goes in or out at a time
@@ -16530,13 +16598,8 @@ three/build/three.module.js:
     return !physicsState.world.castRay(new globalThis.RAPIER.Ray(at2.clone().addScaledVector(way, TETHER.near), way), long, true, void 0, GROUPS_SIGHT);
   }
   function pulledOpen(hold, tether) {
-    var all2 = hold.prop.whole, half = hold.prop.tuning.ties.tip, most = 0;
-    function end(part2, y) {
-      return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
-    }
-    for (var i = tether.i; i !== (tether.end > 0 ? all2.length - 1 : 0); i += tether.end) {
-      most = Math.max(most, end(all2[i], -tether.end * half).distanceTo(end(all2[i + tether.end], tether.end * half)));
-    }
+    var all2 = hold.prop.whole, most = 0, from = tether.end > 0 ? tether.i : 0, to = tether.end > 0 ? all2.length - 1 : tether.i;
+    for (var i = from; i < to; i++) most = Math.max(most, openAt(all2[i], all2[i + 1], hold.prop.tuning.ties.tip));
     return most;
   }
   function wayTo(tether, place2) {
@@ -16575,6 +16638,17 @@ three/build/three.module.js:
       most = Math.max(most, over);
     });
     return most;
+  }
+  function slowLoads() {
+    worldState.tyingPlaces.forEach(function(place2) {
+      var prop = place2.tied && place2.prop;
+      if (!prop || prop.under || holdForProp(prop) || !place2.tied.whole.some(function(part2) {
+        var h = holdForProp(part2);
+        return h && h.led;
+      })) return;
+      var v = prop.body.linvel(), most = boatPointVelocityWorld(new THREE.Vector3().copy(prop.body.translation())).y + TETHER.rises;
+      if (v.y > most) prop.body.setLinvel({ x: v.x, y: most, z: v.z }, true);
+    });
   }
   function onHips(at2, out) {
     var hips = player.figure.pose.limbs.pelvis;
@@ -16653,11 +16727,8 @@ three/build/three.module.js:
   }
   function strain(hold, fist) {
     var all2 = hold.prop.whole, i = all2.indexOf(hold.prop), half = hold.prop.tuning.hauled.piece / 2, most = 0;
-    function end(part2, y) {
-      return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part2.body)).add(part2.body.translation());
-    }
-    if (i) most = end(all2[i - 1], -half).distanceTo(end(hold.prop, half));
-    if (i < all2.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all2[i + 1], half)));
+    if (i) most = openAt(all2[i - 1], hold.prop, half);
+    if (i < all2.length - 1) most = Math.max(most, openAt(hold.prop, all2[i + 1], half));
     return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
   }
   function tooFar(hold, place2) {
@@ -16719,14 +16790,6 @@ three/build/three.module.js:
     row.wheelAt = now2;
     return row.wheel;
   }
-  function endOf$1(prop) {
-    var all2 = prop.whole;
-    if (!prop.tuning.ties || !all2) return 0;
-    return prop === all2[0] ? 1 : prop === all2[all2.length - 1] ? -1 : 0;
-  }
-  function tipOf(prop, end) {
-    return new THREE.Vector3(0, end * prop.tuning.ties.tip, 0);
-  }
   function aimedOff(hold, at2) {
     var look = lookDir(), off2 = handAim(hold).sub(at2);
     return off2.addScaledVector(look, (KNOT.aim.deep - 1) * off2.dot(look)).length() + Math.max(0, eyePos().distanceTo(at2) - KNOT.aim.reach);
@@ -16776,17 +16839,19 @@ three/build/three.module.js:
     var amount = 1 - smooth((off2 - A.full) / (A.gone - A.full));
     if (amount <= 0) return;
     var at2 = placePoint(place2), from = eyePos().sub(at2), level = Math.hypot(from.x, from.z);
-    if (!place2.prop) from.y = Math.min(from.y, KNOT.rise * level);
+    if (place2.spec.rise != null) from.y = Math.min(from.y, place2.spec.rise * level);
     var goal = at2.clone().addScaledVector(from.normalize(), prop.tuning.ties.tip + place2.pulled);
     ask.place.lerp(goal, amount);
     if (prop.tiedTo) return;
-    if (!place2.prop) passBollards(prop.whole[prop.whole.indexOf(prop) + end], true);
+    layAmong(place2, prop.whole[prop.whole.indexOf(prop) + end]);
     prop.body.addForce(goal.sub(prop.body.translation()).multiplyScalar(KNOT.lift.stiff).clampLength(0, KNOT.lift.most).multiplyScalar(amount), true);
-    if (!place2.prop) passBollards(prop, true);
+    layAmong(place2, prop);
     var tip = tipOf(prop, end).applyQuaternion(quatOf(prop.body)), to = tip.clone().add(prop.body.translation()), gap = at2.clone().sub(to);
     note$1(hold, amount > KNOT.drawn ? "comes" : "weak", place2, amount, gap.length());
     if (gap.length() < KNOT.ties && amount > KNOT.drawn) {
       tie(place2, prop, end);
+      place2.pulled = 0;
+      place2.turn = inputState.twoTouch;
       return;
     }
     var v = prop.body.linvel(), w = prop.body.angvel(), b = placeVelocity(place2, to), vel = new THREE.Vector3(w.x, w.y, w.z).cross(tip).add(v).sub(b);
@@ -16795,32 +16860,6 @@ three/build/three.module.js:
     else axis2.divideScalar(across);
     prop.body.addTorque(axis2.multiplyScalar(KNOT.turn.most * Math.min(1, angle)).addScaledVector(w, -0.12).multiplyScalar(amount), true);
     prop.body.addForceAtPoint(gap.multiplyScalar(KNOT.pull.stiff).clampLength(0, KNOT.pull.most).addScaledVector(vel, -3).multiplyScalar(amount), to, true);
-  });
-  function tie(place2, prop, end) {
-    if (!place2.prop) passBollards(prop, true);
-    place2.tied = prop;
-    place2.end = end;
-    place2.pulled = 0;
-    place2.turn = inputState.twoTouch;
-    prop.tiedTo = place2;
-    place2.joint = physicsState.world.createImpulseJoint(globalThis.RAPIER.JointData.spherical(place2.at, tipOf(prop, end)), place2.prop ? place2.prop.body : physicsState.boatBody, prop.body, true);
-    if (place2.prop) place2.joint.setContactsEnabled(false);
-    place2.mesh.visible = true;
-    tell("sound", { name: "knot", at: boatWorldToLocalPoint(placePoint(place2)) });
-  }
-  function untie(place2) {
-    var prop = place2.tied, hold = prop && holdForProp(prop);
-    if (!prop) return;
-    physicsState.world.removeImpulseJoint(place2.joint, true);
-    place2.joint = place2.tied = prop.tiedTo = null;
-    place2.pulled = 0;
-    place2.mesh.visible = false;
-    if (hold) hold.wasAway = false;
-  }
-  listen("respawn", function(gone) {
-    worldState.tyingPlaces.forEach(function(place2) {
-      if (place2.tied && (place2.tied === gone.prop || place2.prop === gone.prop)) untie(place2);
-    });
   });
   listen("sent", function(ask) {
     var place2 = ask.hold.prop.tiedTo, row = handState.overHand;
@@ -16839,38 +16878,15 @@ three/build/three.module.js:
     place2.pulledAt = ask.now;
     if (place2.pulled < KNOT.undo) return;
     untie(place2);
-    tell("sound", { name: "unknot", at: boatWorldToLocalPoint(placePoint(place2)) });
   });
-  function passBollards(prop, yes) {
-    var groups = yes ? GROUPS_ROPE_TIED : GROUPS_ROPE;
-    if (prop.tuning.groups === groups) return;
-    prop.tuning.groups = groups;
-    prop.colliders.forEach(function(c) {
-      c.setCollisionGroups(groups);
-    });
-  }
-  function hangs$1(place2) {
-    var prop = place2.tied && place2.prop;
-    if (!prop || prop.under || holdForProp(prop) || !place2.tied.whole.some(function(part2) {
-      var h = holdForProp(part2);
-      return h && h.led;
-    })) return;
-    var v = prop.body.linvel(), most = boatPointVelocityWorld(new THREE.Vector3().copy(prop.body.translation())).y + KNOT.rises;
-    if (v.y > most) prop.body.setLinvel({ x: v.x, y: most, z: v.z }, true);
-  }
-  function stepKnots() {
+  listen("untied", function(gone) {
+    var hold = holdForProp(gone.prop);
+    gone.place.pulled = 0;
+    if (hold) hold.wasAway = false;
+  });
+  function stepTying() {
     worldState.tyingPlaces.forEach(function(place2) {
       if (place2.pulled && (!holdForProp(place2.tied) || performance.now() > place2.pulledAt + KNOT.forget * 1e3)) place2.pulled = Math.max(0, place2.pulled - PHYS_DT * 0.5);
-    });
-    worldState.tyingPlaces.forEach(hangs$1);
-    worldState.ropes.forEach(function(rope) {
-      rope.segments.forEach(function(prop) {
-        if (prop.tuning.groups !== GROUPS_ROPE_TIED || prop.tiedTo) return;
-        var at2 = prop.body.translation();
-        if (worldState.tyingPlaces.every(function(place2) {
-          return place2.prop || placePoint(place2).distanceTo(at2) > KNOT.clear;
-        })) passBollards(prop, false);
-      });
     });
   }
   var MIDDLE = { x: 0, y: 0, z: 0 };
@@ -19127,6 +19143,8 @@ three/build/three.module.js:
           }
         });
         holdList().forEach(applyHandForce);
+        stepTying();
+        slowLoads();
         stepKnots();
         stepRopes();
         worldState.constrainedInteractables.forEach(applyJointForces);
@@ -20882,7 +20900,7 @@ three/build/three.module.js:
   function bodyOf(wick) {
     return wick.prop ? wick.prop.body : physicsState.boatBody;
   }
-  function pointOn$1(body, p) {
+  function pointOn(body, p) {
     return new THREE.Vector3(p.x, p.y, p.z).applyQuaternion(quatOf(body)).add(body.translation());
   }
   function click(lighter2, strength) {
@@ -20909,7 +20927,7 @@ three/build/three.module.js:
   }
   function placeFor$1(lighter2, hold) {
     function off2(place2) {
-      return handOff(lighter2.prop, pointOn$1(bodyOf(place2), place2.seen), hold, placePose(lighter2, place2).middle);
+      return handOff(lighter2.prop, pointOn(bodyOf(place2), place2.seen), hold, placePose(lighter2, place2).middle);
     }
     if (lighter2.open && lighter2.at && off2(lighter2.at) < LIGHTER_FAR) return lighter2.at;
     return worldState.wicks.reduce(function(best, place2) {
@@ -20929,7 +20947,7 @@ three/build/three.module.js:
     }
     if (pose2) tip.quat.copy(pose2.quat);
     var dist = pose2 ? pose2.middle.distanceTo(prop.body.translation()) : Infinity;
-    var off2 = pose2 ? handOff(prop, pointOn$1(bodyOf(place2), place2.seen), hold, pose2.middle) : Infinity, pull = drawAt(off2);
+    var off2 = pose2 ? handOff(prop, pointOn(bodyOf(place2), place2.seen), hold, pose2.middle) : Infinity, pull = drawAt(off2);
     var wanted2 = inHand2 && !(place2.prop && place2.prop.inWater) && off2 < (lighter2.open ? LIGHTER_FAR : lit ? 0 : LIGHTER_NEAR);
     if (wanted2 !== lighter2.open) {
       lighter2.open = wanted2;
@@ -29878,9 +29896,6 @@ three/build/three.module.js:
     var all2 = hold.prop.whole;
     return all2.indexOf(hold.prop) - all2.indexOf(other2.prop);
   }
-  function pointOn(prop, along2) {
-    return new THREE.Vector3(0, along2, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation());
-  }
   function lies(parts2, behind) {
     var on2 = 0, across = 0, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     parts2.forEach(function(part2) {
@@ -29956,7 +29971,7 @@ three/build/three.module.js:
   }
   function easeOff(hold, now2, dt) {
     if (!hold.sent || now2 > hold.sent.at + TETHER.after * 1e3) return;
-    var at2 = pointOn(hold.prop, hold.local.y);
+    var at2 = pointOn$1(hold.prop, hold.local.y);
     if (!tethers(hold).some(function(k) {
       return pullsRound(hold, k, at2);
     })) return;
@@ -30276,7 +30291,7 @@ three/build/three.module.js:
       note(job.name, next2 ? "end" : job.none(hold));
       return;
     }
-    var point2 = pointOn(next2, job.along(hold)), dist = eyePos().distanceTo(point2);
+    var point2 = pointOn$1(next2, job.along(hold)), dist = eyePos().distanceTo(point2);
     if (dist > GRAB_REACH) {
       note(job.name, "far");
       return;
@@ -31011,7 +31026,7 @@ three/build/three.module.js:
         groups: GROUPS_ROPE,
         staysInHand: true,
         hauled: R.hauled && { piece: step2 },
-        ties: R.ties && { tip: half },
+        ties: R.ties && { tip: half, groups: GROUPS_ROPE, among: GROUPS_ROPE_TIED },
         strainTime: 1,
         oneSkin: true,
         passesPlayer: true,
@@ -31062,33 +31077,10 @@ three/build/three.module.js:
     sceneState.scene.add(mesh);
     return mesh;
   }
-  function buildTyingPlaces() {
-    var rope = psxMaterial({ map: sceneState.textures.ropeTex }), posts = tube(aroundPosts(), KNOT_ROPE.r, 72, true), sleeve = tube(aroundRing(), KNOT_ROPE.sleeve, 30, false);
-    TYING_PLACES.forEach(function(spec) {
-      var at2 = new THREE.Vector3(spec.at.x, spec.at.y, spec.at.z);
-      if (spec.look === "ring") buildRing(spec, at2);
-      var prop = spec.on ? worldState.props.find(function(p) {
-        return p.name === spec.on;
-      }) : null;
-      var knot = part(prop ? prop.group : sceneState.boatWorldParts, spec.look === "posts" ? posts : sleeve, rope, at2.x, at2.y, at2.z);
-      if (spec.look === "bar") knot.rotation.y = Math.PI / 2;
-      if (prop) {
-        knot.userData.prop = prop;
-        knot.raycast = function(ray2, hits) {
-          if (this.visible) THREE.Mesh.prototype.raycast.call(this, ray2, hits);
-        };
-      }
-      knot.name = "knot";
-      knot.visible = false;
-      knot.userData.intangible = true;
-      knot.layers.set(LAYER_NO_SHADOW);
-      worldState.tyingPlaces.push({ spec, at: at2, prop, mesh: knot, tied: null, end: 0, joint: null, pulled: 0, turn: null });
-    });
-  }
-  function buildRing(spec, at2) {
-    var iron = psxMaterial({ color: 8160390 }), side2 = spec.side, top = railTopNear(side2 * 3, at2.z);
-    var face = side2 * (3 + insideBulwark(side2 * 3, at2.z) - WALL_HALF);
-    at2.set(face - side2 * RING.out, top - RING.below, at2.z);
+  function buildRing(side2, z) {
+    var iron = psxMaterial({ color: 8160390 }), top = railTopNear(side2 * 3, z);
+    var face = side2 * (3 + insideBulwark(side2 * 3, z) - WALL_HALF);
+    var at2 = new THREE.Vector3(face - side2 * RING.out, top - RING.below, z);
     var middle2 = at2.y + RING.r, eye = middle2 + RING.r;
     part(sceneState.boatWorldParts, flatGeo(new THREE.TorusGeometry(RING.r, RING.thick, 6, 14)), iron, at2.x, middle2, at2.z).rotation.y = Math.PI / 2;
     part(sceneState.boatWorldParts, flatGeo(new THREE.BoxGeometry(0.02, 0.16, 0.12)), iron, face - side2 * 0.01, eye, at2.z);
@@ -31096,22 +31088,47 @@ three/build/three.module.js:
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(c) {
       part(sceneState.boatWorldParts, flatGeo(new THREE.SphereGeometry(0.012, 6, 4)), sceneState.materials.darkMat, face - side2 * 0.022, eye + c[1] * 0.058, at2.z + c[0] * 0.04);
     });
+    return at2;
   }
-  function aroundPosts() {
-    var K = KNOT_ROPE, P2 = BOLLARD, points = [], open2 = Math.acos(P2.round / P2.post), n = 7;
+  function buildTyingPlaces() {
+    var rope = psxMaterial({ map: sceneState.textures.ropeTex }), shapes = {};
+    Object.keys(LOOKS).forEach(function(name) {
+      var L = LOOKS[name];
+      shapes[name] = L.round ? tube(aroundPosts(L), KNOT_ROPE.r, 72, true) : tube(aroundBar(L), KNOT_ROPE.sleeve, 30, false);
+    });
+    TYING_PLACES.forEach(function(spec) {
+      var at2 = spec.ring ? buildRing(spec.ring, RING.z) : new THREE.Vector3(spec.at.x, spec.at.y, spec.at.z);
+      var prop = spec.on ? worldState.props.find(function(p) {
+        return p.name === spec.on;
+      }) : null;
+      if (spec.on && !prop) throw new Error("Out-At-Sea: " + spec.name + " is on the " + spec.on + ", and there is none.");
+      var knot = part(prop ? prop.group : sceneState.boatWorldParts, shapes[spec.look], rope, at2.x, at2.y, at2.z);
+      knot.rotation.y = LOOKS[spec.look].turned || 0;
+      if (prop) knot.raycast = function(ray2, hits) {
+        if (this.visible) THREE.Mesh.prototype.raycast.call(this, ray2, hits);
+      };
+      knot.name = "knot";
+      knot.visible = false;
+      knot.userData.intangible = true;
+      knot.layers.set(LAYER_NO_SHADOW);
+      worldState.tyingPlaces.push({ spec, at: at2, prop, mesh: knot, tied: null, end: 0, joint: null, pulled: 0, turn: null });
+    });
+  }
+  function aroundPosts(P2) {
+    var K = KNOT_ROPE, points = [], open2 = Math.acos(P2.round / P2.apart), n = 7;
     for (var lap = 0; lap < 2; lap++) {
       [1, -1].forEach(function(side2) {
         for (var i = 0; i <= n; i++) {
           var a = open2 + (2 * Math.PI - 2 * open2) * i / n, t = (lap + (side2 < 0 ? 0.5 : 0) + i / n / 2) / 2;
-          var x = P2.post - P2.round * Math.cos(a), z = P2.round * Math.sin(a) * side2;
+          var x = P2.apart - P2.round * Math.cos(a), z = P2.round * Math.sin(a) * side2;
           points.push(new THREE.Vector3(side2 * x, K.lap / 2 * Math.cos(2 * Math.PI * t) + K.cross * Math.cos(6 * Math.PI * t), z));
         }
       });
     }
     return points;
   }
-  function aroundRing() {
-    var K = KNOT_ROPE, points = [], n = K.turns * 8, r = RING.thick + K.sleeve * 0.8;
+  function aroundBar(B) {
+    var K = KNOT_ROPE, points = [], n = K.turns * 8, r = B.thick + K.sleeve * 0.8;
     for (var i = 0; i <= n; i++) {
       var a = i / 8 * 2 * Math.PI;
       points.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, (i / n - 0.5) * K.turns * K.sleeve * 1.9));
@@ -31492,7 +31509,7 @@ three/build/three.module.js:
   function nearest(hold, onlyAside) {
     var best = null;
     worldState.tyingPlaces.forEach(function(place2) {
-      var a = aimed(hold, place2), off2 = onlyAside ? a.aside.length() + (a.eyes > 4 ? a.eyes : 0) : Math.hypot(a.aside.length(), KNOT.aim.deep * a.along) + a.over;
+      var a = aimed(hold, place2), off2 = onlyAside ? a.aside.length() + (a.eyes > 4 ? a.eyes : 0) : aimedOff(hold, a.at);
       if (!best || off2 < best.off) best = { place: place2, off: off2, a };
     });
     return best;

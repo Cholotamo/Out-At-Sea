@@ -1,7 +1,7 @@
 /**
  * @module knotRecorder
  * For finding out on a phone why a rope end does not tie (`?knots=1`), absent in normal play. While a rope is in the hand, a line at the top says what tying makes of it
- * now, from what tying itself says it did (`handState.knotting`, written in `physics/knots.js`), and the nearest tying place is marked on the screen: the dot is where the
+ * now, from what tying itself says it did (`handState.knotting`, written in `interaction/tying.js`), and the nearest tying place is marked on the screen: the dot is where the
  * hand is aimed, and has to be in the ring. Grey: aimed elsewhere; orange: aimed there, but something is in the way; green: on its way or tied. MISSED marks
  * a moment it should have tied; COPY and SAVE give all of it as text, with where everything was. It only looks on.
  */
@@ -11,6 +11,7 @@ import { KNOT } from "./config/knots.js";
 import { boatWorldToLocalPoint } from "./physics/boatPhysics.js";
 import { placePoint } from "./physics/chain.js";
 import { eyePos, lookDir } from "./player/eyes.js";
+import { aimedOff } from "./interaction/tying.js";
 import { handAim } from "./interaction/handPlace.js";
 import { holdList } from "./interaction/holds.js";
 import { allInteractables } from "./world/interactables.js";
@@ -29,7 +30,7 @@ var rows = [], marks = 0, quietUntil = 0, said = null;
 
 /* ================= What goes on ================= */
 
-/** How the hand is aimed past that place, as `aimedOff` in `physics/knots.js` counts it: `aside` (a vector), `along` and `over` (beyond reach), m; `room`, how far aside it may be. */
+/** How the hand is aimed past that place, as `aimedOff` in `interaction/tying.js` counts it: `aside` (a vector), `along` and `over` (beyond reach), m; `room`, how far aside it may be. */
 function aimed(hold, place) {
   var at = placePoint(place), look = lookDir(), off = handAim(hold).sub(at), along = off.dot(look), eyes = eyePos().distanceTo(at), over = Math.max(0, eyes - KNOT.aim.reach);
   var left = KNOT.aim.gone - over, deep = KNOT.aim.deep * along;
@@ -39,7 +40,7 @@ function aimed(hold, place) {
 function nearest(hold, onlyAside) {
   var best = null;
   worldState.tyingPlaces.forEach(function (place) {
-    var a = aimed(hold, place), off = onlyAside ? a.aside.length() + (a.eyes > 4 ? a.eyes : 0) : Math.hypot(a.aside.length(), KNOT.aim.deep * a.along) + a.over;
+    var a = aimed(hold, place), off = onlyAside ? a.aside.length() + (a.eyes > 4 ? a.eyes : 0) : aimedOff(hold, a.at);
     if (!best || off < best.off) best = { place: place, off: off, a: a };
   });
   return best;

@@ -4,15 +4,14 @@
  * what a hand took by itself. Who of them does what, and when, is in `handOverHand.js`.
  */
 
-import { THREE } from "../lib/three.js";
 import { OVER_HAND } from "../config/handOverHand.js";
 import { TETHER } from "../config/knots.js";
 import { boatWorldToLocalPoint } from "../physics/boatPhysics.js";
 import { ledPlace } from "../physics/handLead.js";
+import { pointOn } from "../physics/pieces.js";
 import { pulledOpen, straightTo, tethers, wayTo } from "../physics/tether.js";
 import { insideBulwark } from "../world/hull.js";
 import { wrap } from "../lib/maths.js";
-import { quatOf } from "../lib/pose.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
 import { handPlace } from "./handPlace.js";
@@ -36,8 +35,6 @@ export function pieceOn(hold, way) {
 }
 /** From the one to the other, along the rope: in pieces, more than 0 if `hold` is nearer to its last end. */
 export function piecesFrom(other, hold) { var all = hold.prop.whole; return all.indexOf(hold.prop) - all.indexOf(other.prop); }
-/** A point on a piece, `along` m from its middle, in the world. */
-export function pointOn(prop, along) { return new THREE.Vector3(0, along, 0).applyQuaternion(quatOf(prop.body)).add(prop.body.translation()); }
 
 /* ----- Which way it goes ----- */
 

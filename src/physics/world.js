@@ -92,8 +92,10 @@ import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
-import { BOLLARDS } from "../config/knots.js";
+import { BOLLARDS } from "../config/mooring.js";
 import { stepKnots } from "./knots.js";
+import { stepTying } from "../interaction/tying.js";
+import { slowLoads } from "./tether.js";
 import { initRopes, stepRopes } from "./rope.js";
 import { stepFire } from "./fire.js";
 import { floatProp, leaveSea, lostAtSea, measure } from "./floating.js";
@@ -783,6 +785,8 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       });
       holdList().forEach(applyHandForce);
+      stepTying();
+      slowLoads();
       stepKnots();
       stepRopes();
       worldState.constrainedInteractables.forEach(applyJointForces);

@@ -1,16 +1,17 @@
 /**
  * @module physics/tether
- * How far a hand on a tied rope can go before the rope between it and the knot is taut (docs/rope-design.md, The end of a tied rope). Only geometry: who stops
+ * How far a hand on a tied rope can go before the rope between it and the knot is taut (docs/rope-design.md, The end of a tied rope), and what hangs from it meanwhile. Who stops
  * for it is `interaction/ropeInHands.js` for a push or pull and `physics/handLead.js` for a hand that leads. None of it says anything of a rope that is not tied.
  */
 
 import { THREE } from "../lib/three.js";
 import { TETHER } from "../config/knots.js";
-import { quatOf } from "../lib/pose.js";
 import { GROUPS_SIGHT, physicsState } from "../state/physics.js";
 import { insideBulwark, railTopNear } from "../world/hull.js";
-import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { worldState } from "../state/world.js";
+import { boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 import { placePoint } from "./chain.js";
+import { openAt } from "./pieces.js";
 import { holdForProp } from "../interaction/holds.js";
 
 /** The knots at the ends of the rope that piece is of, but for its own, as seen from the hand on it: `at`, `load` (it is on something loose), `long` (m of rope to there, a little less than all), `i` and `end` (its piece there, and which way). */
@@ -35,11 +36,8 @@ export function straightTo(at, place) {
 }
 /** How far the joints between the hand and that knot stand open at the most, m: where the rope goes round something, that alone tells whether it is taut. */
 export function pulledOpen(hold, tether) {
-  var all = hold.prop.whole, half = hold.prop.tuning.ties.tip, most = 0;
-  function end(part, y) { return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part.body)).add(part.body.translation()); }
-  for (var i = tether.i; i !== (tether.end > 0 ? all.length - 1 : 0); i += tether.end) {
-    most = Math.max(most, end(all[i], -tether.end * half).distanceTo(end(all[i + tether.end], tether.end * half)));
-  }
+  var all = hold.prop.whole, most = 0, from = tether.end > 0 ? tether.i : 0, to = tether.end > 0 ? all.length - 1 : tether.i;
+  for (var i = from; i < to; i++) most = Math.max(most, openAt(all[i], all[i + 1], hold.prop.tuning.ties.tip));
   return most;
 }
 /** The way of the rope from that one of `tethers()` to `place`: `from`, the last it bends round, the knot itself or the top of the rail where it crosses that, and `long`, all of it, m. Nothing else it goes round is counted.
@@ -68,4 +66,13 @@ export function keepToReach(hold, place) {
     most = Math.max(most, over);
   });
   return most;
+}
+/** Once per substep, after the hands: what hangs from a rope that is hauled goes up no faster than a hand can pull it. A jerk would throw it up past its own rope, and it came down on its side. */
+export function slowLoads() {
+  worldState.tyingPlaces.forEach(function (place) {
+    var prop = place.tied && place.prop;
+    if (!prop || prop.under || holdForProp(prop) || !place.tied.whole.some(function (part) { var h = holdForProp(part); return h && h.led; })) return;
+    var v = prop.body.linvel(), most = boatPointVelocityWorld(new THREE.Vector3().copy(prop.body.translation())).y + TETHER.rises;
+    if (v.y > most) prop.body.setLinvel({ x: v.x, y: most, z: v.z }, true);
+  });
 }

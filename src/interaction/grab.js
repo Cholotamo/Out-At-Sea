@@ -4,7 +4,7 @@
  * touch-assist picking, things before the drawer they lie in, one-handed & two-handed grab/release lifecycle.
  */
 
-import { tiedAt } from "../physics/chain.js";
+import { knotsToTap, tiedAt } from "../physics/chain.js";
 import { THREE } from "../lib/three.js";
 import { activeHeld, anyHeld, clampDepth, freeHandSide, holdForProp, holdList, holdMinDepth, holdsForProp, syncPairFrom } from "./holds.js";
 import { quatOf } from "../lib/pose.js";
@@ -113,9 +113,7 @@ export function pickProp(ndcX, ndcY) {
   raycaster.setFromCamera({ x: ndcX, y: ndcY }, sceneState.camera);
   raycaster.far = FLOOR_REACH + 0.3;
   var seat = sittingOn();   // the chair you sit on is not to be taken
-  var groups = allInteractables().filter(function (p) { return p !== seat; }).map(function (p) { return p.group; });
-  // A knot on the boat is the rope end that is tied there.
-  worldState.tyingPlaces.forEach(function (place) { if (place.tied && !place.prop) { place.mesh.userData.prop = place.tied; groups.push(place.mesh); } });
+  var groups = allInteractables().filter(function (p) { return p !== seat; }).map(function (p) { return p.group; }).concat(knotsToTap());
   var hits = raycaster.intersectObjects(groups, true);
   if (!hits.length) return null;
   var hit = hits[0];

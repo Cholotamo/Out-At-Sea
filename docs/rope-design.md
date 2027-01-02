@@ -57,7 +57,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Tying and untying
 
-Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`, **and the bucket (v0.64.0),** `npm run test:bucket`, not yet tried by the user; `src/physics/knots.js`, settings in `src/config/knots.js`.
+Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`, **and the bucket (v0.64.0),** `npm run test:bucket`, not yet tried by the user; `src/interaction/tying.js`, settings in `src/config/knots.js`.
 
 - **It must feel intentional** (the user): an end ties only while the hand has that end segment and is aimed at the place, from about 35 cm beside it. Not from the hip, not an end the free hand
   took by itself, not one just picked up beside a bollard or just untied: that hand has to be aimed elsewhere first.
@@ -115,6 +115,24 @@ to be data.
 - **Hauling and paying out are one thing in two directions,** `src/interaction/handOverHand.js`: whose turn it is, when the free hand takes hold, when it lets go. `haul.js` and `payout.js`
   say only where they differ. What both ask of the rope, which side lies ahead above all, is in `ropeInHands.js`.
 - **The hand leads and the rope follows** in `src/physics/handLead.js`, for whatever brings a rope along.
+- **A knot is a thing of its own** (the user, v0.64.3): `src/physics/knots.js` joins any piece that can be tied to any tying place, and knows of no hand, gesture, bucket or bollard. What it has to say
+  it tells as `untied`. How a hand makes and undoes one is `src/interaction/tying.js`; where a place is and what hangs together, `src/physics/chain.js`.
+- **A tying place is a row of `TYING_PLACES`** in `src/config/knots.js`, on the boat or on anything loose, and no code. Where a bollard differs from a handle is in its row: how steeply the end comes in
+  (`rise`), whether it lies in among posts (`posts`), what the knot looks like (`look`). `npm run test:tieables` adds one on the crate, the chair and the boat, and ties the rope and a thin line to each.
+- **What a place must be like:** clear of what is solid. Inside the chair's top rail the wood kept the end 10 cm away and it never tied; 2 cm above it, it does.
+- **Where a point on a piece is, and how far a joint stands open,** is asked of `src/physics/pieces.js` by tying, hauling and the taut rope alike.
+
+### What still knows too much
+
+Left as it is at v0.64.3, each with the reason:
+
+- **Tying and the taut rope ask whether a place is on something loose** (`place.prop`, in `tying.js` and `tether.js`): that comes along with the hand, and the boat does not. True of any loose thing, so a new one needs no code. But a heavy one, or a
+  dragged one as the chair, counts as coming along too, and a rope tied to it has no end to a pull. Not tried in play; expected is that it slips from the hand, as with any heavy load.
+- **The pull that is to undo a knot is kept on the tying place** (`pulled`, `by`, `pulledAt`, `turn`), though it belongs to the hand. The gesture it was tied in has to outlast the hold, or letting go and taking hold again within it would undo it.
+- **Untying and hauling share `handState.overHand.began`,** to tell a pull that began on the tied end from one that began as hauling.
+- **The ring is built by the tying place's row** (`ring`), as only the hull knows where the wood is. A bollard is built by itself.
+- **A hauled load stops 60 cm under the rail and rises at 1.6 m/s at most** (`TETHER`), for all loads alike. Both were measured with the bucket; a taller load may need its own.
+- **Only ropes have ends:** what ties must be in pieces (`prop.whole`). A single thing with a hook on it could be a tying place, not an end.
 - **The rest of the game does not know of any of it.** A hand sent to another depth tells `sent`, and one about to act on what it holds tells `carry` (`src/state/events.js`). The figure looks at fields
   that any hold has: `atHip`, `reachTime`, `exact`.
 

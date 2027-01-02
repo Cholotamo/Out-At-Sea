@@ -8,7 +8,7 @@
 import { THREE } from "../lib/three.js";
 import { DECK_WORLD_Y, LAYER_NO_SHADOW } from "../config/boat.js";
 import { ROPES } from "../config/rope.js";
-import { GROUPS_ROPE } from "../state/physics.js";
+import { GROUPS_ROPE, GROUPS_ROPE_TIED } from "../state/physics.js";
 import { sceneState } from "../state/scene.js";
 import { worldState } from "../state/world.js";
 import { psxMaterial } from "../render/ps1Material.js";
@@ -41,7 +41,7 @@ function buildRope(R) {
     var along = points[i].clone().sub(points[i + 1]), middle = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
     var prop = registerProp(R.name + " " + (i + 1), g, middle, 0, R.mass / n, [mat], {
       material: R.made, sound: R.sound, sharedThump: true, noDragSound: true,
-      groups: GROUPS_ROPE, staysInHand: true, hauled: R.hauled && { piece: step }, ties: R.ties && { tip: half }, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
+      groups: GROUPS_ROPE, staysInHand: true, hauled: R.hauled && { piece: step }, ties: R.ties && { tip: half, groups: GROUPS_ROPE, among: GROUPS_ROPE_TIED }, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
       grabAt: new THREE.Vector3(),
       heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, handForceMul: R.hand.force, throwMul: R.hand.thrown, torqueMul: 0.05,
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },

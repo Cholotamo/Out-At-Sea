@@ -104,8 +104,9 @@ Files are under `src/`. "Note" is the design note in `docs/` with what was agree
 | Hauling and paying out, hand over hand | `config/handOverHand.js`, `interaction/handOverHand.js`, where they differ `interaction/haul.js`, `interaction/payout.js`; `interaction/ropeInHands.js` | rope-design |
 | Hand that leads what it holds to the hip | `physics/handLead.js` | rope-design |
 | What is tied to what, and so not lost overboard | `physics/chain.js` | rope-design |
-| Where a tied rope is taut | `physics/tether.js`, `interaction/ropeInHands.js` | rope-design |
-| Knots, and the bollards and rings a rope end ties to | `config/knots.js`, `world/knots.js`, `physics/knots.js` | rope-design |
+| Where a tied rope is taut, a load hauled on it | `physics/tether.js`, `interaction/ropeInHands.js` | rope-design |
+| Knots, tying places (rows of data); bollards, rings | `config/knots.js`, `world/knots.js`, `physics/knots.js`; `config/mooring.js`, `world/rings.js` |
+| A hand ties and unties | `interaction/tying.js` | rope-design |
 | Ropes, each a row of data: segments, joints, hands on it, its skin | `config/rope.js`, `world/rope.js`, `physics/rope.js`, `render/ropeSkin.js` | rope-design |
 | Coffee and tea: tins, powder, brewing | `config/tins.js`, `world/tins.js`, `physics/scoop.js`, `render/powder.js`, `physics/vessels.js` | galley-design |
 | Oil bottle, filling | `config/oilBottle.js`, `physics/pour.js`, `render/oilStream.js` | drawers-design |

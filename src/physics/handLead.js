@@ -14,10 +14,10 @@ import { PHYS_DT } from "../config/interaction.js";
 import { LEAD } from "../config/handOverHand.js";
 import { TETHER } from "../config/knots.js";
 import { boatLocalToWorldPoint, boatWorldToLocalPoint } from "./boatPhysics.js";
+import { openAt } from "./pieces.js";
 import { keepToReach } from "./tether.js";
 import { CAP_HALF, insideBulwark, railTopNear } from "../world/hull.js";
 import { clamp01, smooth } from "../lib/maths.js";
-import { quatOf } from "../lib/pose.js";
 import { GROUPS_ROPE_HAULED, physicsState } from "../state/physics.js";
 import { player } from "../state/player.js";
 import { handState } from "../state/hands.js";
@@ -99,9 +99,8 @@ function loosen(fist) {
 /** How far the joints at the held piece stand open, m: the more, the harder the rope pulls. */
 function strain(hold, fist) {
   var all = hold.prop.whole, i = all.indexOf(hold.prop), half = hold.prop.tuning.hauled.piece / 2, most = 0;
-  function end(part, y) { return new THREE.Vector3(0, y, 0).applyQuaternion(quatOf(part.body)).add(part.body.translation()); }
-  if (i) most = end(all[i - 1], -half).distanceTo(end(hold.prop, half));
-  if (i < all.length - 1) most = Math.max(most, end(hold.prop, -half).distanceTo(end(all[i + 1], half)));
+  if (i) most = openAt(all[i - 1], hold.prop, half);
+  if (i < all.length - 1) most = Math.max(most, openAt(hold.prop, all[i + 1], half));
   return Math.max(most, heldGrabWorld(hold).distanceTo(fist.body.translation()));
 }
 /** Tied, the rope holds the player back as they go further off than it reaches, and slips from the hand in the end. */

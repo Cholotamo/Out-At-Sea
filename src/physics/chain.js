@@ -1,16 +1,20 @@
 /**
  * @module physics/chain
  * What is tied together (docs/rope-design.md, Overboard): where a tying place is, on the boat or on something loose, and whether anything on the same chain
- * of ropes and tied things is still secured aboard. `physics/floating.js` asks that before it counts something as lost.
+ * of ropes and tied things is still secured aboard. Only looks; `physics/knots.js` makes and undoes the knots. Where a
+ * place is and what it is fast to, on the boat or on something loose, is asked here.
  */
 
 import { THREE } from "../lib/three.js";
 import { quatOf } from "../lib/pose.js";
+import { physicsState } from "../state/physics.js";
 import { holdForProp } from "../interaction/holds.js";
 import { worldState } from "../state/world.js";
 import { insideBulwark } from "../world/hull.js";
 import { boatLocalToWorldPoint, boatPointVelocityWorld, boatWorldToLocalPoint } from "./boatPhysics.js";
 
+/** What a knot there is fast to. */
+export function bodyOf(place) { return place.prop ? place.prop.body : physicsState.boatBody; }
 /** Where a rope's end comes to there, in the world. */
 export function placePoint(place) {
   if (!place.prop) return boatLocalToWorldPoint(place.at);
@@ -28,8 +32,10 @@ export function tiedAt(prop) {
   var place = worldState.tyingPlaces.find(function (p) { return p.tied && p.prop === prop; });
   return place ? place.at : null;
 }
+/** The knots a tap may find besides those that are part of something loose. */
+export function knotsToTap() { return worldState.tyingPlaces.filter(function (p) { return p.tied && !p.prop; }).map(function (p) { return p.mesh; }); }
 /** Anything tied to that, at either side of a knot? */
-export function isTied(prop) {
+function isTied(prop) {
   return worldState.tyingPlaces.some(function (place) { return place.tied && (place.prop === prop || (prop.whole || [prop]).indexOf(place.tied) >= 0); });
 }
 function isSecured(part) {
