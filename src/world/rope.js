@@ -41,7 +41,7 @@ function buildRope(R) {
     var along = points[i].clone().sub(points[i + 1]), middle = points[i].clone().add(points[i + 1]).multiplyScalar(0.5);
     var prop = registerProp(R.name + " " + (i + 1), g, middle, 0, R.mass / n, [mat], {
       material: R.made, sound: R.sound, sharedThump: true, noDragSound: true,
-      groups: GROUPS_ROPE, staysInHand: true, hauled: R.hauled && { piece: step }, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
+      groups: GROUPS_ROPE, staysInHand: true, hauled: R.hauled && { piece: step }, ties: R.ties && { tip: half }, strainTime: 1, oneSkin: true, passesPlayer: true, pushTier: "tiny",
       grabAt: new THREE.Vector3(),
       heldAngDamp: R.spin, restAngDamp: R.spin, pullLoad: R.hand.load, handForceMul: R.hand.force, throwMul: R.hand.thrown, torqueMul: 0.05,
       boundRadius: half + 0.02, pushHalf: { x: R.r, y: half, z: R.r },

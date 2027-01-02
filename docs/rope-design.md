@@ -1,6 +1,6 @@
 # Rope
 
-Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying, drawing
+Agreed 2026-12-31. Status: **the loose rope (v0.55.10), hauling (v0.58.2) and paying out (v0.62.2) are built, and the user likes all three (tried on v0.62.3); tying to the boat is built (v0.63.0) and still to be tried; tying the bucket, drawing
 water, the coil and the sounds are only designed** (Order of building, below). Words are defined in [CONTEXT.md](../CONTEXT.md) (Rope).
 
 Why: to fill the bucket with sea water and bring it aboard, for cleaning stains later. What sea water does once aboard (salt, kettle,
@@ -57,14 +57,24 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## Tying and untying
 
-- **The rope end is drawn to a tying place like the lantern to its hook,** and ties at once: a loop of two turns, and a small sound. The object may stand,
-  hang or be in the other hand. Only an end in the hand ties. Once untied, it has to go out of reach before it ties again.
-- **Untying takes a pull apart:** one hand on the rope end itself, the other on the object, for about half a second against some resistance. Holding
-  the rope any higher never unties it, however hard the pull: bringing the bucket aboard looks much the same. From the boat one hand is enough.
-- **Tying places at first:** the bucket's handle, the four bollards, and a new iron ring inside the rail amidships on each side, where the
-  rail is lowest and no bollard is in reach. Others are data on the object, each to be tested by itself.
-- One knot to a tying place. Not to be tied: the two ends to each other, round the rail, or the middle of the rope.
-- Untying by an event may come later.
+Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.0),** `npm run test:tying`, not yet tried by the user; `src/physics/knots.js`, settings in `src/config/knots.js`. The bucket is next.
+
+- **It must feel intentional** (the user): an end ties only while the hand has that end segment and is aimed at the place, from about 35 cm beside it. Not from the hip, not an end the free hand
+  took by itself, not one just picked up beside a bollard or just untied: that hand has to be aimed elsewhere first.
+- **It goes by where the player looks,** hardly by how far out the hand is; else the hand had to be sent out to the right depth first.
+- **The hand keeps hold** (the user); letting go by itself as the knot is done was turned down.
+- **The knot is a thing of its own** that appears, as the one on a fence post does with a lead in Minecraft (the user), and takes none of the rope's length. A figure of eight round both
+  posts of a bollard (the user's choice, over two turns round one post), a short sleeve on a ring or a handle.
+- **Only a pull on the end segment unties it:** a spread by the hand that has it, from a bollard or ring with one hand. Walking, turning, letting go or hauling never does; walked off with, the end
+  slips from the hand. A third of a full pull, 20 cm, and no waiting: 10 cm, as agreed at first, are 18 px of a spread, which fingers do by shifting. Less is forgotten.
+- **Hauling and paying out never take a tied end by themselves,** as the next pull would undo it.
+- **A knot never gives way by itself.** Untying by an event may come later.
+- **A tap on the knot** takes the rope end there; on the bucket it is to take the bucket.
+- **Tying places:** the four bollards, an iron ring inside the rail amidships on each side, and next the bucket's handle, in the middle, where the hand may hold it too. Each is data.
+- **The rings are 57 cm below the top of the rail,** not right under the cap as agreed: the end segment is 60 cm and stiff, and tied higher it would stand up over the rail. So it bends right at
+  the edge. Grey, as black could not be seen on the bulwark.
+- **A tied end passes through the bollard's posts,** and through nothing else.
+- One knot to a tying place; both ends may be tied. Not to be tied: the two ends to each other, round the rail, or the middle of the rope.
 
 ## How it is put together
 
@@ -78,7 +88,7 @@ to be data.
 - **The hand leads and the rope follows** in `src/physics/handLead.js`, for whatever brings a rope along.
 - **The rest of the game does not know of any of it.** A hand sent to another depth tells `sent`, and one about to act on what it holds tells `carry` (`src/state/events.js`). The figure looks at fields
   that any hold has: `atHip`, `reachTime`, `exact`.
-- **Still to do before some of it can be built:** something tied to a rope, as a bucket, is not data yet, for there are no knots.
+- **Still to do before some of it can be built:** something loose tied to a rope, as a bucket, is not data yet: tying places are on the boat only.
 
 ### To fix with the second rope: one way for all ropes
 
@@ -190,7 +200,7 @@ Each step a version of its own, to try on the phone.
 
 1. **Loose rope: built,** `npm run test:rope`. It starts loose; its sounds are only the thumps of cloth.
 2. **Hauling: built,** `npm run test:haul`. **Paying out: built,** `npm run test:payout`.
-3. **Tying:** knots, tying places, the rings, the bucket empty and full.
+3. **Tying to the boat: built,** `npm run test:tying`. **The bucket** is next, empty and full, on and over the rail; tied and afloat, it is not to come back as lost (Overboard).
 4. **Drawing water:** tipping, filling, over the rail, Overboard.
 5. **The coil.** From then on the rope starts coiled.
 6. **Sounds and stress cases.**

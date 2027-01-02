@@ -14,6 +14,7 @@ import { worldState } from "../state/world.js";
 import { flatGeo, psxMaterial, std } from "../render/ps1Material.js";
 import { addCollider, addWorldCollider, box, boxGeo, cyl, holedSlab, localBox, part, tubeBetween } from "./buildHelpers.js";
 import { buildPortholeFittings } from "./cabin.js";
+import { BOLLARDS } from "../config/knots.js";
 import { bollard } from "./superstructure.js";
 
 /** `kind`: a row of config/fixtures.js. `cfg.doorway`: the way in and out of the cabin; `cfg.pane`: its window { x, y, r }, from the hinge. */
@@ -466,7 +467,6 @@ export function buildInteractables() {
   for (var ci = 0; ci < chainPts.length - 1; ci++) {
     tubeBetween(chainPts[ci], chainPts[ci + 1], 0.033, chainMat);
   }
-  bollard(-1.15, -5.95); bollard(1.15, -5.95);
-  bollard(-1.55, 5.6); bollard(1.55, 5.6);
+  BOLLARDS.forEach(function (p) { bollard(p[0], p[1]); });
 
 }

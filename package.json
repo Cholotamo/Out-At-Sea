@@ -1,6 +1,6 @@
 {
   "name": "out-at-sea",
-  "version": "0.62.3",
+  "version": "0.63.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -49,6 +49,7 @@
     "test:pocket": "node tests/pocketSmoothness.mjs",
     "test:manip": "node tests/manipulationLimits.mjs",
     "test:rope": "node tests/rope.mjs",
+    "test:tying": "node tests/tying.mjs",
     "test:ropes": "node tests/ropes.mjs",
     "test:haul": "node tests/haul.mjs",
     "test:payout": "node tests/payout.mjs",

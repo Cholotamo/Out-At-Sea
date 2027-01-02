@@ -15,7 +15,7 @@
    shins is manual (footprint blocking + capped push force)
    instead of infinite-force capsule squeezing. */
 var GRP_WORLD = 1, GRP_PROP = 2, GRP_PLAYER = 4,
-    GRP_CONSTRAINED = 8, GRP_ROPE = 16;
+    GRP_CONSTRAINED = 8, GRP_ROPE = 16, GRP_POST = 32;
 
 export function interactionGroups(membership, filter) {
   return (membership << 16) | filter;
@@ -23,12 +23,17 @@ export function interactionGroups(membership, filter) {
 
 export var GROUPS_WORLD = interactionGroups(GRP_WORLD,
   GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
+/* The bollards: part of the boat to all but the rope end that is tied to one. */
+export var GROUPS_POST = interactionGroups(GRP_POST,
+  GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
 export var GROUPS_PROP = interactionGroups(GRP_PROP,
-  GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
+  GRP_WORLD | GRP_POST | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE);
 export var GROUPS_PROP_HELD = interactionGroups(GRP_PROP,
-  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
+  GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
 /* The rope meets all but itself and the player, held or not (`groups` in the tuning of its segments: anything may name its own). */
-export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+export var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED);
+/* Its end while it is tied or about to be: it lies in among the posts. */
+export var GROUPS_ROPE_TIED = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
 /* A piece of it in the hand that hauls: it passes the rail as what is pocketed does. */
 export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
 /* Rolling rim disc on the bucket mouth: a prop member that
@@ -37,10 +42,10 @@ export var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONST
    player and jointed lids still pass through the open
    mouth. Never in prop.colliders, so grab/release group
    swaps leave it alone. */
-export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
+export var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD | GRP_POST);
 export var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
 export var GROUPS_CONSTRAINED = interactionGroups(GRP_CONSTRAINED,
-  GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
+  GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE);
 /* A drawer keeps to its slide by the joint alone: rubbing on the case round it
    would jam it. What is in it still meets both. The stove's wheel, on its hinge, likewise. */
 export var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP | GRP_ROPE);

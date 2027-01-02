@@ -63,6 +63,7 @@ import {
   GROUPS_CONSTRAINED,
   GROUPS_DRAWER,
   GROUPS_PLAYER,
+  GROUPS_POST,
   GROUPS_PROP,
   GROUPS_PROP_HELD,
   GROUPS_PROP_RIM,
@@ -91,6 +92,8 @@ import { seatMoved, stepSeat } from "./seat.js";
 import { applyBodyPush, applyPropBodyPush } from "./bodyPush.js";
 import { settleDrawers, startShift } from "./drawers.js";
 import { applyJointThrow } from "./jointThrow.js";
+import { BOLLARDS } from "../config/knots.js";
+import { stepKnots } from "./knots.js";
 import { initRopes, stepRopes } from "./rope.js";
 import { stepFire } from "./fire.js";
 import { floatProp, leaveSea, lostAtSea, measure } from "./floating.js";
@@ -283,8 +286,8 @@ function setupPhysics() {
   addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86, null, "wood");         // wheelhouse roof
   addStaticLocalBox(0, DECK_Y + 0.17, 3.0, 0.5, 0.35, 0.5);    // mast base
   addStaticLocalCylinder(0, (DECK_Y + 0.3 + 7.95) / 2, 3.0, 0.09, 7.95 - DECK_Y - 0.3);
-  [[-1.15, -5.95], [1.15, -5.95], [-1.55, 5.6], [1.55, 5.6]].forEach(function (p) {
-    addStaticLocalBox(p[0], DECK_Y + 0.26, p[1], 0.5, 0.52, 0.24); // bollards
+  BOLLARDS.forEach(function (p) {
+    addStaticLocalBox(p[0], DECK_Y + 0.26, p[1], 0.5, 0.52, 0.24).setCollisionGroups(GROUPS_POST);
   });
   addStaticLocalBox(0, DECK_Y + 0.41, -3.6, 1.3, 0.82, 0.85);  // windlass
   // Fore hatch coaming + hold (world units): four walls
@@ -779,6 +782,7 @@ export function stepPhysics(frameDt, prevPlayerX, prevPlayerZ) {
         }
       });
       holdList().forEach(applyHandForce);
+      stepKnots();
       stepRopes();
       worldState.constrainedInteractables.forEach(applyJointForces);
       worldState.constrainedInteractables.forEach(applyJointThrow);

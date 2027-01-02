@@ -8,6 +8,7 @@ var ROPE = {
   name: "rope",             // its segments are "rope 1" and on
   map: "ropeTex", made: "hemp", sound: "rope",
   hauled: true,             // hand over hand, in and out
+  ties: true,               // by its ends, to the places of `config/knots.js`
   // Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in.
   lies: { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 },
   // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with

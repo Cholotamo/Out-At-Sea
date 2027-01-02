@@ -69,6 +69,7 @@ import { initJoystick } from "./input/joystick.js";
 import { initTouchRecovery } from "./input/touchRecovery.js";
 import { initAudioSystem, updateAudio } from "./audio/index.js";
 import { buildRopes } from "./world/rope.js";
+import { buildTyingPlaces } from "./world/knots.js";
 import { updateRopeSkins } from "./render/ropeSkin.js";
 import { initPerfReadout, updatePerfReadout } from "./perfReadout.js";
 import { initPinchRecorder, updatePinchRecorder } from "./pinchRecorder.js";
@@ -158,6 +159,7 @@ function boot() {
   buildTins();
   buildPuddles();
   buildRopes();
+  buildTyingPlaces();
   buildFigure();
   buildFenders();
 

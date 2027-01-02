@@ -24,6 +24,9 @@ export var ONE_SHOTS = {
   lidRattle: { clip: "metalSmall", strength: 0.2, rate: LID_RATTLE.rate, mul: LID_RATTLE.mul },
   // The notebook shut in the hand: the thump it makes when it lands, soft.
   bookShut: { clip: "thump", strength: BOOK_SHUT, rate: IMPACT_BOOK_RATE, mul: IMPACT_BOOK_MUL },
+  // A rope drawn tight round something, and off it.
+  knot: { clip: "thump", strength: 0.4, rate: 1.5 },
+  unknot: { clip: "thump", strength: 0.25, rate: 1.8 },
   glassRoll: { clip: "glass", mul: GLASS_ROLL_TICK_MUL },
   slosh: { clip: "slosh" },
   spill: { clip: "spill" },

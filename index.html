@@ -441,7 +441,7 @@ body.reading #stage { cursor: default; }
         <p><span class="desktop-only">Drag to turn &middot; scroll to zoom</span><span class="touch-only">Drag to turn &middot; spread to zoom</span></p>
         <button class="btn" id="characterBack" type="button">Back</button>
       </div>
-      <div class="version" id="version">v0.62.3</div>
+      <div class="version" id="version">v0.63.0</div>
     </div>
 
     <div id="errorBox" hidden></div>
@@ -5406,7 +5406,7 @@ three/build/three.module.js:
     // its four feet, down to the base, and the plates they are bolted through: widths
   };
   var STOVE_TOP = STOVE.high + STOVE.plate;
-  var RING = { x: 0.04, z: -0.11, r: 0.105, hole: 0.082, flames: 0.056, up: 0.014 };
+  var RING$1 = { x: 0.04, z: -0.11, r: 0.105, hole: 0.082, flames: 0.056, up: 0.014 };
   var FLUE = { x: -0.18, z: 0.15, r: 0.042, collar: 0.052, collarH: 0.07, top: 0.72, bend: 0.1 };
   var WHEEL = {
     x: 0.295,
@@ -5470,7 +5470,7 @@ three/build/three.module.js:
     strength: 1.7
   };
   var STOVE_SOLIDS = (function() {
-    var S2 = STOVE, o = S2.over, x0 = S2.back - o, x1 = S2.front + o, z = S2.side + o, top = STOVE_TOP + S2.rail, r = RING.r * 0.9;
+    var S2 = STOVE, o = S2.over, x0 = S2.back - o, x1 = S2.front + o, z = S2.side + o, top = STOVE_TOP + S2.rail, r = RING$1.r * 0.9;
     return [
       [S2.back, S2.front, STOVE_BASE_Y - STOVE_AT.y, S2.high, -0.25, S2.side],
       [x0, x1, S2.high, STOVE_TOP, -z, z],
@@ -5478,7 +5478,7 @@ three/build/three.module.js:
       [x0 + 0.01, x0 + 0.03, STOVE_TOP, top, -z, z],
       [x0, x1, STOVE_TOP, top, -z + 0.01, -z + 0.03],
       [x0, x1, STOVE_TOP, top, z - 0.03, z - 0.01],
-      [RING.x - r, RING.x + r, STOVE_TOP, STOVE_TOP + RING.up, RING.z - r, RING.z + r],
+      [RING$1.x - r, RING$1.x + r, STOVE_TOP, STOVE_TOP + RING$1.up, RING$1.z - r, RING$1.z + r],
       [FLUE.x - FLUE.r, FLUE.x + FLUE.r, STOVE_TOP, FLUE.top + FLUE.bend, FLUE.z - FLUE.r, FLUE.z + FLUE.r]
     ].map(function(b) {
       return [b[0] + STOVE_AT.x, b[1] + STOVE_AT.x, b[2] + STOVE_AT.y, b[3] + STOVE_AT.y, b[4] + STOVE_AT.z, b[5] + STOVE_AT.z];
@@ -5536,7 +5536,7 @@ three/build/three.module.js:
   var LID_OFF = { tilt: 0.5, up: 0.7, out: 0.8, back: 0.22 };
   var LID_PROP = { r: 0.067, h: 0.012, mass: 0.18 };
   var LID = { s: 0.13, rattle: 0.09, gap: [0.16, 0.5] };
-  var ON_RING = { x: STOVE_AT.x + RING.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING.z };
+  var ON_RING = { x: STOVE_AT.x + RING$1.x, y: STOVE_AT.y + STOVE_TOP, z: STOVE_AT.z + RING$1.z };
   var RING_NEAR = 0.055, RING_HIGH = 0.02;
   var RING_DRAW = { share: 0.8, full: 0.04, gone: 0.13, above: 0.16 };
   var BOIL = { dry: 6.7, water: 53.3, litres: 1.6, least: 0.03 };
@@ -5758,6 +5758,7 @@ three/build/three.module.js:
     magnets: [],
     figure: null,
     ropes: [],
+    tyingPlaces: [],
     lantern: null,
     lighter: null,
     stove: null,
@@ -7141,7 +7142,7 @@ three/build/three.module.js:
       showHeap(v, parts.heaps[i]);
     });
   }
-  var GRP_WORLD = 1, GRP_PROP = 2, GRP_PLAYER = 4, GRP_CONSTRAINED = 8, GRP_ROPE = 16;
+  var GRP_WORLD = 1, GRP_PROP = 2, GRP_PLAYER = 4, GRP_CONSTRAINED = 8, GRP_ROPE = 16, GRP_POST = 32;
   function interactionGroups(membership, filter) {
     return membership << 16 | filter;
   }
@@ -7149,21 +7150,26 @@ three/build/three.module.js:
     GRP_WORLD,
     GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE
   );
+  var GROUPS_POST = interactionGroups(
+    GRP_POST,
+    GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE
+  );
   var GROUPS_PROP = interactionGroups(
     GRP_PROP,
-    GRP_WORLD | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE
+    GRP_WORLD | GRP_POST | GRP_PROP | GRP_PLAYER | GRP_CONSTRAINED | GRP_ROPE
   );
   var GROUPS_PROP_HELD = interactionGroups(
     GRP_PROP,
-    GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE
+    GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE
   );
-  var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
+  var GROUPS_ROPE = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED);
+  var GROUPS_ROPE_TIED = interactionGroups(GRP_ROPE, GRP_WORLD | GRP_PROP | GRP_CONSTRAINED);
   var GROUPS_ROPE_HAULED = interactionGroups(GRP_ROPE, GRP_PROP | GRP_CONSTRAINED);
-  var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD);
+  var GROUPS_PROP_RIM = interactionGroups(GRP_PROP, GRP_WORLD | GRP_POST);
   var GROUPS_PLAYER = interactionGroups(GRP_PLAYER, GRP_PROP);
   var GROUPS_CONSTRAINED = interactionGroups(
     GRP_CONSTRAINED,
-    GRP_WORLD | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE
+    GRP_WORLD | GRP_POST | GRP_PROP | GRP_CONSTRAINED | GRP_ROPE
   );
   var GROUPS_DRAWER = interactionGroups(GRP_CONSTRAINED, GRP_PROP | GRP_ROPE);
   var physicsState = {
@@ -9070,6 +9076,36 @@ three/build/three.module.js:
     // Clicks at either end (`physics/water.js`).
     lever: { joint: "revolute", surface: "metal", clears: "always" }
   };
+  var BOLLARDS = [[-1.15, -5.95], [1.15, -5.95], [-1.55, 5.6], [1.55, 5.6]];
+  var BOLLARD = { post: 0.14 * BOAT_SCALE, round: 0.18, up: 0.5 };
+  var RING = { z: 0.5, below: 0.57, out: 0.085, r: 0.066, thick: 0.014 };
+  var TYING_PLACES = BOLLARDS.map(function(b, i) {
+    return { name: "bollard " + (i + 1), look: "posts", at: { x: b[0] * BOAT_SCALE, y: DECK_Y * BOAT_SCALE + BOLLARD.up, z: b[1] * BOAT_SCALE } };
+  }).concat([-1, 1].map(function(side2) {
+    return { name: side2 < 0 ? "port ring" : "starboard ring", look: "ring", side: side2, at: { x: 0, y: DECK_WORLD_Y, z: RING.z } };
+  }));
+  var KNOT = {
+    // The hand has to be aimed at the place, so near to it: all drawn there within `full`, not at all beyond `gone`. Too near or too far
+    // counts only `deep` of what aside does, or the hand would first have to be sent out to the right depth; further than `reach` from the eyes counts in full.
+    aim: { full: 0.2, gone: 0.35, deep: 0.12, reach: 1.65 },
+    rise: 0.45,
+    // the end comes in no steeper than this, up against level: under the bar of a bollard
+    pull: { stiff: 200, most: 25 },
+    // of the very end to the place, N per m, N, N per m/s
+    turn: { most: 2.5 },
+    // of the piece, to point its tip at the place: N m, N m per rad/s
+    lift: { stiff: 350, most: 60 },
+    // of its middle to where the hand has it, N per m and N, against the weight of the rope that hangs from it
+    ties: 0.06,
+    drawn: 0.5,
+    // it ties with the end this near, and the hand drawn there by this much
+    undo: 0.2,
+    // of a pull unties it, a third of a full one and 36 px of a spread: half that is soon done by fingers that only shift. Less is forgotten after `forget` s without more
+    forget: 0.4,
+    clear: 0.5
+    // m from the place, and the end meets a bollard again
+  };
+  var KNOT_ROPE = { r: 0.026, sides: 6, lap: 0.09, cross: 0.022, sleeve: 0.018, turns: 3 };
   function defineConstrained(name, kind, group, cfg) {
     var fixture = FIXTURES[kind];
     var item = {
@@ -9573,10 +9609,9 @@ three/build/three.module.js:
     for (var ci = 0; ci < chainPts.length - 1; ci++) {
       tubeBetween(chainPts[ci], chainPts[ci + 1], 0.033, chainMat);
     }
-    bollard(-1.15, -5.95);
-    bollard(1.15, -5.95);
-    bollard(-1.55, 5.6);
-    bollard(1.55, 5.6);
+    BOLLARDS.forEach(function(p) {
+      bollard(p[0], p[1]);
+    });
   }
   function drawerBoxes() {
     var D = DRAWER, x0 = D.front / 2, x1 = x0 + D.depth, w = D.width / 2 - 0.01, low = -0.21233333333333324 / 2 + 4e-3;
@@ -15215,6 +15250,12 @@ three/build/three.module.js:
     }).map(function(p) {
       return p.group;
     });
+    worldState.tyingPlaces.forEach(function(place2) {
+      if (place2.tied) {
+        place2.mesh.userData.prop = place2.tied;
+        groups.push(place2.mesh);
+      }
+    });
     var hits = raycaster.intersectObjects(groups, true);
     if (!hits.length) return null;
     var hit = hits[0];
@@ -16341,6 +16382,202 @@ three/build/three.module.js:
     );
     prop.bodyPushContact = true;
   }
+  var OVER_HAND = {
+    span: 0.6,
+    // of rope from hand to hand, as near as its pieces allow: so much goes in or out at a time
+    ahead: 0.4,
+    // ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard is too,
+    across: 0.5,
+    // less far ahead than this much of what it is to the side (63 degrees off), it lies across
+    beside: 0.3,
+    // before anything else unless it is more than so many m behind them
+    before: 0.1,
+    // the same once they have turned round to it: the heap at the feet will do
+    walked: 0.5,
+    // from where they last pulled or pushed, for it to go the other way as well, if the rope there is `lead` further ahead
+    lead: 0.4,
+    turned: 1.75,
+    // the player has to turn round for it to go the other way
+    reach: 0.3,
+    // the arm of the figure takes to get there; till then the other hand does not let go
+    away: 0.04,
+    // of a new spread or pinch that is the next pull or push
+    rest: 0.25
+    // without scrolling makes the next scroll a new gesture
+  };
+  var LEAD = {
+    from: 0.6,
+    // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
+    // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
+    // first is gone in about `settle` s, longer from more than `far` m.
+    follow: 14,
+    fast: 2.5,
+    settle: 0.14,
+    far: 0.35,
+    over: 0.1,
+    // above the rail, as long as that is within `near` m
+    near: 0.55,
+    full: 0.96,
+    there: 0.06,
+    // so much of the way in, and the hand that near to it, is a full pull
+    // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
+    // back like that for `slipAfter` s, or `slip` m open, it slips.
+    ease: 0.03,
+    stop: 0.08,
+    slip: 0.16,
+    slipAfter: 1
+  };
+  var HAUL = {
+    out: 0.9,
+    // how far out the other hand has it as its pull begins
+    nearly: 0.8,
+    // so much of the way in, the free hand reaches for the next piece
+    slack: 0.3
+    // beyond a hand's reach before what it took is out of it again
+  };
+  var PAY_OUT = {
+    slack: 0.08,
+    // so little short of straight, the arm is out all the same: fingers that lift spread a little, up to 3.5 cm of it. A real spread is 10 cm at least
+    nearly: 0.1,
+    // so near to a straight arm, the free hand reaches for the next piece
+    slacker: 0.04,
+    // the hands are this much nearer than the rope between them is long: taut, both would pull at it until it slips
+    there: 0.15,
+    round: 1.5,
+    // after a turn that arm comes round first, to so near its place or for so many s, and then the free hand takes hold
+    step: 0.01,
+    // how finely the free hand's place on the pocket's way is looked for
+    grip: 0.05
+    // no nearer to the end of a piece
+  };
+  function gestureOf(source, now2) {
+    var row = handState.overHand;
+    if (source !== "wheel") return inputState.twoTouch;
+    if (now2 - row.wheelAt > OVER_HAND.rest * 1e3) row.wheel++;
+    row.wheelAt = now2;
+    return row.wheel;
+  }
+  function endOf$1(prop) {
+    var all = prop.whole;
+    if (!prop.tuning.ties || !all) return 0;
+    return prop === all[0] ? 1 : prop === all[all.length - 1] ? -1 : 0;
+  }
+  function tipOf(prop, end) {
+    return new THREE.Vector3(0, end * prop.tuning.ties.tip, 0);
+  }
+  function aimedOff(hold, at2) {
+    var look = lookDir(), off2 = handAim(hold).sub(at2);
+    return off2.addScaledVector(look, (KNOT.aim.deep - 1) * off2.dot(look)).length() + Math.max(0, eyePos().distanceTo(at2) - KNOT.aim.reach);
+  }
+  function nearestPlace(hold) {
+    var best = null;
+    worldState.tyingPlaces.forEach(function(place2) {
+      if (place2.tied) return;
+      var off2 = aimedOff(hold, boatLocalToWorldPoint(place2.at));
+      if (!best || off2 < best.off) best = { place: place2, off: off2 };
+    });
+    return best;
+  }
+  listen("carry", function(ask) {
+    var hold = ask.hold, prop = hold.prop, end = endOf$1(prop), A = KNOT.aim;
+    if (!end || ask.done) return;
+    var place2 = prop.tiedTo, off2;
+    if (place2) off2 = aimedOff(hold, boatLocalToWorldPoint(place2.at));
+    else {
+      var near = nearestPlace(hold);
+      if (!near) return;
+      if (near.off > A.gone) {
+        hold.wasAway = true;
+        return;
+      }
+      if (!hold.wasAway || hold.led || hold.taken || hold.depthTarget <= holdMinDepth(prop) + 1e-3) return;
+      place2 = near.place;
+      off2 = near.off;
+    }
+    var amount = 1 - smooth((off2 - A.full) / (A.gone - A.full));
+    if (amount <= 0) return;
+    var at2 = boatLocalToWorldPoint(place2.at), from = eyePos().sub(at2), level = Math.hypot(from.x, from.z);
+    from.y = Math.min(from.y, KNOT.rise * level);
+    var goal = at2.clone().addScaledVector(from.normalize(), prop.tuning.ties.tip + place2.pulled);
+    ask.place.lerp(goal, amount);
+    if (prop.tiedTo) return;
+    passBollards(prop.whole[prop.whole.indexOf(prop) + end], true);
+    prop.body.addForce(goal.sub(prop.body.translation()).multiplyScalar(KNOT.lift.stiff).clampLength(0, KNOT.lift.most).multiplyScalar(amount), true);
+    passBollards(prop, true);
+    var tip = tipOf(prop, end).applyQuaternion(quatOf(prop.body)), to = tip.clone().add(prop.body.translation()), gap = at2.clone().sub(to);
+    if (gap.length() < KNOT.ties && amount > KNOT.drawn) {
+      tie(place2, prop, end);
+      return;
+    }
+    var v = prop.body.linvel(), w = prop.body.angvel(), b = boatPointVelocityWorld(to), vel = new THREE.Vector3(w.x, w.y, w.z).cross(tip).add(v).sub(b);
+    var want = at2.clone().sub(prop.body.translation()).normalize(), axis2 = tip.clone().normalize().cross(want), across = axis2.length(), angle = Math.atan2(across, tip.dot(want) / prop.tuning.ties.tip);
+    if (across < 0.01) axis2.set(0, 1, 0).cross(want).normalize();
+    else axis2.divideScalar(across);
+    prop.body.addTorque(axis2.multiplyScalar(KNOT.turn.most * Math.min(1, angle)).addScaledVector(w, -0.12).multiplyScalar(amount), true);
+    prop.body.addForceAtPoint(gap.multiplyScalar(KNOT.pull.stiff).clampLength(0, KNOT.pull.most).addScaledVector(vel, -3).multiplyScalar(amount), to, true);
+  });
+  function tie(place2, prop, end) {
+    passBollards(prop, true);
+    place2.tied = prop;
+    place2.end = end;
+    place2.pulled = 0;
+    place2.turn = inputState.twoTouch;
+    prop.tiedTo = place2;
+    place2.joint = physicsState.world.createImpulseJoint(globalThis.RAPIER.JointData.spherical(place2.at, tipOf(prop, end)), physicsState.boatBody, prop.body, true);
+    place2.mesh.visible = true;
+    tell("sound", { name: "knot", at: place2.at });
+  }
+  function untie(place2) {
+    var prop = place2.tied, hold = prop && holdForProp(prop);
+    if (!prop) return;
+    physicsState.world.removeImpulseJoint(place2.joint, true);
+    place2.joint = place2.tied = prop.tiedTo = null;
+    place2.pulled = 0;
+    place2.mesh.visible = false;
+    if (hold) hold.wasAway = false;
+  }
+  listen("respawn", function(gone) {
+    if (gone.prop.tiedTo) untie(gone.prop.tiedTo);
+  });
+  listen("sent", function(ask) {
+    var place2 = ask.hold.prop.tiedTo;
+    if (!place2) return;
+    var by = ask.hold.depthTarget - ask.to, turn2 = gestureOf(ask.source, ask.now);
+    if (by <= 0 && !place2.pulled) return;
+    ask.used = true;
+    if (turn2 === place2.turn && turn2) return;
+    if (place2.by !== turn2) {
+      place2.by = turn2;
+      place2.pulled = 0;
+    }
+    place2.pulled = Math.max(0, place2.pulled + by);
+    place2.pulledAt = ask.now;
+    if (place2.pulled < KNOT.undo) return;
+    untie(place2);
+    tell("sound", { name: "unknot", at: place2.at });
+  });
+  function passBollards(prop, yes) {
+    var groups = yes ? GROUPS_ROPE_TIED : GROUPS_ROPE;
+    if (prop.tuning.groups === groups) return;
+    prop.tuning.groups = groups;
+    prop.colliders.forEach(function(c) {
+      c.setCollisionGroups(groups);
+    });
+  }
+  function stepKnots() {
+    worldState.tyingPlaces.forEach(function(place2) {
+      if (place2.pulled && (!holdForProp(place2.tied) || performance.now() > place2.pulledAt + KNOT.forget * 1e3)) place2.pulled = Math.max(0, place2.pulled - PHYS_DT * 0.5);
+    });
+    worldState.ropes.forEach(function(rope) {
+      rope.segments.forEach(function(prop) {
+        if (prop.tuning.groups !== GROUPS_ROPE_TIED || prop.tiedTo) return;
+        var at2 = prop.body.translation();
+        if (worldState.tyingPlaces.every(function(place2) {
+          return boatLocalToWorldPoint(place2.at).distanceTo(at2) > KNOT.clear;
+        })) passBollards(prop, false);
+      });
+    });
+  }
   var MIDDLE = { x: 0, y: 0, z: 0 };
   var fold = new THREE.Vector3(), axes = [], after$1 = [], share$1 = [];
   function initRopes() {
@@ -17338,7 +17575,7 @@ three/build/three.module.js:
   function isOnRing(v) {
     var foot2 = new THREE.Vector3().copy(v.prop.body.translation()).addScaledVector(upOf(v), -v.shape.foot);
     foot2 = boatWorldToLocalPoint(foot2);
-    return Math.hypot(foot2.x - ON_RING.x, foot2.z - ON_RING.z) < RING_NEAR && Math.abs(foot2.y - ON_RING.y - RING.up) < RING_HIGH;
+    return Math.hypot(foot2.x - ON_RING.x, foot2.z - ON_RING.z) < RING_NEAR && Math.abs(foot2.y - ON_RING.y - RING$1.up) < RING_HIGH;
   }
   function share(v) {
     return v.litres / BOIL.litres;
@@ -18165,8 +18402,8 @@ three/build/three.module.js:
     addStaticLocalBox(0, 4.35, -1.15, 3.68, 0.36, 2.86, null, "wood");
     addStaticLocalBox(0, DECK_Y + 0.17, 3, 0.5, 0.35, 0.5);
     addStaticLocalCylinder(0, (DECK_Y + 0.3 + 7.95) / 2, 3, 0.09, 7.95 - DECK_Y - 0.3);
-    [[-1.15, -5.95], [1.15, -5.95], [-1.55, 5.6], [1.55, 5.6]].forEach(function(p) {
-      addStaticLocalBox(p[0], DECK_Y + 0.26, p[1], 0.5, 0.52, 0.24);
+    BOLLARDS.forEach(function(p) {
+      addStaticLocalBox(p[0], DECK_Y + 0.26, p[1], 0.5, 0.52, 0.24).setCollisionGroups(GROUPS_POST);
     });
     addStaticLocalBox(0, DECK_Y + 0.41, -3.6, 1.3, 0.82, 0.85);
     addStaticCuboid(0.1, 0.35, 0.99, -1.04, 1.75, -7.43, 0, null, "wood");
@@ -18593,6 +18830,7 @@ three/build/three.module.js:
           }
         });
         holdList().forEach(applyHandForce);
+        stepKnots();
         stepRopes();
         worldState.constrainedInteractables.forEach(applyJointForces);
         worldState.constrainedInteractables.forEach(applyJointThrow);
@@ -20486,9 +20724,9 @@ three/build/three.module.js:
   }
   function buildStoveFire() {
     var g2 = new THREE.Group(), B = BURNER, parts2 = { outer: [], inner: [] };
-    g2.position.set(RING.x, STOVE_TOP + 0.012, RING.z);
+    g2.position.set(RING$1.x, STOVE_TOP + 0.012, RING$1.z);
     for (var i = 0; i < B.count; i++) {
-      var a = i * Math.PI * 2 / B.count, x = Math.cos(a) * RING.flames, z = Math.sin(a) * RING.flames, tall = i % 2 ? 0.8 : 1;
+      var a = i * Math.PI * 2 / B.count, x = Math.cos(a) * RING$1.flames, z = Math.sin(a) * RING$1.flames, tall = i % 2 ? 0.8 : 1;
       parts2.outer.push.apply(parts2.outer, flameLeaves(B.r, tall, x, z));
       parts2.inner.push.apply(parts2.inner, flameLeaves(B.r * 1.05, tall * 0.55, x, z));
     }
@@ -20500,7 +20738,7 @@ three/build/three.module.js:
       g2.userData.flames.add(unseen(new THREE.Mesh(geo, psxMaterial({ color: p[1], emissive: p[1], side: THREE.DoubleSide }))));
     });
     g2.add(g2.userData.flames);
-    var hot = new THREE.RingGeometry(RING.flames - 0.016, RING.hole, 18).toNonIndexed();
+    var hot = new THREE.RingGeometry(RING$1.flames - 0.016, RING$1.hole, 18).toNonIndexed();
     g2.userData.hot = psxMaterial({ color: 5904908, emissive: 0 });
     unseen(part2(hot, g2.userData.hot)).rotation.x = -Math.PI / 2;
     g2.add(unseen(buildHalo(B.halo, 0.02)));
@@ -20533,7 +20771,7 @@ three/build/three.module.js:
     fire.userData.flames.scale.set(wide, (stove.glow < 1 ? B.low : B.high) * jump * (1 + flick) * (under2 ? 0.75 : 1), wide);
     fire.userData.flames.rotation.y = still2 ? 0 : Math.floor(t * 7) * 0.7;
     fire.userData.hot.uniforms.uEmissive.value.setRGB(0.85, 0.2, 0.05).multiplyScalar(stove.glow * (1 + flick));
-    stove.group.localToWorld(u.uStovePos.value.set(RING.x, STOVE_TOP + 0.07, RING.z));
+    stove.group.localToWorld(u.uStovePos.value.set(RING$1.x, STOVE_TOP + 0.07, RING$1.z));
     u.uStoveTint.value.fromArray(B.tint).multiplyScalar(stove.glow * (1 + flick * 0.4));
   }
   function buildPuffs(K) {
@@ -20633,11 +20871,11 @@ three/build/three.module.js:
       STOVE_TOP + FLUE.collarH / 2,
       FLUE.z
     ));
-    straps.push(moved$1(new THREE.RingGeometry(RING.hole, RING.r, 18), RING.x, STOVE_TOP + RING.up, RING.z, new THREE.Euler(-Math.PI / 2, 0, 0)));
-    straps.push(moved$1(new THREE.CylinderGeometry(RING.r, RING.r + 4e-3, RING.up, 18, 1, true), RING.x, STOVE_TOP + RING.up / 2, RING.z));
-    straps.push(rod$1(RING.flames - 0.016, 0.014, RING.x, STOVE_TOP + 7e-3, RING.z, 12));
+    straps.push(moved$1(new THREE.RingGeometry(RING$1.hole, RING$1.r, 18), RING$1.x, STOVE_TOP + RING$1.up, RING$1.z, new THREE.Euler(-Math.PI / 2, 0, 0)));
+    straps.push(moved$1(new THREE.CylinderGeometry(RING$1.r, RING$1.r + 4e-3, RING$1.up, 18, 1, true), RING$1.x, STOVE_TOP + RING$1.up / 2, RING$1.z));
+    straps.push(rod$1(RING$1.flames - 0.016, 0.014, RING$1.x, STOVE_TOP + 7e-3, RING$1.z, 12));
     part(group, mergeGeos(straps), dark, 0, 0, 0);
-    part(group, flatGeo(new THREE.CircleGeometry(RING.hole, 18)), hole, RING.x, STOVE_TOP + 6e-3, RING.z).rotation.x = -Math.PI / 2;
+    part(group, flatGeo(new THREE.CircleGeometry(RING$1.hole, 18)), hole, RING$1.x, STOVE_TOP + 6e-3, RING$1.z).rotation.x = -Math.PI / 2;
     var metal = [], y = STOVE_TOP + S.rail - S.bar, in_ = 0.02;
     var rx0 = x0 + in_, rx1 = x1 - in_, rz = z - in_;
     [[rx1, -rz], [rx1, rz], [rx0, -rz], [rx0, rz], [rx1, 0]].forEach(function(p) {
@@ -23742,7 +23980,7 @@ three/build/three.module.js:
     });
     return hand && hand.hold && hand.hold.prop;
   }
-  function tube(slot, on2, rings, sides, options) {
+  function tube$1(slot, on2, rings, sides, options) {
     var o = options || {}, top = rings[0][0], tall = top - rings[rings.length - 1][0];
     var from = o.from || 0, to = o.to || 1;
     return sheet(slot, on2, rings.map(function(r) {
@@ -23837,7 +24075,7 @@ three/build/three.module.js:
   var BODY = [0, 0, 128, 56, 128], SKIRT = [0, 56, 128, 84, 128], SLEEVE = [0, 84, 56, 128, 128], CUFF = [56, 84, 112, 128, 128], COLLAR = [113, 85, 127, 105, 128], KNIT = [113, 107, 127, 127, 128];
   var THIGH$1 = [0, 0, 64, 32, 64], SHIN$1 = [0, 32, 64, 64, 64], BOOT = [0, 0, 64, 64, 64];
   function head() {
-    var skull = tube("face", FACE$1, [
+    var skull = tube$1("face", FACE$1, [
       [0.285, 0, 0, 0],
       [0.25, 0.066, 0.08, 0.085],
       [0.2, 0.079, 0.1, 0.1],
@@ -23853,8 +24091,8 @@ three/build/three.module.js:
       [[0.021, 0.108, -0.095, 0, 0.8], [0, 0.112, -0.122, 0.5, 0.8], [-0.021, 0.108, -0.095, 1, 0.8]],
       [[0.021, 0.108, -0.095, 0, 0.8], [0, 0.101, -0.1, 0.5, 1], [-0.021, 0.108, -0.095, 1, 0.8]]
     ]);
-    var ear = tube("face", SKIN, [[0.158, 0, 0, 0, 0.084], [0.15, 9e-3, 0.014, 0.018, 0.085], [0.118, 7e-3, 0.01, 0.01, 0.08], [0.108, 0, 0, 0, 0.077]], 4);
-    var neck = tube("face", SKIN, [[0.09, 0.046, 0.05, 0.05, 0, 0.012], [-0.03, 0.05, 0.05, 0.052, 0, 0.012]], 6);
+    var ear = tube$1("face", SKIN, [[0.158, 0, 0, 0, 0.084], [0.15, 9e-3, 0.014, 0.018, 0.085], [0.118, 7e-3, 0.01, 0.01, 0.08], [0.108, 0, 0, 0, 0.077]], 4);
+    var neck = tube$1("face", SKIN, [[0.09, 0.046, 0.05, 0.05, 0, 0.012], [-0.03, 0.05, 0.05, 0.052, 0, 0.012]], 6);
     return [skull, nose, ear, mirrored(ear), neck, hair()];
   }
   var EDGE = [
@@ -23906,7 +24144,7 @@ three/build/three.module.js:
     return sheet("hair", HAIR, rows);
   }
   function chest() {
-    var body = tube("jacket", BODY, [
+    var body = tube$1("jacket", BODY, [
       [0.4, 0.062, 0.05, 0.062],
       [0.385, 0.13, 0.074, 0.09],
       [0.35, 0.218, 0.092, 0.1],
@@ -23914,7 +24152,7 @@ three/build/three.module.js:
       [0.08, 0.202, 0.138, 0.124],
       [-0.075, 0.194, 0.132, 0.118]
     ], 10, { square: 0.85 });
-    var neck = tube("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 8e-3], [0.36, 0.068, 0.066, 0.07, 0, 4e-3]], 7);
+    var neck = tube$1("jacket", KNIT, [[0.455, 0.055, 0.056, 0.064, 0, 8e-3], [0.36, 0.068, 0.066, 0.07, 0, 4e-3]], 7);
     var inside2 = [], top = [], outside = [], n = 8;
     for (var j = 0; j <= n; j++) {
       var u = j / n, b = (u - 0.5) * 2 * 2.55, open2 = Math.max(0, Math.abs(b) - 1.5), s = Math.sin(b), c = Math.cos(b);
@@ -23926,18 +24164,18 @@ three/build/three.module.js:
   }
   function pelvis() {
     return [
-      tube("jacket", SKIRT, [
+      tube$1("jacket", SKIRT, [
         [0.1, 0.17, 0.115, 0.105],
         [-0.03, 0.2, 0.139, 0.13],
         [-0.175, 0.203, 0.144, 0.138]
       ], 10, { square: 0.85 }),
-      tube("trousers", THIGH$1, [[-0.06, 0.17, 0.11, 0.11], [-0.165, 0.165, 0.108, 0.11], [-0.18, 0, 0, 0]], 6),
+      tube$1("trousers", THIGH$1, [[-0.06, 0.17, 0.11, 0.11], [-0.165, 0.165, 0.108, 0.11], [-0.18, 0, 0, 0]], 6),
       // The underside of the hem.
-      tube("jacket", [0, 80, 128, 84, 128], [[-0.175, 0.203, 0.144, 0.138], [-0.17, 0.16, 0.105, 0.105]], 10, { square: 0.85 })
+      tube$1("jacket", [0, 80, 128, 84, 128], [[-0.175, 0.203, 0.144, 0.138], [-0.17, 0.16, 0.105, 0.105]], 10, { square: 0.85 })
     ];
   }
   function upperArm() {
-    return [tube("jacket", SLEEVE, [
+    return [tube$1("jacket", SLEEVE, [
       [0.036, 0, 0, 0],
       [0.018, 0.05, 0.058, 0.058],
       [-0.07, 0.074, 0.081, 0.081],
@@ -23946,18 +24184,18 @@ three/build/three.module.js:
   }
   function forearm() {
     return [
-      tube("jacket", CUFF, [
+      tube$1("jacket", CUFF, [
         [0.058, 0, 0, 0],
         [0.03, 0.055, 0.058, 0.058],
         [-0.06, 0.067, 0.071, 0.071],
         [-0.272, 0.049, 0.052, 0.052]
       ], 7),
-      tube("face", SKIN, [[-0.24, 0.022, 0.028, 0.028], [-0.31, 0.02, 0.044, 0.04], [-0.36, 0.018, 0.042, 0.037], [-0.412, 9e-3, 0.026, 0.022]], 5),
-      tube("face", SKIN, [[-0.288, 0.01, 0.014, 0.014, 0, -0.036], [-0.35, 0, 0, 0, 0, -0.06]], 4)
+      tube$1("face", SKIN, [[-0.24, 0.022, 0.028, 0.028], [-0.31, 0.02, 0.044, 0.04], [-0.36, 0.018, 0.042, 0.037], [-0.412, 9e-3, 0.026, 0.022]], 5),
+      tube$1("face", SKIN, [[-0.288, 0.01, 0.014, 0.014, 0, -0.036], [-0.35, 0, 0, 0, 0, -0.06]], 4)
     ];
   }
   function thigh() {
-    return [tube("trousers", THIGH$1, [
+    return [tube$1("trousers", THIGH$1, [
       [0.07, 0, 0, 0],
       [0.03, 0.078, 0.084, 0.084],
       [-0.06, 0.092, 0.096, 0.098],
@@ -23965,7 +24203,7 @@ three/build/three.module.js:
     ], 7)];
   }
   function shin() {
-    return [tube("trousers", SHIN$1, [
+    return [tube$1("trousers", SHIN$1, [
       [0.055, 0, 0, 0],
       [0.02, 0.063, 0.066, 0.066],
       [-0.12, 0.07, 0.072, 0.077],
@@ -23973,7 +24211,7 @@ three/build/three.module.js:
     ], 7)];
   }
   function foot() {
-    return [tube("boots", BOOT, [
+    return [tube$1("boots", BOOT, [
       [0.075, 0.05, 0.052, 0.054],
       [5e-3, 0.053, 0.078, 0.065],
       [-0.035, 0.055, 0.165, 0.071],
@@ -26929,6 +27167,9 @@ three/build/three.module.js:
     lidRattle: { clip: "metalSmall", strength: 0.2, rate: LID_RATTLE.rate, mul: LID_RATTLE.mul },
     // The notebook shut in the hand: the thump it makes when it lands, soft.
     bookShut: { clip: "thump", strength: BOOK_SHUT, rate: IMPACT_BOOK_RATE, mul: IMPACT_BOOK_MUL },
+    // A rope drawn tight round something, and off it.
+    knot: { clip: "thump", strength: 0.4, rate: 1.5 },
+    unknot: { clip: "thump", strength: 0.25, rate: 1.8 },
     glassRoll: { clip: "glass", mul: GLASS_ROLL_TICK_MUL },
     slosh: { clip: "slosh" },
     spill: { clip: "spill" },
@@ -29330,74 +29571,6 @@ three/build/three.module.js:
       root2.add(block2);
     });
   }
-  var OVER_HAND = {
-    span: 0.6,
-    // of rope from hand to hand, as near as its pieces allow: so much goes in or out at a time
-    ahead: 0.4,
-    // ahead of the feet, on the whole, that rope has to lie to be still to come; what is overboard is too,
-    across: 0.5,
-    // less far ahead than this much of what it is to the side (63 degrees off), it lies across
-    beside: 0.3,
-    // before anything else unless it is more than so many m behind them
-    before: 0.1,
-    // the same once they have turned round to it: the heap at the feet will do
-    walked: 0.5,
-    // from where they last pulled or pushed, for it to go the other way as well, if the rope there is `lead` further ahead
-    lead: 0.4,
-    turned: 1.75,
-    // the player has to turn round for it to go the other way
-    reach: 0.3,
-    // the arm of the figure takes to get there; till then the other hand does not let go
-    away: 0.04,
-    // of a new spread or pinch that is the next pull or push
-    rest: 0.25
-    // without scrolling makes the next scroll a new gesture
-  };
-  var LEAD = {
-    from: 0.6,
-    // pulled nearer than this the hand goes for the hip, and is there at the usual close stop
-    // Along the way in it follows the fingers like what is pocketed (rad/s), no faster than `fast` (m/s), and what it was off that way at
-    // first is gone in about `settle` s, longer from more than `far` m.
-    follow: 14,
-    fast: 2.5,
-    settle: 0.14,
-    far: 0.35,
-    over: 0.1,
-    // above the rail, as long as that is within `near` m
-    near: 0.55,
-    full: 0.96,
-    there: 0.06,
-    // so much of the way in, and the hand that near to it, is a full pull
-    // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
-    // back like that for `slipAfter` s, or `slip` m open, it slips.
-    ease: 0.03,
-    stop: 0.08,
-    slip: 0.16,
-    slipAfter: 1
-  };
-  var HAUL = {
-    out: 0.9,
-    // how far out the other hand has it as its pull begins
-    nearly: 0.8,
-    // so much of the way in, the free hand reaches for the next piece
-    slack: 0.3
-    // beyond a hand's reach before what it took is out of it again
-  };
-  var PAY_OUT = {
-    slack: 0.08,
-    // so little short of straight, the arm is out all the same: fingers that lift spread a little, up to 3.5 cm of it. A real spread is 10 cm at least
-    nearly: 0.1,
-    // so near to a straight arm, the free hand reaches for the next piece
-    slacker: 0.04,
-    // the hands are this much nearer than the rope between them is long: taut, both would pull at it until it slips
-    there: 0.15,
-    round: 1.5,
-    // after a turn that arm comes round first, to so near its place or for so many s, and then the free hand takes hold
-    step: 0.01,
-    // how finely the free hand's place on the pocket's way is looked for
-    grip: 0.05
-    // no nearer to the end of a piece
-  };
   var _step = new THREE.Vector3();
   listen("carry", function(ask) {
     if (leads(ask.hold, ask.place)) ask.done = true;
@@ -29727,16 +29900,9 @@ three/build/three.module.js:
     wait: findPlace
   };
   var JOBS = [HAULING, PAYING_OUT];
-  function gestureOf(source, now2) {
-    var row = handState.overHand;
-    if (source !== "wheel") return inputState.twoTouch;
-    if (now2 - row.wheelAt > OVER_HAND.rest * 1e3) row.wheel++;
-    row.wheelAt = now2;
-    return row.wheel;
-  }
   listen("sent", function(ask) {
     var hold = ask.hold, row = handState.overHand;
-    if (!hold.prop.tuning.hauled) return;
+    if (!hold.prop.tuning.hauled || ask.used) return;
     hold.arrivedIn = hold.arrivedIn || {};
     var turn2 = gestureOf(ask.source, ask.now), by = ask.to - hold.depthTarget;
     if (row.turn !== turn2) {
@@ -29834,8 +30000,8 @@ three/build/three.module.js:
   }
   function takeNext(job, hold, now2) {
     var next2 = pieceOn(hold, -job.sign * handState.overHand.way);
-    if (!next2) {
-      note(job.name, job.none(hold));
+    if (!next2 || next2.tiedTo) {
+      note(job.name, next2 ? "end" : job.none(hold));
       return;
     }
     var point2 = pointOn(next2, job.along(hold)), dist = eyePos().distanceTo(point2);
@@ -30387,6 +30553,8 @@ three/build/three.module.js:
     sound: "rope",
     hauled: true,
     // hand over hand, in and out
+    ties: true,
+    // by its ends, to the places of `config/knots.js`
     // Where it lies at first, by its middle: one loose flat spiral on the deck, from the outside in.
     lies: { x: -2.25, z: 6.525, r0: 0.68, r1: 0.52 },
     // Fewer cost less and each folds less finely. For another number: `turn` goes with the cube of a segment's length, `bend.from` with
@@ -30562,6 +30730,7 @@ three/build/three.module.js:
         groups: GROUPS_ROPE,
         staysInHand: true,
         hauled: R.hauled && { piece: step2 },
+        ties: R.ties && { tip: half },
         strainTime: 1,
         oneSkin: true,
         passesPlayer: true,
@@ -30611,6 +30780,57 @@ three/build/three.module.js:
     mesh.name = ROPE2.name;
     sceneState.scene.add(mesh);
     return mesh;
+  }
+  function buildTyingPlaces() {
+    var rope = psxMaterial({ map: sceneState.textures.ropeTex }), posts = tube(aroundPosts(), KNOT_ROPE.r, 72, true), sleeve = tube(aroundRing(), KNOT_ROPE.sleeve, 30, false);
+    TYING_PLACES.forEach(function(spec) {
+      var at2 = new THREE.Vector3(spec.at.x, spec.at.y, spec.at.z);
+      if (spec.look === "ring") buildRing(spec, at2);
+      var knot = part(sceneState.boatWorldParts, spec.look === "ring" ? sleeve : posts, rope, at2.x, at2.y, at2.z);
+      knot.name = "knot";
+      knot.visible = false;
+      knot.userData.intangible = true;
+      knot.layers.set(LAYER_NO_SHADOW);
+      worldState.tyingPlaces.push({ spec, at: at2, mesh: knot, tied: null, end: 0, joint: null, pulled: 0, turn: null });
+    });
+  }
+  function buildRing(spec, at2) {
+    var iron = psxMaterial({ color: 8160390 }), side2 = spec.side, top = railTopNear(side2 * 3, at2.z);
+    var face = side2 * (3 + insideBulwark(side2 * 3, at2.z) - WALL_HALF);
+    at2.set(face - side2 * RING.out, top - RING.below, at2.z);
+    var middle2 = at2.y + RING.r, eye = middle2 + RING.r;
+    part(sceneState.boatWorldParts, flatGeo(new THREE.TorusGeometry(RING.r, RING.thick, 6, 14)), iron, at2.x, middle2, at2.z).rotation.y = Math.PI / 2;
+    part(sceneState.boatWorldParts, flatGeo(new THREE.BoxGeometry(0.02, 0.16, 0.12)), iron, face - side2 * 0.01, eye, at2.z);
+    part(sceneState.boatWorldParts, flatGeo(new THREE.BoxGeometry(RING.out + 0.02, 0.04, 0.035)), iron, face - side2 * (RING.out + 0.02) / 2, eye, at2.z);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function(c) {
+      part(sceneState.boatWorldParts, flatGeo(new THREE.SphereGeometry(0.012, 6, 4)), sceneState.materials.darkMat, face - side2 * 0.022, eye + c[1] * 0.058, at2.z + c[0] * 0.04);
+    });
+  }
+  function aroundPosts() {
+    var K = KNOT_ROPE, P2 = BOLLARD, points = [], open2 = Math.acos(P2.round / P2.post), n = 7;
+    for (var lap = 0; lap < 2; lap++) {
+      [1, -1].forEach(function(side2) {
+        for (var i = 0; i <= n; i++) {
+          var a = open2 + (2 * Math.PI - 2 * open2) * i / n, t = (lap + (side2 < 0 ? 0.5 : 0) + i / n / 2) / 2;
+          var x = P2.post - P2.round * Math.cos(a), z = P2.round * Math.sin(a) * side2;
+          points.push(new THREE.Vector3(side2 * x, K.lap / 2 * Math.cos(2 * Math.PI * t) + K.cross * Math.cos(6 * Math.PI * t), z));
+        }
+      });
+    }
+    return points;
+  }
+  function aroundRing() {
+    var K = KNOT_ROPE, points = [], n = K.turns * 8, r = RING.thick + K.sleeve * 0.8;
+    for (var i = 0; i <= n; i++) {
+      var a = i / 8 * 2 * Math.PI;
+      points.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, (i / n - 0.5) * K.turns * K.sleeve * 1.9));
+    }
+    return points;
+  }
+  function tube(points, r, pieces, closed) {
+    var curve = new THREE.CatmullRomCurve3(points, closed), geo = new THREE.TubeGeometry(curve, pieces, r, KNOT_ROPE.sides, closed), uv = geo.attributes.uv, long = curve.getLength() / (2 * Math.PI * r);
+    for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * long);
+    return flatGeo(geo);
   }
   var EVERY_MS = 500;
   var box = null, since = 0, frames = 0, longest = 0, work = 0, calls = 0;
@@ -31064,6 +31284,7 @@ three/build/three.module.js:
         playerFeetY,
         playerFeetWorld,
         magnets: worldState.magnets,
+        tyingPlaces: worldState.tyingPlaces,
         lantern: worldState.lantern,
         lighter: worldState.lighter,
         stove: worldState.stove,
@@ -31234,6 +31455,7 @@ three/build/three.module.js:
     buildTins();
     buildPuddles();
     buildRopes();
+    buildTyingPlaces();
     buildFigure();
     buildFenders();
     buildPlayerFigure();

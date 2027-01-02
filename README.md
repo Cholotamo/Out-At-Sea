@@ -18,6 +18,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Turn the stove's red wheel: grab its rim and go round with two fingers, anticlockwise to open. Then hold the lighter to the ring; closing the wheel puts the fire out
 - Spread / pinch: pull in / push out
 - Rope pulled right in: a free hand takes it further on. Spread again: that hand pulls and the first reaches ahead. Pinch: it goes out again, and with the arm straight a free hand takes the next piece; pinch again and that hand pushes. Turn round, or take hold on the other side, to haul the other way
+- Rope end in the hand: look at a bollard, or at an iron ring inside the rail, and it ties itself. To untie it, take that end and spread
 - Swipe with two fingers together: move the held item in its grab mode (window-wipe at first / table-wipe / rotate)
 - Pull a small item to your hip and keep spreading: pocket it
 - Pull the compass right in: it comes up before your eyes and opens; keep spreading to pocket it
@@ -37,6 +38,7 @@ Open `index.html` in a browser, or enable GitHub Pages for this repository to pl
 - Hold click: grab, release to let go (click a thing taken from a pocket to let go of it).
   Rope scrolled right in: a free hand takes it further on; stop scrolling for a moment, then scroll again and that hand pulls. Scroll the other way to let it out, hand over hand in the same way
   Rope stays in the hand: click it once to take it, again to let go, so that the other hand can take it further along
+  Rope end in the hand: look at a bollard or a ring to tie it; scroll it in to untie it
 - Scroll down / up: pull in / push out; on past the hip pockets it, and up with that hand empty takes it out
 - Pull in, then scroll up fast: throw
 - The notebook scrolled right in opens, and stays in the hand without the button: drag from beside it to turn pages, scroll up to shut it, down once more to pocket it. Keys do nothing meanwhile, unless the pen is in the other hand: scribble in the pad with the mouse, move the pen with the arrow keys or Space, and press Tab to draw on the page itself and back

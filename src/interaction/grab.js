@@ -113,6 +113,8 @@ export function pickProp(ndcX, ndcY) {
   raycaster.far = FLOOR_REACH + 0.3;
   var seat = sittingOn();   // the chair you sit on is not to be taken
   var groups = allInteractables().filter(function (p) { return p !== seat; }).map(function (p) { return p.group; });
+  // A knot is the rope end that is tied there.
+  worldState.tyingPlaces.forEach(function (place) { if (place.tied) { place.mesh.userData.prop = place.tied; groups.push(place.mesh); } });
   var hits = raycaster.intersectObjects(groups, true);
   if (!hits.length) return null;
   var hit = hits[0];

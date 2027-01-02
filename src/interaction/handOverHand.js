@@ -25,6 +25,7 @@ import { listen } from "../state/events.js";
 import { endLeads, hipShare } from "../physics/handLead.js";
 import { eyePos } from "../player/eyes.js";
 import { clampDepth } from "./holds.js";
+import { gestureOf } from "./gestures.js";
 import { grabProp, releaseGrab } from "./grab.js";
 import { HAULING } from "./haul.js";
 import { PAYING_OUT } from "./payout.js";
@@ -34,17 +35,9 @@ var JOBS = [HAULING, PAYING_OUT];
 
 /* ----- The player sends the hand to another depth ----- */
 
-/** Which gesture this is: the same thing for as long as the fingers stay down, or the wheel does not rest. */
-function gestureOf(source, now) {
-  var row = handState.overHand;
-  if (source !== "wheel") return inputState.twoTouch;
-  if (now - row.wheelAt > OVER_HAND.rest * 1000) row.wheel++;
-  row.wheelAt = now;
-  return row.wheel;
-}
 listen("sent", function (ask) {
   var hold = ask.hold, row = handState.overHand;
-  if (!hold.prop.tuning.hauled) return;
+  if (!hold.prop.tuning.hauled || ask.used) return;
   hold.arrivedIn = hold.arrivedIn || {};
   var turn = gestureOf(ask.source, ask.now), by = ask.to - hold.depthTarget;
   if (row.turn !== turn) { row.turn = turn; row.past = 0; }
@@ -111,10 +104,10 @@ function secondHand(job, hold, now) {
     else if (!other) note(job.name, "busy");
   }
 }
-/** The free hand takes the next piece where it is, if it can be reached. */
+/** The free hand takes the next piece where it is, if it can be reached. Never an end that is tied: that is for the player to take, as a pull on it unties it. */
 function takeNext(job, hold, now) {
   var next = pieceOn(hold, -job.sign * handState.overHand.way);
-  if (!next) { note(job.name, job.none(hold)); return; }
+  if (!next || next.tiedTo) { note(job.name, next ? "end" : job.none(hold)); return; }
   var point = pointOn(next, job.along(hold)), dist = eyePos().distanceTo(point);
   if (dist > GRAB_REACH) { note(job.name, "far"); return; }
   var took = grabProp({ prop: next, point: point, dist: dist }, hold.mode, -hold.handSide);
