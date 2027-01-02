@@ -48,7 +48,7 @@ What it took to keep it steady (settings in `src/config/rope.js`):
 
 ## The coil
 
-Agreed anew with the user 2027-01-02, and built (v0.65.0), `npm run test:coil`. Not yet tried by the user.
+Agreed anew with the user 2027-01-02, and built (v0.65.0), `npm run test:coil`. Tried and approved by the user.
 
 - **Two states and one tap between them** (the user): a tap on the loose rope in the hand (Use, F on a keyboard) coils all of it into that hand, and a tap on the coil in the hand makes it loose. It replaces what was agreed on
   2026-12-31: a short end that stuck out and was pulled to unwind it bit by bit. Paying out does that already.
