@@ -14,6 +14,7 @@ import { KNOT } from "../config/knots.js";
 import { smooth } from "../lib/maths.js";
 import { quatOf } from "../lib/pose.js";
 import { eyePos, lookDir } from "../player/eyes.js";
+import { isSentOut, stopLeading } from "./handLead.js";
 import { handAim } from "../interaction/handPlace.js";
 import { gestureOf } from "../interaction/gestures.js";
 import { holdForProp, holdMinDepth } from "../interaction/holds.js";
@@ -51,12 +52,12 @@ function nearestPlace(hold) {
 }
 /** For the knot recorder (`knotRecorder.js`, which puts it in words): what was made of the end in that hand, and why. */
 function note(hold, why, place, amount, gap) { if (handState.knotting) handState.knotting.push({ hold: hold, why: why, place: place, amount: amount, gap: gap }); }
-/** Each step, as the hand is about to act on the end it holds: near its place, the hand gives way to it. One that leads, or that took it by itself, does not tie. */
+/** Each step, as the hand is about to act on the end it holds: near its place, the hand gives way to it. One that is at the hip or pulling, or that took it by itself, does not tie. */
 listen("carry", function (ask) {
   var hold = ask.hold, prop = hold.prop, end = endOf(prop), A = KNOT.aim;
   if (!end) return;
-  if (ask.done) { note(hold, "leads"); return; }
   var place = prop.tiedTo, off;
+  if (place && ask.done) return;
   // What is loose hangs from the hand, and is not where the hand should go; only a pull that is to undo it shows.
   if (place && place.prop) { if (place.pulled) ask.place.addScaledVector(eyePos().sub(ask.place).normalize(), place.pulled); return; }
   if (place) off = aimedOff(hold, placePoint(place));
@@ -64,9 +65,10 @@ listen("carry", function (ask) {
     var near = nearestPlace(hold);
     if (!near) return;
     if (near.off > A.gone) { hold.wasAway = true; note(hold, "off", near.place); return; }
-    var not = !hold.wasAway ? "picked" : hold.led ? "leads" : hold.taken ? "taken" : hold.depthTarget <= holdMinDepth(prop) + 0.001 ? "close" : null;
+    var not = !hold.wasAway ? "picked" : hold.taken ? "taken" : hold.led && !isSentOut(hold, performance.now()) ? "leads" : hold.depthTarget <= holdMinDepth(prop) + 0.001 ? "close" : null;
     if (not) { note(hold, not, near.place); return; }
     place = near.place; off = near.off;
+    if (hold.led) { stopLeading(hold); if (ask.done) return; }   // it went on leading after a haul, arm straight or not; from the next step it is as any other
   }
   var amount = 1 - smooth((off - A.full) / (A.gone - A.full));
   if (amount <= 0) return;

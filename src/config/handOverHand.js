@@ -27,6 +27,7 @@ export var LEAD = {
   follow: 14, fast: 2.5, settle: 0.14, far: 0.35,
   over: 0.1,           // above the rail, as long as that is within `near` m
   near: 0.55,
+  pulls: 0.4,          // s after the last of a pull it may still go on
   full: 0.96, there: 0.06,   // so much of the way in, and the hand that near to it, is a full pull
   // How far its joints stand open there tells how hard the rope pulls: from `ease` m the hand goes slower, at `stop` no further; held
   // back like that for `slipAfter` s, or `slip` m open, it slips.

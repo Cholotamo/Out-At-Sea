@@ -58,6 +58,16 @@ try {
     reset(); tie(post); drop(); frame(30); out.second = (() => { before(post); k.give(segs[9], 1, 0.6); frame(20); at(post); return post.tied === segs[0]; })();
 
     }
+    /* ----- Hauled in to its very end ----- */
+    if (name === 'hauledEnd') for (const how of ['out', 'half', 'hip', 'going on']) {
+      reset(); before(post); look(Math.PI / 2, -1); k.give(segs[0], 1, 0.75); frame(20); const row = [];
+      for (let i = 0; i < 14 && !hold(9); i++) { k.pinch(150, 400); k.run(700); row.push(window.haul.who()); }
+      const h = hold(9), o = { row: row.join(' > '), got: !!h }; out[how] = o; if (!h) continue;
+      // The pull that makes it that hand's: then it is at the hip, and out again, or not; or that pull goes on while it is aimed there.
+      if (how !== 'going on') { k.pinch(150, 400); k.run(900); o.in = h.depthTarget; if (how !== 'hip') { k.pinch(-200, 400); k.run(700); if (how === 'half') { h.depthTarget = 0.6; frame(40); } } }
+      o.who = window.haul.who(); o.depth = h.depthTarget; at(post, how === 'going on' ? 5 : 90); if (how === 'going on') k.pinch(150, 400, false, () => { o.during = o.during || !!post.tied; });
+      o.tied = post.tied === segs[9]; o.held = hold(9) === h; frame(60); o.stays = post.tied === segs[9] && hold(9) === h; if (o.tied) { k.pinch(150, 400); frame(10); o.undone = !post.tied && hold(9) === h; }
+    }
     /* ----- What does not untie ----- */
     if (name === 'unties') {
     reset(); tie(post); k.pinch(24, 300); out.small = [!!post.tied, +post.pulled.toFixed(3)]; frame(60); out.forgotten = post.pulled; k.pinch(24, 300); frame(60); out.smallAgain = !!post.tied;
@@ -102,10 +112,10 @@ try {
     document.body.classList.remove('touch'); reset(); out.push(tie(p)); window.tying.hold().mode = 'desktop'; scroll(1, 30); frame(60); out.push(!!p.tied); scroll(1, 30); frame(60); out.push(!!p.tied); scroll(4, 30); frame(10); out.push(!!p.tied); return out;
   });
   // Four at a time.
-  const jobs = [() => places([0, 1, 2]), () => places([3, 4, 5]), () => part('ties'), () => part('unties'), () => part('knot'), loaded, mouse], done = [];
-  await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const n = 7 - jobs.length; done[n] = await jobs.shift()(); } }));
-  const out = Object.assign({}, done[2], done[3], done[4]), load = done[5], wheel = done[6];
-  console.log(JSON.stringify({ out, load, wheel }));
+  const jobs = [() => places([0, 1, 2]), () => places([3, 4, 5]), () => part('ties'), () => part('unties'), () => part('knot'), loaded, mouse, () => part('hauledEnd')], done = [];
+  await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const n = 8 - jobs.length; done[n] = await jobs.shift()(); } }));
+  const out = Object.assign({}, done[2], done[3], done[4]), load = done[5], wheel = done[6], end = done[7];
+  console.log(JSON.stringify({ out, load, wheel, end }));
 
   assert.ok(out.undone && !out.again && out.later, 'undone by a spread; tied again only once it has been away');
   assert.ok(out.hipWas > 0.9 && !out.hip, 'not from the hip'); assert.ok(!out.middle, 'no other piece ties'); assert.ok(!out.past, 'not by walking past'); assert.ok(out.second, 'one knot to a place');
@@ -116,5 +126,8 @@ try {
   assert.deepEqual(out.both.slice(0, 3), [true, true, true], 'both ends'); assert.ok(out.both[3] < 0.03); assert.ok(!out.back, 'put back: untied');
   assert.ok(load.tied && load.off < 0.03 && load.moved < 0.03 && load.most < 0.03 && load.outside, '9 kg over the rail hang still'); assert.ok(load.high < 0.75, 'and the rope lies on the rail, not above it');
   assert.deepEqual(wheel, [true, true, true, false], 'the wheel: a notch now and then does not undo it, a scroll does');
+  for (const n of ['out', 'half', 'hip', 'going on']) assert.ok(end[n].got, `${n}: hauled in to its end`);
+  for (const n of ['out', 'half']) assert.ok(end[n].tied && end[n].held && end[n].stays && end[n].undone, `hauled in to its end and that hand sent ${n} again, it ties as any other, and a pull undoes it`);
+  assert.ok(!end.hip.tied, 'not while that hand is still at the hip'); assert.ok(!end['going on'].during && !end['going on'].tied, 'nor in passing, by a pull');
   assert.deepEqual(errors, []); console.log('tying: PASS');
 } finally { await browser.close(); }

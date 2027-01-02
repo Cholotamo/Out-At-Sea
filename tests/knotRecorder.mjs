@@ -49,7 +49,7 @@ try {
   const { all, ...says } = out; console.log(says); console.log(all.slice(0, 2600));
   if (shots) for (const [n, d] of [['aside', 0.7], ['edge', 0.3], ['picked', 0], ['tied', 0]]) { await page.evaluate(([n, d]) => { const { k, segs, at, post, reset, frame } = window.knots; k.run(5500); reset(); if (n === 'picked') at(post, 5); k.give(segs[0], 1, 0.6); if (n !== 'picked') frame(20); at(post, 60, d); window.game.drawing = true; window.testClock.frame(); }, [n, d]); await page.screenshot({ path: `${shots}/knots ${n}.png` }); await page.evaluate(() => { window.game.drawing = false; }); }
   const is = { nothing: /^No rope in hand \| none/, middle: /^only an end ties, and this is piece 4 from the end/, aside: /past it; it takes less than .* \| out $/, missedOff: /^MISSED 1\. .*never aimed there/, tied: /: tied \| /, pulled: /has undone \d+%/, full: /a knot on it already/,
-    far: /too far away, \d/, picked: /right beside it: aim away.* \| in no/, leads: /goes along with the rope/, close: /right in at your body/, stuck: /(on its way.*no nearer|only just).*touches .*crate/, missedStuck: /^MISSED 2\. .*crate/ };
+    far: /too far away, \d/, picked: /right beside it: aim away.* \| in no/, leads: /hauling, or at your hip/, close: /right in at your body/, stuck: /(on its way.*no nearer|only just).*touches .*crate/, missedStuck: /^MISSED 2\. .*crate/ };
   for (const [n, r] of Object.entries(is)) assert.match(says[n], r, n);
   assert.match(all, /^KNOTS v\d/); assert.ok(/\[MISSED 1\]/.test(all) && /\[MISSED 2\]/.test(all) && /bucket handle -?\d/.test(all) && /eyes \d/.test(all), 'all of it in the text');
   assert.deepEqual(errors, []); console.log('knots: PASS');

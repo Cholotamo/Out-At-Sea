@@ -62,6 +62,8 @@ Agreed anew with the user 2027-01-02. **Built for the bollards and rings (v0.63.
 - **It must feel intentional** (the user): an end ties only while the hand has that end segment and is aimed at the place, from about 35 cm beside it. Not from the hip, not an end the free hand
   took by itself, not one just picked up beside a bollard or just untied: that hand has to be aimed elsewhere first.
 - **It goes by where the player looks,** hardly by how far out the hand is; else the hand had to be sent out to the right depth first.
+- **Hauled in to its very end, it ties once that hand is sent out again** (the user's recording, v0.64.2). A hand that has hauled went on leading the rope until it let go, arm straight or not, and never tied.
+  Aimed at the place and sent out past half-way, it stops leading. Not while it is at the hip, nor within 0.4 s of a pull.
 - **The hand keeps hold** (the user); letting go by itself as the knot is done was turned down.
 - **The knot is a thing of its own** that appears, as the one on a fence post does with a lead in Minecraft (the user), and takes none of the rope's length. A figure of eight round both
   posts of a bollard (the user's choice, over two turns round one post), a short sleeve on a ring or a handle.

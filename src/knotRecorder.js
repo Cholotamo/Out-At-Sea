@@ -22,10 +22,10 @@ import { runtimeState } from "./state/runtime.js";
 import { sceneState } from "./state/scene.js";
 import { worldState } from "./state/world.js";
 
-var KEEP = 400, LOOK_BACK_MS = 6000, WORTH_MS = 300, SHOWN_MS = 5000, STUCK_MS = 700;
+var KEEP = 400, LOOK_BACK_MS = 6000, WORTH_MS = 300, SHOWN_MS = 5000, STUCK_MS = 700, SAID_MS = 100;
 var panel = null, ring = null, dot = null, label = null;
 /** Runs of the same thing going on: { t, end, why, place, hand, piece, side, ... }, and the marks between them. */
-var rows = [], marks = 0, quietUntil = 0;
+var rows = [], marks = 0, quietUntil = 0, said = null;
 
 /* ================= What goes on ================= */
 
@@ -58,12 +58,17 @@ function touches(prop) {
   });
   return names;
 }
+/** What tying last said of that hold. Not every frame has a step of the physics in it, and then it says nothing new. */
+function lastSaid(hold, t) {
+  handState.knotting.forEach(function (n) { if (n.hold === hold) said = { n: n, t: t }; });
+  return said && said.n.hold === hold && t - said.t < SAID_MS ? said.n : null;
+}
 /** Now, of the rope end in hand, or else of the piece in hand. Null without any. */
-function now() {
+function now(t) {
   function fromEnd(h) { var i = h.prop.whole.indexOf(h.prop); return Math.min(i, h.prop.whole.length - 1 - i); }
   var held = holdList().filter(function (h) { return h.prop.whole && h.prop.tuning.ties; }).sort(function (a, b) { return fromEnd(a) - fromEnd(b) || (a.handSide === handState.activeHand ? -1 : 1); }), hold = held[0];
   if (!hold) return null;
-  var said = handState.knotting.filter(function (n) { return n.hold === hold; }).pop(), near = nearest(hold), place = hold.prop.tiedTo || said && said.place || near.place;
+  var said = lastSaid(hold, t), near = nearest(hold), place = hold.prop.tiedTo || said && said.place || near.place;
   var why = fromEnd(hold) ? "middle" : hold.prop.tiedTo ? "tied" : near.place.tied && near.off <= KNOT.aim.gone ? "full" : said ? said.why : "busy";
   if (why === "full") place = near.place;
   if (why === "off") place = nearest(hold, true).place;
@@ -81,7 +86,7 @@ var WHY = {
     return "aimed " + cm(n.a.aside.length()) + " past it; it takes less than " + cm(n.a.room);
   },
   picked: function () { return "you took hold, or untied it, right beside it: aim away from it once, then back"; },
-  leads: function () { return "that hand is pulled in and goes along with the rope: push it out again"; },
+  leads: function () { return "that hand is hauling, or at your hip: push it out and keep it there"; },
   taken: function () { return "that hand took this piece by itself: let go, and take it yourself"; },
   close: function () { return "the hand is right in at your body: push it out a little"; },
   weak: function (n) { return "only just aimed at it, drawn " + Math.round(100 * n.amount) + "%: aim nearer to it" + (n.touch.length ? "; the end touches " + n.touch.join(", ") : ""); },
@@ -110,7 +115,7 @@ function keep(t, n) {
 /** Once per frame, once everything is drawn where it is. */
 export function updateKnotRecorder(t) {
   if (!panel) return;
-  var n = runtimeState.started ? now() : null;
+  var n = runtimeState.started ? now(t) : null;
   handState.knotting.length = 0;
   if (n) keep(t, n);
   show(n);

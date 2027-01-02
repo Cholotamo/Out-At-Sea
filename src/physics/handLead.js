@@ -61,6 +61,18 @@ export function leadOn(hold, to, dt) {
   hold.led.at.add(to.clone().sub(playerFeetWorld()).sub(hold.led.at).clampLength(0, LEAD.fast * dt));
 }
 
+/** Sent out from the hip again and left there, not half-way through a pull: the hand may have another use than leading, and then holds the rope as if just taken up. */
+export function isSentOut(hold, now) {
+  var sent = hold.sent, pulls = sent && sent.sign < 0 && now - sent.at < LEAD.pulls * 1000, to = Object.create(hold);
+  to.depth = hold.depthTarget;
+  return !pulls && hipShare(to) < 0.5 && (!hold.led || hold.led.in < 0.5);
+}
+export function stopLeading(hold) {
+  var fist = fists[hold.handSide];
+  if (fist.hold === hold) loosen(fist);
+  hold.leads = hold.pulled = false;
+}
+
 // What the hand is to the rope while it leads, one for each side: a body that goes where the hand does, jointed to the held piece.
 var fists = { "-1": { hold: null, body: null, joint: null, passes: false }, "1": { hold: null, body: null, joint: null, passes: false } };
 
